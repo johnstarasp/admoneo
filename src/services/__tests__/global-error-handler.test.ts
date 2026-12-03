@@ -1,6 +1,7 @@
 import { getCrashlytics, recordError, setAttribute } from '@react-native-firebase/crashlytics';
 import Storage from 'expo-sqlite/kv-store';
 
+import * as settings from '@/data/settings';
 import { updateSettings } from '@/data/settings';
 
 import { installGlobalErrorHandlers, type HermesRejectionTracker } from '../global-error-handler';
@@ -18,6 +19,8 @@ function fakeErrorUtils(initial: Handler) {
     current: () => current,
   };
 }
+
+afterEach(() => jest.restoreAllMocks());
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -141,5 +144,46 @@ describe('installGlobalErrorHandlers', () => {
     expect(() =>
       installGlobalErrorHandlers({ errorUtils: fakeErrorUtils(jest.fn()), hermes: undefined, isDev: false }),
     ).not.toThrow();
+  });
+
+  it.each([true, false])('still chains when reading consent throws (isDev=%s)', (isDev) => {
+    jest.spyOn(settings, 'getSettings').mockImplementation(() => {
+      throw new Error('kv-store unavailable');
+    });
+    const previous = jest.fn();
+    const errorUtils = fakeErrorUtils(previous);
+    installGlobalErrorHandlers({ errorUtils, hermes: undefined, isDev });
+    errorUtils.current()(new Error(TITLE), true);
+    expect(previous).toHaveBeenCalledTimes(1);
+  });
+
+  it('in release, chains an Error with a non-string message, redacted', () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    const previous = jest.fn();
+    const errorUtils = fakeErrorUtils(previous);
+    installGlobalErrorHandlers({ errorUtils, hermes: undefined, isDev: false });
+    const e = new Error('x');
+    Object.defineProperty(e, 'message', { value: { title: TITLE } });
+    errorUtils.current()(e, true);
+    const [chained] = previous.mock.calls[0] as [Error];
+    expect(chained.message).toBe('[redacted]');
+    expect(JSON.stringify({ m: chained.message, s: chained.stack })).not.toContain(TITLE);
+  });
+
+  it('in release, still chains a redacted Error when redaction itself throws', () => {
+    const previous = jest.fn();
+    const errorUtils = fakeErrorUtils(previous);
+    installGlobalErrorHandlers({ errorUtils, hermes: undefined, isDev: false });
+    const hostile = new Error(TITLE);
+    Object.defineProperty(hostile, 'name', {
+      get() {
+        throw new Error('getter');
+      },
+    });
+    errorUtils.current()(hostile, true);
+    const [chained, isFatal] = previous.mock.calls[0] as [Error, boolean];
+    expect(isFatal).toBe(true);
+    expect(chained).toBeInstanceOf(Error);
+    expect(chained.message).toBe('[redacted]');
   });
 });
