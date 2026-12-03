@@ -1,6 +1,6 @@
 import { occurrenceId } from '../ids';
 import type { HomeItem } from '../home';
-import { buildHistory, HISTORY_RETENTION_DAYS, isPrunable } from '../history';
+import { buildHistory, HISTORY_RETENTION_DAYS, isPrunable, normalizeForSearch } from '../history';
 import type { Occurrence } from '../types';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -66,6 +66,12 @@ describe('buildHistory', () => {
     expect(buildHistory(items, 'all', '  PILL ', now).flatMap((g) => g.items).map((i) => i.reminder.id)).toEqual([
       'b',
     ]);
+  });
+
+  it('folds the Greek final sigma so a typed-ahead query matches', () => {
+    const all = buildHistory(items, 'all', 'καφεσ', now).flatMap((g) => g.items);
+    expect(all.map((i) => i.reminder.title)).toEqual(['Καφές']);
+    expect(normalizeForSearch('ΚΑΦΕΣ')).toBe(normalizeForSearch('Καφές'));
   });
 
   it('excludes deleted occurrences and items past retention', () => {

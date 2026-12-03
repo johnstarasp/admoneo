@@ -10,6 +10,7 @@ import { Text } from '@/components/Text';
 import type { Occurrence } from '@/domain/types';
 import { askSkipOrDelete, confirmDelete } from '@/features/shared/delete-prompts';
 import { haptics } from '@/features/shared/haptics';
+import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
 import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
@@ -56,13 +57,8 @@ function HistoryRow({ occ, isLast }: { occ: Occurrence; isLast: boolean }) {
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
-  const outcome =
-    occ.status === 'done'
-      ? t('detail.doneAt', { time: formatTime(occ.completedAt ?? occ.fireAt, lang, uses24h) })
-      : occ.status === 'skipped'
-        ? t('detail.skipped')
-        : t('detail.missed');
-  const snoozed = occ.snoozeCount > 0 ? t('edit.snoozedCount', { count: occ.snoozeCount }) : null;
+  const outcome = outcomeLabel(occ, lang, uses24h, t);
+  const snoozed = snoozedLabel(occ, t);
   const when = t('detail.dayAt', {
     day: formatDayHeader(occ.scheduledAt, lang),
     time: formatTime(occ.scheduledAt, lang, uses24h),
