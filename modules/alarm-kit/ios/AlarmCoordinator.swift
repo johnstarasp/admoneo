@@ -95,6 +95,7 @@ actor AlarmCoordinator {
     let records = store.records()
     let wanted = Dictionary(desired.map { (AlarmId.uuid(for: $0.occurrenceId), $0) }, uniquingKeysWith: { _, b in b })
     let undrainedSnoozes = store.pendingSnoozeOccurrenceIds()
+    let undrainedActions = store.pendingActionOccurrenceIds()
 
     // 1. Remove what JS no longer wants (Done, deleted, mode changed to notification, ...).
     for id in Set(records.keys).union(live.keys) where wanted[id] == nil {
@@ -120,6 +121,9 @@ actor AlarmCoordinator {
         // live alarm (scheduled, snoozed or ringing) is left alone, and stale (> 60 s) ones are skipped.
         if let existing, existing.state == .scheduled || existing.state == .alerting { continue }
         if now - alarm.fireAt >= nearDueGraceMs { continue }
+        // The user already pressed Stop/Snooze on this alarm natively and JS has not drained it:
+        // the plan is stale, and rescheduling would re-ring an alarm the user just handled.
+        if undrainedActions.contains(alarm.occurrenceId) { continue }
       } else if records[id] == alarm, let existing, existing.state == .scheduled {
         continue
       }
@@ -167,7 +171,7 @@ actor AlarmCoordinator {
     try? manager.stop(id: id)
     try? manager.cancel(id: id)
     let record = AlarmStore.shared.remove(id)
-    queue(StoredAction(occurrenceId: occurrenceId, action: "stop", at: nowMs))
+    queue(StoredAction(occurrenceId: occurrenceId, action: "stop", at: nowMs.rounded(.down)))
     if let record, record.mode == "both" {
       await postFollowUpNotification(record)
     }
