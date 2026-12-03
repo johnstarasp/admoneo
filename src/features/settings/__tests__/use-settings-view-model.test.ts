@@ -60,6 +60,16 @@ describe('useSettingsViewModel', () => {
     expect(result.current.settings.theme).toBe('dark');
   });
 
+  it('defaults to the periwinkle palette and persists a change', async () => {
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.settings.palette).toBe('periwinkle');
+    await act(() => result.current.setPalette('orange'));
+    expect(getSettings().palette).toBe('orange');
+    expect(result.current.settings.palette).toBe('orange');
+    await act(() => result.current.setPalette('periwinkle'));
+    expect(getSettings().palette).toBe('periwinkle');
+  });
+
   it('hides alarm options when unsupported and shows notification as the effective default', async () => {
     mockAlarmSupported.mockReturnValue(false);
     const { result } = await renderHook(() => useSettingsViewModel());
@@ -77,11 +87,13 @@ describe('useSettingsViewModel', () => {
     updateSettings({ diagnosticsConsent: 'granted' });
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(() => result.current.setTheme('dark'));
+    await act(() => result.current.setPalette('orange'));
     await act(() => result.current.setLanguage('el'));
     await act(() => result.current.setDefaultAlertMode('both'));
     await act(() => result.current.setDefaultSnooze(15));
     expect(loggedEvents()).toEqual([
       ['setting_changed', { setting: 'theme', value: 'dark' }],
+      ['setting_changed', { setting: 'palette', value: 'orange' }],
       ['setting_changed', { setting: 'language', value: 'el' }],
       ['setting_changed', { setting: 'default_alert_mode', value: 'both' }],
       ['setting_changed', { setting: 'default_snooze', value: 15 }],
@@ -90,9 +102,10 @@ describe('useSettingsViewModel', () => {
   });
 
   it('does not log setting_changed when the same value is re-selected', async () => {
-    updateSettings({ ...DEFAULT_SETTINGS, theme: 'dark', language: 'en', defaultAlertMode: 'both', defaultSnoozeMinutes: 15 });
+    updateSettings({ ...DEFAULT_SETTINGS, theme: 'dark', palette: 'orange', language: 'en', defaultAlertMode: 'both', defaultSnoozeMinutes: 15 });
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(() => result.current.setTheme('dark'));
+    await act(() => result.current.setPalette('orange'));
     await act(() => result.current.setLanguage('en'));
     await act(() => result.current.setDefaultAlertMode('both'));
     await act(() => result.current.setDefaultSnooze(15));
