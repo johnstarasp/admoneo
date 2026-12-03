@@ -1,0 +1,92 @@
+{
+  "home": {
+    "title": "Reminders",
+    "subtitle": "{{date}} · {{count}} today",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "later": "Later",
+    "nextUp": "Next up",
+    "empty": "Nothing to remember. Tap + to add a reminder."
+  },
+  "actions": {
+    "done": "Done",
+    "snooze": "Snooze",
+    "plus10": "+10 min",
+    "edit": "Edit",
+    "delete": "Delete",
+    "skipThisOne": "Skip this one",
+    "deleteReminder": "Delete reminder",
+    "stopRepeating": "Stop repeating",
+    "add": "Add",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "edit": {
+    "titleNew": "New reminder",
+    "titleEdit": "Edit reminder",
+    "what": "What to remember",
+    "whatPlaceholder": "e.g. Call the dentist",
+    "when": "When",
+    "date": "Date",
+    "time": "Time",
+    "repeat": "Repeat",
+    "alert": "Alert",
+    "snoozedCount": "snoozed {{count}}×"
+  },
+  "repeat": {
+    "none": "Does not repeat",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month",
+    "yearly": "Every year"
+  },
+  "alertMode": {
+    "normal": "Normal",
+    "persistent": "Keep reminding me",
+    "silent": "Silent"
+  },
+  "history": {
+    "title": "History",
+    "empty": "Nothing completed yet.",
+    "completed": "Completed",
+    "skipped": "Skipped",
+    "snoozed": "Snoozed"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageSystem": "System default",
+    "languageEn": "English",
+    "languageEl": "Ελληνικά",
+    "theme": "Appearance",
+    "themeSystem": "System default",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "timeFormat": "Time format",
+    "time24h": "24-hour",
+    "time12h": "12-hour",
+    "defaultSnooze": "Default snooze",
+    "notifications": "Notifications",
+    "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders."
+  },
+  "notification": {
+    "done": "Done",
+    "snooze": "Snooze"
+  },
+  "countdown": {
+    "now": "now",
+    "inMinutes": "in {{m}}m",
+    "inHours": "in {{h}}h",
+    "inHoursMinutes": "in {{h}}h {{m}}m"
+  },
+  "a11y": {
+    "addReminder": "Add reminder",
+    "markDone": "Mark as done",
+    "snoozeReminder": "Snooze reminder",
+    "openReminder": "Open reminder",
+    "openSettings": "Open settings",
+    "openHistory": "Open history",
+    "back": "Go back",
+    "close": "Close"
+  }
+}
