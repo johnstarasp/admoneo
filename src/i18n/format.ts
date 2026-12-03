@@ -45,3 +45,11 @@ export function formatRelativeDay(ts: number, now: number, lang: Language, t: TF
   if (diffDays === 1) return t('home.tomorrow');
   return formatDayHeader(ts, lang);
 }
+
+/** Weekday name for 0 = Sunday … 6 = Saturday ("Mon" / "Monday"). */
+export function formatWeekday(day: number, lang: Language, width: 'short' | 'long'): string {
+  const sunday = new Date(2026, 0, 4); // a Sunday
+  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', { weekday: width }).format(
+    new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + day),
+  );
+}

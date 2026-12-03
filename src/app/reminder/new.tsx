@@ -1,5 +1,5 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { EditReminderScreen } from '@/features/edit/EditReminderScreen';
 
 export default function NewReminderScreen() {
-  return <ScreenPlaceholder titleKey="screens.newReminder" />;
+  return <EditReminderScreen />;
 }

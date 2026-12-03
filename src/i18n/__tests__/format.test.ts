@@ -1,6 +1,6 @@
 import { getFixedT } from 'i18next';
 import { initI18n, resolveLanguage } from '../index';
-import { formatCountdown, formatDayHeader, formatRelativeDay, formatTime } from '../format';
+import { formatCountdown, formatDayHeader, formatRelativeDay, formatTime, formatWeekday } from '../format';
 
 describe('i18n formatting', () => {
   beforeAll(() => {
@@ -42,5 +42,11 @@ describe('i18n formatting', () => {
     expect(formatRelativeDay(new Date(2026, 11, 4, 8, 0).getTime(), now, 'en', tEn())).toBe('Tomorrow');
     expect(formatRelativeDay(new Date(2026, 11, 4, 8, 0).getTime(), now, 'el', tEl())).toBe('Αύριο');
     expect(formatRelativeDay(new Date(2026, 11, 10, 8, 0).getTime(), now, 'en', tEn())).toContain('Dec');
+  });
+
+  it('formats weekday names from 0 = Sunday', () => {
+    expect(formatWeekday(0, 'en', 'long')).toBe('Sunday');
+    expect(formatWeekday(1, 'en', 'short')).toBe('Mon');
+    expect(formatWeekday(1, 'el', 'long')).toBe('Δευτέρα');
   });
 });

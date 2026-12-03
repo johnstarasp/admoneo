@@ -1,5 +1,9 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { useLocalSearchParams } from 'expo-router';
 
-export default function EditReminderScreen() {
-  return <ScreenPlaceholder titleKey="screens.editReminder" />;
+import { EditReminderScreen } from '@/features/edit/EditReminderScreen';
+
+export default function EditReminderRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // Remount per id so the form never shows another reminder's values.
+  return <EditReminderScreen key={id} reminderId={id} />;
 }

@@ -16,6 +16,8 @@ const ICONS = {
   snooze: { symbol: 'moon.zzz.fill', glyph: '☾' },
   'chevron-right': { symbol: 'chevron.right', glyph: '›' },
   search: { symbol: 'magnifyingglass', glyph: '⌕' },
+  calendar: { symbol: 'calendar', glyph: '📅' },
+  minus: { symbol: 'minus', glyph: '−' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

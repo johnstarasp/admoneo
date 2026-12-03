@@ -37,6 +37,7 @@ function AppStack() {
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75, 1],
           sheetGrabberVisible: true,
+          headerShown: false, // the sheet draws its own Cancel / title row
         }}
       />
       <Stack.Screen name="reminder/[id]/index" options={{ title: t('screens.reminder') }} />
@@ -47,6 +48,7 @@ function AppStack() {
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75, 1],
           sheetGrabberVisible: true,
+          headerShown: false, // the sheet draws its own Cancel / title row
         }}
       />
     </Stack>
