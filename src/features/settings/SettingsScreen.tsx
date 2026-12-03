@@ -139,7 +139,9 @@ export function SettingsScreen() {
             onValueChange={vm.setDiagnosticsEnabled}
             accessibilityLabel={t('settings.shareDiagnostics')}
             accessibilityRole="switch"
-            trackColor={{ true: colors.tint, false: colors.separator }}
+            thumbColor={colors.switchThumb}
+            trackColor={{ true: colors.tint, false: colors.switchTrackOff }}
+            ios_backgroundColor={colors.switchTrackOff}
           />
         </View>
       </Section>
