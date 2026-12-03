@@ -17,5 +17,6 @@ module.exports = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@test/(.*)$': '<rootDir>/test/$1',
+    '^@modules/(.*)$': '<rootDir>/modules/$1',
   },
 };
