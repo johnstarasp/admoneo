@@ -47,9 +47,9 @@ export const LAUNCH_TIMING = {
   flight: 600,
   /** The quiet fade used when not opening on Home. */
   fade: 300,
-  /** The header mark takes over once the flying tile has landed. */
+  /** The header mark fades in under the landed tile (HEADER_MARK_FADE, 150 ms) before the overlay goes. */
   landAt: 1150,
-  total: 1200,
+  total: 1320,
   skipFade: 200,
   reducedFade: 200,
   /** If the splash never reports hidden, stop covering the app after this long. */
@@ -110,19 +110,23 @@ export function LaunchAnimation({ play, onFinish, onHome = true }: Props) {
     onFinish();
   }, [onFinish]);
 
-  // Runs once: the timeline must not restart if a dependency identity changes mid-animation.
+  // Starts once per mount. The cleanup clears the timers and allows a restart, so a remount (e.g. React
+  // Strict Mode's mount-unmount-mount) replays the timeline instead of leaving the overlay up.
   const started = useRef(false);
-  useEffect(() => () => clearTimers(), []);
   useEffect(() => {
     if (!play || started.current) return;
     started.current = true;
+    const cleanup = () => {
+      clearTimers();
+      started.current = false;
+    };
     const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
     if (reduceMotion) {
       revealHeaderMark();
       overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
       at(LAUNCH_TIMING.reducedFade, finish);
-      return;
+      return cleanup;
     }
 
     const { hold, badgeAt, exitAt } = LAUNCH_TIMING;
@@ -153,11 +157,15 @@ export function LaunchAnimation({ play, onFinish, onHome = true }: Props) {
         at(LAUNCH_TIMING.fade, finish);
       }
     });
-  }, [play, reduceMotion, finish, overlay, ring, badge, flight, fade]);
+    return cleanup;
+    // Shared values are stable for the component's life; listing them would restart the timeline under
+    // test mocks that recreate them on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play, reduceMotion, finish]);
 
-  // Safety net: never cover the app indefinitely if `play` never arrives.
+  // Safety net, armed until `finish` has run: at mount (in case `play` never arrives) and again from the
+  // moment it does, so the overlay can never stay up. `finish` is idempotent.
   useEffect(() => {
-    if (play) return;
     const t = setTimeout(() => {
       setLeaving(true);
       finish();

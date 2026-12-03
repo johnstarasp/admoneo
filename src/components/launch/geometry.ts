@@ -34,3 +34,5 @@ export const BADGE_PIVOT = pivot({ x: BADGE.cx, y: BADGE.cy });
 export const LAUNCH_TILE_SIZE = 120;
 /** The brand mark beside the Home title, where the launch tile lands. */
 export const HEADER_MARK_SIZE = 28;
+/** The header mark fades in over this long when the launch tile hands off to it (ms). */
+export const HEADER_MARK_FADE = 150;
