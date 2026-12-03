@@ -1,6 +1,6 @@
 import { getCrashlytics } from '@react-native-firebase/crashlytics';
 
-import { telemetry } from './telemetry';
+import { redactError, telemetry } from './telemetry';
 
 type ErrorHandler = (error: unknown, isFatal?: boolean) => void;
 type ErrorUtilsLike = {
@@ -28,6 +28,8 @@ function hermesRuntime(): HermesRejectionTracker | undefined {
  * RNFB Crashlytics installs its own global handler, which reports raw error messages, when its instance
  * is first created. So we capture the handler that existed before it, create the instance, then replace
  * RNFB's handler with ours, chaining to that previous handler (RN's red box / native crash unchanged).
+ * In release the chained error is redacted too: RN turns it into the native fatal (RCTFatal /
+ * JavascriptException), whose text Crashlytics' native crash report would otherwise carry.
  * firebase.json additionally disables RNFB's JS error generation. Call once, from the app entry.
  */
 export function installGlobalErrorHandlers({
@@ -43,7 +45,7 @@ export function installGlobalErrorHandlers({
   }
   errorUtils.setGlobalHandler((error, isFatal) => {
     telemetry.captureException(error, { op: isFatal ? 'js.fatal' : 'js.error' });
-    previous(error, isFatal);
+    previous(isDev ? error : redactError(error), isFatal); // dev keeps the readable red box
   });
 
   // In dev React Native registers this tracker for LogBox warnings; keep that. In release nothing does.
