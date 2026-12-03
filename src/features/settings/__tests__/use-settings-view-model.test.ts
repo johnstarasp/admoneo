@@ -4,6 +4,7 @@ import i18next from 'i18next';
 
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
 import { initI18n } from '@/i18n';
+import { loggedEvents } from '@test/support/analytics-guard';
 
 import { useSettingsViewModel } from '../use-settings-view-model';
 
@@ -66,6 +67,37 @@ describe('useSettingsViewModel', () => {
   it('offers all modes when alarms are supported', async () => {
     const { result } = await renderHook(() => useSettingsViewModel());
     expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+  });
+
+  it('logs setting_changed with the setting and its enum value', async () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(() => result.current.setTheme('dark'));
+    await act(() => result.current.setLanguage('el'));
+    await act(() => result.current.setDefaultAlertMode('both'));
+    await act(() => result.current.setDefaultSnooze(15));
+    expect(loggedEvents()).toEqual([
+      ['setting_changed', { setting: 'theme', value: 'dark' }],
+      ['setting_changed', { setting: 'language', value: 'el' }],
+      ['setting_changed', { setting: 'default_alert_mode', value: 'both' }],
+      ['setting_changed', { setting: 'default_snooze', value: 15 }],
+    ]);
+    await act(async () => result.current.setLanguage('en'));
+  });
+
+  it('the Privacy toggle flips diagnostics consent', async () => {
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.diagnosticsEnabled).toBe(false); // 'unknown' is off
+    await act(() => result.current.setDiagnosticsEnabled(true));
+    expect(getSettings().diagnosticsConsent).toBe('granted');
+    expect(result.current.diagnosticsEnabled).toBe(true);
+    await act(() => result.current.setDiagnosticsEnabled(false));
+    expect(getSettings().diagnosticsConsent).toBe('denied');
+    expect(result.current.diagnosticsEnabled).toBe(false);
+    expect(loggedEvents()).toEqual([
+      ['setting_changed', { setting: 'diagnostics', value: 'granted' }],
+      ['setting_changed', { setting: 'diagnostics', value: 'denied' }],
+    ]);
   });
 
   it('exposes permission, refreshes on foreground, version and policy url', async () => {
