@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import ReanimatedSwipeable, {
   SwipeDirection,
@@ -131,6 +131,11 @@ export const ReminderRow = memo(function ReminderRow({
     .filter(Boolean)
     .join(', ');
 
+  // FlashList recycles row components: never let an open swipe carry over to another occurrence.
+  useEffect(() => {
+    swipeRef.current?.reset();
+  }, [occId]);
+
   const done = useCallback(() => {
     if (isDone) return;
     if (!reduceMotion) {
@@ -215,7 +220,7 @@ export const ReminderRow = memo(function ReminderRow({
               styles.check,
               isDone
                 ? { backgroundColor: colors.done, borderColor: colors.done }
-                : { borderColor: isOverdue ? colors.overdue : colors.separator },
+                : { borderColor: isOverdue ? colors.alarm : colors.separator },
               checkStyle,
             ]}>
             {isDone ? <Icon name="check" size={14} color="onTint" /> : null}
