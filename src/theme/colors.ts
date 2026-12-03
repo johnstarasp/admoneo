@@ -22,7 +22,9 @@ export type ColorRole =
   | 'heroAction'
   | 'chipAlarmBg'
   | 'chipNotificationBg'
-  | 'chipRepeatBg';
+  | 'chipRepeatBg'
+  | 'switchThumb'
+  | 'switchTrackOff';
 
 export type ColorOptions = { platform: 'ios' | 'android'; highContrast: boolean };
 
@@ -63,5 +65,7 @@ export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole,
     chipAlarmBg: dark ? palette.chip.alarmDark : palette.chip.alarmLight,
     chipNotificationBg: dark ? palette.chip.notificationDark : palette.chip.notificationLight,
     chipRepeatBg: dark ? palette.chip.repeatDark : palette.chip.repeatLight,
+    switchThumb: palette.white,
+    switchTrackOff: palette.switchTrackOff[s],
   };
 }
