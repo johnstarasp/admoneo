@@ -18,6 +18,7 @@ import type { AlertScheduler } from './alert-scheduler';
 import { registerNotificationResponses } from './notification-responses';
 import { createNotificationScheduler } from './notification-scheduler';
 import { ReminderService } from './reminder-service';
+import { setAppService } from './service-registry';
 import { telemetry } from './telemetry';
 
 export type Services = { service: ReminderService; scheduler: AlertScheduler };
@@ -46,8 +47,13 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
 
   useEffect(() => {
     const { service } = services;
+    setAppService(service); // a background task in this runtime reuses it instead of a second connection
     service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }));
-    return registerNotificationResponses(service, (id) => router.push(`/reminder/${id}`));
+    const unsubscribe = registerNotificationResponses(service, (id) => router.push(`/reminder/${id}`));
+    return () => {
+      unsubscribe();
+      setAppService(null);
+    };
   }, [services]);
 
   useEffect(() => {

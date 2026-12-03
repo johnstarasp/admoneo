@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import type { PlannedAlert } from '@/domain/alert-plan';
 import { initI18n } from '@/i18n';
 
-import { createNotificationScheduler, registerNotificationCategory } from '../notification-scheduler';
+import { createNotificationScheduler, notificationActions, registerNotificationCategory } from '../notification-scheduler';
 import { telemetry } from '../telemetry';
 
 jest.mock('expo-notifications', () => ({
@@ -124,11 +124,25 @@ describe('notification scheduler', () => {
     expect(spy).toHaveBeenCalled();
   });
 
-  it('registers the category with localized Done/Snooze buttons that stay in background', async () => {
+  it('registers the category with localized Done/Snooze buttons for this platform (iOS in tests)', async () => {
     await registerNotificationCategory();
     expect(N.setNotificationCategoryAsync).toHaveBeenCalledWith('reminder', [
       { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: false } },
-      { identifier: 'snooze', buttonTitle: 'Snooze', options: { opensAppToForeground: false } },
+      { identifier: 'snooze', buttonTitle: 'Snooze', options: { opensAppToForeground: true } },
+    ]);
+  });
+
+  it('iOS: Snooze opens the app (it must re-schedule the re-ring); Done stays in background', () => {
+    expect(notificationActions('ios').map((a) => [a.identifier, a.options?.opensAppToForeground])).toEqual([
+      ['done', false],
+      ['snooze', true],
+    ]);
+  });
+
+  it('Android: both actions stay in background (the headless task applies them)', () => {
+    expect(notificationActions('android').map((a) => [a.identifier, a.options?.opensAppToForeground])).toEqual([
+      ['done', false],
+      ['snooze', false],
     ]);
   });
 });
