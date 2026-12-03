@@ -12,12 +12,15 @@ export const Chip = memo(function Chip({
   selected,
   icon,
   accessibilityLabel,
+  accessibilityRole,
   onPress,
 }: {
   label: string;
   selected: boolean;
   icon?: IconName;
   accessibilityLabel?: string;
+  /** Use 'radio' when chips form a single-choice group. */
+  accessibilityRole?: 'button' | 'radio';
   onPress: () => void;
 }) {
   const { colors, shadows } = useTheme();
@@ -25,7 +28,8 @@ export const Chip = memo(function Chip({
     <Pressable
       onPress={onPress}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected }}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityRole === 'radio' ? { selected, checked: selected } : { selected }}
       hitSlop={4}
       style={[styles.chip, { backgroundColor: selected ? colors.tint : colors.card }, selected ? null : shadows.card]}>
       {icon ? <Icon name={icon} size={15} color={selected ? 'onTint' : 'text'} /> : null}
