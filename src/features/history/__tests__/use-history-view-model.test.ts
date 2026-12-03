@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
 import { telemetry } from '@/services/telemetry';
+import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { useHistoryViewModel } from '../use-history-view-model';
@@ -92,5 +93,65 @@ describe('useHistoryViewModel', () => {
     expect(result.current.isEmpty).toBe(true);
     expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'liveQuery.load' });
     spy.mockRestore();
+  });
+
+  describe('analytics', () => {
+    async function loaded() {
+      const hook = await renderHook(() => useHistoryViewModel());
+      await waitFor(() => expect(hook.result.current.isLoaded).toBe(true));
+      return hook;
+    }
+    const type = async (setQuery: (q: string) => void, q: string, ms = 0) => {
+      await act(async () => setQuery(q));
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    };
+
+    it('logs one history_search per completed search (1 s idle), with buckets and no text', async () => {
+      const { result } = await loaded();
+      for (const q of ['w', 'wa', 'wat', 'wate']) await type(result.current.setQuery, q, 300);
+      expect(loggedEvents()).toEqual([]);
+      await type(result.current.setQuery, 'wate', 1000);
+      expect(loggedEvents()).toEqual([
+        ['history_search', { query_length_bucket: '4-10', result_count_bucket: '1-5' }],
+      ]);
+      await type(result.current.setQuery, 'wate', 5000); // unchanged: no second search
+      await act(async () => result.current.submitSearch());
+      expect(loggedEvents()).toHaveLength(1);
+    });
+
+    it('a submitted search logs at once, and the idle timer does not log it again', async () => {
+      const { result } = await loaded();
+      await type(result.current.setQuery, 'zz');
+      await act(async () => result.current.submitSearch());
+      await type(result.current.setQuery, 'zz', 2000);
+      expect(loggedEvents()).toEqual([['history_search', { query_length_bucket: '1-3', result_count_bucket: '0' }]]);
+    });
+
+    it('ignores blank queries, and counts the same search again after clearing', async () => {
+      const { result } = await loaded();
+      await type(result.current.setQuery, '   ', 2000);
+      await act(async () => result.current.submitSearch());
+      expect(loggedEvents()).toEqual([]);
+      await type(result.current.setQuery, 'a very long query', 1000);
+      await type(result.current.setQuery, '', 1000);
+      await type(result.current.setQuery, 'a very long query', 1000);
+      expect(loggedEvents()).toEqual([
+        ['history_search', { query_length_bucket: '11+', result_count_bucket: '0' }],
+        ['history_search', { query_length_bucket: '11+', result_count_bucket: '0' }],
+      ]);
+    });
+
+    it('logs filter changes, not re-selecting the same filter', async () => {
+      const { result } = await loaded();
+      await act(async () => result.current.setFilter('done'));
+      await act(async () => result.current.setFilter('done'));
+      await act(async () => result.current.setFilter('all'));
+      expect(loggedEvents()).toEqual([
+        ['history_filter', { filter: 'done' }],
+        ['history_filter', { filter: 'all' }],
+      ]);
+    });
   });
 });

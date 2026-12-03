@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
+import { analytics } from './analytics';
+
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined';
 
 function map(status: string): NotificationPermission {
@@ -15,5 +17,7 @@ export async function getNotificationPermission(): Promise<NotificationPermissio
 export async function ensureNotificationPermission(): Promise<'granted' | 'denied'> {
   const current = await getNotificationPermission();
   if (current !== 'undetermined') return current;
-  return map((await Notifications.requestPermissionsAsync()).status) === 'granted' ? 'granted' : 'denied';
+  const result = map((await Notifications.requestPermissionsAsync()).status) === 'granted' ? 'granted' : 'denied';
+  analytics.event('notification_permission', { result });
+  return result;
 }

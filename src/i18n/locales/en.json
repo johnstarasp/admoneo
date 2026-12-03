@@ -132,7 +132,10 @@
     "permissionGranted": "Notifications are on",
     "permissionDenied": "Notifications are off",
     "permissionUndetermined": "Notifications not set up yet",
-    "openSettings": "Open Settings"
+    "openSettings": "Open Settings",
+    "privacy": "Privacy",
+    "shareDiagnostics": "Share anonymous usage and crash reports",
+    "shareDiagnosticsHint": "Helps fix bugs and improve the app. Your reminders and notes are never sent."
   },
   "notification": {
     "channelName": "Reminders",
@@ -190,5 +193,11 @@
     "stopped": "Stopped",
     "stoppedHint": "This reminder no longer repeats.",
     "dayAt": "{{day}}, {{time}}"
+  },
+  "consent": {
+    "title": "Help improve the app?",
+    "body": "Share anonymous usage and crash reports — never your reminders or notes. You can change this anytime in Settings.",
+    "yes": "Yes, share",
+    "no": "No thanks"
   }
 }

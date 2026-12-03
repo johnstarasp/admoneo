@@ -23,6 +23,10 @@ import { useLocale } from '@/i18n/use-locale';
 import { motion, radii, space, useTheme, type ColorRole } from '@/theme';
 
 import { joinMeta, repeatMeta } from '../format';
+import type { HomeActionSource } from '../use-home-view-model';
+
+/** A row's Done / Snooze come from a swipe, or from the row itself (checkbox, accessibility actions). */
+type RowSource = Extract<HomeActionSource, 'swipe' | 'row'>;
 
 export type ReminderRowProps = {
   item: HomeItem;
@@ -33,8 +37,8 @@ export type ReminderRowProps = {
   isFirst: boolean;
   isLast: boolean;
   onPress: (item: HomeItem) => void;
-  onDone: (occId: string) => void;
-  onSnooze: (occId: string) => void;
+  onDone: (occId: string, source: RowSource) => void;
+  onSnooze: (occId: string, source: RowSource) => void;
   onDelete: (item: HomeItem) => void;
 };
 
@@ -135,17 +139,21 @@ export const ReminderRow = memo(function ReminderRow({
     swipeRef.current?.reset();
   }, [occId]);
 
-  const done = useCallback(() => {
-    if (isDone) return;
-    if (!reduceMotion) {
-      scale.set(withSequence(withTiming(1.25, { duration: motion.fast }), withSpring(1, motion.spring)));
-    }
-    onDone(occId);
-  }, [isDone, reduceMotion, scale, onDone, occId]);
+  const done = useCallback(
+    (source: RowSource) => {
+      if (isDone) return;
+      if (!reduceMotion) {
+        scale.set(withSequence(withTiming(1.25, { duration: motion.fast }), withSpring(1, motion.spring)));
+      }
+      onDone(occId, source);
+    },
+    [isDone, reduceMotion, scale, onDone, occId],
+  );
+  const doneFromRow = useCallback(() => done('row'), [done]);
 
-  const snooze = useCallback(() => {
+  const snoozeFromSwipe = useCallback(() => {
     swipeRef.current?.close();
-    onSnooze(occId);
+    onSnooze(occId, 'swipe');
   }, [onSnooze, occId]);
 
   const remove = useCallback(() => {
@@ -159,10 +167,10 @@ export const ReminderRow = memo(function ReminderRow({
         onPress(item);
         break;
       case 'markDone':
-        done();
+        done('row');
         break;
       case 'snooze':
-        if (canSnooze) onSnooze(occId);
+        if (canSnooze) onSnooze(occId, 'row');
         break;
       case 'delete':
         onDelete(item);
@@ -198,18 +206,18 @@ export const ReminderRow = memo(function ReminderRow({
       }
       renderRightActions={() => (
         <View style={styles.actions}>
-          {canSnooze ? <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={snooze} /> : null}
+          {canSnooze ? <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={snoozeFromSwipe} /> : null}
           <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={remove} />
         </View>
       )}
       onSwipeableWillOpen={(direction) => {
         if (direction !== SwipeDirection.RIGHT) return;
         swipeRef.current?.close();
-        done();
+        done('swipe');
       }}>
       <View style={[styles.row, { backgroundColor: colors.card }]}>
         <Pressable
-          onPress={done}
+          onPress={doneFromRow}
           disabled={isDone}
           accessible={false}
           importantForAccessibility="no-hide-descendants"

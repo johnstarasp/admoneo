@@ -1,10 +1,14 @@
+import { loggedEvents } from '@test/support/analytics-guard';
 import { createNodeDb } from '@test/support/node-db';
 
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 import * as TaskManager from 'expo-task-manager';
 
+import { logEvent } from '@react-native-firebase/analytics';
+
 import { migrate } from '@/data/db/migrations';
+import { updateSettings } from '@/data/settings';
 import type { Db } from '@/data/db/types';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
@@ -107,6 +111,18 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
     expect(await stored()).toMatchObject({ status: 'done', completedAt: NOW });
     expect(await handleBackgroundNotification(response('done', occId))).toBe(1); // duplicate delivery
     expect(mockApply).toHaveBeenCalledTimes(1);
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'notification' }]]);
+  });
+
+  it('sends the analytics event from the headless task only with consent', async () => {
+    updateSettings({ diagnosticsConsent: 'unknown' });
+    await handleBackgroundNotification(response('snooze', occId));
+    expect(logEvent).not.toHaveBeenCalled();
+    updateSettings({ diagnosticsConsent: 'granted' });
+    await handleBackgroundNotification(response('done', occId));
+    expect(logEvent).toHaveBeenCalledTimes(1);
+    expect(logEvent).toHaveBeenCalledWith(expect.anything(), 'reminder_done', { source: 'notification' });
+    updateSettings({ diagnosticsConsent: 'unknown' });
   });
 
   it('Snooze is applied once and re-plans the re-ring', async () => {
