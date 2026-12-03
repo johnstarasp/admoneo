@@ -95,10 +95,8 @@ export function useHomeViewModel(): HomeViewModel {
 
   const showConsentCard = useSettings().diagnosticsConsent === 'unknown';
   const answerConsent = useCallback((granted: boolean) => {
-    const value = granted ? 'granted' : 'denied';
-    // The root layout applies the new consent to Crashlytics + Analytics collection.
-    updateSettings({ diagnosticsConsent: value });
-    analytics.event('setting_changed', { setting: 'diagnostics', value }); // sent only when granted
+    // The root layout applies it to Crashlytics + Analytics and, on a grant, logs it once collection is on.
+    updateSettings({ diagnosticsConsent: granted ? 'granted' : 'denied' });
   }, []);
   const onDelete = useCallback(
     // Skipping only makes sense for a still-pending occurrence of a repeat.

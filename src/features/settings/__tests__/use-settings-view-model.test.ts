@@ -94,10 +94,7 @@ describe('useSettingsViewModel', () => {
     await act(() => result.current.setDiagnosticsEnabled(false));
     expect(getSettings().diagnosticsConsent).toBe('denied');
     expect(result.current.diagnosticsEnabled).toBe(false);
-    expect(loggedEvents()).toEqual([
-      ['setting_changed', { setting: 'diagnostics', value: 'granted' }],
-      ['setting_changed', { setting: 'diagnostics', value: 'denied' }],
-    ]);
+    expect(loggedEvents()).toEqual([]); // the root layout logs the grant once collection is on
   });
 
   it('exposes permission, refreshes on foreground, version and policy url', async () => {

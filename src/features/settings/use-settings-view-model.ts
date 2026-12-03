@@ -90,10 +90,8 @@ export function useSettingsViewModel(): SettingsViewModel {
     analytics.event('setting_changed', { setting: 'default_snooze', value: defaultSnoozeMinutes });
   }, []);
   const setDiagnosticsEnabled = useCallback((enabled: boolean) => {
-    const value = enabled ? 'granted' : 'denied';
-    // The root layout applies the new consent to Crashlytics + Analytics collection.
-    updateSettings({ diagnosticsConsent: value });
-    analytics.event('setting_changed', { setting: 'diagnostics', value }); // sent only when granted
+    // The root layout applies it to Crashlytics + Analytics and, on a grant, logs it once collection is on.
+    updateSettings({ diagnosticsConsent: enabled ? 'granted' : 'denied' });
   }, []);
 
   return {

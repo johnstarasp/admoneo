@@ -1,15 +1,16 @@
 import { usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
-import { analytics, screenNameFor } from './analytics';
+import { analytics, screenNameFor, type ScreenName } from './analytics';
 
 /**
  * Logs `screen_view` once per focus: whenever the pathname changes (including going back to a screen)
  * and when the app returns from the background, so GA4 attributes engagement time to the right screen.
- * Only the route template is sent, never ids. Mount once, in the root layout.
+ * Only the route template is sent, never ids. Mount once, in the root layout. Returns a stable getter
+ * for the screen currently shown (null for unknown routes).
  */
-export function useScreenTracking(): void {
+export function useScreenTracking(): () => ScreenName | null {
   const pathname = usePathname();
   const current = useRef<string>(pathname);
 
@@ -32,4 +33,6 @@ export function useScreenTracking(): void {
     });
     return () => sub.remove();
   }, []);
+
+  return useCallback(() => screenNameFor(current.current), []);
 }
