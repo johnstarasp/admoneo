@@ -43,13 +43,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const ALARM_STATUS_KEY: Record<Exclude<AlarmStatus, 'off'>, string> = {
-  on: 'settings.alarmsOn',
-  notAsked: 'settings.alarmsNotAsked',
-  unavailable: Platform.OS === 'ios' ? 'settings.alarmsUnavailableIos' : 'settings.alarmsUnavailable',
+const alarmStatusKey = (status: Exclude<AlarmStatus, 'off'>): string => {
+  switch (status) {
+    case 'on':
+      return 'settings.alarmsOn';
+    case 'notAsked':
+      return 'settings.alarmsNotAsked';
+    case 'unavailable':
+      return Platform.OS === 'ios' ? 'settings.alarmsUnavailableIos' : 'settings.alarmsUnavailable';
+  }
 };
 
-/** "Alarms  On" — or, when denied, "Off — Open Settings" as a link to the system settings. */
+/** "Alarms  On" — or, when denied, "Off — Open Settings" as a link to the alarm settings (Android: the screen for what is off). */
 function AlarmsRow({ status, onOpenSettings }: { status: AlarmStatus; onOpenSettings: () => void }) {
   const t = useT();
   const label = t('settings.alarms');
@@ -68,7 +73,7 @@ function AlarmsRow({ status, onOpenSettings }: { status: AlarmStatus; onOpenSett
       </Pressable>
     );
   }
-  const value = t(ALARM_STATUS_KEY[status]);
+  const value = t(alarmStatusKey(status));
   return (
     <View accessible accessibilityLabel={`${label}, ${value}`} style={styles.linkRow}>
       <Text variant="body">{label}</Text>
@@ -170,7 +175,7 @@ export function SettingsScreen() {
           onPress={vm.openSystemSettings}
         />
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-        <AlarmsRow status={vm.alarmStatus} onOpenSettings={vm.openSystemSettings} />
+        <AlarmsRow status={vm.alarmStatus} onOpenSettings={vm.openAlarmSettings} />
       </Section>
 
       <Section title={t('settings.privacy')}>

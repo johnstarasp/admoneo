@@ -1,14 +1,26 @@
 import * as AlarmKit from '@modules/alarm-kit';
+import { Platform } from 'react-native';
 
 import { loggedEvents } from '@test/support/analytics-guard';
 
-import { ensureAlarmPermission, getAlarmAuthorization, getAlarmAvailability, isAlarmKitSupported } from '../alarm-permissions';
+import {
+  ensureAlarmPermission,
+  getAlarmAuthorization,
+  getAlarmAvailability,
+  isAlarmKitSupported,
+  openAlarmSettings,
+} from '../alarm-permissions';
+import { openSystemSettings } from '../system';
+import { telemetry } from '../telemetry';
 
 jest.mock('@modules/alarm-kit', () => ({
   isSupported: jest.fn(() => true),
   getAuthorization: jest.fn(),
   requestAuthorization: jest.fn(() => Promise.resolve('authorized')),
+  openAlarmSettings: jest.fn(() => Promise.resolve(true)),
 }));
+jest.mock('../system', () => ({ openSystemSettings: jest.fn() }));
+jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } }));
 
 const K = jest.mocked(AlarmKit);
 
@@ -62,5 +74,40 @@ describe('alarm availability', () => {
     K.isSupported.mockReturnValue(false);
     K.getAuthorization.mockReturnValue('notDetermined');
     expect(getAlarmAvailability()).toBe('unsupported');
+  });
+});
+
+describe('openAlarmSettings', () => {
+  const flush = () => new Promise((r) => setImmediate(r));
+  afterEach(() => jest.restoreAllMocks());
+
+  it('on iOS opens the app settings, as before', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    openAlarmSettings();
+    await flush();
+    expect(openSystemSettings).toHaveBeenCalledTimes(1);
+    expect(K.openAlarmSettings).not.toHaveBeenCalled();
+  });
+
+  it('on Android opens the most relevant alarm screen natively', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    openAlarmSettings();
+    await flush();
+    expect(K.openAlarmSettings).toHaveBeenCalledTimes(1);
+    expect(openSystemSettings).not.toHaveBeenCalled();
+  });
+
+  it('on Android falls back to the app settings when native cannot open one, or fails', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    K.openAlarmSettings.mockResolvedValueOnce(false);
+    openAlarmSettings();
+    await flush();
+    expect(openSystemSettings).toHaveBeenCalledTimes(1);
+    const boom = new Error('no activity');
+    K.openAlarmSettings.mockRejectedValueOnce(boom);
+    openAlarmSettings();
+    await flush();
+    expect(openSystemSettings).toHaveBeenCalledTimes(2);
+    expect(telemetry.captureException).toHaveBeenCalledWith(boom, { op: 'alarm.openSettings' });
   });
 });

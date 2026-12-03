@@ -1,9 +1,12 @@
 import * as AlarmKit from '@modules/alarm-kit';
+import { Platform } from 'react-native';
 
+import { DEFAULT_SETTINGS, updateSettings } from '@/data/settings';
 import type { PlannedAlert } from '@/domain/alert-plan';
 import { initI18n } from '@/i18n';
 import el from '@/i18n/locales/el.json';
 import en from '@/i18n/locales/en.json';
+import { getColors } from '@/theme';
 
 import { createAlarmScheduler } from '../alarm-scheduler';
 import { telemetry } from '../telemetry';
@@ -26,6 +29,7 @@ const alert = (id: string, fireAt: number, over: Partial<PlannedAlert> = {}): Pl
   body: 'with water',
   mode: 'alarm',
   snoozeMinutes: 15,
+  snoozeCount: 0,
   ...over,
 });
 
@@ -88,5 +92,73 @@ describe('createAlarmScheduler', () => {
     await s.stop([]);
     expect(K.stop).toHaveBeenCalledTimes(1);
     expect(K.stop).toHaveBeenCalledWith(['r1@1', 'r2@2']);
+  });
+
+  describe('on Android', () => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      updateSettings(DEFAULT_SETTINGS);
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      updateSettings(DEFAULT_SETTINGS);
+    });
+
+    const pick = (scheme: 'light' | 'dark', palette: 'periwinkle' | 'orange') => {
+      const c = getColors(scheme, { platform: 'android', highContrast: false, palette });
+      return { background: c.background, onBackground: c.text, tint: c.tint, onTint: c.onTint };
+    };
+
+    it('carries the note, snooze count, screen labels and both colour sets (system theme), with channel strings', async () => {
+      await createAlarmScheduler().apply([alert('r1@1', 1000, { snoozeCount: 2 })]);
+      const [alarms, options] = K.sync.mock.calls[0];
+      expect(alarms).toEqual([
+        {
+          occurrenceId: 'r1@1',
+          reminderId: 'r1',
+          fireAt: 1000,
+          title: 'Pills',
+          mode: 'alarm',
+          snoozeMinutes: 15,
+          note: 'with water',
+          snoozeCount: 2,
+          colors: pick('light', 'periwinkle'),
+          colorsDark: pick('dark', 'periwinkle'),
+          labels: {
+            stop: en.alarm.stop,
+            snooze: en.alarm.snooze,
+            bothDone: en.notification.done,
+            bothSnooze: en.notification.snooze,
+            reminder: en.alarm.reminder,
+            done: en.alarm.done,
+            snoozeFor: 'Snooze %d min',
+            snoozedCount: 'snoozed %d×',
+          },
+        },
+      ]);
+      expect(options).toEqual({ channelName: en.alarm.channelName, channelDescription: en.alarm.channelDescription });
+    });
+
+    it('uses the chosen palette and a forced theme for both light and dark', async () => {
+      updateSettings({ palette: 'orange', theme: 'dark' });
+      await createAlarmScheduler().apply([alert('r1@1', 1000, { body: null })]);
+      const [native] = K.sync.mock.calls[0][0];
+      expect(native.note).toBeNull();
+      expect(native.colors).toEqual(pick('dark', 'orange'));
+      expect(native.colorsDark).toEqual(pick('dark', 'orange'));
+    });
+
+    it('shows Greek on the alarm screen and channel when the app is in Greek', async () => {
+      initI18n('el');
+      await createAlarmScheduler().apply([alert('r1@1', 1000)]);
+      const [[native], options] = K.sync.mock.calls[0];
+      expect(native.labels).toMatchObject({
+        reminder: el.alarm.reminder,
+        done: el.alarm.done,
+        snoozeFor: el.alarm.snoozeFor.replace('{{minutes}}', '%d'),
+        snoozedCount: el.alarm.snoozedCount.replace('{{count}}', '%d'),
+      });
+      expect(options).toEqual({ channelName: el.alarm.channelName, channelDescription: el.alarm.channelDescription });
+    });
   });
 });

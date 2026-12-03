@@ -11,6 +11,7 @@ class AlarmAuthorizationTest {
     notificationsEnabled = true,
     canScheduleExactAlarms = true,
     canUseFullScreenIntent = true,
+    alarmChannelBlocked = false,
   )
 
   @Test
@@ -35,5 +36,41 @@ class AlarmAuthorizationTest {
     assertEquals("denied", AlarmAuthorization.map(ok.copy(canScheduleExactAlarms = false)))
     assertEquals("denied", AlarmAuthorization.map(ok.copy(canUseFullScreenIntent = false)))
     assertEquals("authorized", AlarmAuthorization.map(ok.copy(sdkInt = 33, canUseFullScreenIntent = false)))
+  }
+
+  @Test
+  fun blockedAlarmChannelIsDenied() {
+    // The user turned the "alarms" channel off (importance NONE): alarms would never show.
+    assertEquals("denied", AlarmAuthorization.map(ok.copy(alarmChannelBlocked = true)))
+    assertEquals("denied", AlarmAuthorization.map(ok.copy(sdkInt = 26, alarmChannelBlocked = true)))
+  }
+
+  @Test
+  fun settingsTargetIsTheScreenForWhatIsOff() {
+    assertEquals(AlarmSettingsTarget.EXACT_ALARMS, AlarmAuthorization.settingsTarget(ok.copy(canScheduleExactAlarms = false)))
+    assertEquals(
+      AlarmSettingsTarget.EXACT_ALARMS,
+      AlarmAuthorization.settingsTarget(ok.copy(canScheduleExactAlarms = false, canUseFullScreenIntent = false, notificationsEnabled = false)),
+    )
+    assertEquals(AlarmSettingsTarget.FULL_SCREEN, AlarmAuthorization.settingsTarget(ok.copy(canUseFullScreenIntent = false)))
+    assertEquals(
+      AlarmSettingsTarget.FULL_SCREEN,
+      AlarmAuthorization.settingsTarget(ok.copy(canUseFullScreenIntent = false, notificationsEnabled = false)),
+    )
+    assertEquals(AlarmSettingsTarget.NOTIFICATIONS, AlarmAuthorization.settingsTarget(ok.copy(notificationsEnabled = false)))
+    assertEquals(
+      AlarmSettingsTarget.NOTIFICATIONS,
+      AlarmAuthorization.settingsTarget(ok.copy(notificationsPermissionGranted = false)),
+    )
+    // App notifications on, only our channel off: that channel's screen.
+    assertEquals(AlarmSettingsTarget.ALARM_CHANNEL, AlarmAuthorization.settingsTarget(ok.copy(alarmChannelBlocked = true)))
+    assertEquals(
+      AlarmSettingsTarget.NOTIFICATIONS,
+      AlarmAuthorization.settingsTarget(ok.copy(alarmChannelBlocked = true, notificationsEnabled = false)),
+    )
+    // Exact alarms (API 31+) and full-screen (API 34+) cannot be off on older versions.
+    assertEquals(AlarmSettingsTarget.NOTIFICATIONS, AlarmAuthorization.settingsTarget(ok.copy(sdkInt = 30, canScheduleExactAlarms = false, notificationsEnabled = false)))
+    assertEquals(AlarmSettingsTarget.APP, AlarmAuthorization.settingsTarget(ok.copy(sdkInt = 33, canUseFullScreenIntent = false)))
+    assertEquals(AlarmSettingsTarget.APP, AlarmAuthorization.settingsTarget(ok))
   }
 }

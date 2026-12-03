@@ -21,6 +21,7 @@ const K = jest.mocked(AlarmKit);
 
 const snoozeAction: AlarmAction = { key: 'k1', occurrenceId: 'r1@100', action: 'snooze', at: 5_000 };
 const stopAction: AlarmAction = { key: 'k2', occurrenceId: 'r1@100', action: 'stop', at: 6_000 };
+const doneAction: AlarmAction = { key: 'k3', occurrenceId: 'r1@100', action: 'done', at: 7_000 };
 
 /** Models the service's contract: a snooze carrying an action key applies at most once per key. */
 const makeService = () => {
@@ -31,7 +32,11 @@ const makeService = () => {
       if (o?.actionKey) applied.add(o.actionKey);
       return 'snoozed' as const;
     }),
-    markDone: jest.fn(),
+    markDone: jest.fn(async (_id: string, o?: { actionKey?: string }) => {
+      if (o?.actionKey && applied.has(o.actionKey)) return 'duplicate' as const;
+      if (o?.actionKey) applied.add(o.actionKey);
+      return 'done' as const;
+    }),
   };
   return { service, typed: service as unknown as ReminderService };
 };
@@ -75,6 +80,42 @@ describe('drainAlarmActions', () => {
     expect(service.snooze).not.toHaveBeenCalled();
     expect(service.markDone).not.toHaveBeenCalled();
     expect(loggedEvents()).toEqual([]);
+  });
+
+  it('done (Android) → service.markDone with its action key, logged reminder_done with source alarm', async () => {
+    const { service, typed } = makeService();
+    K.drainActions.mockResolvedValueOnce([doneAction]);
+    expect(await drainAlarmActions(typed)).toBe(1);
+    expect(service.markDone).toHaveBeenCalledWith('r1@100', { actionKey: 'alarm:k3' });
+    expect(service.snooze).not.toHaveBeenCalled();
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'alarm' }]]);
+  });
+
+  it('a done drained twice marks the occurrence done once and logs once', async () => {
+    const { service, typed } = makeService();
+    K.drainActions.mockResolvedValueOnce([doneAction]).mockResolvedValueOnce([doneAction]);
+    expect(await drainAlarmActions(typed)).toBe(1);
+    expect(await drainAlarmActions(typed)).toBe(0);
+    expect(service.markDone).toHaveBeenCalledTimes(2);
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'alarm' }]]);
+  });
+
+  it('an ignored done (already settled) is not logged', async () => {
+    const { service, typed } = makeService();
+    service.markDone.mockResolvedValueOnce('ignored' as never);
+    K.drainActions.mockResolvedValueOnce([doneAction]);
+    await drainAlarmActions(typed);
+    expect(loggedEvents()).toEqual([]);
+  });
+
+  it('a failed done is reported, kept and retried on the next drain', async () => {
+    const { service, typed } = makeService();
+    service.markDone.mockRejectedValueOnce(new Error('db'));
+    K.drainActions.mockResolvedValueOnce([doneAction]);
+    expect(await drainAlarmActions(typed)).toBe(0);
+    expect(await drainAlarmActions(typed)).toBe(1);
+    expect(await drainAlarmActions(typed)).toBe(0);
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'alarm' }]]);
   });
 
   it('applies the same action once across two drains', async () => {
