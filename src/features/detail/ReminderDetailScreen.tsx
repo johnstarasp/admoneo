@@ -93,11 +93,18 @@ function HistoryRow({ occ, isLast }: { occ: Occurrence; isLast: boolean }) {
 /**
  * Reminder detail: what, when, how it alerts, the pending occurrence and recent history.
  *
- * `focusDone` (route `?focus=done`, set when the app was opened from a ringing alarm, spec §7.1):
- * the pending occurrence shows near the top as a highlighted card with a full-width Done, scrolled
- * into view and given screen-reader focus. Only the occurrence pending on arrival is highlighted.
+ * `focusOccurrenceId` (route `?focus=done&occurrence=<id>`, set when the app was opened from that
+ * occurrence's alarm, spec §7.1): while it is the pending occurrence it shows near the top as a
+ * highlighted card with a full-width Done, scrolled into view and given screen-reader focus;
+ * otherwise (already done, skipped, ...) the screen is the normal detail.
  */
-export function ReminderDetailScreen({ reminderId, focusDone = false }: { reminderId: string; focusDone?: boolean }) {
+export function ReminderDetailScreen({
+  reminderId,
+  focusOccurrenceId,
+}: {
+  reminderId: string;
+  focusOccurrenceId?: string;
+}) {
   const vm = useReminderDetailViewModel(reminderId, goBack);
   const t = useT();
   const { lang, uses24h } = useLocale();
@@ -105,10 +112,7 @@ export function ReminderDetailScreen({ reminderId, focusDone = false }: { remind
   const insets = useSafeAreaInsets();
   const { reminder, pending, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
 
-  // The occurrence pending when the screen opened from the alarm; after Done the next one is not highlighted.
-  const [focusId, setFocusId] = useState<string | null>(null);
-  if (focusDone && focusId === null && pending) setFocusId(pending.id);
-  const focused = focusDone && pending !== null && pending.id === focusId;
+  const focused = focusOccurrenceId !== undefined && pending !== null && pending.id === focusOccurrenceId;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const focusDoneRef = useRef<HostInstance>(null);
   const [focusY, setFocusY] = useState<number | null>(null);
@@ -182,15 +186,15 @@ export function ReminderDetailScreen({ reminderId, focusDone = false }: { remind
 
       {focused && pending ? (
         <View testID="detail-focus-done" onLayout={(e) => setFocusY(e.nativeEvent.layout.y)}>
-          <Card style={[styles.focus, { borderColor: colors.alarm }]}>
+          <Card style={[styles.focus, { borderColor: colors.tint }]}>
             <View style={styles.pendingText}>
               <View style={styles.fact}>
                 <Icon name="alarm" size={18} color="alarm" />
-                <Text variant="overline" color="alarm">
+                <Text variant="overline" color="textMuted">
                   {t('detail.fromAlarm')}
                 </Text>
               </View>
-              <Text variant="headline" color={isOverdue ? 'overdue' : 'text'}>
+              <Text variant="headline" color="text">
                 {pendingWhen}
               </Text>
             </View>

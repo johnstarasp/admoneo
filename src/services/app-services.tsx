@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
 
@@ -15,7 +16,13 @@ import { ReminderRepository } from '@/data/reminder-repository';
 import { DB_NAME, migrate } from '@/data/db/migrations';
 
 import { drainAlarmActions, registerAlarmActions } from './alarm-actions';
-import { noteNotificationOpen, openFromAlarm, recentlyOpenedFromAlarm } from './alarm-open';
+import {
+  alarmOpenNavigation,
+  occurrenceStillPending,
+  openFromAlarm,
+  recentlyOpenedFromAlarm,
+  type AlarmOpenTarget,
+} from './alarm-open';
 import type { AlertScheduler } from './alert-scheduler';
 import { createCompositeScheduler } from './composite-scheduler';
 import { registerNotificationResponses } from './notification-responses';
@@ -34,8 +41,21 @@ export function useServices(): Services {
   return services;
 }
 
+/** Opens the alarm's reminder without stacking a second copy of a screen already shown. */
+function openAlarmReminder(pathname: string, target: AlarmOpenTarget): void {
+  const nav = alarmOpenNavigation(pathname, target);
+  if (nav.kind === 'setParams') router.setParams(nav.params);
+  else if (nav.kind === 'dismissTo') router.dismissTo(nav.href);
+  else router.push(nav.href);
+}
+
 function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
   const db = useSQLiteContext();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
   const services = useMemo<Services>(() => {
     // Notifications plus native alarms (iOS 26+; falls back to notifications elsewhere).
     const scheduler = createCompositeScheduler(createNotificationScheduler());
@@ -54,22 +74,23 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     setAppService(service); // a background task in this runtime reuses it instead of a second connection
     // Native alarm actions (Snooze/Stop tapped while the app was killed) are counted before the
     // first plan is applied, and again before each foreground refresh. drainAlarmActions never throws.
-    // Then, if the app was opened from a ringing / just-stopped alarm, land on that reminder with
-    // Done ready (spec §7.1). openFromAlarm never throws and navigates once per ring.
+    // Then, on a cold start or a resume from the background, if the app was opened from a ringing /
+    // just-stopped alarm, land on that occurrence with Done ready (spec §7.1). openFromAlarm never
+    // throws and navigates once per ring.
     const drain = () => drainAlarmActions(service);
-    const openAlarmReminder = (id: string) =>
-      router.push({ pathname: '/reminder/[id]', params: { id, focus: 'done' } });
-    const drainAndOpen = () => drain().then(() => openFromAlarm(openAlarmReminder));
-    drainAndOpen()
+    const navigate = (target: AlarmOpenTarget) => openAlarmReminder(pathnameRef.current, target);
+    const isPending = (target: AlarmOpenTarget) => occurrenceStillPending(service, target);
+    const drainThenOpen = (open: boolean) => drain().then(() => (open ? openFromAlarm(navigate, isPending) : null));
+    drainThenOpen(true)
       .then(() => service.refresh())
       .catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }));
     const openFromNotification = (id: string) => {
-      const now = Date.now();
-      noteNotificationOpen(now); // a notification tap wins over an alarm open
       // Racing an alarm open that just showed this reminder (a "Both" follow-up): don't stack it twice.
-      if (!recentlyOpenedFromAlarm(id, now)) router.push(`/reminder/${id}`);
+      if (!recentlyOpenedFromAlarm(id, Date.now())) router.push(`/reminder/${id}`);
     };
-    const unsubscribe = registerNotificationResponses(service, openFromNotification, drainAndOpen);
+    const unsubscribe = registerNotificationResponses(service, openFromNotification, ({ resumed }) =>
+      drainThenOpen(resumed),
+    );
     const unsubscribeAlarms = registerAlarmActions(service);
     return () => {
       unsubscribe();

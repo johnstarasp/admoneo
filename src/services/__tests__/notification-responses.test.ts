@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { loggedEvents } from '@test/support/analytics-guard';
 
+import { noteNotificationOpen } from '../alarm-open';
 import { handleNotificationResponse, registerNotificationResponses } from '../notification-responses';
 import type { ReminderService } from '../reminder-service';
 
@@ -13,6 +14,7 @@ jest.mock('expo-notifications', () => ({
   getLastNotificationResponse: jest.fn(),
 }));
 const N = jest.mocked(Notifications);
+jest.mock('../alarm-open', () => ({ noteNotificationOpen: jest.fn() }));
 
 const response = (action: string, data: unknown = { occurrenceId: 'r1@100', reminderId: 'r1' }, id = 'n1') =>
   ({
@@ -90,6 +92,47 @@ describe('registerNotificationResponses', () => {
     listener(response(Notifications.DEFAULT_ACTION_IDENTIFIER));
     await new Promise((r) => setImmediate(r));
     expect(onOpen).toHaveBeenCalledWith('r1');
+  });
+
+  it('notes a notification open before the response is applied (so it wins over an alarm open)', () => {
+    const { service, typed } = makeService();
+    service.markDone.mockReturnValue(new Promise(() => undefined));
+    registerNotificationResponses(typed, jest.fn());
+    const listener = N.addNotificationResponseReceivedListener.mock.calls[0][0];
+    listener(response('done'));
+    expect(noteNotificationOpen).not.toHaveBeenCalled(); // an action button is not an open
+    listener(response(Notifications.DEFAULT_ACTION_IDENTIFIER, undefined, 'n2'));
+    expect(noteNotificationOpen).toHaveBeenCalledTimes(1); // synchronously, before any await
+  });
+
+  it('does not note an already-applied launch response as a new open', async () => {
+    const { typed } = makeService();
+    N.getLastNotificationResponse.mockReturnValue(response(Notifications.DEFAULT_ACTION_IDENTIFIER));
+    registerNotificationResponses(typed, jest.fn())();
+    await new Promise((r) => setImmediate(r));
+    jest.mocked(noteNotificationOpen).mockClear();
+    registerNotificationResponses(typed, jest.fn())();
+    expect(noteNotificationOpen).not.toHaveBeenCalled();
+  });
+
+  it('tells beforeRefresh whether the app resumed from the background (inactive blips do not count)', async () => {
+    const { typed } = makeService();
+    const beforeRefresh = jest.fn(() => Promise.resolve());
+    let cb: (s: string) => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => {
+      cb = fn;
+      return { remove: jest.fn() };
+    }) as never);
+    registerNotificationResponses(typed, jest.fn(), beforeRefresh);
+    cb('inactive'); // Control Center / Face ID / a system alert
+    cb('active');
+    cb('inactive');
+    cb('background');
+    cb('inactive');
+    cb('active');
+    cb('active');
+    await new Promise((r) => setImmediate(r));
+    expect(beforeRefresh.mock.calls).toEqual([[{ resumed: false }], [{ resumed: true }], [{ resumed: false }]]);
   });
 
   it('refreshes when the app becomes active, and unsubscribes both listeners', () => {
