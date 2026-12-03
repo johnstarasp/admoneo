@@ -190,6 +190,16 @@ describe('snooze', () => {
   });
 });
 
+describe('snooze before the alert fired', () => {
+  it('one-time 18:00 snoozed at 14:00 → plan [18:10], nothing at 14:10', async () => {
+    const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 18) }, snoozeMinutes: 10 }));
+    now = at(0, 14);
+    await service.snooze(occurrenceId(r.id, at(0, 18)));
+    expect(scheduler.last.map((a) => a.fireAt)).toEqual([at(0, 18, 10)]);
+    expect(scheduler.last.some((a) => a.fireAt === at(0, 14, 10))).toBe(false);
+  });
+});
+
 describe('skip', () => {
   it('on a daily reminder skips that occurrence and creates the next day', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
