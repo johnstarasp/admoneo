@@ -40,6 +40,15 @@ export async function sync(alarms: NativeAlarm[]): Promise<void> {
   await native()?.sync(alarms);
 }
 
+/**
+ * Silences and removes the alarms of these occurrences, including one that is ringing now
+ * (Done / Skip / Delete / stop repeating / dismiss). Queues no action and posts no notification.
+ */
+export async function stop(occurrenceIds: string[]): Promise<void> {
+  if (occurrenceIds.length === 0) return;
+  await native()?.stop(occurrenceIds);
+}
+
 export async function scheduledOccurrenceIds(): Promise<string[]> {
   return (await native()?.scheduledOccurrenceIds()) ?? [];
 }

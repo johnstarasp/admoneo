@@ -65,9 +65,19 @@ actor AlarmCoordinator {
     _ = try? await serial { await Self.performStop(occurrenceId) }
   }
 
+  /// JS-initiated silence (Done / Skip / Delete / stop repeating while scheduled or ringing): no action
+  /// is queued and no "Both" notification is posted, because JS already applied the change itself.
+  func silence(_ occurrenceIds: [String]) async {
+    _ = try? await serial { Self.performSilence(occurrenceIds) }
+  }
+
   // MARK: implementation (only ever called through `serial`)
 
   private static var nowMs: Double { Date().timeIntervalSince1970 * 1000 }
+  /// How late a never-scheduled alarm may arrive and still ring.
+  private static let nearDueGraceMs: Double = 60_000
+  /// Earliest we schedule relative to now.
+  private static let minLeadMs: Double = 1_000
 
   private static func liveAlarms() throws -> [UUID: Alarm] {
     do {
@@ -103,12 +113,21 @@ actor AlarmCoordinator {
     // 2. Schedule new or changed alarms on the same deterministic id (edit replaces, never duplicates).
     var firstError: Error?
     for (id, alarm) in wanted.sorted(by: { $0.value.fireAt < $1.value.fireAt }) {
-      // Past times are never sent by the JS plan; if one arrives keep whatever is there (it may be ringing).
-      if alarm.fireAt <= now { continue }
-      if records[id] == alarm, let existing = live[id], existing.state == .scheduled { continue }
-      if live[id] != nil { try? manager.cancel(id: id) }
+      let existing = live[id]
+      if alarm.fireAt <= now {
+        // The JS plan only holds future times, but it may have been built a moment before this
+        // runs. A just-missed alarm with nothing live for it still rings (now + 1 s); one with a
+        // live alarm (scheduled, snoozed or ringing) is left alone, and stale (> 60 s) ones are skipped.
+        if let existing, existing.state == .scheduled || existing.state == .alerting { continue }
+        if now - alarm.fireAt >= nearDueGraceMs { continue }
+      } else if records[id] == alarm, let existing, existing.state == .scheduled {
+        continue
+      }
+      if existing != nil { try? manager.cancel(id: id) }
       do {
-        _ = try await manager.schedule(id: id, configuration: configuration(for: alarm))
+        // Record the JS value (so the next identical sync is a no-op) but never schedule in the past.
+        let fireAt = max(alarm.fireAt, now + minLeadMs)
+        _ = try await manager.schedule(id: id, configuration: configuration(for: alarm, fireAt: fireAt))
         store.put(id, alarm)
       } catch {
         store.remove(id)
@@ -124,12 +143,14 @@ actor AlarmCoordinator {
     let manager = AlarmManager.shared
     let store = AlarmStore.shared
     let id = AlarmId.uuid(for: occurrenceId)
-    let now = nowMs
+    let now = nowMs.rounded(.down)
     try? manager.stop(id: id)
     // Queue first: the re-ring below must never happen without JS counting the snooze.
-    queue(StoredAction(occurrenceId: occurrenceId, action: "snooze", at: now))
+    let action = StoredAction(occurrenceId: occurrenceId, action: "snooze", at: now)
+    queue(action)
     guard var record = store.record(id) else { return }
-    record.fireAt = now + Double(max(1, record.snoozeMinutes)) * 60_000
+    // Same whole-ms base as the queued action, so JS's own snooze time lines up with it.
+    record.fireAt = action.at + Double(max(1, record.snoozeMinutes)) * 60_000
     try? manager.cancel(id: id)
     do {
       _ = try await manager.schedule(id: id, configuration: configuration(for: record))
@@ -149,6 +170,16 @@ actor AlarmCoordinator {
     queue(StoredAction(occurrenceId: occurrenceId, action: "stop", at: nowMs))
     if let record, record.mode == "both" {
       await postFollowUpNotification(record)
+    }
+  }
+
+  private static func performSilence(_ occurrenceIds: [String]) {
+    let manager = AlarmManager.shared
+    for occurrenceId in occurrenceIds {
+      let id = AlarmId.uuid(for: occurrenceId)
+      try? manager.stop(id: id)
+      try? manager.cancel(id: id)
+      AlarmStore.shared.remove(id)
     }
   }
 
@@ -175,24 +206,31 @@ actor AlarmCoordinator {
     try? await UNUserNotificationCenter.current().add(request)
   }
 
-  private static func configuration(for r: StoredAlarm) -> AlarmManager.AlarmConfiguration<ReminderAlarmMetadata> {
-    let snooze = AlarmButton(
-      text: LocalizedStringResource(stringLiteral: r.snoozeLabel), textColor: .white, systemImageName: "zzz")
-    let title = LocalizedStringResource(stringLiteral: r.title)
+  /// User text (title) and JS-localized labels go in as a format *argument* ("%@"), never as a
+  /// localization key, so they are shown verbatim whatever the app's string tables contain.
+  private static func verbatim(_ text: String) -> LocalizedStringResource {
+    LocalizedStringResource("\(text)")
+  }
+
+  private static func configuration(
+    for r: StoredAlarm, fireAt: Double? = nil
+  ) -> AlarmManager.AlarmConfiguration<ReminderAlarmMetadata> {
+    let snooze = AlarmButton(text: verbatim(r.snoozeLabel), textColor: .white, systemImageName: "zzz")
+    let title = verbatim(r.title)
     let alert: AlarmPresentation.Alert
     if #available(iOS 26.1, *) {
       // 26.1+ draws its own Stop control; the stop button argument is deprecated and ignored.
       alert = AlarmPresentation.Alert(title: title, secondaryButton: snooze, secondaryButtonBehavior: .custom)
     } else {
       let stop = AlarmButton(
-        text: LocalizedStringResource(stringLiteral: r.stopLabel), textColor: .white, systemImageName: "stop.circle")
+        text: verbatim(r.stopLabel), textColor: .white, systemImageName: "stop.circle")
       alert = AlarmPresentation.Alert(
         title: title, stopButton: stop, secondaryButton: snooze, secondaryButtonBehavior: .custom)
     }
     let attributes = AlarmAttributes<ReminderAlarmMetadata>(
       presentation: AlarmPresentation(alert: alert), metadata: ReminderAlarmMetadata(), tintColor: tint)
     return .alarm(
-      schedule: .fixed(Date(timeIntervalSince1970: r.fireAt / 1000)),
+      schedule: .fixed(Date(timeIntervalSince1970: (fireAt ?? r.fireAt) / 1000)),
       attributes: attributes,
       stopIntent: StopAlarmIntent(occurrenceId: r.occurrenceId),
       secondaryIntent: SnoozeAlarmIntent(occurrenceId: r.occurrenceId))
