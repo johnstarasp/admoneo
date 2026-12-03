@@ -52,7 +52,7 @@ beforeEach(async () => {
   occurrences = new OccurrenceRepository(db);
   scheduler = new FakeScheduler();
   now = T0;
-  service = new ReminderService({ reminders, occurrences, scheduler, clock: () => now });
+  service = new ReminderService({ db, reminders, occurrences, scheduler, clock: () => now });
 });
 
 const daily9: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 9, minute: 0 } }, startsAt: T0 };
@@ -144,6 +144,27 @@ describe('markDone', () => {
     expect(scheduler.last.some((a) => a.id === futureId)).toBe(false);
   });
 
+  it('done ahead on day+2, then done today → day+1 is pending and planned', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.markDone(occurrenceId(r.id, at(2, 9)));
+    await service.markDone(occurrenceId(r.id, at(0, 9)));
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+    const planned = scheduler.last.map((a) => a.occurrenceScheduledAt);
+    expect(planned[0]).toBe(at(1, 9));
+    expect(planned).not.toContain(at(0, 9));
+    expect(planned).not.toContain(at(2, 9));
+  });
+
+  it('done ahead on day+2, then refresh on day+1 → day+1 row exists, day+2 stays done', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.markDone(occurrenceId(r.id, at(2, 9)));
+    now = at(1, 10);
+    await service.refresh();
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+    expect((await occurrences.get(occurrenceId(r.id, at(0, 9))))?.status).toBe('missed');
+    expect((await occurrences.get(occurrenceId(r.id, at(2, 9))))?.status).toBe('done');
+  });
+
   it('ignores unknown reminders, malformed ids and times off the schedule', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     const plans = scheduler.plans.length;
@@ -197,8 +218,8 @@ describe('update', () => {
     const res = await service.update(r.id, draft({
       schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 30 } }, startsAt: 0 },
     }));
-    expect(res.ok).toBe(true);
-    if (res.ok && res.value.schedule.type === 'repeat') expect(res.value.schedule.startsAt).toBe(T0);
+    if (!res.ok) throw new Error(res.error);
+    expect(res.value.schedule).toMatchObject({ type: 'repeat', startsAt: T0 });
 
     expect(scheduler.last.length).toBeGreaterThan(0);
     expect(scheduler.last.every((a) => new Date(a.fireAt).getHours() === 18)).toBe(true);
@@ -219,7 +240,8 @@ describe('update', () => {
     now = T0 + HOUR;
     await service.snooze(id);
     const res = await service.update(r.id, draft({ title: 'Renamed' }));
-    expect(res.ok && res.value.title).toBe('Renamed');
+    if (!res.ok) throw new Error(res.error);
+    expect(res.value.title).toBe('Renamed');
     expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1, deletedAt: null });
     expect(scheduler.last[0]).toMatchObject({ title: 'Renamed', fireAt: T0 + HOUR + 10 * 60_000 });
   });
@@ -312,6 +334,21 @@ describe('I/O boundaries and serialization', () => {
     await expect(first).rejects.toThrow('disk');
     await expect(second).resolves.toMatchObject({ ok: true });
     spy.mockRestore();
+  });
+
+  it('a failed write rolls back the whole mutation and still reschedules', async () => {
+    const r = await createOk(draft());
+    const plans = scheduler.plans.length;
+    const spy = jest.spyOn(reminders, 'upsert').mockRejectedValueOnce(new Error('disk'));
+    await expect(
+      service.update(r.id, draft({ schedule: { type: 'once', dueAt: T0 + 5 * HOUR } })),
+    ).rejects.toThrow('disk');
+    spy.mockRestore();
+    // softDeleteFuturePending and the new occurrence were rolled back with the reminder write
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([T0 + HOUR]);
+    expect(await occurrences.get(occurrenceId(r.id, T0 + 5 * HOUR))).toBeNull();
+    expect(scheduler.plans.length).toBe(plans + 1);
+    expect(scheduler.last.map((a) => a.fireAt)).toEqual([T0 + HOUR]);
   });
 
   it('runs operations one at a time', async () => {

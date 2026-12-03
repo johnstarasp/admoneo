@@ -142,6 +142,46 @@ describe('reconcileReminder — repeat', () => {
     expect(reconcileReminder(r, merge(existing, res.upserts), now).upserts).toEqual([]);
   });
 
+  it('done ahead on day+2, then done today → day+1 pending (in-between kept)', () => {
+    const now = t(2026, 12, 3, 8);
+    const existing = [
+      occ('r1', day0, { status: 'done', completedAt: now }),
+      occ('r1', t(2026, 12, 5, 9), { status: 'done', completedAt: now }),
+    ];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts).toEqual([occ('r1', t(2026, 12, 4, 9), { updatedAt: now })]);
+    expect(reconcileReminder(r, merge(existing, res.upserts), now).upserts).toEqual([]);
+  });
+
+  it('settled-ahead rows are skipped when choosing the next pending', () => {
+    const now = t(2026, 12, 3, 9, 5);
+    const existing = [
+      occ('r1', day0, { status: 'done', completedAt: now }),
+      occ('r1', t(2026, 12, 4, 9), { status: 'skipped' }),
+      occ('r1', t(2026, 12, 5, 9), { status: 'done', completedAt: now }),
+    ];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts.map((o) => o.scheduledAt)).toEqual([t(2026, 12, 6, 9)]);
+  });
+
+  it('done ahead on day+2 does not hide day+1 when time passes', () => {
+    const existing = [occ('r1', day0), occ('r1', t(2026, 12, 5, 9), { status: 'done', completedAt: day0 - MIN })];
+    const now = t(2026, 12, 4, 10);
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts.map((o) => [o.scheduledAt, o.status])).toEqual([
+      [day0, 'missed'],
+      [t(2026, 12, 4, 9), 'pending'],
+    ]);
+    const all = merge(existing, res.upserts);
+    expect(reconcileReminder(r, all, now).upserts).toEqual([]);
+    // Once day+2 has passed, day+1 closes as missed and the next is day+3.
+    const later = t(2026, 12, 5, 10);
+    expect(reconcileReminder(r, all, later).upserts.map((o) => [o.scheduledAt, o.status])).toEqual([
+      [t(2026, 12, 4, 9), 'missed'],
+      [t(2026, 12, 6, 9), 'pending'],
+    ]);
+  });
+
   it('ignores other reminders occurrences', () => {
     const existing = [occ('r2', t(2027, 1, 1, 9))];
     const res = reconcileReminder(r, existing, t(2026, 12, 2, 12));
