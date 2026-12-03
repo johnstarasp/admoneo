@@ -19,7 +19,11 @@
   - `reminder_updated` {schedule_changed (0/1)}
   - `reminder_done` / `reminder_snoozed` {source: 'hero'|'swipe'|'row'|'detail'|'notification'}
   - `occurrence_skipped`, `reminder_deleted` {repeat (0/1)}, `repeat_stopped`
-  - `history_filter` {filter}, `history_search_used` (no query)
+  - `history_filter` {filter}
+  - `history_search` — fired once per completed search (query non-empty and unchanged for 1 s, or submitted), params {query_length_bucket: '1-3'|'4-10'|'11+', result_count_bucket: '0'|'1-5'|'6+'}; never the text. (Owner: wants to know how many searches are done.)
+  - Notes (owner: wants to count notes created): `reminder_created.has_note` plus `note_added` when a note goes from empty → non-empty on create or edit, `note_removed` when it goes non-empty → empty; `reminder_updated` {schedule_changed, note_changed (0/1), title_changed (0/1)}.
+  - `sheet_cancelled` {sheet: 'new'|'edit'} (abandoned adds), `quick_time_chip` {chip} (which chips are used), `date_picker_opened`.
+  - Time spent per screen (owner: "where most time is spent"): comes from GA4's engagement time attributed to the current `screen_view`; to make it reliable, log `screen_view` on every focus (including returning to a screen and app foreground), not only on first mount — still once per focus.
   - `setting_changed` {setting: 'theme'|'language'|'default_alert_mode'|'default_snooze'|'diagnostics', value}
   - `notification_permission` {result: 'granted'|'denied'}
 - Remove `@sentry/react-native`, its plugin, `metro.config.js` Sentry wrapper (use `expo/metro-config` default or delete the file), `.env.example` DSN line, Sentry jest mock.
