@@ -27,6 +27,7 @@ jest.mock('@react-native-firebase/crashlytics', () => {
     setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve(null)),
     deleteUnsentReports: jest.fn(() => Promise.resolve()),
     log: jest.fn(),
+    crash: jest.fn(),
   };
 });
 jest.mock('@react-native-firebase/analytics', () => {
@@ -49,6 +50,9 @@ beforeEach(() => {
   const { analytics } = require('@/services/analytics') as typeof import('@/services/analytics');
   const event = analytics.event;
   const screen = analytics.screen;
+  // A spy left from an earlier test in this file keeps its calls unless cleared: loggedEvents() is per test.
+  if (jest.isMockFunction(event)) event.mockClear();
+  if (jest.isMockFunction(screen)) screen.mockClear();
   if (!jest.isMockFunction(event)) {
     jest.spyOn(analytics, 'event').mockImplementation((...args: Parameters<typeof event>) => {
       analyticsViolations.push(...guard.findForbiddenParams(args[0], args[1]));

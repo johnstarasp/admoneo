@@ -135,7 +135,9 @@
     "openSettings": "Open Settings",
     "privacy": "Privacy",
     "shareDiagnostics": "Share anonymous usage and crash reports",
-    "shareDiagnosticsHint": "Helps fix bugs and improve the app. Your reminders and notes are never sent."
+    "shareDiagnosticsHint": "Helps fix bugs and improve the app. Your reminders and notes are never sent.",
+    "smokeError": "Send test error report",
+    "smokeCrash": "Test crash"
   },
   "notification": {
     "channelName": "Reminders",
