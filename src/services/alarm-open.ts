@@ -3,6 +3,7 @@ import type { AlarmAction, AlertingAlarm } from '@modules/alarm-kit';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState, Platform } from 'react-native';
 
+import type { ReminderService } from './reminder-service';
 import { telemetry } from './telemetry';
 
 /**
@@ -15,7 +16,9 @@ import { telemetry } from './telemetry';
  *  2. a Stop tapped on an alarm in the last 2 minutes (drained `stop` actions): tapping the alarm
  *     UI/Live Activity, or Stop and then opening the app.
  * Each ring navigates at most once (keys persisted), never on Android, and a notification tap that
- * just opened the app wins.
+ * just opened the app wins. The route carries the occurrence (`?focus=done&occurrence=<id>`), and
+ * nothing happens if that occurrence is no longer pending. The caller runs this on a cold start and
+ * on a resume from the background only (not on inactive→active blips such as Control Center).
  */
 
 /** A Stop this recent still counts as "opened from the alarm". */
@@ -63,7 +66,10 @@ export function decideAlarmOpen(input: AlarmOpenInput): AlarmOpenTarget | null {
   for (const stop of recent) {
     const key = `stop:${stop.key}`;
     if (done.has(key)) continue;
-    // Already opened for this occurrence's ring (e.g. while it was still ringing): same event.
+    // Already opened for this occurrence's ring (while it was ringing, however long ago), or for
+    // anything about it just before the stop: same event.
+    const ringPrefix = `ring:${stop.occurrenceId}:`;
+    if (handled.some((h) => h.key.startsWith(ringPrefix))) continue;
     if (handled.some((h) => h.occurrenceId === stop.occurrenceId && h.at >= stop.at - RECENT_STOP_MS)) continue;
     const reminderId = reminderIdOfOccurrence(stop.occurrenceId);
     if (reminderId !== null) return { reminderId, occurrenceId: stop.occurrenceId, key };
@@ -112,6 +118,38 @@ function writeHandled(handled: HandledOpen[]): void {
   Storage.setItemSync(HANDLED_KEY, JSON.stringify(handled.slice(-MAX_HANDLED)));
 }
 
+/** Where to go: the reminder's detail with the alarm's occurrence highlighted. */
+export type AlarmOpenNavigation =
+  | { kind: 'push' | 'dismissTo'; href: { pathname: '/reminder/[id]'; params: { id: string; focus: 'done'; occurrence: string } } }
+  | { kind: 'setParams'; params: { focus: 'done'; occurrence: string } };
+
+/**
+ * Pure: never stacks a second copy of the reminder. Already on it → update its params in place;
+ * on its edit sheet → dismiss back to it; anywhere else → push it.
+ */
+export function alarmOpenNavigation(pathname: string, target: AlarmOpenTarget): AlarmOpenNavigation {
+  const params = { focus: 'done', occurrence: target.occurrenceId } as const;
+  const href = { pathname: '/reminder/[id]', params: { id: target.reminderId, ...params } } as const;
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // keep the raw pathname
+  }
+  const own = `/reminder/${target.reminderId}`;
+  if (path === own) return { kind: 'setParams', params };
+  if (path === `${own}/edit`) return { kind: 'dismissTo', href };
+  return { kind: 'push', href };
+}
+
+/** The alarm's occurrence still exists and is pending (not done/skipped, reminder not deleted). */
+export async function occurrenceStillPending(service: ReminderService, target: AlarmOpenTarget): Promise<boolean> {
+  const reminder = await service.get(target.reminderId);
+  if (!reminder) return false;
+  const occurrences = await service.loadReminderOccurrences(target.reminderId);
+  return occurrences.some((o) => o.id === target.occurrenceId && o.status === 'pending');
+}
+
 /** The reminder an alarm open navigated to in the last few seconds, so a racing notification tap does not push it twice. */
 export function recentlyOpenedFromAlarm(reminderId: string, now: number): boolean {
   return readHandled().some((h) => reminderIdOfOccurrence(h.occurrenceId) === reminderId && now - h.at < NOTIFICATION_WINS_MS);
@@ -122,7 +160,8 @@ export function recentlyOpenedFromAlarm(reminderId: string, now: number): boolea
  * Skipped while the app is in the background (an intent may launch it there).
  */
 export async function openFromAlarm(
-  navigate: (reminderId: string) => void,
+  navigate: (target: AlarmOpenTarget) => void,
+  isPending: (target: AlarmOpenTarget) => Promise<boolean>,
   clock: () => number = Date.now,
 ): Promise<AlarmOpenTarget | null> {
   if (Platform.OS !== 'ios' || AppState.currentState === 'background') return null;
@@ -134,7 +173,9 @@ export async function openFromAlarm(
     const target = decideAlarmOpen({ platform: Platform.OS, now, alerting, stops, handled, notificationOpenedAt });
     if (!target) return null;
     writeHandled([...handled, { key: target.key, occurrenceId: target.occurrenceId, at: now }]);
-    navigate(target.reminderId);
+    // Claimed first so an overlapping call cannot also navigate; a settled occurrence stays claimed.
+    if (!(await isPending(target))) return null;
+    navigate(target);
     return target;
   } catch (e) {
     telemetry.captureException(e, { op: 'alarm.open' });
