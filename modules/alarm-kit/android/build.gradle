@@ -19,6 +19,20 @@ dependencies {
   // AppCompat DayNight theme / activity of the full-screen alarm. Same versions React Native uses.
   implementation 'androidx.core:core-ktx:1.17.0'
   implementation 'androidx.appcompat:appcompat:1.7.0'
+  // "Both" mode: the follow-up notification after Stop is presented through expo-notifications so
+  // the JS Done/Snooze handling (category `reminder`, background task) applies to it unchanged.
+  // compileOnly: the app already ships expo-notifications (as a source project when Expo modules
+  // are built from source, else the precompiled artifact of the installed version).
+  def expoNotifications = findProject(':expo-notifications')
+  if (expoNotifications != null) {
+    compileOnly expoNotifications
+  } else {
+    def expoNotificationsVersion = providers.exec {
+      workingDir(projectDir)
+      commandLine("node", "--print", "require('expo-notifications/package.json').version")
+    }.standardOutput.asText.get().trim()
+    compileOnly "host.exp.exponent:expo.modules.notifications:${expoNotificationsVersion}"
+  }
 
   testImplementation 'junit:junit:4.13.2'
   // android.jar's org.json is a stub in JVM unit tests; the real implementation for AlarmStore's codec.

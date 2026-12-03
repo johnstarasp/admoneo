@@ -1,12 +1,19 @@
 import { Platform } from 'react-native';
 
-import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
+import type {
+  AlarmAction,
+  AlarmAuthorization,
+  AlarmSyncOptions,
+  AlertingAlarm,
+  NativeAlarm,
+} from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
 
 export type {
   AlarmAction,
   AlarmAuthorization,
   AlarmColors,
+  AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,
 } from './AlarmKit.types';
@@ -61,9 +68,15 @@ export async function requestAuthorization(): Promise<AlarmAuthorization> {
   return mod ? mod.requestAuthorization() : 'unsupported';
 }
 
-/** Makes the scheduled alarm set equal `alarms` (matched by occurrenceId). */
-export async function sync(alarms: NativeAlarm[]): Promise<void> {
-  await native()?.sync(alarms);
+/**
+ * Makes the scheduled alarm set equal `alarms` (matched by occurrenceId). `options` localizes the
+ * Android alarm notification channel; it is never sent to iOS, whose `sync` takes one argument.
+ */
+export async function sync(alarms: NativeAlarm[], options?: AlarmSyncOptions): Promise<void> {
+  const mod = native();
+  if (!mod) return;
+  if (Platform.OS === 'android' && options) await mod.sync(alarms, options);
+  else await mod.sync(alarms);
 }
 
 /**

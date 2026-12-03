@@ -27,6 +27,15 @@ class NativeAlarmColors : Record {
   @Field val onTint: String = ""
 }
 
+/** Mirrors `AlarmSyncOptions` in `src/AlarmKit.types.ts` (Android only). */
+class NativeAlarmSyncOptions : Record {
+  @Field val channelName: String? = null
+  @Field val channelDescription: String? = null
+
+  fun toChannelStrings(): AlarmChannelStrings? =
+    channelName?.takeIf { it.isNotBlank() }?.let { AlarmChannelStrings(it, channelDescription) }
+}
+
 /** Mirrors `NativeAlarm` in `src/AlarmKit.types.ts`. */
 class NativeAlarmRecord : Record {
   @Field val occurrenceId: String = ""
@@ -63,8 +72,7 @@ class NativeAlarmRecord : Record {
  * Android side of the `AlarmKit` JS module (same JS name and API as the iOS AlarmKit module).
  * Kotlin class named ExpoAlarmKitModule, like the Swift one, so it never shadows anything.
  *
- * Plan 2b Task 1: support, authorization and the action queue are real; scheduling (`sync`,
- * `stop`) lands in Task 2 together with the receivers.
+ * Scheduling, firing and actions live in [AlarmEngine]; this class only converts JS values.
  */
 class ExpoAlarmKitModule : Module() {
   private val context: Context
@@ -75,6 +83,19 @@ class ExpoAlarmKitModule : Module() {
 
     // Payload: { key, occurrenceId, action: "snooze" | "stop" | "done", at } (see AlarmAction in JS).
     Events("onAlarmAction")
+
+    // Actions queued by the receivers while JS is loaded are also sent live (JS still drains them).
+    OnStartObserving("onAlarmAction") {
+      AlarmEngine.actionListener = { action -> sendEvent("onAlarmAction", action.toMap()) }
+    }
+
+    OnStopObserving("onAlarmAction") {
+      AlarmEngine.actionListener = null
+    }
+
+    OnDestroy {
+      AlarmEngine.actionListener = null
+    }
 
     // Android 8.0+ (API 26): notification channels, full-screen intents and setAlarmClock.
     Function("isSupported") { ->
@@ -106,19 +127,20 @@ class ExpoAlarmKitModule : Module() {
       )
     }
 
-    // Makes the scheduled alarm set equal `alarms` (keyed by occurrenceId). Task 2.
-    AsyncFunction("sync") { alarms: List<NativeAlarmRecord> ->
-      // Converted (validates the payload shape) but not scheduled yet.
-      alarms.map { it.toStored() }
-      Unit
+    // Makes the scheduled alarm set equal `alarms` (keyed by occurrenceId). `options` (Android
+    // only, optional) localizes the alarm notification channel.
+    AsyncFunction("sync") { alarms: List<NativeAlarmRecord>, options: NativeAlarmSyncOptions? ->
+      AlarmEngine.sync(context, alarms.map { it.toStored() }, options?.toChannelStrings())
     }
 
-    // Silences and removes these occurrences' alarms without queuing an action. Task 2.
-    AsyncFunction("stop") { _: List<String> -> }
+    // Silences and removes these occurrences' alarms (ringing or not) without queuing an action.
+    AsyncFunction("stop") { occurrenceIds: List<String> ->
+      AlarmEngine.stop(context, occurrenceIds)
+    }
 
     // Occurrence ids of the alarms we have scheduled (the store holds exactly those).
     AsyncFunction("scheduledOccurrenceIds") { ->
-      AlarmStore.get(context).records().keys.toList()
+      AlarmEngine.scheduledOccurrenceIds(context)
     }
 
     // Returns and clears actions queued by the receivers (e.g. Snooze tapped while the app was killed).
