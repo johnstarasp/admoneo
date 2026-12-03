@@ -20,6 +20,14 @@ export type AlarmAction = {
   at: number;
 };
 
+/** The alarm ringing right now (AlarmKit `.alerting`), from its stored record. */
+export type AlertingAlarm = {
+  occurrenceId: string;
+  reminderId: string;
+  /** Epoch ms the ring was scheduled for (moves with each snooze). */
+  fireAt: number;
+};
+
 export type AlarmKitModuleEvents = {
   onAlarmAction: (action: AlarmAction) => void;
 };
