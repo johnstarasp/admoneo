@@ -56,7 +56,7 @@ jest.mock('expo-sqlite', () => {
 });
 jest.mock('@/data/db/migrations', () => ({ DB_NAME: 'test.db', migrate: jest.fn(() => Promise.resolve()) }));
 jest.mock('../notification-scheduler', () => ({
-  createNotificationScheduler: () => ({ isAlarmSupported: () => true, apply: jest.fn() }),
+  createNotificationScheduler: () => ({ isAlarmSupported: () => true, presentedOccurrenceIds: jest.fn(), apply: jest.fn() }),
 }));
 jest.mock('../notification-responses', () => ({ registerNotificationResponses: jest.fn() }));
 jest.mock('../reminder-service', () => ({

@@ -117,18 +117,21 @@ function occurrenceIdOf(n: Notifications.Notification): string | null {
   return typeof id === 'string' ? id : null;
 }
 
-/** Removes banners of this app's alerts whose occurrence is no longer open; others are untouched. */
-async function dismissSettled(keep: ReadonlySet<string>): Promise<void> {
-  let presented: Notifications.Notification[];
+async function listPresented(): Promise<Notifications.Notification[]> {
   try {
-    presented = await Notifications.getPresentedNotificationsAsync();
+    return await Notifications.getPresentedNotificationsAsync();
   } catch (e) {
     telemetry.captureException(e, { op: 'notification.presented' });
-    return;
+    return [];
   }
-  for (const n of presented) {
+}
+
+/** Dismisses the presented banners of the given occurrences; anything else (incl. foreign) is untouched. */
+async function dismissOccurrences(ids: ReadonlySet<string>): Promise<void> {
+  if (ids.size === 0) return;
+  for (const n of await listPresented()) {
     const occ = occurrenceIdOf(n);
-    if (occ === null || keep.has(occ)) continue;
+    if (occ === null || !ids.has(occ)) continue;
     try {
       await Notifications.dismissNotificationAsync(n.request.identifier);
     } catch (e) {
@@ -141,10 +144,14 @@ export function createNotificationScheduler(): AlertScheduler {
   const ready = setUp();
   return {
     isAlarmSupported: () => false,
-    async apply(plan, keepPresented) {
+    async presentedOccurrenceIds() {
+      await ready;
+      return (await listPresented()).map(occurrenceIdOf).filter((id): id is string => id !== null);
+    },
+    async apply(plan, dismissIds) {
       await ready;
       await applyPlan(plan);
-      await dismissSettled(keepPresented);
+      await dismissOccurrences(dismissIds);
     },
   };
 }
