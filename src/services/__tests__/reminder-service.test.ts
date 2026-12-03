@@ -317,6 +317,28 @@ describe('loaders', () => {
   });
 });
 
+describe('loadReminderOccurrences', () => {
+  it('returns only live rows of that reminder, oldest first', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const other = await createOk(draft({ title: 'Other' }));
+    const done = makeOccurrence({
+      id: occurrenceId(r.id, T0 - DAY), reminderId: r.id, scheduledAt: T0 - DAY, fireAt: T0 - DAY,
+      status: 'done', completedAt: T0 - DAY,
+    });
+    const tomb = makeOccurrence({
+      id: occurrenceId(r.id, T0 - 2 * DAY), reminderId: r.id, scheduledAt: T0 - 2 * DAY, fireAt: T0 - 2 * DAY,
+      status: 'missed', deletedAt: T0,
+    });
+    await occurrences.upsertMany([done, tomb]);
+    const rows = await service.loadReminderOccurrences(r.id);
+    expect(rows.every((o) => o.reminderId === r.id && o.deletedAt === null)).toBe(true);
+    expect(rows.map((o) => o.id)).toContain(done.id);
+    expect(rows.map((o) => o.id)).not.toContain(tomb.id);
+    expect(rows.map((o) => o.scheduledAt)).toEqual([...rows.map((o) => o.scheduledAt)].sort((a, b) => a - b));
+    expect(rows.some((o) => o.reminderId === other.id)).toBe(false);
+  });
+});
+
 describe('I/O boundaries and serialization', () => {
   it('a scheduler failure is reported but does not fail the mutation', async () => {
     const spy = jest.spyOn(telemetry, 'captureException');

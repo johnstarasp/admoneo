@@ -233,6 +233,11 @@ export class ReminderService {
     });
   }
 
+  /** Live (non-tombstoned) occurrences of one reminder, oldest first. */
+  loadReminderOccurrences(id: string): Promise<Occurrence[]> {
+    return this.serial(async () => (await this.deps.occurrences.listForReminder(id)).filter((o) => o.deletedAt === null));
+  }
+
   get(id: string): Promise<Reminder | null> {
     return this.serial(() => this.deps.reminders.get(id));
   }
