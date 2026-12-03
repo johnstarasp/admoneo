@@ -21,8 +21,7 @@ let loaded = false;
 let cached: AlarmKitModule | null = null;
 
 /**
- * Loads the native module lazily so non-iOS platforms (which have no native implementation yet)
- * never look it up. Returns null when the binary has no `AlarmKit` module (Expo Go, a dev client
+ * Loads the native module lazily so web (which has no native implementation) never looks it up. Returns null when the binary has no `AlarmKit` module (Expo Go, a dev client
  * built before this module existed) instead of throwing, so the app falls back to notifications.
  */
 export function getAlarmKitModule(): AlarmKitModule | null {

@@ -30,3 +30,32 @@ describe('alarm id derivation (mirror of ios/AlarmId.swift)', () => {
     expect(alarmUuid('r1@1733990460000')).not.toBe(a);
   });
 });
+
+/**
+ * Reference implementation of `AlarmIds.requestCode` in
+ * `android/src/main/java/expo/modules/alarmkit/AlarmIds.kt` (PendingIntent request code and
+ * notification id). Same SHA-256 input as the iOS UUID; first 4 bytes big-endian, sign bit cleared.
+ * The Kotlin unit test `AlarmIdsTest` pins the same vectors.
+ */
+function requestCode(occurrenceId: string): number {
+  return createHash('sha256').update(`reminderapp.alarm:${occurrenceId}`, 'utf8').digest().readUInt32BE(0) & 0x7fffffff;
+}
+
+describe('android request code derivation (mirror of android AlarmIds.kt)', () => {
+  it.each([
+    ['r1@1733990400000', 1563463810],
+    ['Ωμέγα@1', 297614976],
+    ['r1@1733990460000', 897146030],
+  ])('%s → %d', (occurrenceId, expected) => {
+    expect(requestCode(occurrenceId)).toBe(expected);
+  });
+
+  it('is a non-negative 31-bit int', () => {
+    for (let i = 0; i < 500; i++) {
+      const code = requestCode(`r${i}@${i * 60000}`);
+      expect(Number.isInteger(code)).toBe(true);
+      expect(code).toBeGreaterThanOrEqual(0);
+      expect(code).toBeLessThanOrEqual(0x7fffffff);
+    }
+  });
+});

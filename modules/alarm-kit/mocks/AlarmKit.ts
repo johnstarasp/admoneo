@@ -1,7 +1,8 @@
 /**
  * Jest mock for the native `AlarmKit` module. jest-expo returns these (wrapped in
- * jest.fn) from `requireNativeModule('AlarmKit')`. Defaults model an iOS 26 device
- * that has not been asked for permission yet.
+ * jest.fn) from `requireNativeModule('AlarmKit')` on iOS and Android. Defaults model an
+ * iOS 26 / Android 8+ device that has not been asked for permission yet. Actions may include
+ * the Android-only 'done'.
  */
 import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from '../src/AlarmKit.types';
 
