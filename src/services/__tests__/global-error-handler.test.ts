@@ -34,13 +34,44 @@ describe('installGlobalErrorHandlers', () => {
     expect(errorUtils.getGlobalHandler.mock.invocationCallOrder[0]).toBeLessThan(created);
   });
 
-  it('chains to the previous handler with the original error, so the app still crashes / red-boxes', () => {
+  it('in dev, chains the original error to the previous handler (readable red box)', () => {
     const previous = jest.fn();
     const errorUtils = fakeErrorUtils(previous);
     installGlobalErrorHandlers({ errorUtils, isDev: true });
     const e = new Error(TITLE);
     errorUtils.current()(e, true);
     expect(previous).toHaveBeenCalledWith(e, true);
+  });
+
+  it('in release, chains a redacted error so the native fatal (and its crash report) carries no user text', () => {
+    const previous = jest.fn();
+    const errorUtils = fakeErrorUtils(previous);
+    installGlobalErrorHandlers({ errorUtils, hermes: undefined, isDev: false });
+    const e = new TypeError(`${TITLE}\n${TITLE}`);
+    errorUtils.current()(e, true);
+
+    expect(previous).toHaveBeenCalledTimes(1);
+    const [chained, isFatal] = previous.mock.calls[0] as [Error, boolean];
+    expect(isFatal).toBe(true);
+    expect(chained).toBeInstanceOf(Error);
+    expect(chained).not.toBe(e);
+    expect(chained.name).toBe('TypeError');
+    expect(chained.message).toBe('[redacted]');
+    const frames = (s: string | undefined) => (s ?? '').split('\n').filter((l) => /^\s+at /.test(l));
+    expect(frames(chained.stack)).toEqual(frames(e.stack));
+    expect(frames(chained.stack).length).toBeGreaterThan(0);
+    expect(chained.stack).not.toContain(TITLE);
+  });
+
+  it('in release, never chains a non-Error throwable as-is', () => {
+    const previous = jest.fn();
+    const errorUtils = fakeErrorUtils(previous);
+    installGlobalErrorHandlers({ errorUtils, hermes: undefined, isDev: false });
+    errorUtils.current()(TITLE, false);
+    const [chained, isFatal] = previous.mock.calls[0] as [Error, boolean];
+    expect(isFatal).toBe(false);
+    expect(chained.message).toBe('[redacted]');
+    expect(chained.stack).not.toContain(TITLE);
   });
 
   it('reports fatal and non-fatal errors redacted, with a static op, when consent is granted', () => {
