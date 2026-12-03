@@ -150,7 +150,16 @@
     "time12h": "12-hour",
     "defaultSnooze": "Default snooze",
     "notifications": "Notifications",
-    "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders."
+    "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders.",
+    "remindersSection": "Reminders",
+    "defaultAlertMode": "Default alert",
+    "about": "About",
+    "privacyPolicy": "Privacy policy",
+    "version": "Version",
+    "permissionGranted": "Notifications are on",
+    "permissionDenied": "Notifications are off",
+    "permissionUndetermined": "Notifications not set up yet",
+    "openSettings": "Open Settings"
   },
   "notification": {
     "channelName": "Reminders",

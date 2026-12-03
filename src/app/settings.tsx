@@ -1,5 +1,3 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { SettingsScreen } from '@/features/settings/SettingsScreen';
 
-export default function SettingsScreen() {
-  return <ScreenPlaceholder titleKey="screens.settings" />;
-}
+export default SettingsScreen;
