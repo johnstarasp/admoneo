@@ -6,9 +6,9 @@ import { ACTION_DONE, ACTION_SNOOZE } from './notification-scheduler';
 import type { ReminderService } from './reminder-service';
 import { telemetry } from './telemetry';
 
-type ResponseLike = {
+export type ResponseLike = {
   actionIdentifier: string;
-  notification: { request: { content: { data?: unknown } } };
+  notification: { date?: number | null; request: { identifier: string; content: { data?: unknown } } };
 };
 
 export type ResponseOutcome = 'done' | 'snoozed' | 'opened' | 'ignored';
@@ -60,18 +60,13 @@ function readKeys(): string[] {
   }
 }
 
-/** Marks the response processed; returns false if it already was. Synchronous, so it is race-free. */
-function keyOf(r: Notifications.NotificationResponse): string {
+/** One key per user response, identical whichever path (listener, launch response, background task) sees it. */
+function keyOf(r: ResponseLike): string {
   return `${r.notification.request.identifier}:${r.actionIdentifier}:${r.notification.date ?? ''}`;
 }
 
-/** Releases a claim so a later registration retries a failed response. */
-function release(r: Notifications.NotificationResponse): void {
-  const key = keyOf(r);
-  Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
-}
-
-function claim(r: Notifications.NotificationResponse): boolean {
+/** Marks the response processed; returns false if it already was. Synchronous, so it is race-free. */
+function claim(r: ResponseLike): boolean {
   const key = keyOf(r);
   const keys = readKeys();
   if (keys.includes(key)) return false;
@@ -79,21 +74,43 @@ function claim(r: Notifications.NotificationResponse): boolean {
   return true;
 }
 
+/** Releases a claim so a later path retries a failed response. */
+function release(r: ResponseLike): void {
+  const key = keyOf(r);
+  Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
+}
+
+/**
+ * Applies a response exactly once across every path that may see it (foreground listener, launch
+ * response, Android background task). Returns 'duplicate' when another path already claimed it.
+ * On failure the claim is released (so a later path retries) and the error is rethrown.
+ */
+export async function applyResponseOnce(
+  r: ResponseLike,
+  service: ReminderService,
+): Promise<ResponseOutcome | 'duplicate'> {
+  if (!claim(r)) return 'duplicate';
+  try {
+    return await handleNotificationResponse(r, service);
+  } catch (e) {
+    release(r);
+    throw e;
+  }
+}
+
 export function registerNotificationResponses(
   service: ReminderService,
   onOpen: (reminderId: string) => void,
 ): () => void {
   const process = async (r: Notifications.NotificationResponse): Promise<void> => {
-    if (!claim(r)) return;
     try {
-      const outcome = await handleNotificationResponse(r, service);
+      const outcome = await applyResponseOnce(r, service);
       if (outcome === 'opened') {
         const reminderId = reminderIdOf(r.notification.request.content.data);
         if (reminderId !== null) onOpen(reminderId);
       }
     } catch (e) {
       telemetry.captureException(e, { op: 'notification.response' });
-      release(r);
     }
   };
 
