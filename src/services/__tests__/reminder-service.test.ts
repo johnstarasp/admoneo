@@ -236,6 +236,42 @@ describe('update', () => {
     expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 18, 30)]);
   });
 
+  const every2At16 = (startsAt: number): Schedule => ({
+    type: 'repeat',
+    rule: { kind: 'everyNDays', interval: 2, time: { hour: 16, minute: 0 } },
+    startsAt,
+  });
+
+  it('daily → every 2 days from tomorrow 16:00, edited at 14:00 → starts tomorrow, not today', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    now = at(0, 14);
+    const res = await service.update(r.id, draft({ schedule: every2At16(at(1, 16)) }));
+    if (!res.ok) throw new Error(res.error);
+    expect(res.value.schedule).toMatchObject({ startsAt: at(1, 16) });
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 16)]);
+    expect(scheduler.last[0].fireAt).toBe(at(1, 16));
+    expect(scheduler.last.some((a) => a.fireAt === at(0, 16))).toBe(false);
+  });
+
+  it('an unchanged every-N edit keeps its anchor (the VM sends the next occurrence as startsAt)', async () => {
+    const r = await createOk(draft({ schedule: every2At16(at(0, 16)) }));
+    now = at(1, 10);
+    const res = await service.update(r.id, draft({ title: 'Renamed', schedule: every2At16(at(2, 16)) }));
+    if (!res.ok) throw new Error(res.error);
+    expect(res.value.schedule).toMatchObject({ startsAt: at(0, 16) });
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 16)]);
+  });
+
+  it('changing only the start day of an every-N reminder is applied', async () => {
+    const r = await createOk(draft({ schedule: every2At16(at(0, 16)) }));
+    now = at(1, 10);
+    const res = await service.update(r.id, draft({ schedule: every2At16(at(1, 16)) }));
+    if (!res.ok) throw new Error(res.error);
+    expect(res.value.schedule).toMatchObject({ startsAt: at(1, 16) });
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 16)]);
+    expect(scheduler.last.map((a) => a.fireAt).slice(0, 2)).toEqual([at(1, 16), at(3, 16)]);
+  });
+
   it('moving an overdue one-time reminder leaves exactly one pending row', async () => {
     const r = await createOk(draft());
     now = T0 + 2 * HOUR; // overdue

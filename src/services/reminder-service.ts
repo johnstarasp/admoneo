@@ -31,7 +31,21 @@ export type ReminderServiceDeps = {
 
 const DAY_MS = 86_400_000;
 
-/** Identity of a schedule for change detection; a repeat's startsAt is not user-editable. */
+/** Fixed reference day for every-N cycle phases (a calendar date, compared as UTC Y/M/D). */
+const PHASE_EPOCH_DAY = Date.UTC(2000, 0, 1);
+
+/** Which day of its cycle `startsAt` falls on: equal for any two start days the cycle shares. */
+function cyclePhase(startsAt: number, interval: number): number {
+  const d = new Date(startsAt);
+  const days = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - PHASE_EPOCH_DAY) / DAY_MS);
+  return ((days % interval) + interval) % interval;
+}
+
+/**
+ * Identity of a schedule for change detection. A repeat's raw startsAt is not compared (the editor
+ * sends the next occurrence each save); only an every-N cycle's phase is, so moving its start day
+ * counts as a change.
+ */
 function scheduleKey(s: Schedule): string {
   if (s.type === 'once') return `once:${s.dueAt}`;
   const r = s.rule;
@@ -42,7 +56,7 @@ function scheduleKey(s: Schedule): string {
     case 'monthly':
       return `monthly:${r.dayOfMonth}@${time}`;
     case 'everyNDays':
-      return `everyNDays:${r.interval}@${time}`;
+      return `everyNDays:${r.interval}/${cyclePhase(s.startsAt, r.interval)}@${time}`;
     default:
       return `${r.kind}@${time}`;
   }
@@ -98,7 +112,7 @@ export class ReminderService {
     });
   }
 
-  /** Edits the whole series. A changed schedule discards all pending rows and re-plans from now. */
+  /** Edits the whole series. A changed schedule discards all pending rows and re-plans from its start (never before now). */
   update(id: string, d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle' | 'notFound'>> {
     return this.serial(async () => {
       const title = d.title.trim();
@@ -110,7 +124,7 @@ export class ReminderService {
       let { schedule, status } = existing;
       const scheduleChanged = scheduleKey(d.schedule) !== scheduleKey(existing.schedule);
       if (scheduleChanged) {
-        schedule = d.schedule.type === 'repeat' ? { ...d.schedule, startsAt: now } : d.schedule;
+        schedule = startingNoEarlierThan(d.schedule, now);
         status = 'active';
       }
       const reminder: Reminder = {
