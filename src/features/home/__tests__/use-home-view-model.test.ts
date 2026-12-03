@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { notifyChanged } from '@/data/changes';
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
+import { telemetry } from '@/services/telemetry';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { useHomeViewModel } from '../use-home-view-model';
@@ -124,5 +125,15 @@ describe('useHomeViewModel', () => {
     });
     expect(result.current.nextUp).toBeNull();
     expect(result.current.sections[0]?.items[0]?.reminder.id).toBe('a');
+  });
+
+  it('a failed first load is treated as loaded (empty state, not a blank screen) and reported', async () => {
+    const spy = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+    mockService.loadHomeItems.mockRejectedValue(new Error('db'));
+    const { result } = await renderHook(() => useHomeViewModel());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.isEmpty).toBe(true);
+    expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'liveQuery.load' });
+    spy.mockRestore();
   });
 });

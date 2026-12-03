@@ -32,7 +32,7 @@ export function useHistoryViewModel(): HistoryViewModel {
   const [query, setQuery] = useState('');
 
   const load = useCallback(() => service.loadHistoryItems(), [service]);
-  const { data } = useLiveQuery(load);
+  const { data, error } = useLiveQuery(load);
 
   const days = useMemo(
     () =>
@@ -44,6 +44,7 @@ export function useHistoryViewModel(): HistoryViewModel {
     [data, filter, query, now, lang, t],
   );
 
-  const isLoaded = data !== undefined;
+  // A failed first load (already reported) shows the empty state rather than a blank screen.
+  const isLoaded = data !== undefined || error !== null;
   return { filter, setFilter, query, setQuery, days, isLoaded, isEmpty: isLoaded && days.length === 0 };
 }
