@@ -154,6 +154,20 @@ export function SettingsScreen() {
             {t('settings.privacyPolicy')}
           </Text>
         </Pressable>
+        {vm.smokeTest ? (
+          <Pressable onPress={vm.smokeTest.sendTestError} accessibilityLabel={t('settings.smokeError')} style={styles.linkRow}>
+            <Text variant="body" color="tint">
+              {t('settings.smokeError')}
+            </Text>
+          </Pressable>
+        ) : null}
+        {vm.smokeTest?.canCrash ? (
+          <Pressable onPress={vm.smokeTest.crash} accessibilityLabel={t('settings.smokeCrash')} style={styles.linkRow}>
+            <Text variant="body" color="overdue">
+              {t('settings.smokeCrash')}
+            </Text>
+          </Pressable>
+        ) : null}
         <View accessible accessibilityLabel={`${t('settings.version')}, ${vm.version}`} style={styles.linkRow}>
           <Text variant="body">{t('settings.version')}</Text>
           <Text variant="body" color="textMuted">

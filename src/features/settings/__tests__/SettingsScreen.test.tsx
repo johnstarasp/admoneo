@@ -9,7 +9,7 @@ import { ThemeProvider } from '@/theme';
 import { SettingsScreen } from '../SettingsScreen';
 import type { SettingsViewModel } from '../use-settings-view-model';
 
-const mockVm: SettingsViewModel = {
+let mockVm: SettingsViewModel = {
   settings: DEFAULT_SETTINGS,
   setTheme: jest.fn(),
   setLanguage: jest.fn(),
@@ -20,6 +20,7 @@ const mockVm: SettingsViewModel = {
   openSystemSettings: jest.fn(),
   diagnosticsEnabled: false,
   setDiagnosticsEnabled: jest.fn(),
+  smokeTest: null,
   privacyPolicyUrl: 'https://example.invalid/privacy',
   version: '1.0.0',
 };
@@ -54,5 +55,27 @@ describe('SettingsScreen', () => {
     expect(toggle.props.value).toBe(false);
     await fireEvent(toggle, 'valueChange', true);
     expect(mockVm.setDiagnosticsEnabled).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the smoke-test rows only when the build enables them', async () => {
+    const ui = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+    await render(ui);
+    expect(screen.queryByText(en.settings.smokeError)).toBeNull();
+    const smokeTest = { sendTestError: jest.fn(), crash: jest.fn(), canCrash: false };
+    mockVm = { ...mockVm, smokeTest };
+    await render(ui);
+    await fireEvent.press(screen.getByRole('button', { name: en.settings.smokeError }));
+    expect(smokeTest.sendTestError).toHaveBeenCalled();
+    expect(screen.queryByText(en.settings.smokeCrash)).toBeNull(); // no crash without consent
+    mockVm = { ...mockVm, smokeTest: { ...smokeTest, canCrash: true } };
+    await render(ui);
+    await fireEvent.press(screen.getByRole('button', { name: en.settings.smokeCrash }));
+    expect(smokeTest.crash).toHaveBeenCalled();
   });
 });

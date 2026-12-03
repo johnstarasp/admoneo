@@ -4,6 +4,7 @@ import i18next from 'i18next';
 
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
 import { initI18n } from '@/i18n';
+import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 
 import { useSettingsViewModel } from '../use-settings-view-model';
@@ -21,6 +22,9 @@ const mockRegister = jest.fn(() => Promise.resolve());
 jest.mock('@/services/notification-scheduler', () => ({
   registerNotificationCategory: () => mockRegister(),
 }));
+
+const mockCrash = jest.fn();
+jest.mock('@/services/diagnostics', () => ({ crashForSmokeTest: () => mockCrash() }));
 
 const mockOpenSettings = jest.fn();
 jest.mock('@/services/system', () => ({
@@ -83,6 +87,43 @@ describe('useSettingsViewModel', () => {
       ['setting_changed', { setting: 'default_snooze', value: 15 }],
     ]);
     await act(async () => result.current.setLanguage('en'));
+  });
+
+  it('does not log setting_changed when the same value is re-selected', async () => {
+    updateSettings({ ...DEFAULT_SETTINGS, theme: 'dark', language: 'en', defaultAlertMode: 'both', defaultSnoozeMinutes: 15 });
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(() => result.current.setTheme('dark'));
+    await act(() => result.current.setLanguage('en'));
+    await act(() => result.current.setDefaultAlertMode('both'));
+    await act(() => result.current.setDefaultSnooze(15));
+    expect(loggedEvents()).toEqual([]);
+  });
+
+  describe('diagnostics smoke test', () => {
+    const env = process.env.EXPO_PUBLIC_DIAGNOSTICS_SMOKE;
+    afterEach(() => {
+      process.env.EXPO_PUBLIC_DIAGNOSTICS_SMOKE = env;
+    });
+
+    it('is hidden in normal builds', async () => {
+      delete process.env.EXPO_PUBLIC_DIAGNOSTICS_SMOKE;
+      const { result } = await renderHook(() => useSettingsViewModel());
+      expect(result.current.smokeTest).toBeNull();
+    });
+
+    it('with EXPO_PUBLIC_DIAGNOSTICS_SMOKE=1, sends a test error and offers a crash only with consent', async () => {
+      process.env.EXPO_PUBLIC_DIAGNOSTICS_SMOKE = '1';
+      const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      const { result } = await renderHook(() => useSettingsViewModel());
+      expect(result.current.smokeTest?.canCrash).toBe(false);
+      result.current.smokeTest?.sendTestError();
+      expect(capture).toHaveBeenCalledWith(expect.objectContaining({ message: 'smoke test' }), { op: 'smoke' });
+      await act(async () => updateSettings({ diagnosticsConsent: 'granted' }));
+      expect(result.current.smokeTest?.canCrash).toBe(true);
+      result.current.smokeTest?.crash();
+      expect(mockCrash).toHaveBeenCalledTimes(1);
+      capture.mockRestore();
+    });
   });
 
   it('the Privacy toggle flips diagnostics consent', async () => {
