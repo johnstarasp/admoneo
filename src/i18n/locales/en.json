@@ -168,7 +168,8 @@
     "completed": "completed",
     "decreaseInterval": "Fewer days",
     "increaseInterval": "More days",
-    "pickDateTime": "Pick a date and time"
+    "pickDateTime": "Pick a date and time",
+    "editReminder": "Edit reminder"
   },
   "screens": {
     "history": "History",
@@ -182,5 +183,20 @@
       "title": "Something went wrong",
       "retry": "Try again"
     }
+  },
+  "detail": {
+    "note": "Note",
+    "schedule": "Schedule",
+    "alert": "Alert",
+    "upNext": "Up next",
+    "overdue": "Overdue",
+    "recent": "Recent",
+    "noHistory": "No history yet.",
+    "doneAt": "✓ Done at {{time}}",
+    "missed": "Missed",
+    "skipped": "Skipped",
+    "stopped": "Stopped",
+    "stoppedHint": "This reminder no longer repeats.",
+    "dayAt": "{{day}}, {{time}}"
   }
 }

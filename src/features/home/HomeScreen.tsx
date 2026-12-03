@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
+import { askSkipOrDelete, confirmDelete } from '@/features/shared/delete-prompts';
+import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
 import { space, useTheme } from '@/theme';
 
@@ -14,8 +16,6 @@ import { HomeHeader } from './components/HomeHeader';
 import { NextUpCard } from './components/NextUpCard';
 import { ReminderRow } from './components/ReminderRow';
 import { SectionHeader } from './components/SectionHeader';
-import { askSkipOrDelete, confirmDelete } from './delete-prompts';
-import { haptics } from './haptics';
 import { useHomeViewModel, type HomeSection, type HomeSectionKey } from './use-home-view-model';
 
 type ListItem =
