@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_SETTINGS } from '@/data/settings';
@@ -18,6 +19,7 @@ let mockVm: SettingsViewModel = {
   setDefaultSnooze: jest.fn(),
   alertModeOptions: ['notification'],
   notificationPermission: 'denied',
+  alarmStatus: 'on',
   openSystemSettings: jest.fn(),
   diagnosticsEnabled: false,
   setDiagnosticsEnabled: jest.fn(),
@@ -93,5 +95,42 @@ describe('SettingsScreen', () => {
     await render(ui);
     await fireEvent.press(screen.getByRole('button', { name: en.settings.smokeCrash }));
     expect(smokeTest.crash).toHaveBeenCalled();
+  });
+
+  describe('Alarms status row', () => {
+    const ui = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+
+    it('shows On when alarms are allowed', async () => {
+      mockVm = { ...mockVm, alarmStatus: 'on' };
+      await render(ui);
+      expect(screen.getByText(en.settings.alarms)).toBeTruthy();
+      expect(screen.getByText(en.settings.alarmsOn)).toBeTruthy();
+    });
+
+    it('shows Off with a link to Settings when alarms are denied', async () => {
+      const openSystemSettings = jest.fn();
+      mockVm = { ...mockVm, alarmStatus: 'off', openSystemSettings };
+      await render(ui);
+      await fireEvent.press(screen.getByRole('link', { name: en.settings.alarmsOff }));
+      expect(openSystemSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows that alarms are asked for later when not set up yet', async () => {
+      mockVm = { ...mockVm, alarmStatus: 'notAsked' };
+      await render(ui);
+      expect(screen.getByText(en.settings.alarmsNotAsked)).toBeTruthy();
+    });
+
+    it('says alarms are not available on this iPhone below iOS 26', async () => {
+      mockVm = { ...mockVm, alarmStatus: 'unavailable' };
+      await render(ui);
+      expect(screen.getByText(Platform.OS === 'ios' ? en.settings.alarmsUnavailableIos : en.settings.alarmsUnavailable)).toBeTruthy();
+    });
   });
 });

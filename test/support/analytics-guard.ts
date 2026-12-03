@@ -34,6 +34,7 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
     ),
   },
   notification_permission: { result: ['granted', 'denied'] },
+  alarm_permission: { result: ['authorized', 'denied'] },
 };
 
 export const SCREEN_NAMES: readonly string[] = [

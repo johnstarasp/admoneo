@@ -21,6 +21,7 @@ import { TimeChips } from './components/TimeChips';
 import { useEditReminderViewModel, type SaveBlock } from './use-edit-reminder-view-model';
 
 type Expanded = 'repeat' | 'snooze' | null;
+type SavedHint = 'edit.hint.savedNotificationsOff' | 'edit.hint.savedAlarmsOff';
 
 /** Hints for blocks the user might not notice; an empty title or missing time is self-evident. */
 const BLOCK_HINTS: Partial<Record<SaveBlock, string>> = {
@@ -119,7 +120,8 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const insets = useSafeAreaInsets();
   const [expanded, setExpanded] = useState<Expanded>(null);
   const [showInlinePicker, setShowInlinePicker] = useState(false);
-  const [savedWithoutNotifications, setSavedWithoutNotifications] = useState(false);
+  /** Saved while a permission was just denied: the sheet stays open on this hint until Done. */
+  const [savedHint, setSavedHint] = useState<SavedHint | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
   const noteRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -161,7 +163,8 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
     const outcome = await save();
     if (outcome === 'notSaved') return;
     haptics.success();
-    if (outcome === 'savedNotificationsOff') setSavedWithoutNotifications(true);
+    if (outcome === 'savedNotificationsOff') setSavedHint('edit.hint.savedNotificationsOff');
+    else if (outcome === 'savedAlarmsOff') setSavedHint('edit.hint.savedAlarmsOff');
     else close();
   }, [save]);
 
@@ -250,16 +253,15 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
 />
         </Card>
 
-        {savedWithoutNotifications ? (
-          <Hint
-            message={t('edit.hint.savedNotificationsOff')}
-            action={{ label: t('edit.openSettings'), onPress: openSystemSettings }}
-/>
+        {savedHint ? (
+          <Hint message={t(savedHint)} action={{ label: t('edit.openSettings'), onPress: openSystemSettings }} />
         ) : vm.notificationsOff ? (
           <Hint
             message={t('edit.hint.notificationsOff')}
             action={{ label: t('edit.openSettings'), onPress: openSystemSettings }}
 />
+        ) : vm.alarmsOff ? (
+          <Hint message={t('edit.hint.alarmsOff')} action={{ label: t('edit.openSettings'), onPress: openSystemSettings }} />
         ) : null}
       </KeyboardAwareScrollView>
 
@@ -269,7 +271,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
         <View
           onLayout={onFooterLayout}
           style={[styles.footer, { backgroundColor: colors.background, paddingBottom: footerBottomPadding }]}>
-          {blockHint && !savedWithoutNotifications ? (
+          {blockHint && !savedHint ? (
             <Text variant="callout" color="textMuted" style={styles.footerHint} accessibilityLiveRegion="polite">
               {t(blockHint)}
             </Text>
@@ -279,7 +281,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
               {t('edit.hint.saveFailed')}
             </Text>
           ) : null}
-          {savedWithoutNotifications ? (
+          {savedHint ? (
             <PrimaryButton label={t('actions.done')} disabled={false} onPress={close} />
           ) : (
             <PrimaryButton label={vm.saveLabel} disabled={!vm.canSave} onPress={onSave} />

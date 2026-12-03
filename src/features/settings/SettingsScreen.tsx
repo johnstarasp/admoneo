@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/Card';
@@ -13,7 +13,7 @@ import { useT } from '@/i18n';
 import { openUrl } from '@/services/system';
 import { space, useTheme } from '@/theme';
 
-import { useSettingsViewModel } from './use-settings-view-model';
+import { useSettingsViewModel, type AlarmStatus } from './use-settings-view-model';
 
 const THEMES = [
   ['system', 'settings.themeSystem'],
@@ -39,6 +39,42 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </Text>
       <Card style={styles.card}>{children}</Card>
+    </View>
+  );
+}
+
+const ALARM_STATUS_KEY: Record<Exclude<AlarmStatus, 'off'>, string> = {
+  on: 'settings.alarmsOn',
+  notAsked: 'settings.alarmsNotAsked',
+  unavailable: Platform.OS === 'ios' ? 'settings.alarmsUnavailableIos' : 'settings.alarmsUnavailable',
+};
+
+/** "Alarms  On" — or, when denied, "Off — Open Settings" as a link to the system settings. */
+function AlarmsRow({ status, onOpenSettings }: { status: AlarmStatus; onOpenSettings: () => void }) {
+  const t = useT();
+  const label = t('settings.alarms');
+  if (status === 'off') {
+    const value = t('settings.alarmsOff');
+    return (
+      <Pressable
+        onPress={onOpenSettings}
+        accessibilityRole="link"
+        accessibilityLabel={value}
+        style={styles.linkRow}>
+        <Text variant="body">{label}</Text>
+        <Text variant="body" color="tint" style={styles.rowValue}>
+          {value}
+        </Text>
+      </Pressable>
+    );
+  }
+  const value = t(ALARM_STATUS_KEY[status]);
+  return (
+    <View accessible accessibilityLabel={`${label}, ${value}`} style={styles.linkRow}>
+      <Text variant="body">{label}</Text>
+      <Text variant="body" color="textMuted" style={styles.rowValue}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -133,6 +169,8 @@ export function SettingsScreen() {
           accessibilityRole="button"
           onPress={vm.openSystemSettings}
         />
+        <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+        <AlarmsRow status={vm.alarmStatus} onOpenSettings={vm.openSystemSettings} />
       </Section>
 
       <Section title={t('settings.privacy')}>
@@ -198,5 +236,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   switchText: { flex: 1, gap: space.xs },
-  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md },
+  rowValue: { flexShrink: 1, textAlign: 'right' },
+  separator: { height: StyleSheet.hairlineWidth },
 });
