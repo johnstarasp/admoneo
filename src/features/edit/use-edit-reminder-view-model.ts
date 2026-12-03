@@ -16,6 +16,7 @@ import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
+import { analytics, type EventParams, type QuickChip, type RepeatKindParam } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { ensureNotificationPermission, getNotificationPermission } from '@/services/notification-permissions';
 import type { ReminderDraft } from '@/services/reminder-service';
@@ -64,6 +65,8 @@ export type EditReminderViewModel = {
   pickedLabel: string | null;
   selectQuickTime: (key: QuickTimeKey) => void;
   pickDateTime: (ts: number) => void;
+  /** The user opened the date/time picker (analytics only). */
+  onDatePickerOpened: () => void;
   alertMode: AlertMode;
   alertModeOptions: AlertMode[];
   setAlertMode: (m: AlertMode) => void;
@@ -133,7 +136,69 @@ function initialAlertMode(options: AlertMode[]): AlertMode {
   return options.includes(preferred) ? preferred : 'notification';
 }
 
-type Loaded = { when: number | null; rule: Recurrence | null };
+const CHIP: Record<QuickTimeKey, QuickChip> = {
+  in30: 'in30',
+  in1h: 'in1h',
+  tonight: 'tonight',
+  tomorrowEvening: 'tomorrow_evening',
+  tomorrowMorning: 'tomorrow_morning',
+};
+
+const REPEAT_KIND: Record<Recurrence['kind'], RepeatKindParam> = {
+  daily: 'daily',
+  weekdays: 'weekdays',
+  weekly: 'weekly',
+  monthly: 'monthly',
+  everyNDays: 'every_n_days',
+};
+
+/**
+ * What identifies a schedule for "did it change": a repeat's start time moves with every edit (it is
+ * the next occurrence), so only its rule counts.
+ */
+function scheduleKey(s: Schedule): string {
+  if (s.type === 'once') return `once:${s.dueAt}`;
+  const r = s.rule;
+  const time = `${r.time.hour}:${r.time.minute}`;
+  switch (r.kind) {
+    case 'weekly':
+      return `weekly:${[...r.days].sort((x, y) => x - y).join(',')}:${time}`;
+    case 'monthly':
+      return `monthly:${r.dayOfMonth}:${time}`;
+    case 'everyNDays':
+      return `everyNDays:${r.interval}:${time}`;
+    default:
+      return `${r.kind}:${time}`;
+  }
+}
+
+const flag = (b: boolean): 0 | 1 => (b ? 1 : 0);
+
+/** The analytics for a successful save: enums and 0/1 flags only, never the text itself. */
+function trackSave(draft: ReminderDraft, quickKey: QuickTimeKey | null, original: Reminder | null): void {
+  const hasNote = draft.note !== null;
+  if (original === null) {
+    const params: EventParams['reminder_created'] = {
+      alert_mode: draft.alertMode,
+      repeat_kind: draft.schedule.type === 'repeat' ? REPEAT_KIND[draft.schedule.rule.kind] : 'none',
+      time_source: quickKey === null ? 'custom' : CHIP[quickKey],
+      has_note: flag(hasNote),
+    };
+    analytics.event('reminder_created', params);
+    if (hasNote) analytics.event('note_added', { sheet: 'new' });
+    return;
+  }
+  const hadNote = original.note !== null && original.note.trim() !== '';
+  analytics.event('reminder_updated', {
+    schedule_changed: flag(scheduleKey(draft.schedule) !== scheduleKey(original.schedule)),
+    note_changed: flag((draft.note ?? '') !== (original.note ?? '').trim()),
+    title_changed: flag(draft.title.trim() !== original.title.trim()),
+  });
+  if (hasNote && !hadNote) analytics.event('note_added', { sheet: 'edit' });
+  if (!hasNote && hadNote) analytics.event('note_removed');
+}
+
+type Loaded = { when: number | null; rule: Recurrence | null; original: Reminder | null };
 
 export function useEditReminderViewModel(reminderId?: string): EditReminderViewModel {
   const { service, scheduler } = useServices();
@@ -159,7 +224,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   const [saveFailed, setSaveFailed] = useState(false);
   const [notificationsOff, setNotificationsOff] = useState(false);
 
-  const [loaded, setLoaded] = useState<Loaded>({ when: null, rule: null });
+  const [loaded, setLoaded] = useState<Loaded>({ when: null, rule: null, original: null });
   const savingRef = useRef(false);
   const knownDenied = useRef(false);
 
@@ -177,7 +242,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
         }
         const s = r.schedule;
         const first = s.type === 'once' ? s.dueAt : (nextTimes(s, Date.now(), 1)[0] ?? null);
-        setLoaded({ when: first, rule: s.type === 'repeat' ? s.rule : null });
+        setLoaded({ when: first, rule: s.type === 'repeat' ? s.rule : null, original: r });
         setTitle(r.title);
         setNote(r.note ?? '');
         setWhen(first);
@@ -216,7 +281,23 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     if (!option) return;
     setWhen(option.at);
     setQuickKey(key);
+    analytics.event('quick_time_chip', { chip: CHIP[key] });
   }, []);
+
+  const onDatePickerOpened = useCallback(() => analytics.event('date_picker_opened'), []);
+
+  // A sheet that goes away (Cancel, swipe down) without a save is an abandoned add / edit.
+  const abandoned = useRef({ ready: false, saved: false });
+  useEffect(() => {
+    abandoned.current = { ready: status === 'ready', saved };
+  }, [status, saved]);
+  useEffect(
+    () => () => {
+      const { ready, saved: wasSaved } = abandoned.current;
+      if (ready && !wasSaved) analytics.event('sheet_cancelled', { sheet: isEdit ? 'edit' : 'new' });
+    },
+    [isEdit],
+  );
 
   const pickDateTime = useCallback((ts: number) => {
     setWhen(toMinute(ts));
@@ -309,6 +390,8 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
         return 'notSaved';
       }
       setSaved(true);
+      abandoned.current.saved = true; // the sheet may close before the next render
+      trackSave(draft, quickKey, loaded.original);
       if (alertModeOptions.length > 1) updateSettings({ lastAlertMode: alertMode });
       if (permission === 'denied') {
         setNotificationsOff(true);
@@ -324,7 +407,21 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
       savingRef.current = false;
       setIsSaving(false);
     }
-  }, [canSave, schedule, note, title, alertMode, snoozeMinutes, reminderId, service, alertModeOptions, isEdit, whenUnchanged]);
+  }, [
+    canSave,
+    schedule,
+    note,
+    title,
+    alertMode,
+    snoozeMinutes,
+    reminderId,
+    service,
+    alertModeOptions,
+    isEdit,
+    whenUnchanged,
+    quickKey,
+    loaded.original,
+  ]);
 
   return {
     isEdit,
@@ -340,6 +437,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     pickedLabel,
     selectQuickTime,
     pickDateTime,
+    onDatePickerOpened,
     alertMode,
     alertModeOptions,
     setAlertMode,
