@@ -1,0 +1,116 @@
+import * as Notifications from 'expo-notifications';
+import Storage from 'expo-sqlite/kv-store';
+import { AppState } from 'react-native';
+
+import { handleNotificationResponse, registerNotificationResponses } from '../notification-responses';
+import type { ReminderService } from '../reminder-service';
+
+jest.mock('expo-notifications', () => ({
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  addNotificationResponseReceivedListener: jest.fn(),
+  getLastNotificationResponse: jest.fn(),
+}));
+const N = jest.mocked(Notifications);
+
+const response = (action: string, data: unknown = { occurrenceId: 'r1@100', reminderId: 'r1' }, id = 'n1') =>
+  ({
+    actionIdentifier: action,
+    notification: { date: 123, request: { identifier: id, content: { data } } },
+  }) as unknown as Notifications.NotificationResponse;
+
+const makeService = () => {
+  const service = { markDone: jest.fn().mockResolvedValue(undefined), snooze: jest.fn().mockResolvedValue(undefined), refresh: jest.fn().mockResolvedValue(undefined) };
+  return { service, typed: service as unknown as ReminderService };
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (Storage as unknown as { clear(): void }).clear();
+  N.getLastNotificationResponse.mockReturnValue(null);
+  N.addNotificationResponseReceivedListener.mockReturnValue({ remove: jest.fn() });
+});
+
+describe('handleNotificationResponse', () => {
+  it('done -> markDone', async () => {
+    const { service, typed } = makeService();
+    expect(await handleNotificationResponse(response('done'), typed)).toBe('done');
+    expect(service.markDone).toHaveBeenCalledWith('r1@100');
+  });
+
+  it('snooze -> snooze', async () => {
+    const { service, typed } = makeService();
+    expect(await handleNotificationResponse(response('snooze'), typed)).toBe('snoozed');
+    expect(service.snooze).toHaveBeenCalledWith('r1@100');
+  });
+
+  it('default tap -> opened', async () => {
+    const { service, typed } = makeService();
+    expect(await handleNotificationResponse(response(Notifications.DEFAULT_ACTION_IDENTIFIER), typed)).toBe('opened');
+    expect(service.markDone).not.toHaveBeenCalled();
+  });
+
+  it('malformed data -> ignored', async () => {
+    const { service, typed } = makeService();
+    expect(await handleNotificationResponse(response('done', { nope: 1 }), typed)).toBe('ignored');
+    expect(await handleNotificationResponse(response('done', null), typed)).toBe('ignored');
+    expect(service.markDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('registerNotificationResponses', () => {
+  it('applies the launch response exactly once across registrations', async () => {
+    const { service, typed } = makeService();
+    N.getLastNotificationResponse.mockReturnValue(response('done'));
+    registerNotificationResponses(typed, jest.fn())();
+    await Promise.resolve();
+    await Promise.resolve();
+    registerNotificationResponses(typed, jest.fn())();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(service.markDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onOpen with the reminder id on a default tap', async () => {
+    const { typed } = makeService();
+    const onOpen = jest.fn();
+    registerNotificationResponses(typed, onOpen);
+    const listener = N.addNotificationResponseReceivedListener.mock.calls[0][0];
+    listener(response(Notifications.DEFAULT_ACTION_IDENTIFIER));
+    await new Promise((r) => setImmediate(r));
+    expect(onOpen).toHaveBeenCalledWith('r1');
+  });
+
+  it('refreshes when the app becomes active, and unsubscribes both listeners', () => {
+    const { service, typed } = makeService();
+    const remove = jest.fn();
+    N.addNotificationResponseReceivedListener.mockReturnValue({ remove });
+    const appRemove = jest.fn();
+    let cb: (s: string) => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => {
+      cb = fn;
+      return { remove: appRemove };
+    }) as never);
+    const unsubscribe = registerNotificationResponses(typed, jest.fn());
+    cb('background');
+    expect(service.refresh).not.toHaveBeenCalled();
+    cb('active');
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    expect(remove).toHaveBeenCalled();
+    expect(appRemove).toHaveBeenCalled();
+  });
+
+  it('retries a launch response whose action failed, then applies it once', async () => {
+    const { service, typed } = makeService();
+    N.getLastNotificationResponse.mockReturnValue(response('done'));
+    service.markDone.mockRejectedValueOnce(new Error('db'));
+    const flush = () => new Promise((r) => setImmediate(r));
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    expect(service.markDone).toHaveBeenCalledTimes(2);
+  });
+});

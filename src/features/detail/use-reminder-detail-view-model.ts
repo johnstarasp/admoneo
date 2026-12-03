@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+
+import { useLiveQuery } from '@/data/use-live-query';
+import { useNow } from '@/hooks/use-now';
+import type { Occurrence, Reminder } from '@/domain/types';
+import type { DeleteIntent } from '@/features/home/use-home-view-model';
+import { useT } from '@/i18n';
+import { useLocale } from '@/i18n/use-locale';
+import { useServices } from '@/services/app-services';
+import { telemetry } from '@/services/telemetry';
+
+import { scheduleLabel } from './schedule-label';
+
+const RECENT_LIMIT = 20;
+
+export type ReminderDetailViewModel = {
+  /** False until the first load resolves, so not-found never flashes. */
+  isLoaded: boolean;
+  reminder: Reminder | null;
+  scheduleLabel: string;
+  /** Last 20 non-pending occurrences, newest first. */
+  recent: Occurrence[];
+  pending: Occurrence | null;
+  /** The pending occurrence's time has already passed. */
+  isOverdue: boolean;
+  isStopped: boolean;
+  /** A still-active repeating series can be stopped. */
+  canStop: boolean;
+  onDone: () => void;
+  onSkip: () => void;
+  onStopRepeating: () => void;
+  onDelete: () => DeleteIntent;
+  onDeleteReminder: () => void;
+};
+
+type Detail = { reminder: Reminder | null; occurrences: Occurrence[] };
+
+/**
+ * @param onGone called when a reminder that was on screen no longer exists (e.g. deleted here),
+ *   so the screen can navigate back.
+ */
+export function useReminderDetailViewModel(id: string, onGone?: () => void): ReminderDetailViewModel {
+  const { service } = useServices();
+  const t = useT();
+  const { lang, uses24h } = useLocale();
+  const now = useNow(60_000);
+
+  const load = useCallback(async (): Promise<Detail> => {
+    const reminder = await service.get(id);
+    const occurrences = reminder ? await service.loadReminderOccurrences(id) : [];
+    return { reminder, occurrences };
+  }, [service, id]);
+  const { data } = useLiveQuery(load);
+
+  const reminder = data?.reminder ?? null;
+  const isLoaded = data !== undefined;
+
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (reminder) wasShown.current = true;
+    else if (isLoaded && wasShown.current) onGone?.();
+  }, [reminder, isLoaded, onGone]);
+
+  const { pending, recent } = useMemo(() => {
+    const all = data?.occurrences ?? [];
+    return {
+      pending: all.filter((o) => o.status === 'pending').sort((a, b) => a.fireAt - b.fireAt)[0] ?? null,
+      recent: all
+        .filter((o) => o.status !== 'pending')
+        .sort((a, b) => b.scheduledAt - a.scheduledAt)
+        .slice(0, RECENT_LIMIT),
+    };
+  }, [data]);
+
+  const label = useMemo(
+    () => (reminder ? scheduleLabel(reminder.schedule, lang, uses24h, t) : ''),
+    [reminder, lang, uses24h, t],
+  );
+
+  const run = useCallback((op: string, action: () => Promise<void>) => {
+    // UI → service boundary: failures are reported; the screen keeps its last good state.
+    action().catch((e: unknown) => telemetry.captureException(e, { op }));
+  }, []);
+
+  const pendingId = pending?.id ?? null;
+  const onDone = useCallback(() => {
+    if (pendingId) run('detail.done', () => service.markDone(pendingId));
+  }, [run, service, pendingId]);
+  const onSkip = useCallback(() => {
+    if (pendingId) run('detail.skip', () => service.skip(pendingId));
+  }, [run, service, pendingId]);
+  const onStopRepeating = useCallback(() => run('detail.stop', () => service.stopRepeating(id)), [run, service, id]);
+  const onDeleteReminder = useCallback(() => run('detail.delete', () => service.deleteReminder(id)), [run, service, id]);
+
+  const isRepeat = reminder?.schedule.type === 'repeat';
+  const onDelete = useCallback(
+    (): DeleteIntent => (isRepeat && pendingId ? 'askSkipOrDelete' : 'confirmDelete'),
+    [isRepeat, pendingId],
+  );
+
+  return {
+    isLoaded,
+    reminder,
+    scheduleLabel: label,
+    recent,
+    pending,
+    isOverdue: pending !== null && pending.fireAt <= now,
+    isStopped: reminder?.status === 'stopped',
+    canStop: isRepeat && reminder?.status === 'active',
+    onDone,
+    onSkip,
+    onStopRepeating,
+    onDelete,
+    onDeleteReminder,
+  };
+}

@@ -1,0 +1,270 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import Storage from 'expo-sqlite/kv-store';
+
+import { getSettings, updateSettings } from '@/data/settings';
+import type { Reminder, Result } from '@/domain/types';
+import { initI18n } from '@/i18n';
+import type { ReminderDraft } from '@/services/reminder-service';
+import { makeReminder } from '@test/support/fixtures';
+
+import { useEditReminderViewModel } from '../use-edit-reminder-view-model';
+
+const NOW = new Date(2026, 11, 3, 12, 0).getTime(); // Thu 3 Dec 2026, 12:00 local
+const MIN = 60_000;
+
+const mockService = {
+  create: jest.fn<Promise<Result<Reminder, 'emptyTitle'>>, [ReminderDraft]>(),
+  update: jest.fn<Promise<Result<Reminder, 'emptyTitle' | 'notFound'>>, [string, ReminderDraft]>(),
+  get: jest.fn<Promise<Reminder | null>, [string]>(),
+};
+const mockScheduler = { isAlarmSupported: jest.fn(() => true), apply: jest.fn() };
+
+jest.mock('@/services/app-services', () => ({
+  useServices: () => ({ service: mockService, scheduler: mockScheduler }),
+}));
+jest.mock('@/services/notification-permissions', () => ({
+  getNotificationPermission: jest.fn(() => Promise.resolve('undetermined')),
+  ensureNotificationPermission: jest.fn(() => Promise.resolve('granted')),
+}));
+jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
+
+const permissions = jest.requireMock<{
+  getNotificationPermission: jest.Mock;
+  ensureNotificationPermission: jest.Mock;
+}>('@/services/notification-permissions');
+
+async function renderVm(reminderId?: string) {
+  const hook = await renderHook(() => useEditReminderViewModel(reminderId));
+  await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+  return hook;
+}
+
+describe('useEditReminderViewModel', () => {
+  beforeAll(() => initI18n('en'));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    jest.clearAllMocks();
+    Storage.clear();
+    updateSettings({});
+    mockScheduler.isAlarmSupported.mockReturnValue(true);
+    mockService.create.mockImplementation(async (d) => ({ ok: true, value: makeReminder({ ...d, title: d.title }) }));
+    mockService.update.mockImplementation(async (id, d) => ({ ok: true, value: makeReminder({ ...d, id }) }));
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('cannot save with a whitespace title or without a time', async () => {
+    const { result } = await renderVm();
+    expect(result.current.canSave).toBe(false);
+
+    await act(async () => result.current.setTitle('   '));
+    await act(async () => result.current.selectQuickTime('in30'));
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.blockReason).toBe('noTitle');
+
+    await act(async () => result.current.setTitle('Call mum'));
+    expect(result.current.canSave).toBe(true);
+
+    const fresh = await renderVm();
+    await act(async () => fresh.result.current.setTitle('Call mum'));
+    expect(fresh.result.current.when).toBeNull();
+    expect(fresh.result.current.canSave).toBe(false);
+    expect(fresh.result.current.blockReason).toBe('noTime');
+  });
+
+  it('selecting "in1h" sets when to now + 60 min and labels the button', async () => {
+    const { result } = await renderVm();
+    await act(async () => result.current.selectQuickTime('in1h'));
+    expect(result.current.when).toBe(NOW + 60 * MIN);
+    expect(result.current.timeOptions.find((o) => o.key === 'in1h')?.selected).toBe(true);
+    expect(result.current.saveLabel).toBe('Add · 13:00 today');
+  });
+
+  it('offers only notifications when alarms are unsupported', async () => {
+    mockScheduler.isAlarmSupported.mockReturnValue(false);
+    updateSettings({ defaultAlertMode: 'alarm' });
+    const { result } = await renderVm();
+    expect(result.current.alertModeOptions).toEqual(['notification']);
+    expect(result.current.alertMode).toBe('notification');
+  });
+
+  it('offers all modes and starts from the last choice, else the default', async () => {
+    updateSettings({ defaultAlertMode: 'both', lastAlertMode: null });
+    const a = await renderVm();
+    expect(a.result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+    expect(a.result.current.alertMode).toBe('both');
+
+    updateSettings({ lastAlertMode: 'notification' });
+    const b = await renderVm();
+    expect(b.result.current.alertMode).toBe('notification');
+  });
+
+  it('saves a daily repeat whose time is taken from when, and remembers the alert mode', async () => {
+    updateSettings({ defaultSnoozeMinutes: 15 });
+    const { result } = await renderVm();
+    const at = new Date(2026, 11, 3, 18, 30).getTime();
+    await act(async () => {
+      result.current.setTitle('  Water plants ');
+      result.current.pickDateTime(at);
+      result.current.setRepeat({ kind: 'daily' });
+      result.current.setAlertMode('both');
+    });
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+
+    expect(outcome).toBe('saved');
+    expect(mockService.create).toHaveBeenCalledWith({
+      title: '  Water plants ',
+      note: null,
+      alertMode: 'both',
+      snoozeMinutes: 15,
+      schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 30 } }, startsAt: at },
+    });
+    expect(getSettings().lastAlertMode).toBe('both');
+  });
+
+  it('saves a one-time reminder with its note', async () => {
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Pick up package');
+      result.current.setNote('Post office');
+      result.current.selectQuickTime('in30');
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(mockService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ note: 'Post office', schedule: { type: 'once', dueAt: NOW + 30 * MIN } }),
+    );
+  });
+
+  it('weekly needs at least one day; monthly uses the day of when', async () => {
+    const { result } = await renderVm();
+    const at = new Date(2026, 11, 7, 9, 0).getTime(); // Mon 7 Dec
+    await act(async () => {
+      result.current.setTitle('Gym');
+      result.current.pickDateTime(at);
+      result.current.setRepeat({ kind: 'weekly', days: [] });
+    });
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.blockReason).toBe('noDays');
+
+    await act(async () => result.current.setRepeat({ kind: 'monthly' }));
+    expect(result.current.canSave).toBe(true);
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(mockService.create.mock.calls[0]?.[0].schedule).toEqual({
+      type: 'repeat',
+      rule: { kind: 'monthly', dayOfMonth: 7, time: { hour: 9, minute: 0 } },
+      startsAt: at,
+    });
+  });
+
+  it('blocks a one-time reminder whose picked time has passed', async () => {
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Late');
+      result.current.pickDateTime(NOW - 5 * MIN);
+    });
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.blockReason).toBe('pastTime');
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(outcome).toBe('notSaved');
+    expect(mockService.create).not.toHaveBeenCalled();
+  });
+
+  it('asks for notification permission on save and still saves when denied', async () => {
+    permissions.ensureNotificationPermission.mockResolvedValueOnce('denied');
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Call mum');
+      result.current.selectQuickTime('in1h');
+    });
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(permissions.ensureNotificationPermission).toHaveBeenCalledTimes(1);
+    expect(mockService.create).toHaveBeenCalledTimes(1);
+    expect(outcome).toBe('savedNotificationsOff');
+    expect(result.current.notificationsOff).toBe(true);
+  });
+
+  it('shows the notifications-off hint up front when already denied', async () => {
+    permissions.getNotificationPermission.mockResolvedValueOnce('denied');
+    const { result } = await renderVm();
+    await waitFor(() => expect(result.current.notificationsOff).toBe(true));
+  });
+
+  it('pre-fills from an existing reminder in edit mode and calls update', async () => {
+    const dueAt = new Date(2026, 11, 4, 9, 0).getTime();
+    mockService.get.mockResolvedValue(
+      makeReminder({
+        id: 'r9',
+        title: 'Dentist',
+        note: 'Bring card',
+        alertMode: 'notification',
+        snoozeMinutes: 5,
+        schedule: { type: 'once', dueAt },
+      }),
+    );
+    const { result } = await renderVm('r9');
+    expect(mockService.get).toHaveBeenCalledWith('r9');
+    expect(result.current.isEdit).toBe(true);
+    expect(result.current.title).toBe('Dentist');
+    expect(result.current.note).toBe('Bring card');
+    expect(result.current.when).toBe(dueAt);
+    expect(result.current.alertMode).toBe('notification');
+    expect(result.current.snoozeMinutes).toBe(5);
+    expect(result.current.repeat).toBeNull();
+    expect(result.current.saveLabel).toBe('Save · 09:00 tomorrow');
+
+    await act(async () => result.current.setTitle('Dentist at 9'));
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(mockService.update).toHaveBeenCalledWith('r9', {
+      title: 'Dentist at 9',
+      note: 'Bring card',
+      alertMode: 'notification',
+      snoozeMinutes: 5,
+      schedule: { type: 'once', dueAt },
+    });
+    expect(mockService.create).not.toHaveBeenCalled();
+  });
+
+  it('pre-fills a weekly repeat with its days and next time', async () => {
+    mockService.get.mockResolvedValue(
+      makeReminder({
+        id: 'r2',
+        schedule: { type: 'repeat', rule: { kind: 'weekly', days: [1, 3], time: { hour: 8, minute: 15 } }, startsAt: 0 },
+      }),
+    );
+    const { result } = await renderVm('r2');
+    expect(result.current.repeat).toEqual({ kind: 'weekly', days: [1, 3] });
+    expect(result.current.when).not.toBeNull();
+    const when = new Date(result.current.when ?? 0);
+    expect([when.getHours(), when.getMinutes()]).toEqual([8, 15]);
+  });
+
+  it('lets an overdue one-time reminder be edited without changing its time', async () => {
+    const dueAt = NOW - 60 * MIN;
+    mockService.get.mockResolvedValue(makeReminder({ id: 'r3', schedule: { type: 'once', dueAt } }));
+    const { result } = await renderVm('r3');
+    expect(result.current.canSave).toBe(true);
+  });
+
+  it('reports a missing reminder as not found', async () => {
+    mockService.get.mockResolvedValue(null);
+    const { result } = await renderHook(() => useEditReminderViewModel('gone'));
+    await waitFor(() => expect(result.current.status).toBe('notFound'));
+  });
+});

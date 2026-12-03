@@ -1,0 +1,194 @@
+{
+  "home": {
+    "title": "Υπενθυμίσεις",
+    "subtitle": "{{date}} · {{count}} σήμερα",
+    "today": "Σήμερα",
+    "tomorrow": "Αύριο",
+    "yesterday": "Χθες",
+    "later": "Αργότερα",
+    "nextUp": "Επόμενο",
+    "emptyTitle": "Όλα εντάξει",
+    "emptyBody": "Δεν έχεις τίποτα να θυμηθείς τώρα. Πρόσθεσε μια υπενθύμιση και θα σε ειδοποιήσουμε την κατάλληλη στιγμή.",
+    "done": "έγινε",
+    "overdue": "εκπρόθεσμη",
+    "alertKind": {
+      "alarm": "Ξυπνητήρι",
+      "notification": "Ειδοποίηση",
+      "both": "Ξυπνητήρι + ειδοποίηση"
+    },
+    "repeatMeta": {
+      "daily": "κάθε μέρα",
+      "weekdays": "εργάσιμες",
+      "weekly": "κάθε εβδομάδα",
+      "monthly": "κάθε μήνα",
+      "everyNDays": "κάθε {{count}} μέρες"
+    },
+    "deleteConfirmTitle": "Διαγραφή υπενθύμισης;",
+    "deleteConfirmMessage": "Η «{{title}}» θα διαγραφεί.",
+    "repeatDeleteTitle": "Η «{{title}}» επαναλαμβάνεται",
+    "repeatDeleteMessage": "Παράλειψη μόνο αυτή τη φορά ή διαγραφή όλης της υπενθύμισης;",
+    "emptyAction": "Πρόσθεσε υπενθύμιση"
+  },
+  "actions": {
+    "done": "Έγινε",
+    "snooze": "Αναβολή",
+    "edit": "Επεξεργασία",
+    "delete": "Διαγραφή",
+    "skipThisOne": "Παράλειψη αυτής",
+    "deleteReminder": "Διαγραφή υπενθύμισης",
+    "stopRepeating": "Διακοπή επανάληψης",
+    "add": "Προσθήκη",
+    "cancel": "Ακύρωση",
+    "save": "Αποθήκευση",
+    "plusMinutes": "+{{count}} λεπτά"
+  },
+  "edit": {
+    "titleNew": "Νέα υπενθύμιση",
+    "titleEdit": "Επεξεργασία υπενθύμισης",
+    "what": "Τι να θυμηθώ",
+    "whatPlaceholder": "π.χ. Τηλέφωνο στον οδοντίατρο",
+    "when": "Πότε",
+    "repeat": "Επανάληψη",
+    "snoozedCount": "αναβλήθηκε {{count}}×",
+    "notePlaceholder": "Πρόσθεσε σημείωση…",
+    "alertWith": "Ειδοποίησέ με με",
+    "snooze": "Αναβολή",
+    "pick": "Επιλογή…",
+    "pickedAt": "{{date}}, {{time}}",
+    "quick": {
+      "in30": "Σε 30 λεπτά",
+      "in1h": "Σε 1 ώρα",
+      "tonight": "Απόψε {{time}}",
+      "tomorrowEvening": "Αύριο {{time}}",
+      "tomorrowMorning": "Αύριο {{time}}"
+    },
+    "saveLabel": {
+      "today": "{{action}} · {{time}} σήμερα",
+      "tomorrow": "{{action}} · {{time}} αύριο",
+      "date": "{{action}} · {{date}}, {{time}}",
+      "repeat": "{{action}} · {{time}}, {{repeat}}"
+    },
+    "repeatOption": {
+      "never": "Ποτέ",
+      "daily": "Κάθε μέρα",
+      "weekdays": "Εργάσιμες",
+      "weekly": "Εβδομαδιαία",
+      "monthly": "Μηνιαία",
+      "everyNDays": "Προσαρμογή"
+    },
+    "repeatValue": {
+      "never": "Ποτέ",
+      "daily": "Κάθε μέρα",
+      "weekdays": "Εργάσιμες",
+      "weekly": "Εβδομαδιαία",
+      "monthly": "Μηνιαία, στις {{day}}"
+    },
+    "everyNDays_one": "Κάθε {{count}} μέρα",
+    "everyNDays_other": "Κάθε {{count}} μέρες",
+    "snoozeMinutes_one": "{{count}} λεπτό",
+    "snoozeMinutes_other": "{{count}} λεπτά",
+    "hint": {
+      "pastTime": "Αυτή η ώρα έχει ήδη περάσει. Διάλεξε μια μεταγενέστερη.",
+      "noDays": "Διάλεξε τουλάχιστον μία μέρα.",
+      "saveFailed": "Η αποθήκευση απέτυχε. Δοκίμασε ξανά.",
+      "notificationsOff": "Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε η υπενθύμιση δεν μπορεί να σε ειδοποιήσει.",
+      "savedNotificationsOff": "Αποθηκεύτηκε. Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε δεν μπορεί να σε ειδοποιήσει ακόμη."
+    },
+    "openSettings": "Άνοιγμα Ρυθμίσεων",
+    "notFoundTitle": "Η υπενθύμιση δεν βρέθηκε",
+    "notFoundBody": "Ίσως έχει διαγραφεί.",
+    "alertBoth": "Και τα δύο"
+  },
+  "history": {
+    "filterAll": "Όλα",
+    "filterDone": "Ολοκληρωμένα",
+    "filterMissed": "Χαμένα",
+    "filters": "Φίλτρο ιστορικού",
+    "searchPlaceholder": "Αναζήτηση υπενθυμίσεων",
+    "emptyAll": "Δεν υπάρχει τίποτα ακόμη",
+    "emptyAllBody": "Οι ολοκληρωμένες, χαμένες και παραλειφθείσες υπενθυμίσεις θα εμφανίζονται εδώ για 90 ημέρες.",
+    "emptyDone": "Καμία ολοκληρωμένη υπενθύμιση",
+    "emptyMissed": "Καμία χαμένη υπενθύμιση",
+    "emptySearch": "Κανένα αποτέλεσμα",
+    "emptySearchBody": "Δοκίμασε διαφορετική αναζήτηση."
+  },
+  "settings": {
+    "language": "Γλώσσα",
+    "languageSystem": "Προεπιλογή συστήματος",
+    "languageEn": "English",
+    "languageEl": "Ελληνικά",
+    "theme": "Εμφάνιση",
+    "themeSystem": "Προεπιλογή συστήματος",
+    "themeLight": "Φωτεινή",
+    "themeDark": "Σκούρη",
+    "defaultSnooze": "Προεπιλεγμένη αναβολή",
+    "notifications": "Ειδοποιήσεις",
+    "notificationsDenied": "Οι ειδοποιήσεις είναι απενεργοποιημένες. Ενεργοποίησέ τις από τις ρυθμίσεις του συστήματος για να λαμβάνεις υπενθυμίσεις.",
+    "remindersSection": "Υπενθυμίσεις",
+    "defaultAlertMode": "Προεπιλεγμένη ειδοποίηση",
+    "about": "Πληροφορίες",
+    "privacyPolicy": "Πολιτική απορρήτου",
+    "version": "Έκδοση",
+    "permissionGranted": "Οι ειδοποιήσεις είναι ενεργές",
+    "permissionDenied": "Οι ειδοποιήσεις είναι απενεργοποιημένες",
+    "permissionUndetermined": "Οι ειδοποιήσεις δεν έχουν ρυθμιστεί ακόμη",
+    "openSettings": "Άνοιγμα ρυθμίσεων"
+  },
+  "notification": {
+    "channelName": "Υπενθυμίσεις",
+    "done": "Έγινε",
+    "snooze": "Αναβολή"
+  },
+  "countdown": {
+    "now": "τώρα",
+    "inMinutes": "σε {{m}}λ",
+    "inHours": "σε {{h}}ώ",
+    "inHoursMinutes": "σε {{h}}ώ {{m}}λ"
+  },
+  "a11y": {
+    "addReminder": "Προσθήκη υπενθύμισης",
+    "markDone": "Σήμανση ως ολοκληρωμένης",
+    "snoozeReminder": "Αναβολή υπενθύμισης",
+    "openReminder": "Άνοιγμα υπενθύμισης",
+    "openSettings": "Άνοιγμα ρυθμίσεων",
+    "openHistory": "Άνοιγμα ιστορικού",
+    "back": "Πίσω",
+    "close": "Κλείσιμο",
+    "deleteReminder": "Διαγραφή υπενθύμισης",
+    "reminderRow": "{{title}}, {{when}}",
+    "nextUp": "Επόμενο: {{title}}, στις {{time}}",
+    "repeats": "επαναλαμβάνεται {{label}}",
+    "alertWith": "ειδοποίηση: {{kind}}",
+    "completed": "ολοκληρώθηκε",
+    "decreaseInterval": "Λιγότερες μέρες",
+    "increaseInterval": "Περισσότερες μέρες",
+    "pickDateTime": "Διάλεξε ημερομηνία και ώρα"
+  },
+  "screens": {
+    "history": "Ιστορικό",
+    "settings": "Ρυθμίσεις",
+    "newReminder": "Νέα υπενθύμιση",
+    "editReminder": "Επεξεργασία υπενθύμισης",
+    "reminder": "Υπενθύμιση"
+  },
+  "errors": {
+    "generic": {
+      "title": "Κάτι πήγε στραβά",
+      "retry": "Δοκιμάστε ξανά"
+    }
+  },
+  "detail": {
+    "schedule": "Πρόγραμμα",
+    "alert": "Ειδοποίηση",
+    "upNext": "Επόμενη",
+    "overdue": "Εκπρόθεσμη",
+    "recent": "Πρόσφατα",
+    "noHistory": "Δεν υπάρχει ιστορικό ακόμη.",
+    "doneAt": "✓ Ολοκληρώθηκε στις {{time}}",
+    "missed": "Χάθηκε",
+    "skipped": "Παραλείφθηκε",
+    "stopped": "Σταμάτησε",
+    "stoppedHint": "Αυτή η υπενθύμιση δεν επαναλαμβάνεται πια.",
+    "dayAt": "{{day}}, {{time}}"
+  }
+}
