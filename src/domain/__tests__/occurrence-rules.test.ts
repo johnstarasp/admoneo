@@ -68,6 +68,17 @@ describe('snooze / complete / skip', () => {
     const now = t(2026, 12, 3, 11);
     expect(snooze(o, 15, now).fireAt).toBe(now + 15 * MIN);
   });
+  it('snooze from an explicit action time (a native alarm snooze drained later) uses that time, not now', () => {
+    const o = occ('r1', t(2026, 12, 3, 9));
+    const tapped = t(2026, 12, 3, 9, 1);
+    const drained = t(2026, 12, 3, 9, 30);
+    const res = snooze(o, 10, drained, tapped);
+    expect(res.fireAt).toBe(tapped + 10 * MIN);
+    expect(res.snoozeCount).toBe(1);
+    expect(res.updatedAt).toBe(drained);
+    // Never earlier than an occurrence's own (later) fireAt.
+    expect(snooze(occ('r1', t(2026, 12, 3, 18)), 10, drained, tapped).fireAt).toBe(t(2026, 12, 3, 18, 10));
+  });
   it('complete sets done and completedAt', () => {
     const now = t(2026, 12, 3, 9, 5);
     const r = complete(occ('r1', t(2026, 12, 3, 9)), now);
