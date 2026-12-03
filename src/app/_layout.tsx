@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -68,6 +68,7 @@ function RootLayout() {
   const settings = useSettings();
   const fontsReady = useAppFonts();
   const currentScreen = useScreenTracking(); // screen_view once per focus; sent only with consent
+  const pathname = usePathname();
 
   useEffect(() => {
     setLanguage(settings.language);
@@ -105,7 +106,10 @@ function RootLayout() {
             <AppStack />
           </AppServicesProvider>
           {/* Covers the already-mounted app until the brand animation ends; never gates loading. */}
-          {!launchDone && <LaunchAnimation play={splashHidden} onFinish={finishLaunch} />}
+          {!launchDone && (
+            // A cold start from a notification or alarm opens on the reminder, not Home: no glide then.
+            <LaunchAnimation play={splashHidden} onFinish={finishLaunch} onHome={pathname === '/'} />
+          )}
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

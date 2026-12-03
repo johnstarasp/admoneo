@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 
 import { ThemeProvider } from '@/theme';
 
-import { resetLaunchStore, useHeaderMarkRevealed } from '../launch/launch-store';
-import { LAUNCH_TIMING, LaunchAnimation } from '../LaunchAnimation';
+import { resetLaunchStore, setHeaderMarkRect, useHeaderMarkRevealed } from '../launch/launch-store';
+import { chooseLaunchExit, LAUNCH_TIMING, LaunchAnimation } from '../LaunchAnimation';
 
 let mockReduceMotion = false;
 jest.mock('react-native-reanimated', () => ({
@@ -26,6 +26,7 @@ describe('LaunchAnimation', () => {
   afterEach(() => jest.useRealTimers());
 
   it('waits for play, then hands off to the header mark and finishes once', async () => {
+    setHeaderMarkRect({ x: 16, y: 60, width: 28, height: 28 });
     const onFinish = jest.fn();
     const q = await render(wrap(<LaunchAnimation play={false} onFinish={onFinish} />));
     await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.total));
@@ -91,5 +92,53 @@ describe('LaunchAnimation', () => {
   it('is hidden from screen readers', async () => {
     const q = await render(wrap(<LaunchAnimation play={false} onFinish={jest.fn()} />));
     expect(overlay(q).props.accessibilityElementsHidden).toBe(true);
+  });
+});
+
+describe('chooseLaunchExit', () => {
+  const mark = { x: 16, y: 60, width: 28, height: 28 };
+  it('glides into the header only on Home with a measured mark', () => {
+    expect(chooseLaunchExit(true, mark)).toBe('glide');
+    expect(chooseLaunchExit(false, mark)).toBe('fade'); // opened on a reminder (notification / alarm)
+    expect(chooseLaunchExit(true, { x: 0, y: 0, width: 0, height: 0 })).toBe('fade'); // not measured
+  });
+});
+
+describe('LaunchAnimation when not opening on Home', () => {
+  const mark = { x: 16, y: 60, width: 28, height: 28 };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockReduceMotion = false;
+    resetLaunchStore();
+    setHeaderMarkRect(mark);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('rings, then quietly fades and finishes early', async () => {
+    const onFinish = jest.fn();
+    const q = await render(wrap(<LaunchAnimation play onHome={false} onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.exitAt));
+    expect(overlay(q).props.pointerEvents).toBe('none');
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.fade - 1));
+    expect(onFinish).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('decides by the route at hand-off time, not at mount', async () => {
+    const onFinish = jest.fn();
+    const q = await render(wrap(<LaunchAnimation play onHome onFinish={onFinish} />));
+    await q.rerender(wrap(<LaunchAnimation play onHome={false} onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.exitAt + LAUNCH_TIMING.fade));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('glides (and finishes later) when on Home with a measured mark', async () => {
+    const onFinish = jest.fn();
+    await render(wrap(<LaunchAnimation play onHome onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.exitAt + LAUNCH_TIMING.fade));
+    expect(onFinish).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.total));
+    expect(onFinish).toHaveBeenCalledTimes(1);
   });
 });
