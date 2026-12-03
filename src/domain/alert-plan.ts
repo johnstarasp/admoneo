@@ -1,7 +1,7 @@
 import type { HomeItem } from './home';
 import { occurrenceId } from './ids';
 import { nextTimes } from './recurrence';
-import type { AlertMode, Reminder } from './types';
+import type { AlertMode, Reminder, SnoozeMinutes } from './types';
 
 export type PlannedAlert = {
   id: string;
@@ -11,6 +11,8 @@ export type PlannedAlert = {
   title: string;
   body: string | null;
   mode: AlertMode;
+  /** The reminder's snooze length: a native alarm re-rings by it without JS. */
+  snoozeMinutes: SnoozeMinutes;
 };
 
 /** iOS caps pending notifications at 64; keep headroom. */
@@ -34,6 +36,7 @@ export function buildAlertPlan(
     title: r.title,
     body: r.note,
     mode: modeOf(r),
+    snoozeMinutes: r.snoozeMinutes,
   });
 
   const plan: PlannedAlert[] = [];

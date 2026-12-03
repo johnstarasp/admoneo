@@ -112,6 +112,35 @@ describe('registerNotificationResponses', () => {
     expect(appRemove).toHaveBeenCalled();
   });
 
+  it('on foreground runs beforeRefresh (alarm action drain) to completion before refreshing', async () => {
+    const { service, typed } = makeService();
+    const order: string[] = [];
+    let finish: () => void = () => {};
+    const beforeRefresh = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          order.push('drain:start');
+          finish = () => {
+            order.push('drain:end');
+            resolve();
+          };
+        }),
+    );
+    service.refresh.mockImplementation(async () => void order.push('refresh'));
+    let cb: (s: string) => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => {
+      cb = fn;
+      return { remove: jest.fn() };
+    }) as never);
+    registerNotificationResponses(typed, jest.fn(), beforeRefresh);
+    cb('active');
+    await new Promise((r) => setImmediate(r));
+    expect(service.refresh).not.toHaveBeenCalled();
+    finish();
+    await new Promise((r) => setImmediate(r));
+    expect(order).toEqual(['drain:start', 'drain:end', 'refresh']);
+  });
+
   it('retries a launch response whose action failed, then applies it once', async () => {
     const { service, typed } = makeService();
     N.getLastNotificationResponse.mockReturnValue(response('done'));
