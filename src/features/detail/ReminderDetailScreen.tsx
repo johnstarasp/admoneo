@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  View,
+  type HostInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/Card';
@@ -35,16 +42,22 @@ function ActionButton({
   label,
   onPress,
   tone,
+  hint,
+  ref,
 }: {
   label: string;
   onPress: () => void;
   tone: 'primary' | 'plain' | 'destructive';
+  hint?: string;
+  ref?: Ref<HostInstance>;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       accessibilityLabel={label}
+      accessibilityHint={hint}
       style={[styles.action, tone === 'primary' && { backgroundColor: colors.tint }]}>
       <Text variant="headline" color={tone === 'primary' ? 'onTint' : tone === 'destructive' ? 'overdue' : 'text'}>
         {label}
@@ -77,14 +90,34 @@ function HistoryRow({ occ, isLast }: { occ: Occurrence; isLast: boolean }) {
   );
 }
 
-/** Reminder detail: what, when, how it alerts, the pending occurrence and recent history. */
-export function ReminderDetailScreen({ reminderId }: { reminderId: string }) {
+/**
+ * Reminder detail: what, when, how it alerts, the pending occurrence and recent history.
+ *
+ * `focusDone` (route `?focus=done`, set when the app was opened from a ringing alarm, spec §7.1):
+ * the pending occurrence shows near the top as a highlighted card with a full-width Done, scrolled
+ * into view and given screen-reader focus. Only the occurrence pending on arrival is highlighted.
+ */
+export function ReminderDetailScreen({ reminderId, focusDone = false }: { reminderId: string; focusDone?: boolean }) {
   const vm = useReminderDetailViewModel(reminderId, goBack);
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { reminder, pending, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
+
+  // The occurrence pending when the screen opened from the alarm; after Done the next one is not highlighted.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  if (focusDone && focusId === null && pending) setFocusId(pending.id);
+  const focused = focusDone && pending !== null && pending.id === focusId;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const focusDoneRef = useRef<HostInstance>(null);
+  const [focusY, setFocusY] = useState<number | null>(null);
+  useEffect(() => {
+    if (!focused || focusY === null) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, focusY - space.lg), animated: false });
+    const node = focusDoneRef.current;
+    if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+  }, [focused, focusY]);
 
   const done = useCallback(() => {
     haptics.success();
@@ -127,9 +160,13 @@ export function ReminderDetailScreen({ reminderId }: { reminderId: string }) {
   }
 
   const { isOverdue } = vm;
+  const pendingWhen = pending
+    ? t('detail.dayAt', { day: formatDayHeader(pending.fireAt, lang), time: formatTime(pending.fireAt, lang, uses24h) })
+    : '';
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={fill}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
       <Card>
@@ -142,6 +179,31 @@ export function ReminderDetailScreen({ reminderId }: { reminderId: string }) {
           </Text>
         ) : null}
       </Card>
+
+      {focused && pending ? (
+        <View testID="detail-focus-done" onLayout={(e) => setFocusY(e.nativeEvent.layout.y)}>
+          <Card style={[styles.focus, { borderColor: colors.alarm }]}>
+            <View style={styles.pendingText}>
+              <View style={styles.fact}>
+                <Icon name="alarm" size={18} color="alarm" />
+                <Text variant="overline" color="alarm">
+                  {t('detail.fromAlarm')}
+                </Text>
+              </View>
+              <Text variant="headline" color={isOverdue ? 'overdue' : 'text'}>
+                {pendingWhen}
+              </Text>
+            </View>
+            <ActionButton
+              ref={focusDoneRef}
+              label={t('actions.done')}
+              hint={t('detail.fromAlarmDoneHint')}
+              onPress={done}
+              tone="primary"
+            />
+          </Card>
+        </View>
+      ) : null}
 
       <Card style={styles.facts}>
         <View style={styles.fact} accessible accessibilityLabel={`${t('detail.schedule')}: ${vm.scheduleLabel}`}>
@@ -169,16 +231,13 @@ export function ReminderDetailScreen({ reminderId }: { reminderId: string }) {
         ) : null}
       </Card>
 
-      {pending ? (
+      {pending && !focused ? (
         <>
           <Label>{t('detail.upNext')}</Label>
           <Card style={styles.pending}>
             <View style={styles.pendingText}>
               <Text variant="headline" color={isOverdue ? 'overdue' : 'text'}>
-                {t('detail.dayAt', {
-                  day: formatDayHeader(pending.fireAt, lang),
-                  time: formatTime(pending.fireAt, lang, uses24h),
-                })}
+                {pendingWhen}
               </Text>
               {isOverdue ? (
                 <Text variant="callout" color="overdue">
@@ -228,6 +287,7 @@ const styles = StyleSheet.create({
   factText: { flex: 1 },
   pending: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   pendingText: { flex: 1, gap: 2 },
+  focus: { borderWidth: 2, gap: space.md },
   history: { paddingVertical: space.xs },
   historyRow: { paddingVertical: space.md, gap: 2 },
   actions: { marginTop: space.lg, gap: space.sm },

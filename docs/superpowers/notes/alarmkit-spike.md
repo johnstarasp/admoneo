@@ -75,3 +75,38 @@ Run on a physical iPhone with iOS 26+ (AlarmKit is unavailable below 26; those d
 9. **Permission denied → notifications:** Settings › Apps › reminderApp › Alarms off (or deny the prompt) → saving an
    Alarm/Both reminder shows the "Alarms are off" hint, Settings shows "Off — Open Settings", and the reminder still
    alerts as a notification at its time.
+10. **Tapping the alarm opens the reminder:** let an Alarm reminder ring; tap the alarm UI / Live Activity (not a
+    button) → the app opens on that reminder with the highlighted "From your alarm" Done; Done silences it. Also:
+    Stop, then open the app within 2 minutes → same screen; after 2 minutes → Home.
+
+## Tapping the alarm opens the reminder (spec §7.1)
+
+**What AlarmKit offers (Xcode 27.2 SDK `AlarmKit.swiftinterface`):** tapping the alarm UI / Live Activity
+just opens the app; no launch parameter says which alarm. `AlarmConfiguration.alarm(schedule:attributes:
+appEntityIdentifier:stopIntent:secondaryIntent:sound:)` takes an `AppIntents.EntityIdentifier`, but that
+overload is `@available(iOS 27.0, *)` only (and needs an `AppEntity` plus an open intent to route it), so it
+cannot serve iOS 26. `SecondaryButtonBehavior` is only `.countdown` / `.custom` (runs `secondaryIntent`,
+which is our Snooze) — no "open app" behaviour. Revisit `appEntityIdentifier` when the minimum is iOS 27.
+
+**Mechanism used (inference on open):** on start and on every foreground, after the native action drain,
+`src/services/alarm-open.ts › openFromAlarm` decides (pure `decideAlarmOpen`):
+1. `AlarmKit.currentAlerting()` (native: `AlarmManager.shared.alarms` filtered to `.alerting`, joined with the
+   `AlarmStore` record; latest `fireAt` wins) → that reminder; key `ring:<occurrenceId>:<fireAt>`.
+2. else the newest drained `stop` action with `at` within 120 s → that reminder; key `stop:<action key>`,
+   skipped if we already opened for that occurrence within 120 s before the stop (same ring).
+It then `router.push('/reminder/[id]', { focus: 'done' })`. Keys are persisted (kv-store) so each ring
+navigates once; the decision is claimed synchronously after the only `await`, so overlapping calls cannot both
+navigate. Never on Android; skipped while `AppState` is `background` (an intent can launch the app there).
+A notification tap that opened a reminder within 10 s wins (no alarm navigation), and a notification tap for a
+reminder the alarm path opened within 10 s is not pushed a second time.
+
+The detail screen with `focus=done` shows the occurrence pending on arrival as a highlighted card (alarm-tint
+border, "From your alarm") right under the title with a full-width Done, scrolls it into view and sends
+screen-reader focus to Done. Done → `markDone` → reschedule → the composite scheduler stops the ringing alarm.
+
+**Simulator (iPhone SE, iOS 26.4, Release):** an Alarm reminder rang; opening the app while it rang landed on
+the reminder with the highlighted "From your alarm" Done card (native `currentAlerting` saw the alarm as
+`.alerting`); Done stopped and removed the AlarmKit alarm and marked the occurrence done. Tapping the alarm
+banner itself on the simulator did not open the app: it dismissed the banner and AlarmKit dropped the alarm
+without running the Stop intent (no action queued), so neither signal fires afterwards. Check on a real device
+whether tapping the full-screen alarm / Live Activity opens the app while still `.alerting` (device checklist).

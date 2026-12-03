@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 
-import type { AlarmAction, AlarmAuthorization, NativeAlarm } from './AlarmKit.types';
+import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
 
-export type { AlarmAction, AlarmAuthorization, NativeAlarm } from './AlarmKit.types';
+export type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
 
 /** Native module on iOS when present in the binary; null elsewhere (Android ships in Plan 2b, web never). */
 function native(): AlarmKitModule | null {
@@ -19,6 +19,16 @@ export function toAlarmAction(raw: unknown): AlarmAction | null {
   if (action !== 'snooze' && action !== 'stop') return null;
   if (typeof at !== 'number' || !Number.isFinite(at)) return null;
   return { key, occurrenceId, action, at };
+}
+
+/** Narrows the native `currentAlerting` payload; anything malformed is treated as "nothing ringing". */
+export function toAlertingAlarm(raw: unknown): AlertingAlarm | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { occurrenceId, reminderId, fireAt } = raw as Record<string, unknown>;
+  if (typeof occurrenceId !== 'string' || occurrenceId.length === 0) return null;
+  if (typeof reminderId !== 'string' || reminderId.length === 0) return null;
+  if (typeof fireAt !== 'number' || !Number.isFinite(fireAt)) return null;
+  return { occurrenceId, reminderId, fireAt };
 }
 
 /** True only on iOS 26+ where AlarmKit exists. */
@@ -51,6 +61,12 @@ export async function stop(occurrenceIds: string[]): Promise<void> {
 
 export async function scheduledOccurrenceIds(): Promise<string[]> {
   return (await native()?.scheduledOccurrenceIds()) ?? [];
+}
+
+/** The alarm ringing right now, or null (none ringing, not iOS 26+, or the module is missing). */
+export async function currentAlerting(): Promise<AlertingAlarm | null> {
+  const mod = native();
+  return mod ? toAlertingAlarm(await mod.currentAlerting()) : null;
 }
 
 /** Returns and clears the actions queued natively (e.g. Snooze tapped while the app was killed). */

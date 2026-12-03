@@ -1,10 +1,19 @@
-import { Platform, Pressable as RNPressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import {
+  Platform,
+  Pressable as RNPressable,
+  type PressableInstance,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useTheme } from '@/theme';
 
 const MIN_TARGET = 44;
 
 export type AppPressableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
+  ref?: Ref<PressableInstance>;
 };
 
 /** Pressable with a >=44pt touch target, ripple on Android and opacity feedback on iOS. */
