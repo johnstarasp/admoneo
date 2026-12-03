@@ -11,7 +11,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -61,14 +63,29 @@ class AlarmActivity : AppCompatActivity() {
     override fun onReceive(context: Context, intent: Intent) = updateTime()
   }
   private var clockRegistered = false
+  /** Uptime of the last render: taps right after it are ignored ([AlarmScreen.acceptsClick]). */
+  private var renderedAt = 0L
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+      // minSdk is 24; the manifest's showWhenLocked / turnScreenOn only exist from API 27. The
+      // keyguard is never dismissed: the buttons work over it.
+      @Suppress("DEPRECATION")
+      window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    }
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-      override fun handleOnBackPressed() = act(AlarmScheduler.ACTION_STOP)
+      override fun handleOnBackPressed() = act(occurrenceId, AlarmScheduler.ACTION_STOP)
     })
-    show(AlarmScheduler.occurrenceIdOf(intent))
+    // Recreated (configuration change, process restore): the occurrence shown before, if still
+    // ringing; else the intent's; else the newest ringing one (see show()).
+    show(savedInstanceState?.getString(STATE_OCCURRENCE_ID) ?: AlarmScheduler.occurrenceIdOf(intent))
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    occurrenceId?.let { outState.putString(STATE_OCCURRENCE_ID, it) }
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -102,9 +119,15 @@ class AlarmActivity : AppCompatActivity() {
     super.onDestroy()
   }
 
-  /** Done / Snooze / Stop: apply once in the engine, then the next ringing alarm or close. */
-  private fun act(action: String) {
-    val id = occurrenceId ?: return finishAndRemoveTask()
+  /**
+   * Done / Snooze / Stop on the screen rendered for [renderedId]: apply once in the engine, then the
+   * next ringing alarm or close. Ignored when the screen has since switched to another occurrence or
+   * was just re-rendered (a double tap must not act on the next alarm).
+   */
+  private fun act(renderedId: String?, action: String) {
+    if (occurrenceId == null) return finishAndRemoveTask()
+    if (!AlarmScreen.acceptsClick(renderedId, occurrenceId, SystemClock.uptimeMillis(), renderedAt)) return
+    val id = renderedId ?: return
     AlarmEngine.handleAction(applicationContext, id, action)
     advance(setOf(id))
   }
@@ -116,20 +139,27 @@ class AlarmActivity : AppCompatActivity() {
       AlarmStore.get(this).records(),
       handled,
     )
-    if (next != null) show(next) else finishAndRemoveTask()
+    if (next != null) show(next, advancing = handled) else finishAndRemoveTask()
   }
 
   /**
    * [knownRinging]: the engine has just posted its notification, which may not be listed as active
    * yet (NotificationManager posts asynchronously).
    */
-  private fun show(id: String?, knownRinging: Boolean = false) {
+  /**
+   * [advancing]: called from [advance] with the occurrences already passed over; if [id] is not
+   * ringing after all, keep advancing instead of leaving a dead screen.
+   */
+  private fun show(id: String?, knownRinging: Boolean = false, advancing: Set<String>? = null) {
     val record = id?.let { AlarmStore.get(this).record(it) }
     // Opened late (already handled, or a stale intent): show another ringing alarm or close.
     val ringing = record != null &&
       if (knownRinging) AlarmPlanner.shouldRing(record, System.currentTimeMillis()) else id in AlarmNotifications.ringingOccurrenceIds(this)
     if (id == null || record == null || !ringing) {
-      if (occurrenceId == null) advance(setOfNotNull(id)) // nothing shown yet
+      when {
+        advancing != null -> advance(advancing + setOfNotNull(id))
+        occurrenceId == null -> advance(setOfNotNull(id)) // nothing shown yet
+      }
       return
     }
     occurrenceId = id
@@ -208,7 +238,7 @@ class AlarmActivity : AppCompatActivity() {
     column.addView(timeRow)
     column.addView(spacer(32))
 
-    column.addView(text(14f, c.tint, Typeface.BOLD).apply {
+    column.addView(text(14f, AlarmScreen.headingColor(c), Typeface.BOLD).apply {
       text = t.reminder.uppercase(Locale.getDefault())
       contentDescription = t.reminder
       letterSpacing = 0.12f
@@ -250,6 +280,7 @@ class AlarmActivity : AppCompatActivity() {
       insets
     }
     setContentView(scroll)
+    renderedAt = SystemClock.uptimeMillis()
   }
 
   private fun button(label: String, textColor: Int, bg: Drawable, action: String, bold: Boolean = false, top: Int = 0) =
@@ -269,7 +300,8 @@ class AlarmActivity : AppCompatActivity() {
       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
         topMargin = dp(top).toInt()
       }
-      setOnClickListener { act(action) }
+      val renderedId = occurrenceId
+      setOnClickListener { act(renderedId, action) }
     }
 
   private fun shape(fill: Int, strokeColor: Int? = null) = GradientDrawable().apply {
@@ -304,6 +336,8 @@ class AlarmActivity : AppCompatActivity() {
   }
 
   companion object {
+    private const val STATE_OCCURRENCE_ID = "expo.modules.alarmkit.state.OCCURRENCE_ID"
+
     /** The alarm screen showing now (main thread only). singleInstance: at most one. */
     private var current: WeakReference<AlarmActivity>? = null
 
