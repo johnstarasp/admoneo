@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
@@ -84,11 +85,14 @@ function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.fill}>
-      <ThemeProvider preference={settings.theme}>
-        <AppServicesProvider onReady={hideSplash}>
-          <AppStack />
-        </AppServicesProvider>
-      </ThemeProvider>
+      {/* Tracks the keyboard for KeyboardAwareScrollView / KeyboardStickyView (Add / Edit sheet). */}
+      <KeyboardProvider>
+        <ThemeProvider preference={settings.theme}>
+          <AppServicesProvider onReady={hideSplash}>
+            <AppStack />
+          </AppServicesProvider>
+        </ThemeProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
