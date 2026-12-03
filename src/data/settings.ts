@@ -1,0 +1,84 @@
+import Storage from 'expo-sqlite/kv-store';
+import { useSyncExternalStore } from 'react';
+
+import type { LanguagePreference } from '@/i18n';
+import type { AlertMode, SnoozeMinutes } from '@/domain/types';
+import type { ThemePreference } from '@/theme';
+
+
+export type Settings = {
+  theme: ThemePreference;
+  language: LanguagePreference;
+  defaultAlertMode: AlertMode;
+  defaultSnoozeMinutes: SnoozeMinutes;
+  lastAlertMode: AlertMode | null;
+};
+
+const KEY = 'settings.v1';
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  language: 'system',
+  defaultAlertMode: 'alarm',
+  defaultSnoozeMinutes: 10,
+  lastAlertMode: null,
+};
+
+const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+const LANGUAGES: readonly LanguagePreference[] = ['system', 'en', 'el'];
+const ALERT_MODES: readonly AlertMode[] = ['alarm', 'notification', 'both'];
+const SNOOZES: readonly SnoozeMinutes[] = [5, 10, 15, 30];
+
+function pick<T>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.find((a) => a === value) ?? fallback;
+}
+
+function parse(raw: string | null): Settings {
+  if (raw === null) return DEFAULT_SETTINGS;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return DEFAULT_SETTINGS; // corrupt store -> defaults
+  }
+  if (typeof data !== 'object' || data === null) return DEFAULT_SETTINGS;
+  const d = data as Record<string, unknown>;
+  const d0 = DEFAULT_SETTINGS;
+  return {
+    theme: pick(THEMES, d.theme, d0.theme),
+    language: pick(LANGUAGES, d.language, d0.language),
+    defaultAlertMode: pick(ALERT_MODES, d.defaultAlertMode, d0.defaultAlertMode),
+    defaultSnoozeMinutes: pick(SNOOZES, d.defaultSnoozeMinutes, d0.defaultSnoozeMinutes),
+    lastAlertMode: d.lastAlertMode === null ? null : pick<AlertMode | null>(ALERT_MODES, d.lastAlertMode, null),
+  };
+}
+
+let cache: Settings | null = null;
+
+export function getSettings(): Settings {
+  if (cache === null) cache = parse(Storage.getItemSync(KEY));
+  return cache;
+}
+
+export function updateSettings(patch: Partial<Settings>): void {
+  // Re-read storage so external/corrupt changes are normalised before merging.
+  const next = { ...parse(Storage.getItemSync(KEY)), ...patch };
+  Storage.setItemSync(KEY, JSON.stringify(next));
+  cache = parse(JSON.stringify(next));
+  emit();
+}
+
+const listeners = new Set<() => void>();
+function emit(): void {
+  for (const l of [...listeners]) l();
+}
+function subscribeSettings(l: () => void): () => void {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(subscribeSettings, getSettings, getSettings);
+}
