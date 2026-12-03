@@ -13,6 +13,7 @@ export type {
   AlarmAction,
   AlarmAuthorization,
   AlarmColors,
+  AlarmLabels,
   AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,

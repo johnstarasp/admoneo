@@ -33,7 +33,12 @@ data class StoredAlarm(
   val bothSnoozeLabel: String,
   val note: String? = null,
   val snoozeCount: Int = 0,
+  /** Light colours, or the only ones (the user forced a theme). */
   val colors: AlarmColors? = null,
+  /** Dark-mode colours, used when the system is in night mode. */
+  val colorsDark: AlarmColors? = null,
+  /** Full-screen alarm texts; null or blank values fall back (see [AlarmScreen.texts]). */
+  val screenLabels: AlarmScreenLabels? = null,
 )
 
 /** One native action JS has not drained yet. Mirrors `AlarmAction` in `src/AlarmKit.types.ts`. */
@@ -114,15 +119,15 @@ object AlarmCodec {
       .put("bothSnoozeLabel", r.bothSnoozeLabel)
       .put("snoozeCount", r.snoozeCount)
     r.note?.let { o.put("note", it) }
-    r.colors?.let {
-      o.put(
-        "colors",
-        JSONObject()
-          .put("background", it.background)
-          .put("onBackground", it.onBackground)
-          .put("tint", it.tint)
-          .put("onTint", it.onTint),
-      )
+    r.colors?.let { o.put("colors", encodeColors(it)) }
+    r.colorsDark?.let { o.put("colorsDark", encodeColors(it)) }
+    r.screenLabels?.let {
+      val l = JSONObject()
+      it.reminder?.let { v -> l.put("reminder", v) }
+      it.done?.let { v -> l.put("done", v) }
+      it.snoozeFor?.let { v -> l.put("snoozeFor", v) }
+      it.snoozedCount?.let { v -> l.put("snoozedCount", v) }
+      o.put("screenLabels", l)
     }
     return o
   }
@@ -130,12 +135,12 @@ object AlarmCodec {
   private fun decodeAlarm(o: JSONObject): StoredAlarm? {
     val occurrenceId = o.optString("occurrenceId")
     if (occurrenceId.isEmpty() || !o.has("fireAt")) return null
-    val colors = o.optJSONObject("colors")?.let {
-      AlarmColors(
-        it.optString("background"),
-        it.optString("onBackground"),
-        it.optString("tint"),
-        it.optString("onTint"),
+    val screenLabels = o.optJSONObject("screenLabels")?.let {
+      AlarmScreenLabels(
+        reminder = it.optStringOrNull("reminder"),
+        done = it.optStringOrNull("done"),
+        snoozeFor = it.optStringOrNull("snoozeFor"),
+        snoozedCount = it.optStringOrNull("snoozedCount"),
       )
     }
     return StoredAlarm(
@@ -149,11 +154,28 @@ object AlarmCodec {
       snoozeLabel = o.optString("snoozeLabel"),
       bothDoneLabel = o.optString("bothDoneLabel"),
       bothSnoozeLabel = o.optString("bothSnoozeLabel"),
-      note = if (o.has("note") && !o.isNull("note")) o.optString("note") else null,
+      note = o.optStringOrNull("note"),
       snoozeCount = o.optInt("snoozeCount", 0),
-      colors = colors,
+      colors = o.optJSONObject("colors")?.let(::decodeColors),
+      colorsDark = o.optJSONObject("colorsDark")?.let(::decodeColors),
+      screenLabels = screenLabels,
     )
   }
+
+  private fun encodeColors(c: AlarmColors): JSONObject = JSONObject()
+    .put("background", c.background)
+    .put("onBackground", c.onBackground)
+    .put("tint", c.tint)
+    .put("onTint", c.onTint)
+
+  private fun decodeColors(o: JSONObject) = AlarmColors(
+    o.optString("background"),
+    o.optString("onBackground"),
+    o.optString("tint"),
+    o.optString("onTint"),
+  )
+
+  private fun JSONObject.optStringOrNull(name: String): String? = if (has(name) && !isNull(name)) optString(name) else null
 }
 
 /**
