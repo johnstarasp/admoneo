@@ -19,6 +19,8 @@ dependencies {
   // AppCompat DayNight theme / activity of the full-screen alarm. Same versions React Native uses.
   implementation 'androidx.core:core-ktx:1.17.0'
   implementation 'androidx.appcompat:appcompat:1.7.0'
+  // enableEdgeToEdge / SystemBarStyle of the full-screen alarm; the version the app already resolves.
+  implementation 'androidx.activity:activity:1.8.2'
   // "Both" mode: the follow-up notification after Stop is presented through expo-notifications so
   // the JS Done/Snooze handling (category `reminder`, background task) applies to it unchanged.
   // compileOnly: the app already ships expo-notifications (as a source project when Expo modules

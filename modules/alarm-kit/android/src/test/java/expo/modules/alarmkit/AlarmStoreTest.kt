@@ -81,6 +81,21 @@ class AlarmStoreTest {
   }
 
   @Test
+  fun screenFieldsRoundTrip() {
+    val prefs = FakePrefs()
+    val full = alarm("r3@3").copy(
+      colorsDark = AlarmColors("#0F0E17", "#FFFFFF", "#B4AEF5", "#1C1C1E"),
+      screenLabels = AlarmScreenLabels("Υπενθύμιση", "Έγινε", "Αναβολή %d λεπτά", "αναβλήθηκε %d×"),
+    )
+    val partial = alarm("r4@4").copy(screenLabels = AlarmScreenLabels(reminder = "Reminder"))
+    AlarmStore(prefs).apply { put(full); put(partial) }
+    val again = AlarmStore(prefs)
+    assertEquals(full, again.record("r3@3"))
+    assertEquals(partial, again.record("r4@4"))
+    assertNull(again.record("r4@4")!!.colorsDark)
+  }
+
+  @Test
   fun corruptValuesDecodeToEmpty() {
     val prefs = FakePrefs()
     prefs.values["records.v1"] = "{not json"

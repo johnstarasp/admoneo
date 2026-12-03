@@ -17,6 +17,16 @@ class NativeAlarmLabels : Record {
   @Field val snooze: String = ""
   @Field val bothDone: String = ""
   @Field val bothSnooze: String = ""
+
+  // Android full-screen alarm only (optional; English fallbacks in [AlarmScreen]).
+  /** Heading above the title, e.g. "Reminder". */
+  @Field val reminder: String? = null
+  /** Done button. */
+  @Field val done: String? = null
+  /** Snooze button pattern, `%d` = minutes, e.g. "Snooze %d min". */
+  @Field val snoozeFor: String? = null
+  /** Snooze count pattern, `%d` = count, e.g. "snoozed %d×". */
+  @Field val snoozedCount: String? = null
 }
 
 /** Mirrors `AlarmColors` in `src/AlarmKit.types.ts` (hex strings). */
@@ -25,6 +35,8 @@ class NativeAlarmColors : Record {
   @Field val onBackground: String = ""
   @Field val tint: String = ""
   @Field val onTint: String = ""
+
+  fun toStored() = AlarmColors(background, onBackground, tint, onTint)
 }
 
 /** Mirrors `AlarmSyncOptions` in `src/AlarmKit.types.ts` (Android only). */
@@ -50,6 +62,7 @@ class NativeAlarmRecord : Record {
   @Field val note: String? = null
   @Field val snoozeCount: Int = 0
   @Field val colors: NativeAlarmColors? = null
+  @Field val colorsDark: NativeAlarmColors? = null
 
   fun toStored(): StoredAlarm = StoredAlarm(
     occurrenceId = occurrenceId,
@@ -64,7 +77,10 @@ class NativeAlarmRecord : Record {
     bothSnoozeLabel = labels.bothSnooze,
     note = note,
     snoozeCount = snoozeCount,
-    colors = colors?.let { AlarmColors(it.background, it.onBackground, it.tint, it.onTint) },
+    colors = colors?.toStored(),
+    colorsDark = colorsDark?.toStored(),
+    screenLabels = AlarmScreenLabels(labels.reminder, labels.done, labels.snoozeFor, labels.snoozedCount)
+      .takeIf { it != AlarmScreenLabels() },
   )
 }
 
