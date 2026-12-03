@@ -41,8 +41,10 @@ export function buildAlertPlan(
   const latestPending = new Map<string, number>();
 
   for (const { reminder: r, occurrence: o } of items) {
-    if (!isLive(r) || o.deletedAt !== null || o.status !== 'pending' || o.reminderId !== r.id) continue;
+    if (!isLive(r) || o.deletedAt !== null || o.reminderId !== r.id) continue;
+    // Any live row claims its slot, so lookahead never re-plans an occurrence already done/skipped.
     taken.add(o.id);
+    if (o.status !== 'pending') continue;
     latestPending.set(r.id, Math.max(latestPending.get(r.id) ?? -Infinity, o.scheduledAt));
     if (o.fireAt > now) plan.push(alert(r, o.scheduledAt, o.fireAt, o.id));
   }
