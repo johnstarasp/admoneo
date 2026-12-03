@@ -11,12 +11,18 @@ import { useT } from '@/i18n';
 import { space, useTheme } from '@/theme';
 
 import { AddButton } from './components/AddButton';
+import { DiagnosticsConsentCard } from './components/DiagnosticsConsentCard';
 import { EmptyState } from './components/EmptyState';
 import { HomeHeader } from './components/HomeHeader';
 import { NextUpCard } from './components/NextUpCard';
 import { ReminderRow } from './components/ReminderRow';
 import { SectionHeader } from './components/SectionHeader';
-import { useHomeViewModel, type HomeSection, type HomeSectionKey } from './use-home-view-model';
+import {
+  useHomeViewModel,
+  type HomeActionSource,
+  type HomeSection,
+  type HomeSectionKey,
+} from './use-home-view-model';
 
 type ListItem =
   | { type: 'header'; key: HomeSectionKey }
@@ -52,27 +58,29 @@ export function HomeScreen() {
   const { onDone, onSnooze, onDelete, onSkip, onDeleteReminder } = vm;
 
   const done = useCallback(
-    (occId: string) => {
+    (occId: string, source: HomeActionSource) => {
       haptics.success();
-      onDone(occId);
+      onDone(occId, source);
     },
     [onDone],
   );
   const snooze = useCallback(
-    (occId: string) => {
+    (occId: string, source: HomeActionSource) => {
       haptics.light();
-      onSnooze(occId);
+      onSnooze(occId, source);
     },
     [onSnooze],
   );
+  const heroDone = useCallback((occId: string) => done(occId, 'hero'), [done]);
+  const heroSnooze = useCallback((occId: string) => snooze(occId, 'hero'), [snooze]);
   const remove = useCallback(
     (item: HomeItem) => {
-      const { id, title } = item.reminder;
+      const { title } = item.reminder;
       haptics.light();
       if (onDelete(item) === 'askSkipOrDelete') {
-        askSkipOrDelete(title, t, { onSkip: () => onSkip(item.occurrence.id), onDelete: () => onDeleteReminder(id) });
+        askSkipOrDelete(title, t, { onSkip: () => onSkip(item.occurrence.id), onDelete: () => onDeleteReminder(item) });
       } else {
-        confirmDelete(title, t, () => onDeleteReminder(id));
+        confirmDelete(title, t, () => onDeleteReminder(item));
       }
     },
     [onDelete, onSkip, onDeleteReminder, t],
@@ -100,8 +108,15 @@ export function HomeScreen() {
   const header = (
     <View>
       <HomeHeader subtitle={vm.subtitle} onHistory={openHistory} onSettings={openSettings} />
+      {vm.showConsentCard ? <DiagnosticsConsentCard onAnswer={vm.answerConsent} /> : null}
       {vm.nextUp ? (
-        <NextUpCard item={vm.nextUp} onOpen={openReminder} onDone={done} onSnooze={snooze} onEdit={editReminder} />
+        <NextUpCard
+          item={vm.nextUp}
+          onOpen={openReminder}
+          onDone={heroDone}
+          onSnooze={heroSnooze}
+          onEdit={editReminder}
+        />
       ) : null}
     </View>
   );

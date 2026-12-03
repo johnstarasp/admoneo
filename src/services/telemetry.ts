@@ -1,69 +1,54 @@
-import * as Sentry from '@sentry/react-native';
+import { getCrashlytics, recordError, setAttribute } from '@react-native-firebase/crashlytics';
 
-type Breadcrumb = Sentry.Breadcrumb;
-type ErrorEvent = Sentry.ErrorEvent;
+import { getSettings } from '@/data/settings';
 
 const REDACTED = '[redacted]';
 
-/** SDK-set contexts that describe the device/app only; anything else could carry user content. */
-const SAFE_CONTEXTS = new Set(['app', 'device', 'os', 'runtime', 'culture', 'trace']);
+/** A stack line that is a frame: V8/Hermes `    at fn (file:1:2)` or JSC `fn@file:1:2`. */
+const FRAME = /^\s+at |@\S*:\d+:\d+$/;
 
-/** Breadcrumbs must never carry reminder titles: drop console output, strip UI/touch labels. */
-export function scrubBreadcrumb(b: Breadcrumb): Breadcrumb | null {
-  if (b.category === 'console') return null;
-  if (b.category === 'touch' || b.category?.startsWith('ui.')) {
-    const { message: _message, data: _data, ...rest } = b; // data.path labels can echo accessibilityLabel (titles)
-    return rest;
-  }
-  if (b.category === 'navigation') {
-    const { data: _data, ...rest } = b; // route params may carry ids/titles
-    return rest;
-  }
-  return b;
-}
+/** Message lines this short also occur inside ordinary frames (`at`, file names), so they are not filtered. */
+const MIN_FILTERED_LENGTH = 4;
 
-/** Last line of defence: no request data, no free-form extras, only allow-listed contexts. */
-export function scrubEvent<T extends ErrorEvent>(event: T): T {
-  const { request: _request, extra: _extra, contexts, exception, logentry, ...rest } = event;
-  const safe = contexts
-    ? Object.fromEntries(Object.entries(contexts).filter(([key]) => SAFE_CONTEXTS.has(key)))
-    : undefined;
-  const out: ErrorEvent = { ...rest, contexts: safe };
-  if (rest.message !== undefined) out.message = REDACTED; // error text may embed reminder content
-  if (exception) {
-    out.exception = {
-      ...exception,
-      values: exception.values?.map((v) => ({ ...v, value: REDACTED })), // keeps type, mechanism, stacktrace
-    };
-  }
-  if (logentry) {
-    const { message: _m, params: _p, ...restLog } = logentry;
-    out.logentry = restLog;
-  }
-  return out as T;
-}
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-let enabled = false;
-
-/** Starts crash reporting. Without a DSN (local/dev/CI) this does nothing and the app still works. */
-export function initTelemetry(
-  dsn: string | undefined = process.env.EXPO_PUBLIC_SENTRY_DSN, // literal access so Expo inlines it at build time
-): void {
-  if (!dsn) return;
-  Sentry.init({
-    dsn,
-    environment: process.env.EXPO_PUBLIC_APP_ENV ?? (__DEV__ ? 'development' : 'production'),
-    sendDefaultPii: false,
-    beforeBreadcrumb: scrubBreadcrumb,
-    beforeSend: scrubEvent,
-  });
-  enabled = true;
+/**
+ * Error text can embed reminder titles/notes, so only the error's name and stack frames leave the
+ * device. The stack header (`Name: message`, possibly multi-line) is rebuilt with the redacted text,
+ * and any frame line that repeats a (non-trivial) line of the message is dropped. Tolerates errors
+ * whose name/message/stack are not strings; a throwing getter still throws (callers guard).
+ */
+export function redactError(e: unknown): Error {
+  const out = new Error(REDACTED);
+  // A non-Error has no stack of its own and is never stringified; our stack still shows the call site.
+  if (!(e instanceof Error)) return out;
+  const name = text(e.name) || 'Error';
+  out.name = name;
+  const messageLines = text(e.message)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length >= MIN_FILTERED_LENGTH);
+  const frames = text(e.stack)
+    .split('\n')
+    .filter((line) => FRAME.test(line) && !messageLines.some((m) => line.includes(m)));
+  out.stack = [`${name}: ${REDACTED}`, ...frames].join('\n');
+  return out;
 }
 
 export const telemetry = {
-  /** `context` values are sent as tags; they must never include user content. */
+  /**
+   * Reports a handled error to Crashlytics, only with the user's consent. The message is redacted and
+   * only the static `op` tag of `context` is sent; any other context key is dropped.
+   */
   captureException(e: unknown, context?: Record<string, string>): void {
-    if (!enabled) return;
-    Sentry.captureException(e, context ? { tags: context } : undefined);
+    try {
+      if (getSettings().diagnosticsConsent !== 'granted') return; // sync kv-store read: inside the guard
+      const crashlytics = getCrashlytics();
+      const op = context?.op;
+      if (op !== undefined) setAttribute(crashlytics, 'op', op).catch(() => undefined);
+      recordError(crashlytics, redactError(e));
+    } catch {
+      // Reporting must never break the app (settings store or native module unavailable).
+    }
   },
 };

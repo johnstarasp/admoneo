@@ -14,12 +14,29 @@ jest.mock('expo-localization', () => ({
   useCalendars: () => [{ uses24hourClock: true }],
 }));
 
-// The gesture itself is native; render the row content without the swipe container.
+// The gesture itself is native; render the row content and the right actions, plus a stand-in for a
+// completed swipe to the right.
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { forwardRef } = jest.requireActual<typeof import('react')>('react');
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const Swipeable = forwardRef<unknown, { children?: React.ReactNode }>(function Swipeable({ children }, _ref) {
-    return <View>{children}</View>;
+  const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const Swipeable = forwardRef<
+    unknown,
+    {
+      children?: React.ReactNode;
+      renderRightActions?: () => React.ReactNode;
+      onSwipeableWillOpen?: (direction: string) => void;
+    }
+  >(function Swipeable(
+    { children, renderRightActions, onSwipeableWillOpen },
+    _ref,
+  ) {
+    return (
+      <View>
+        {children}
+        {renderRightActions?.()}
+        <Pressable testID="swipe-right" onPress={() => onSwipeableWillOpen?.('right')} />
+      </View>
+    );
   });
   return { __esModule: true, default: Swipeable, SwipeDirection: { LEFT: 'left', RIGHT: 'right' } };
 });
@@ -64,8 +81,17 @@ describe('ReminderRow', () => {
     const row = screen.getByLabelText(/Pick up package/);
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'markDone' } });
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'snooze' } });
-    expect(h.onDone).toHaveBeenCalledWith('r1@1');
-    expect(h.onSnooze).toHaveBeenCalledWith('r1@1');
+    expect(h.onDone).toHaveBeenCalledWith('r1@1', 'row');
+    expect(h.onSnooze).toHaveBeenCalledWith('r1@1', 'row');
+  });
+
+  it('tells where done / snooze came from: swipe or row', async () => {
+    const h = handlers();
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isFirst isLast {...h} />));
+    await fireEvent.press(screen.getByTestId('swipe-right'));
+    await fireEvent.press(screen.getByLabelText('Snooze'));
+    expect(h.onDone).toHaveBeenCalledWith('r1@1', 'swipe');
+    expect(h.onSnooze).toHaveBeenCalledWith('r1@1', 'swipe');
   });
 
   it('marks an overdue row in its accessibility label', async () => {

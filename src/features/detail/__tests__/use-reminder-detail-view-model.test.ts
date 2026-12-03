@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { notifyChanged } from '@/data/changes';
 import type { Occurrence, Reminder } from '@/domain/types';
 import { initI18n } from '@/i18n';
+import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { useReminderDetailViewModel } from '../use-reminder-detail-view-model';
@@ -125,5 +126,26 @@ describe('useReminderDetailViewModel', () => {
     await act(async () => notifyChanged());
     await waitFor(() => expect(result.current.isStopped).toBe(true));
     expect(result.current.canStop).toBe(false);
+  });
+
+  it('logs done (source detail), skip, stop and delete with the repeat flag; never ids', async () => {
+    const { result } = await renderVm([occ(0, { status: 'pending' })]);
+    await act(async () => result.current.onDone());
+    await act(async () => result.current.onSkip());
+    await act(async () => result.current.onStopRepeating());
+    await act(async () => result.current.onDeleteReminder());
+    expect(loggedEvents()).toEqual([
+      ['reminder_done', { source: 'detail' }],
+      ['occurrence_skipped', undefined],
+      ['repeat_stopped', undefined],
+      ['reminder_deleted', { repeat: 1 }],
+    ]);
+  });
+
+  it('logs reminder_deleted with repeat 0 for a one-time reminder', async () => {
+    mockService.get.mockResolvedValue(makeReminder({ id: 'r1', schedule: { type: 'once', dueAt: NOW + DAY } }));
+    const { result } = await renderVm([]);
+    await act(async () => result.current.onDeleteReminder());
+    expect(loggedEvents()).toEqual([['reminder_deleted', { repeat: 0 }]]);
   });
 });

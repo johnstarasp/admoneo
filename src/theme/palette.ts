@@ -15,6 +15,9 @@ export const palette = {
   /** Secondary buttons on the hero card: the tint blended ~38% toward white. */
   heroAction: { light: '#FFBD61', dark: '#FFC467' },
 
+  /** Switch off-state track; >=3:1 against the white thumb (WCAG 1.4.11). */
+  switchTrackOff: { light: '#8E8E93', dark: '#636366' },
+
   background: {
     light: '#F2F2F7',
     iosDark: '#000000',
