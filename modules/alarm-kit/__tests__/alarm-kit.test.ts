@@ -61,6 +61,16 @@ describe('alarm-kit on iOS (native mock)', () => {
     await expect(api.drainActions()).resolves.toEqual([stop]);
   });
 
+  it('maps currentAlerting to { occurrenceId, reminderId, fireAt } or null', async () => {
+    const ringing = { occurrenceId: alarm.occurrenceId, reminderId: 'r1', fireAt: alarm.fireAt };
+    jest.mocked(native.currentAlerting).mockResolvedValueOnce({ ...ringing, title: 'Pills' });
+    await expect(api.currentAlerting()).resolves.toEqual(ringing);
+    jest.mocked(native.currentAlerting).mockResolvedValueOnce(null);
+    await expect(api.currentAlerting()).resolves.toBeNull();
+    jest.mocked(native.currentAlerting).mockResolvedValueOnce({ occurrenceId: alarm.occurrenceId });
+    await expect(api.currentAlerting()).resolves.toBeNull();
+  });
+
   it('delivers onAlarmAction events to listeners until removed', () => {
     const cb = jest.fn();
     const sub = api.addActionListener(cb);
@@ -108,6 +118,7 @@ describe('alarm-kit on iOS without the native module (Expo Go / old dev client)'
     await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
+    await expect(api.currentAlerting()).resolves.toBeNull();
     api.addActionListener(jest.fn()).remove();
   });
 
@@ -173,6 +184,7 @@ describe.each(['android', 'web'] as const)('alarm-kit on %s', (os) => {
     await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
+    await expect(api.currentAlerting()).resolves.toBeNull();
     api.addActionListener(jest.fn()).remove();
     expect(getAlarmKitModule).not.toHaveBeenCalled();
   });

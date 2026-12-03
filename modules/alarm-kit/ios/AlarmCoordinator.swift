@@ -57,6 +57,18 @@ actor AlarmCoordinator {
     }
   }
 
+  /// The alarm ringing right now (AlarmKit state `.alerting`) with its stored record, or nil. Read-only and
+  /// not serialized: the app asks this on open to land on the ringing reminder, and must not wait
+  /// behind a slow sync. If several ring at once, the latest-due one wins.
+  static func alerting() -> StoredAlarm? {
+    guard let live = try? liveAlarms() else { return nil }
+    let records = AlarmStore.shared.records()
+    return live.values
+      .filter { $0.state == .alerting }
+      .compactMap { records[$0.id] }
+      .max { $0.fireAt < $1.fireAt }
+  }
+
   func snooze(_ occurrenceId: String) async {
     _ = try? await serial { await Self.performSnooze(occurrenceId) }
   }
