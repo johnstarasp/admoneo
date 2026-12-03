@@ -2,6 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 
 import appJson from '../../app.json';
+import { LAUNCH_TILE_SIZE } from '@/components/launch/geometry';
 import { brand, getColors } from '@/theme';
 
 const root = join(__dirname, '..', '..');
@@ -27,10 +28,15 @@ describe('app.json brand config', () => {
     const opts = pluginOptions('expo-splash-screen') as {
       backgroundColor: string;
       image: string;
+      imageWidth: number;
       dark: { backgroundColor: string; image: string };
     };
     expect(opts.backgroundColor).toBe(lightBg);
     expect(opts.dark.backgroundColor).toBe(darkBg);
+    // The launch animation's first frame redraws the splash: same colours, same tile size.
+    expect(opts.backgroundColor).toBe(brand.splashBackground.light);
+    expect(opts.dark.backgroundColor).toBe(brand.splashBackground.dark);
+    expect(opts.imageWidth).toBe(LAUNCH_TILE_SIZE);
     expect(opts.image).toBe('./assets/images/splash-icon.png');
     expect(existsSync(join(root, opts.image))).toBe(true);
   });
