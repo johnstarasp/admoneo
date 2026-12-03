@@ -11,6 +11,7 @@ jest.mock('expo-splash-screen', () => ({
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@/theme/useAppFonts', () => ({ useAppFonts: () => true }));
+const mockServices = { service: { loadHomeItems: () => Promise.resolve([]) }, scheduler: {} };
 jest.mock('@/services/app-services', () => {
   const { Fragment, useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -18,6 +19,8 @@ jest.mock('@/services/app-services', () => {
       useEffect(() => onReady?.(), [onReady]);
       return <Fragment>{children}</Fragment>;
     },
+    // Stable identity, like the real provider's memoized services.
+    useServices: () => mockServices,
   };
 });
 
@@ -35,7 +38,7 @@ const routes = {
 describe('RootLayout', () => {
   beforeAll(() => initI18n('en'));
 
-  it('renders the Home placeholder title from i18n', async () => {
+  it('renders the Home title from i18n', async () => {
     const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
     expect((await findAllByText(en.home.title)).length).toBeGreaterThan(0);
   });

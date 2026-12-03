@@ -3,7 +3,7 @@ import { getColors, type ColorRole, type Scheme } from '../colors';
 const ROLES: ColorRole[] = [
   'tint', 'onTint', 'background', 'card', 'cardPressed', 'text', 'textMuted', 'separator',
   'alarm', 'notification', 'repeat', 'done', 'overdue', 'heroBackground', 'onHero',
-  'onHeroMuted', 'chipAlarmBg', 'chipNotificationBg', 'chipRepeatBg',
+  'onHeroMuted', 'heroAction', 'chipAlarmBg', 'chipNotificationBg', 'chipRepeatBg',
 ];
 
 describe('getColors', () => {

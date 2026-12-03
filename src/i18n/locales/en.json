@@ -6,7 +6,28 @@
     "tomorrow": "Tomorrow",
     "later": "Later",
     "nextUp": "Next up",
-    "empty": "Nothing to remember. Tap + to add a reminder."
+    "empty": "Nothing to remember. Tap + to add a reminder.",
+    "emptyTitle": "All clear",
+    "emptyBody": "Nothing to remember right now. Add a reminder and we’ll nudge you at the right time.",
+    "done": "done",
+    "overdue": "overdue",
+    "alertKind": {
+      "alarm": "Alarm",
+      "notification": "Notification",
+      "both": "Alarm + notification"
+    },
+    "repeatMeta": {
+      "daily": "every day",
+      "weekdays": "weekdays",
+      "weekly": "every week",
+      "monthly": "every month",
+      "everyNDays": "every {{count}} days"
+    },
+    "deleteConfirmTitle": "Delete reminder?",
+    "deleteConfirmMessage": "“{{title}}” will be deleted.",
+    "repeatDeleteTitle": "“{{title}}” repeats",
+    "repeatDeleteMessage": "Skip only this time, or delete the whole reminder?",
+    "emptyAction": "Add a reminder"
   },
   "actions": {
     "done": "Done",
@@ -19,7 +40,8 @@
     "stopRepeating": "Stop repeating",
     "add": "Add",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "plusMinutes": "+{{count}} min"
   },
   "edit": {
     "titleNew": "New reminder",
@@ -88,7 +110,13 @@
     "openSettings": "Open settings",
     "openHistory": "Open history",
     "back": "Go back",
-    "close": "Close"
+    "close": "Close",
+    "deleteReminder": "Delete reminder",
+    "reminderRow": "{{title}}, {{when}}",
+    "nextUp": "Next up: {{title}}, at {{time}}",
+    "repeats": "repeats {{label}}",
+    "alertWith": "alert: {{kind}}",
+    "completed": "completed"
   },
   "screens": {
     "history": "History",
