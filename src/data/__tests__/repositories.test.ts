@@ -3,6 +3,7 @@ import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { migrate } from '@/data/db/migrations';
 import type { Db } from '@/data/db/types';
+import { AppliedActionRepository } from '@/data/applied-action-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { notifyChanged, subscribe } from '@/data/changes';
@@ -14,10 +15,35 @@ beforeEach(async () => {
 });
 
 describe('migrate', () => {
-  it('is idempotent and sets user_version 1', async () => {
+  it('is idempotent and sets user_version 2', async () => {
     await migrate(db);
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(1);
+    expect(row?.user_version).toBe(2);
+  });
+
+  it('upgrades a v1 database, keeping its data', async () => {
+    const old = createNodeDb();
+    // A v1 schema as shipped: tables without applied_actions.
+    await migrate(old);
+    await old.execAsync('DROP TABLE applied_actions; PRAGMA user_version = 1');
+    await new ReminderRepository(old).upsert(makeReminder());
+    await migrate(old);
+    expect(await new ReminderRepository(old).get('r1')).toEqual(makeReminder());
+    const repo = new AppliedActionRepository(old);
+    expect(await repo.has('k')).toBe(false);
+  });
+});
+
+describe('AppliedActionRepository', () => {
+  it('records keys once and prunes old ones', async () => {
+    const repo = new AppliedActionRepository(db);
+    expect(await repo.has('a')).toBe(false);
+    await repo.record('a', 100);
+    await repo.record('b', 500);
+    expect(await repo.has('a')).toBe(true);
+    expect(await repo.pruneBefore(200)).toBe(1);
+    expect(await repo.has('a')).toBe(false);
+    expect(await repo.has('b')).toBe(true);
   });
 });
 

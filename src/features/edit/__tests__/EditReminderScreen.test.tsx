@@ -26,6 +26,11 @@ jest.mock('@/services/notification-permissions', () => ({
   getNotificationPermission: jest.fn(() => Promise.resolve('granted')),
   ensureNotificationPermission: jest.fn(() => Promise.resolve('granted')),
 }));
+jest.mock('@/services/alarm-permissions', () => ({
+  isAlarmKitSupported: jest.fn(() => true),
+  getAlarmAvailability: jest.fn(() => 'notDetermined'),
+  ensureAlarmPermission: jest.fn(() => Promise.resolve('authorized')),
+}));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
@@ -48,6 +53,7 @@ function spyOnFocus(): string[] {
   });
   return focused;
 }
+const alarms = jest.requireMock<{ ensureAlarmPermission: jest.Mock }>('@/services/alarm-permissions');
 const router = jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router;
 
 async function renderSheet(reminderId?: string) {
@@ -91,6 +97,22 @@ describe('EditReminderScreen', () => {
     expect(screen.getByText(en.edit.alertBoth)).toBeTruthy();
     expect(screen.getByText(en.edit.repeatValue.never)).toBeTruthy();
     expect(screen.getByText('10 min')).toBeTruthy();
+  });
+
+  it('alarm permission denied on save: keeps the sheet open with the alarms-off hint, Settings and Done', async () => {
+    alarms.ensureAlarmPermission.mockResolvedValueOnce('denied');
+    await renderSheet();
+    await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Wake up');
+    await fireEvent.press(screen.getByText('In 1 h'));
+    await fireEvent.press(screen.getByLabelText(en.home.alertKind.alarm));
+    await fireEvent.press(await screen.findByText('Add · 13:00 today'));
+
+    expect(await screen.findByText(en.edit.hint.savedAlarmsOff)).toBeTruthy();
+    expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ alertMode: 'alarm' }));
+    expect(router.back).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: `${en.edit.openSettings} ›` })).toBeTruthy();
+    await fireEvent.press(screen.getByText(en.actions.done));
+    expect(router.back).toHaveBeenCalled();
   });
 
   it('shows a not-found state with a close button in edit mode', async () => {

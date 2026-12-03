@@ -8,10 +8,12 @@ const WALK_CHUNK = 64;
 
 /**
  * Pushes the alert `minutes` later. A not-yet-fired occurrence moves from its own fireAt (never
- * earlier than planned); a fired/overdue one re-rings `minutes` from now.
+ * earlier than planned); a fired/overdue one re-rings `minutes` from now — or from `at`, when the
+ * snooze was tapped earlier than it is applied (a native alarm snooze drained later, which native
+ * already re-rings at `at + minutes`).
  */
-export function snooze(o: Occurrence, minutes: SnoozeMinutes, now: number): Occurrence {
-  return { ...o, fireAt: Math.max(o.fireAt, now) + minutes * 60_000, snoozeCount: o.snoozeCount + 1, updatedAt: now };
+export function snooze(o: Occurrence, minutes: SnoozeMinutes, now: number, at: number = now): Occurrence {
+  return { ...o, fireAt: Math.max(o.fireAt, at) + minutes * 60_000, snoozeCount: o.snoozeCount + 1, updatedAt: now };
 }
 
 export function complete(o: Occurrence, now: number): Occurrence {
