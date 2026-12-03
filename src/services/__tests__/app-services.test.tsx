@@ -7,6 +7,7 @@ import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 
 import { AppServicesProvider, useServices } from '../app-services';
+import { drainAlarmActions, registerAlarmActions } from '../alarm-actions';
 import { registerNotificationResponses } from '../notification-responses';
 import { ReminderService } from '../reminder-service';
 import { getAppService } from '../service-registry';
@@ -59,6 +60,13 @@ jest.mock('../notification-scheduler', () => ({
   createNotificationScheduler: () => ({ isAlarmSupported: () => true, presentedOccurrenceIds: jest.fn(), apply: jest.fn() }),
 }));
 jest.mock('../notification-responses', () => ({ registerNotificationResponses: jest.fn() }));
+jest.mock('../composite-scheduler', () => ({
+  createCompositeScheduler: jest.fn((notifications: object) => ({ composite: true, notifications })),
+}));
+jest.mock('../alarm-actions', () => ({
+  drainAlarmActions: jest.fn(() => Promise.resolve(0)),
+  registerAlarmActions: jest.fn(),
+}));
 jest.mock('../reminder-service', () => ({
   ReminderService: jest.fn().mockImplementation(() => ({ refresh: jest.fn(() => Promise.resolve()) })),
 }));
@@ -66,6 +74,8 @@ jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } })
 
 const mockRegister = jest.mocked(registerNotificationResponses);
 const MockService = jest.mocked(ReminderService);
+const mockDrain = jest.mocked(drainAlarmActions);
+const mockRegisterAlarms = jest.mocked(registerAlarmActions);
 
 function Probe() {
   useServices();
@@ -84,11 +94,14 @@ function tree(onReady?: () => void) {
 
 describe('AppServicesProvider', () => {
   const unsubscribe = jest.fn();
+  const unsubscribeAlarms = jest.fn();
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     jest.clearAllMocks();
     jest.requireMock<{ mockResetCache: () => void }>('expo-sqlite').mockResetCache();
     mockRegister.mockReturnValue(unsubscribe);
+    mockRegisterAlarms.mockReturnValue(unsubscribeAlarms);
+    mockDrain.mockResolvedValue(0);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -105,6 +118,34 @@ describe('AppServicesProvider', () => {
     expect(unsubscribe).not.toHaveBeenCalled();
     await view.unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('schedules through the composite (alarms + notifications)', async () => {
+    await render(tree());
+    expect(MockService.mock.calls[0][0].scheduler).toMatchObject({ composite: true });
+  });
+
+  it('drains native alarm actions before the first refresh (apply) on start', async () => {
+    let finish: (n: number) => void = () => {};
+    mockDrain.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    await render(tree());
+    const service = MockService.mock.results[0].value as { refresh: jest.Mock };
+    expect(mockDrain).toHaveBeenCalledWith(service);
+    expect(service.refresh).not.toHaveBeenCalled();
+    await act(async () => finish(1));
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('drains alarm actions on foreground (before refresh) and on live action events; unsubscribes on unmount', async () => {
+    const view = await render(tree());
+    const service = MockService.mock.results[0].value;
+    expect(mockRegisterAlarms).toHaveBeenCalledWith(service);
+    const beforeRefresh = mockRegister.mock.calls[0][2];
+    mockDrain.mockClear();
+    await beforeRefresh?.();
+    expect(mockDrain).toHaveBeenCalledWith(service);
+    await view.unmount();
+    expect(unsubscribeAlarms).toHaveBeenCalledTimes(1);
   });
 
   it('publishes the service for background tasks while mounted, and clears it on unmount', async () => {
