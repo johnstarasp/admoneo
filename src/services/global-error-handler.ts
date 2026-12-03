@@ -1,0 +1,56 @@
+import { getCrashlytics } from '@react-native-firebase/crashlytics';
+
+import { telemetry } from './telemetry';
+
+type ErrorHandler = (error: unknown, isFatal?: boolean) => void;
+type ErrorUtilsLike = {
+  getGlobalHandler(): ErrorHandler;
+  setGlobalHandler(handler: ErrorHandler): void;
+};
+
+/** The (internal, optional) Hermes hook React Native itself uses for unhandled rejection warnings in dev. */
+export type HermesRejectionTracker = {
+  enablePromiseRejectionTracker?: (options: {
+    allRejections: boolean;
+    onUnhandled: (id: number, error: unknown) => void;
+    onHandled?: (id: number) => void;
+  }) => void;
+};
+
+type Deps = { errorUtils?: ErrorUtilsLike; hermes?: HermesRejectionTracker; isDev?: boolean };
+
+function hermesRuntime(): HermesRejectionTracker | undefined {
+  return (globalThis as { HermesInternal?: HermesRejectionTracker }).HermesInternal;
+}
+
+/**
+ * Uncaught JS errors and unhandled rejections go through `telemetry` (consent-gated, message redacted).
+ * RNFB Crashlytics installs its own global handler, which reports raw error messages, when its instance
+ * is first created. So we capture the handler that existed before it, create the instance, then replace
+ * RNFB's handler with ours, chaining to that previous handler (RN's red box / native crash unchanged).
+ * firebase.json additionally disables RNFB's JS error generation. Call once, from the app entry.
+ */
+export function installGlobalErrorHandlers({
+  errorUtils = ErrorUtils,
+  hermes = hermesRuntime(),
+  isDev = __DEV__,
+}: Deps = {}): void {
+  const previous = errorUtils.getGlobalHandler();
+  try {
+    getCrashlytics(); // installs RNFB's handlers now, so they are replaced below rather than wrapping ours
+  } catch {
+    // Native module unavailable: nothing to replace, our handler still chains.
+  }
+  errorUtils.setGlobalHandler((error, isFatal) => {
+    telemetry.captureException(error, { op: isFatal ? 'js.fatal' : 'js.error' });
+    previous(error, isFatal);
+  });
+
+  // In dev React Native registers this tracker for LogBox warnings; keep that. In release nothing does.
+  if (!isDev) {
+    hermes?.enablePromiseRejectionTracker?.({
+      allRejections: true,
+      onUnhandled: (_id, error) => telemetry.captureException(error, { op: 'js.unhandledRejection' }),
+    });
+  }
+}

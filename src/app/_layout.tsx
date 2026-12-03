@@ -1,10 +1,10 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { getSettings, useSettings } from '@/data/settings';
+import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyDiagnosticsConsent } from '@/services/diagnostics';
@@ -65,8 +65,12 @@ function RootLayout() {
   }, [settings.language]);
 
   // Startup and every later change: Crashlytics + Analytics collect only while consent is 'granted'.
+  // The previous value lets it drop reports cached without consent; this is the only caller.
+  const appliedConsent = useRef<DiagnosticsConsent | null>(null);
   useEffect(() => {
-    void applyDiagnosticsConsent(settings.diagnosticsConsent);
+    const previous = appliedConsent.current;
+    appliedConsent.current = settings.diagnosticsConsent;
+    void applyDiagnosticsConsent(settings.diagnosticsConsent, previous);
   }, [settings.diagnosticsConsent]);
 
   const hideSplash = useCallback(() => {
