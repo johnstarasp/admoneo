@@ -34,7 +34,7 @@ export type ReminderRowProps = {
   isOverdue: boolean;
   /** Prefix the time with the date (Later section). */
   showDay: boolean;
-  isFirst: boolean;
+  /** Last row of its section: no gap below the card. */
   isLast: boolean;
   onPress: (item: HomeItem) => void;
   onDone: (occId: string, source: RowSource) => void;
@@ -44,6 +44,7 @@ export type ReminderRowProps = {
 
 const CHECK = 26;
 const CHIP = 30;
+const CHIP_ICON = 17;
 const ACTION_WIDTH = 84;
 
 type Chip = { icon: IconName; color: ColorRole; bg: ColorRole };
@@ -90,14 +91,13 @@ function SwipeAction({
 }
 
 /**
- * One grouped-list row: checkbox, title, meta and alert chips.
+ * One reminder card: checkbox, title, meta and alert badges.
  * Swipe right = Done; swipe left reveals Snooze / Delete.
  */
 export const ReminderRow = memo(function ReminderRow({
   item,
   isOverdue,
   showDay,
-  isFirst,
   isLast,
   onPress,
   onDone,
@@ -106,7 +106,7 @@ export const ReminderRow = memo(function ReminderRow({
 }: ReminderRowProps) {
   const t = useT();
   const { lang, uses24h } = useLocale();
-  const { colors } = useTheme();
+  const { colors, shadows } = useTheme();
   const reduceMotion = useReducedMotion();
   const swipeRef = useRef<SwipeableMethods>(null);
   const scale = useSharedValue(1);
@@ -185,87 +185,93 @@ export const ReminderRow = memo(function ReminderRow({
     { name: 'delete', label: t('a11y.deleteReminder') },
   ];
 
-  const corners = {
-    borderTopLeftRadius: isFirst ? radii.md : 0,
-    borderTopRightRadius: isFirst ? radii.md : 0,
-    borderBottomLeftRadius: isLast ? radii.md : 0,
-    borderBottomRightRadius: isLast ? radii.md : 0,
-  };
-
   return (
-    <ReanimatedSwipeable
-      ref={swipeRef}
-      friction={1.6}
-      leftThreshold={ACTION_WIDTH * 0.8}
-      rightThreshold={ACTION_WIDTH * 0.6}
-      overshootLeft={false}
-      overshootRight={false}
-      containerStyle={[styles.container, corners, { backgroundColor: colors.card }]}
-      renderLeftActions={
-        isDone ? undefined : () => <SwipeAction icon="check" label={t('actions.done')} bg="done" />
-      }
-      renderRightActions={() => (
-        <View style={styles.actions}>
-          {canSnooze ? <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={snoozeFromSwipe} /> : null}
-          <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={remove} />
-        </View>
-      )}
-      onSwipeableWillOpen={(direction) => {
-        if (direction !== SwipeDirection.RIGHT) return;
-        swipeRef.current?.close();
-        done('swipe');
-      }}>
-      <View style={[styles.row, { backgroundColor: colors.card }]}>
-        <Pressable
-          onPress={doneFromRow}
-          disabled={isDone}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={styles.checkHit}>
-          <Animated.View
-            style={[
-              styles.check,
-              isDone
-                ? { backgroundColor: colors.done, borderColor: colors.done }
-                : { borderColor: isOverdue ? colors.alarm : colors.separator },
-              checkStyle,
-            ]}>
-            {isDone ? <Icon name="check" size={14} color="onTint" /> : null}
-          </Animated.View>
-        </Pressable>
-        <Pressable
-          onPress={() => onPress(item)}
-          accessibilityLabel={a11yLabel}
-          accessibilityHint={t('a11y.openReminder')}
-          accessibilityActions={accessibilityActions}
-          onAccessibilityAction={onAccessibilityAction}
-          style={[styles.main, !isLast && { borderBottomColor: colors.separator }, !isLast && styles.separator]}>
-          <View style={[styles.text, isDone && styles.faded]}>
-            <Text variant="body" numberOfLines={2} style={isDone && styles.struck}>
-              {reminder.title}
-            </Text>
-            <Text variant="callout" color="textMuted" numberOfLines={1}>
-              <Text variant="callout" color={isOverdue ? 'overdue' : 'textMuted'} style={styles.tabular}>
-                {when}
+    // The shadow lives on an outer card: the swipeable clips its actions to the rounded corners, and a
+    // clipping view cannot cast an iOS shadow.
+    <View style={[styles.card, { backgroundColor: colors.card }, shadows.card, !isLast && styles.gap]}>
+      <ReanimatedSwipeable
+        ref={swipeRef}
+        friction={1.6}
+        leftThreshold={ACTION_WIDTH * 0.8}
+        rightThreshold={ACTION_WIDTH * 0.6}
+        overshootLeft={false}
+        overshootRight={false}
+        containerStyle={[styles.container, { backgroundColor: colors.card }]}
+        renderLeftActions={
+          isDone ? undefined : () => <SwipeAction icon="check" label={t('actions.done')} bg="done" />
+        }
+        renderRightActions={() => (
+          <View style={styles.actions}>
+            {canSnooze ? (
+              <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={snoozeFromSwipe} />
+            ) : null}
+            <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={remove} />
+          </View>
+        )}
+        onSwipeableWillOpen={(direction) => {
+          if (direction !== SwipeDirection.RIGHT) return;
+          swipeRef.current?.close();
+          done('swipe');
+        }}>
+        <View style={[styles.row, { backgroundColor: colors.card }]}>
+          <Pressable
+            onPress={doneFromRow}
+            disabled={isDone}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={styles.checkHit}>
+            <Animated.View
+              style={[
+                styles.check,
+                isDone
+                  ? { backgroundColor: colors.done, borderColor: colors.done }
+                  : { borderColor: isOverdue ? colors.alarm : colors.textMuted },
+                checkStyle,
+              ]}>
+              {isDone ? <Icon name="check" size={18} color="onTint" /> : null}
+            </Animated.View>
+          </Pressable>
+          <Pressable
+            onPress={() => onPress(item)}
+            accessibilityLabel={a11yLabel}
+            accessibilityHint={t('a11y.openReminder')}
+            accessibilityActions={accessibilityActions}
+            onAccessibilityAction={onAccessibilityAction}
+            style={styles.main}>
+            <View style={styles.text}>
+              {/* Done: muted + struck through. A muted colour, not opacity, so the text keeps its contrast. */}
+              <Text
+                variant="body"
+                color={isDone ? 'textMuted' : 'text'}
+                numberOfLines={2}
+                style={isDone && styles.struck}>
+                {reminder.title}
               </Text>
-              {tail ? ` · ${tail}` : null}
-            </Text>
-          </View>
-          <View style={[styles.chips, isDone && styles.faded]} accessible={false}>
-            {chipsFor(item).map((c) => (
-              <View key={c.icon} style={[styles.chip, { backgroundColor: colors[c.bg] }]}>
-                <Icon name={c.icon} size={15} color={c.color} />
-              </View>
-            ))}
-          </View>
-        </Pressable>
-      </View>
-    </ReanimatedSwipeable>
+              <Text variant="callout" color="textMuted" numberOfLines={1}>
+                <Text variant="callout" color={isOverdue ? 'overdue' : 'textMuted'} style={styles.tabular}>
+                  {when}
+                </Text>
+                {tail ? ` · ${tail}` : null}
+              </Text>
+            </View>
+            <View style={[styles.chips, isDone && styles.faded]} accessible={false}>
+              {chipsFor(item).map((c) => (
+                <View key={c.icon} style={[styles.chip, { backgroundColor: colors[c.bg] }]}>
+                  <Icon name={c.icon} size={CHIP_ICON} color={c.color} />
+                </View>
+              ))}
+            </View>
+          </Pressable>
+        </View>
+      </ReanimatedSwipeable>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  container: { overflow: 'hidden' },
+  card: { borderRadius: radii.md },
+  gap: { marginBottom: space.sm },
+  container: { overflow: 'hidden', borderRadius: radii.md },
   row: { flexDirection: 'row', alignItems: 'stretch', paddingLeft: space.sm },
   checkHit: { alignItems: 'center', justifyContent: 'center', width: 48 },
   check: {
@@ -281,17 +287,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: space.md,
+    paddingVertical: space.md + 2,
     paddingLeft: space.xs,
     paddingRight: space.lg,
-    minHeight: 64,
+    minHeight: 68,
   },
-  separator: { borderBottomWidth: StyleSheet.hairlineWidth },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, gap: 3 },
+  // Decorative badges only; text never fades (see the title above).
   faded: { opacity: 0.45 },
   struck: { textDecorationLine: 'line-through' },
   tabular: { fontVariant: ['tabular-nums'] },
-  chips: { flexDirection: 'row', gap: space.xs + 2 },
+  chips: { flexDirection: 'row', gap: space.sm },
   chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row' },
   action: {
