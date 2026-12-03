@@ -4,6 +4,7 @@ import { getSettings, updateSettings } from '@/data/settings';
 
 const DEFAULTS = {
   theme: 'system',
+  palette: 'periwinkle',
   language: 'system',
   defaultAlertMode: 'alarm',
   defaultSnoozeMinutes: 10,
@@ -49,6 +50,17 @@ describe('settings', () => {
   it('falls back to unknown on a corrupt diagnosticsConsent', () => {
     for (const bad of ['yes', true, 1, null]) {
       Storage.setItemSync('settings.v1', JSON.stringify({ diagnosticsConsent: bad, theme: 'dark' }));
+      updateSettings({});
+      expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
+    }
+  });
+
+  it('defaults the palette to periwinkle, persists orange and falls back on a corrupt value', () => {
+    expect(getSettings().palette).toBe('periwinkle');
+    updateSettings({ palette: 'orange' });
+    expect(getSettings().palette).toBe('orange');
+    for (const bad of ['pink', 1, null, true]) {
+      Storage.setItemSync('settings.v1', JSON.stringify({ palette: bad, theme: 'dark' }));
       updateSettings({});
       expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
     }

@@ -28,8 +28,8 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   quick_time_chip: { chip: ['in30', 'in1h', 'tonight', 'tomorrow_evening', 'tomorrow_morning'] },
   date_picker_opened: {},
   setting_changed: {
-    setting: ['theme', 'language', 'default_alert_mode', 'default_snooze', 'diagnostics'],
-    value: ['system', 'light', 'dark', 'en', 'el', 'alarm', 'notification', 'both', 'granted', 'denied', 5, 10, 15, 30].map(
+    setting: ['theme', 'palette', 'language', 'default_alert_mode', 'default_snooze', 'diagnostics'],
+    value: ['system', 'light', 'dark', 'periwinkle', 'orange', 'en', 'el', 'alarm', 'notification', 'both', 'granted', 'denied', 5, 10, 15, 30].map(
       String,
     ),
   },

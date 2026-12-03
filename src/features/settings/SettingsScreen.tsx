@@ -21,6 +21,11 @@ const THEMES = [
   ['dark', 'settings.themeDark'],
 ] as const;
 
+const PALETTES = [
+  ['periwinkle', 'settings.palettePeriwinkle'],
+  ['orange', 'settings.paletteOrange'],
+] as const;
+
 const LANGUAGES = [
   ['system', 'settings.languageSystem'],
   ['en', 'settings.languageEn'],
@@ -58,7 +63,7 @@ function Choice<T extends string>({
   );
 }
 
-/** Appearance, language, reminder defaults, notification permission and About. */
+/** Appearance (theme + colour palette), language, reminder defaults, notification permission and About. */
 export function SettingsScreen() {
   const vm = useSettingsViewModel();
   const t = useT();
@@ -78,6 +83,10 @@ export function SettingsScreen() {
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
       <Section title={t('settings.theme')}>
         <Choice options={THEMES} value={settings.theme} onChange={vm.setTheme} label={t} />
+        <View style={styles.group}>
+          <Text variant="body">{t('settings.palette')}</Text>
+          <Choice options={PALETTES} value={settings.palette} onChange={vm.setPalette} label={t} />
+        </View>
       </Section>
 
       <Section title={t('settings.language')}>

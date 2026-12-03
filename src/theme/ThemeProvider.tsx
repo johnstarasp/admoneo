@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
 import { getColors, type ColorRole, type Scheme } from './colors';
 import { motion } from './motion';
+import type { PaletteName } from './palette';
 import { radii } from './radii';
 import { shadows } from './shadows';
 import { space } from './spacing';
@@ -11,6 +12,7 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type Theme = {
   scheme: Scheme;
+  palette: PaletteName;
   colors: Record<ColorRole, string>;
   typography: typeof typography;
   space: typeof space;
@@ -50,9 +52,11 @@ function useHighContrast(): boolean {
 
 export function ThemeProvider({
   preference = 'system',
+  palette = 'periwinkle',
   children,
 }: {
   preference?: ThemePreference;
+  palette?: PaletteName;
   children: ReactNode;
 }) {
   const system = useColorScheme();
@@ -63,14 +67,15 @@ export function ThemeProvider({
   const value = useMemo<Theme>(
     () => ({
       scheme,
-      colors: getColors(scheme, { platform, highContrast }),
+      palette,
+      colors: getColors(scheme, { platform, highContrast, palette }),
       typography,
       space,
       radii,
       shadows,
       motion,
     }),
-    [scheme, platform, highContrast],
+    [scheme, platform, highContrast, palette],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
