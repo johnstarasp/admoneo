@@ -1,5 +1,83 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { getSettings, useSettings } from '@/data/settings';
+import { initI18n, setLanguage, useT } from '@/i18n';
+import { AppServicesProvider } from '@/services/app-services';
+import { ThemeProvider, useTheme } from '@/theme';
+import { useAppFonts } from '@/theme/useAppFonts';
+
+void SplashScreen.preventAutoHideAsync();
+// Must run before the notification scheduler is created so action titles are localized.
+initI18n(getSettings().language);
+
+function AppStack() {
+  const t = useT();
+  const { colors } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{ title: t('home.title'), headerLargeTitle: true, headerLargeTitleShadowVisible: false }}
+      />
+      <Stack.Screen name="history" options={{ title: t('screens.history') }} />
+      <Stack.Screen name="settings" options={{ title: t('screens.settings') }} />
+      <Stack.Screen
+        name="reminder/new"
+        options={{
+          title: t('screens.newReminder'),
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75, 1],
+          sheetGrabberVisible: true,
+        }}
+      />
+      <Stack.Screen name="reminder/[id]/index" options={{ title: t('screens.reminder') }} />
+      <Stack.Screen
+        name="reminder/[id]/edit"
+        options={{
+          title: t('screens.editReminder'),
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75, 1],
+          sheetGrabberVisible: true,
+        }}
+      />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
-  return <Stack />;
+  const settings = useSettings();
+  const fontsReady = useAppFonts();
+
+  useEffect(() => {
+    setLanguage(settings.language);
+  }, [settings.language]);
+
+  const hideSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+
+  if (!fontsReady) return null;
+
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+      <ThemeProvider preference={settings.theme}>
+        <AppServicesProvider onReady={hideSplash}>
+          <AppStack />
+        </AppServicesProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
