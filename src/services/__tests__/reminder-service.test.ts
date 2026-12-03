@@ -1,0 +1,335 @@
+import { createNodeDb } from '@test/support/node-db';
+import { makeOccurrence } from '@test/support/fixtures';
+
+import { subscribe } from '@/data/changes';
+import { migrate } from '@/data/db/migrations';
+import type { Db } from '@/data/db/types';
+import { OccurrenceRepository } from '@/data/occurrence-repository';
+import { ReminderRepository } from '@/data/reminder-repository';
+import type { PlannedAlert } from '@/domain/alert-plan';
+import { occurrenceId } from '@/domain/ids';
+import type { Schedule } from '@/domain/types';
+import type { AlertScheduler } from '@/services/alert-scheduler';
+import { type ReminderDraft, ReminderService } from '@/services/reminder-service';
+import { telemetry } from '@/services/telemetry';
+
+let mockSeq = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockSeq}` }));
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+// Thu 3 Dec 2026, 08:00 Europe/Athens
+const T0 = new Date(2026, 11, 3, 8, 0).getTime();
+const at = (dayOffset: number, hour: number, minute = 0) =>
+  new Date(2026, 11, 3 + dayOffset, hour, minute).getTime();
+
+class FakeScheduler implements AlertScheduler {
+  plans: PlannedAlert[][] = [];
+  fail = false;
+  isAlarmSupported(): boolean {
+    return true;
+  }
+  async apply(plan: PlannedAlert[]): Promise<void> {
+    if (this.fail) throw new Error('native boom');
+    this.plans.push(plan);
+  }
+  get last(): PlannedAlert[] {
+    return this.plans[this.plans.length - 1] ?? [];
+  }
+}
+
+let db: Db;
+let reminders: ReminderRepository;
+let occurrences: OccurrenceRepository;
+let scheduler: FakeScheduler;
+let now: number;
+let service: ReminderService;
+
+beforeEach(async () => {
+  db = createNodeDb();
+  await migrate(db);
+  reminders = new ReminderRepository(db);
+  occurrences = new OccurrenceRepository(db);
+  scheduler = new FakeScheduler();
+  now = T0;
+  service = new ReminderService({ reminders, occurrences, scheduler, clock: () => now });
+});
+
+const daily9: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 9, minute: 0 } }, startsAt: T0 };
+
+function draft(partial: Partial<ReminderDraft> = {}): ReminderDraft {
+  return {
+    title: 'Take medication',
+    note: null,
+    alertMode: 'alarm',
+    schedule: { type: 'once', dueAt: T0 + HOUR },
+    snoozeMinutes: 10,
+    ...partial,
+  };
+}
+
+async function createOk(d: ReminderDraft) {
+  const res = await service.create(d);
+  if (!res.ok) throw new Error(`create failed: ${res.error}`);
+  return res.value;
+}
+
+async function pendingFor(reminderId: string) {
+  return (await occurrences.listPending()).filter((o) => o.reminderId === reminderId);
+}
+
+describe('create', () => {
+  it('one-time → one pending occurrence and a 1-alert plan', async () => {
+    const r = await createOk(draft({ title: '  Pills  ' }));
+    expect(r.title).toBe('Pills');
+    expect(r.status).toBe('active');
+    expect(await reminders.get(r.id)).toEqual(r);
+
+    const pending = await pendingFor(r.id);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(occurrenceId(r.id, T0 + HOUR));
+
+    expect(scheduler.last).toHaveLength(1);
+    expect(scheduler.last[0]).toMatchObject({ reminderId: r.id, fireAt: T0 + HOUR, title: 'Pills', mode: 'alarm' });
+  });
+
+  it('whitespace-only title → emptyTitle, nothing persisted', async () => {
+    expect(await service.create(draft({ title: '   ' }))).toEqual({ ok: false, error: 'emptyTitle' });
+    expect(await reminders.listAll()).toEqual([]);
+    expect(scheduler.plans).toHaveLength(0);
+  });
+});
+
+describe('markDone', () => {
+  it('is idempotent on an already-done occurrence and notifies on change', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const listener = jest.fn();
+    const unsub = subscribe(listener);
+    try {
+      now = T0 + 2 * HOUR;
+      await service.markDone(id);
+      const o1 = await occurrences.get(id);
+      const r1 = await reminders.get(r.id);
+      expect(o1).toMatchObject({ status: 'done', completedAt: T0 + 2 * HOUR });
+      expect(r1?.status).toBe('completed');
+      expect(listener).toHaveBeenCalled();
+
+      now = T0 + 3 * HOUR;
+      await service.markDone(id);
+      expect(await occurrences.get(id)).toEqual(o1);
+      expect(await reminders.get(r.id)).toEqual(r1);
+      expect(scheduler.last).toEqual([]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('on a repeat completes only that occurrence and creates the next', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.markDone(occurrenceId(r.id, at(0, 9)));
+    expect((await occurrences.get(occurrenceId(r.id, at(0, 9))))?.status).toBe('done');
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+    expect((await reminders.get(r.id))?.status).toBe('active');
+  });
+
+  it('materializes and completes a not-yet-created future occurrence', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const futureId = occurrenceId(r.id, at(2, 9));
+    expect(await occurrences.get(futureId)).toBeNull();
+
+    await service.markDone(futureId);
+    expect(await occurrences.get(futureId)).toMatchObject({ status: 'done', completedAt: T0, scheduledAt: at(2, 9) });
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 9)]);
+    expect(scheduler.last.some((a) => a.id === futureId)).toBe(false);
+  });
+
+  it('ignores unknown reminders, malformed ids and times off the schedule', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const plans = scheduler.plans.length;
+    await service.markDone(occurrenceId('nope', at(1, 9)));
+    await service.markDone('garbage');
+    await service.markDone(occurrenceId(r.id, at(1, 10)));
+    expect(await occurrences.get(occurrenceId(r.id, at(1, 10)))).toBeNull();
+    expect(scheduler.plans.length).toBe(plans);
+  });
+});
+
+describe('snooze', () => {
+  it('increments snoozeCount and moves fireAt in the plan', async () => {
+    const r = await createOk(draft({ snoozeMinutes: 15 }));
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR;
+    await service.snooze(id);
+    expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1, fireAt: T0 + HOUR + 15 * 60_000, status: 'pending' });
+    expect(scheduler.last.map((a) => a.fireAt)).toEqual([T0 + HOUR + 15 * 60_000]);
+
+    await service.snooze(id);
+    expect((await occurrences.get(id))?.snoozeCount).toBe(2);
+  });
+});
+
+describe('skip', () => {
+  it('on a daily reminder skips that occurrence and creates the next day', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(0, 9));
+    await service.skip(id);
+    expect((await occurrences.get(id))?.status).toBe('skipped');
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+    expect(scheduler.last.some((a) => a.id === id)).toBe(false);
+  });
+
+  it('is a no-op on a one-time occurrence', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const plans = scheduler.plans.length;
+    await service.skip(id);
+    expect((await occurrences.get(id))?.status).toBe('pending');
+    expect(scheduler.plans.length).toBe(plans);
+  });
+});
+
+describe('update', () => {
+  it('changing a repeat time removes the old time from the plan', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    expect(scheduler.last.some((a) => new Date(a.fireAt).getHours() === 9)).toBe(true);
+
+    const res = await service.update(r.id, draft({
+      schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 30 } }, startsAt: 0 },
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok && res.value.schedule.type === 'repeat') expect(res.value.schedule.startsAt).toBe(T0);
+
+    expect(scheduler.last.length).toBeGreaterThan(0);
+    expect(scheduler.last.every((a) => new Date(a.fireAt).getHours() === 18)).toBe(true);
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 18, 30)]);
+  });
+
+  it('moving an overdue one-time reminder leaves exactly one pending row', async () => {
+    const r = await createOk(draft());
+    now = T0 + 2 * HOUR; // overdue
+    await service.update(r.id, draft({ schedule: { type: 'once', dueAt: T0 + 5 * HOUR } }));
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([T0 + 5 * HOUR]);
+    expect(scheduler.last.map((a) => a.fireAt)).toEqual([T0 + 5 * HOUR]);
+  });
+
+  it('title-only edits keep occurrences (snooze state survives)', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR;
+    await service.snooze(id);
+    const res = await service.update(r.id, draft({ title: 'Renamed' }));
+    expect(res.ok && res.value.title).toBe('Renamed');
+    expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1, deletedAt: null });
+    expect(scheduler.last[0]).toMatchObject({ title: 'Renamed', fireAt: T0 + HOUR + 10 * 60_000 });
+  });
+
+  it('validates title and existence', async () => {
+    const r = await createOk(draft());
+    expect(await service.update(r.id, draft({ title: ' ' }))).toEqual({ ok: false, error: 'emptyTitle' });
+    expect(await service.update('missing', draft())).toEqual({ ok: false, error: 'notFound' });
+  });
+});
+
+describe('stopRepeating / deleteReminder', () => {
+  it('stopRepeating leaves no pending rows and drops the reminder from the plan', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.stopRepeating(r.id);
+    expect((await reminders.get(r.id))?.status).toBe('stopped');
+    expect(await pendingFor(r.id)).toEqual([]);
+    expect(scheduler.last.filter((a) => a.reminderId === r.id)).toEqual([]);
+  });
+
+  it('deleteReminder tombstones the reminder and drops it from plan and home', async () => {
+    const r = await createOk(draft());
+    await service.deleteReminder(r.id);
+    expect(await reminders.get(r.id)).toBeNull();
+    expect(await occurrences.listPending()).toEqual([]);
+    expect(scheduler.last).toEqual([]);
+    expect(await service.loadHomeItems()).toEqual([]);
+  });
+});
+
+describe('refresh', () => {
+  it('prunes history older than 90 days and keeps newer', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const old = makeOccurrence({
+      id: occurrenceId(r.id, T0 - 91 * DAY), reminderId: r.id, scheduledAt: T0 - 91 * DAY, fireAt: T0 - 91 * DAY,
+      status: 'done', completedAt: T0 - 91 * DAY,
+    });
+    const recent = makeOccurrence({
+      id: occurrenceId(r.id, T0 - 89 * DAY), reminderId: r.id, scheduledAt: T0 - 89 * DAY, fireAt: T0 - 89 * DAY,
+      status: 'missed',
+    });
+    await occurrences.upsertMany([old, recent]);
+    await service.refresh();
+    expect(await occurrences.get(old.id)).toBeNull();
+    expect(await occurrences.get(recent.id)).not.toBeNull();
+  });
+
+  it('reconciles: marks yesterday missed and advances when time passes', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    now = at(1, 10);
+    await service.refresh();
+    expect((await occurrences.get(occurrenceId(r.id, at(0, 9))))?.status).toBe('missed');
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+  });
+});
+
+describe('loaders', () => {
+  it('home has pending and done-today; history has non-pending incl. completed reminders', async () => {
+    const once = await createOk(draft({ title: 'Once' }));
+    const rep = await createOk(draft({ title: 'Daily', schedule: daily9 }));
+    now = T0 + 2 * HOUR;
+    await service.markDone(occurrenceId(once.id, T0 + HOUR));
+
+    const home = await service.loadHomeItems();
+    expect(home.map((i) => `${i.reminder.title}:${i.occurrence.status}`).sort()).toEqual([
+      'Daily:pending',
+      'Once:done',
+    ]);
+    const history = await service.loadHistoryItems();
+    expect(history.map((i) => `${i.reminder.title}:${i.occurrence.status}`)).toEqual(['Once:done']);
+    expect(history[0].reminder.status).toBe('completed');
+    expect(await service.get(rep.id)).toMatchObject({ title: 'Daily' });
+  });
+});
+
+describe('I/O boundaries and serialization', () => {
+  it('a scheduler failure is reported but does not fail the mutation', async () => {
+    const spy = jest.spyOn(telemetry, 'captureException');
+    scheduler.fail = true;
+    const r = await createOk(draft());
+    expect(await reminders.get(r.id)).not.toBeNull();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('a failing op does not block later ones', async () => {
+    const spy = jest.spyOn(reminders, 'upsert').mockRejectedValueOnce(new Error('disk'));
+    const first = service.create(draft({ title: 'A' }));
+    const second = service.create(draft({ title: 'B' }));
+    await expect(first).rejects.toThrow('disk');
+    await expect(second).resolves.toMatchObject({ ok: true });
+    spy.mockRestore();
+  });
+
+  it('runs operations one at a time', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const orig = scheduler.apply.bind(scheduler);
+    scheduler.apply = async (plan) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((res) => setTimeout(res, 5));
+      await orig(plan);
+      inFlight--;
+    };
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(0, 9));
+    await Promise.all([service.snooze(id), service.markDone(id), service.refresh(), service.snooze(id)]);
+    expect(maxInFlight).toBe(1);
+    // snooze → done → refresh → snooze on done is a no-op
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', snoozeCount: 1 });
+  });
+});
