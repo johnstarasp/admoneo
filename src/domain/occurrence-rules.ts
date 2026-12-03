@@ -1,0 +1,105 @@
+import { occurrenceId } from './ids';
+import { nextTimes } from './recurrence';
+import type { Occurrence, Reminder, SnoozeMinutes } from './types';
+
+/** Missed-occurrence backfill is capped to the most recent N periods. */
+export const MAX_BACKFILL_PERIODS = 30;
+const WALK_CHUNK = 64;
+
+export function snooze(o: Occurrence, minutes: SnoozeMinutes, now: number): Occurrence {
+  return { ...o, fireAt: now + minutes * 60_000, snoozeCount: o.snoozeCount + 1, updatedAt: now };
+}
+
+export function complete(o: Occurrence, now: number): Occurrence {
+  return { ...o, status: 'done', completedAt: now, updatedAt: now };
+}
+
+export function skipOccurrence(o: Occurrence, now: number): Occurrence {
+  return { ...o, status: 'skipped', updatedAt: now };
+}
+
+function newOccurrence(reminderId: string, scheduledAt: number, now: number): Occurrence {
+  return {
+    id: occurrenceId(reminderId, scheduledAt),
+    reminderId,
+    scheduledAt,
+    fireAt: scheduledAt,
+    status: 'pending',
+    snoozeCount: 0,
+    completedAt: null,
+    updatedAt: now,
+    deletedAt: null,
+  };
+}
+
+/** All scheduled times in (after, now], keeping only the most recent `keep`. */
+function dueTimes(r: Reminder, after: number, now: number, keep: number): number[] {
+  const out: number[] = [];
+  let cursor = after;
+  for (;;) {
+    const chunk = nextTimes(r.schedule, cursor, WALK_CHUNK);
+    for (const t of chunk) {
+      if (t > now) return out;
+      out.push(t);
+      if (out.length > keep) out.shift();
+    }
+    if (chunk.length < WALK_CHUNK) return out;
+    cursor = chunk[chunk.length - 1];
+  }
+}
+
+/**
+ * The single rule that keeps exactly one pending row per active reminder.
+ * Idempotent: reconciling the result again yields no upserts.
+ */
+export function reconcileReminder(
+  r: Reminder,
+  existing: Occurrence[],
+  now: number,
+): { upserts: Occurrence[]; reminder: Reminder } {
+  if (r.deletedAt !== null || r.status !== 'active') return { upserts: [], reminder: r };
+
+  // All rows (incl. soft-deleted) occupy their id; only live rows take part in status rules.
+  const own = existing.filter((o) => o.reminderId === r.id);
+  const live = own.filter((o) => o.deletedAt === null);
+
+  if (r.schedule.type === 'once') {
+    const id = occurrenceId(r.id, r.schedule.dueAt);
+    const found = own.find((o) => o.id === id);
+    if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now)], reminder: r };
+    if (found.deletedAt === null && found.status === 'done') {
+      return { upserts: [], reminder: { ...r, status: 'completed', updatedAt: now } };
+    }
+    return { upserts: [], reminder: r };
+  }
+
+  const startsAt = r.schedule.startsAt;
+  const cursor = own.reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
+
+  const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS).map((t) => newOccurrence(r.id, t, now));
+  const upserts = new Map<string, Occurrence>(created.map((o) => [o.id, o]));
+
+  // Close every pending row whose following scheduled time is already due.
+  for (const o of [...live, ...created]) {
+    if (o.status !== 'pending') continue;
+    const following = nextTimes(r.schedule, o.scheduledAt, 1)[0];
+    if (following !== undefined && following <= now) {
+      upserts.set(o.id, { ...o, status: 'missed', updatedAt: now });
+    }
+  }
+
+  const merged = new Map<string, Occurrence>(live.map((o) => [o.id, o]));
+  upserts.forEach((o, id) => merged.set(id, o));
+  const hasPending = [...merged.values()].some((o) => o.status === 'pending');
+
+  if (!hasPending) {
+    const latest = Math.max(cursor, ...created.map((o) => o.scheduledAt));
+    const next = nextTimes(r.schedule, Math.max(latest, now), 1)[0];
+    if (next !== undefined) {
+      const o = newOccurrence(r.id, next, now);
+      upserts.set(o.id, o);
+    }
+  }
+
+  return { upserts: [...upserts.values()].sort((a, b) => a.scheduledAt - b.scheduledAt), reminder: r };
+}
