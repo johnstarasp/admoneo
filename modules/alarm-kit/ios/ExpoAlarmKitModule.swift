@@ -21,15 +21,54 @@ struct NativeAlarmRecord: Record {
   @Field var mode: String = "alarm"
   @Field var snoozeMinutes: Int = 10
   @Field var labels: NativeAlarmLabels = NativeAlarmLabels()
+
+  var stored: StoredAlarm {
+    StoredAlarm(
+      occurrenceId: occurrenceId, reminderId: reminderId, fireAt: fireAt, title: title,
+      mode: mode == "both" ? "both" : "alarm", snoozeMinutes: snoozeMinutes,
+      stopLabel: labels.stop, snoozeLabel: labels.snooze,
+      bothDoneLabel: labels.bothDone, bothSnoozeLabel: labels.bothSnooze)
+  }
+}
+
+/// Mirrors `AlarmAction` in `src/AlarmKit.types.ts`: exactly { key, occurrenceId, action, at }.
+struct AlarmActionRecord: Record {
+  @Field var key: String = ""
+  @Field var occurrenceId: String = ""
+  /// "snooze" | "stop"
+  @Field var action: String = ""
+  /// Epoch milliseconds.
+  @Field var at: Double = 0
+
+  init() {}
+
+  init(_ a: StoredAction) {
+    key = a.key
+    occurrenceId = a.occurrenceId
+    action = a.action
+    at = a.at
+  }
 }
 
 public class ExpoAlarmKitModule: Module {
+  private var actionObserver: NSObjectProtocol?
+
   public func definition() -> ModuleDefinition {
     // JS-facing name. The Swift/pod name is ExpoAlarmKit to avoid shadowing Apple's AlarmKit.
     Name("AlarmKit")
 
     // Payload: { key, occurrenceId, action: "snooze" | "stop", at } (see AlarmAction in JS).
     Events("onAlarmAction")
+
+    OnCreate {
+      self.observeQueuedActions()
+    }
+
+    OnDestroy {
+      if let observer = self.actionObserver {
+        NotificationCenter.default.removeObserver(observer)
+      }
+    }
 
     Function("isSupported") { () -> Bool in
       if #available(iOS 26.0, *) {
@@ -53,18 +92,35 @@ public class ExpoAlarmKitModule: Module {
       return "unsupported"
     }
 
-    // Task 2: make the scheduled AlarmKit set equal `alarms` (keyed by occurrenceId).
-    AsyncFunction("sync") { (_ alarms: [NativeAlarmRecord]) in
+    // Makes the scheduled AlarmKit set equal `alarms` (keyed by occurrenceId).
+    AsyncFunction("sync") { (alarms: [NativeAlarmRecord]) async throws in
+      if #available(iOS 26.0, *) {
+        try await AlarmCoordinator.shared.sync(alarms.map(\.stored))
+      }
     }
 
-    // Task 2: occurrence ids of the alarms currently scheduled.
-    AsyncFunction("scheduledOccurrenceIds") { () -> [String] in
+    // Occurrence ids of the alarms currently known to AlarmKit.
+    AsyncFunction("scheduledOccurrenceIds") { () async throws -> [String] in
+      if #available(iOS 26.0, *) {
+        return try await AlarmCoordinator.shared.scheduledOccurrenceIds()
+      }
       return []
     }
 
-    // Task 2: return and clear actions queued while JS was not running.
-    AsyncFunction("drainActions") { () -> [[String: Any]] in
-      return []
+    // Returns and clears actions queued by the intents (e.g. Snooze tapped while the app was killed).
+    AsyncFunction("drainActions") { () -> [AlarmActionRecord] in
+      return AlarmStore.shared.drain().map(AlarmActionRecord.init)
+    }
+  }
+
+  /// Intents queue actions in AlarmStore and post this; forward to JS when it is running.
+  /// JS de-duplicates by key, so an action seen here and again in drainActions counts once.
+  private func observeQueuedActions() {
+    actionObserver = NotificationCenter.default.addObserver(
+      forName: .expoAlarmKitActionQueued, object: nil, queue: nil
+    ) { [weak self] note in
+      guard let payload = note.userInfo?["action"] as? [String: Any] else { return }
+      self?.sendEvent("onAlarmAction", payload)
     }
   }
 
