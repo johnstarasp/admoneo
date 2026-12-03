@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ErrorFallback } from '@/components/ErrorFallback';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { DB_NAME, migrate } from '@/data/db/migrations';
@@ -56,13 +58,19 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
   return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
 }
 
-/** Opens the database, builds the service once, and signals `onReady` when the DB is usable. */
+/** Opens the database, builds the service once, and signals `onReady` when the DB is usable or has failed. */
 export function AppServicesProvider({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
+  const handleError = (e: unknown) => {
+    telemetry.captureException(e, { op: 'app.init' });
+    onReady?.(); // release the splash so the fallback is visible
+  };
   return (
-    <SQLiteProvider databaseName={DB_NAME} onInit={migrate} useSuspense>
-      <Suspense fallback={null}>
-        <ServicesBoundary onReady={onReady}>{children}</ServicesBoundary>
-      </Suspense>
-    </SQLiteProvider>
+    <ErrorBoundary onError={handleError} fallback={(retry) => <ErrorFallback onRetry={retry} />}>
+      <SQLiteProvider databaseName={DB_NAME} onInit={migrate} useSuspense>
+        <Suspense fallback={null}>
+          <ServicesBoundary onReady={onReady}>{children}</ServicesBoundary>
+        </Suspense>
+      </SQLiteProvider>
+    </ErrorBoundary>
   );
 }
