@@ -96,5 +96,11 @@
     "newReminder": "New reminder",
     "editReminder": "Edit reminder",
     "reminder": "Reminder"
+  },
+  "errors": {
+    "generic": {
+      "title": "Something went wrong",
+      "retry": "Try again"
+    }
   }
 }
