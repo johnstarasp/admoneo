@@ -17,7 +17,7 @@ import { brand, useTheme } from '@/theme';
 /**
  * Brand-mark launch animation, drawn from the same vector geometry as assets/brand/logo.svg.
  * Shown once per cold start right after the native splash hides; Home is already mounted beneath it,
- * so it never delays loading. Timeline (ms): tile pops in 0-300, bell swings twice 250-790 with ripple
+ * so it never delays loading. Timeline (ms): tile does a subtle 1 -> 1.08 -> 1 pop 0-300, bell swings twice 250-790 with ripple
  * arcs, check badge pops 700-950, overlay fades 950-1200. Reduce Motion: a plain 200 ms fade.
  */
 
@@ -30,6 +30,8 @@ export const LAUNCH_TIMING = {
   fadeStart: 950,
   total: 1200,
   reducedFade: 200,
+  /** If the splash never reports hidden, stop covering the app after this long. */
+  safety: 4000,
 } as const;
 
 // Geometry in "mark space" (see assets/brand/logo.svg); the mark is centred on the 1024 tile at ICON_SCALE.
@@ -75,12 +77,12 @@ export function LaunchAnimation({ play, onFinish }: Props) {
   const reduceMotion = useReducedMotion();
   const [fading, setFading] = useState(false);
 
-  // Reduce Motion starts on the finished mark (matching the splash) and only fades.
-  const tileScale = useSharedValue(reduceMotion ? 1 : 0.6);
-  const tileOpacity = useSharedValue(reduceMotion ? 1 : 0);
+  // Starts identical to the native splash image (tile + bell, no badge) so the hand-off is seamless.
+  const tileScale = useSharedValue(1);
   const swing = useSharedValue(0);
   const ripple = useSharedValue(0);
-  const badge = useSharedValue(reduceMotion ? 1 : 0);
+  // The splash has no badge; it pops in (Reduce Motion just fades the splash look away).
+  const badge = useSharedValue(0);
   const overlay = useSharedValue(1);
 
   useEffect(() => {
@@ -89,8 +91,10 @@ export function LaunchAnimation({ play, onFinish }: Props) {
     if (reduceMotion) {
       overlay.value = withTiming(0, { duration: LAUNCH_TIMING.reducedFade });
     } else {
-      tileOpacity.value = withTiming(1, { duration: 150 });
-      tileScale.value = withSpring(1, { damping: 12, stiffness: 180 });
+      tileScale.value = withSequence(
+        withTiming(1.08, { duration: 120, easing: Easing.out(Easing.quad) }),
+        withSpring(1, { damping: 12, stiffness: 180 }),
+      );
       swing.value = withDelay(
         LAUNCH_TIMING.swingStart,
         withSequence(
@@ -119,7 +123,17 @@ export function LaunchAnimation({ play, onFinish }: Props) {
         withTiming(0, { duration: LAUNCH_TIMING.total - LAUNCH_TIMING.fadeStart }),
       );
     }
-  }, [play, reduceMotion, tileOpacity, tileScale, swing, ripple, badge, overlay]);
+  }, [play, reduceMotion, tileScale, swing, ripple, badge, overlay]);
+
+  // Safety net: never cover the app indefinitely if `play` never arrives.
+  useEffect(() => {
+    if (play) return;
+    const t = setTimeout(() => {
+      setFading(true);
+      onFinish();
+    }, LAUNCH_TIMING.safety);
+    return () => clearTimeout(t);
+  }, [play, onFinish]);
 
   // JS timers own the hand-off (touch release, onFinish) so it never depends on animation callbacks.
   useEffect(() => {
@@ -132,7 +146,6 @@ export function LaunchAnimation({ play, onFinish }: Props) {
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
   const tileStyle = useAnimatedStyle(() => ({
-    opacity: tileOpacity.value,
     transform: [{ scale: tileScale.value }],
   }));
   const bellStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${swing.value}deg` }] }));
@@ -165,7 +178,7 @@ export function LaunchAnimation({ play, onFinish }: Props) {
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BELL_PIVOT }, bellStyle]}>
           <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
             <G transform={PLACE}>
-              <G fill={brand.mark} opacity={0.72}>
+              <G fill={brand.mark}>
                 {EARS.map((e) => (
                   <Circle key={e.cx} cx={e.cx} cy={e.cy} r={e.r} />
                 ))}
