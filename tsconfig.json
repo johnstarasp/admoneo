@@ -11,6 +11,9 @@
       ],
       "@test/*": [
         "./test/*"
+      ],
+      "@modules/*": [
+        "./modules/*"
       ]
     },
     "types": [

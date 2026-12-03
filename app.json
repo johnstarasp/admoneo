@@ -85,7 +85,8 @@
             "useFrameworks": "dynamic"
           }
         }
-      ]
+      ],
+      "./modules/alarm-kit/app.plugin.js"
     ],
     "experiments": {
       "typedRoutes": true,
