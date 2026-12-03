@@ -2,6 +2,8 @@ import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState } from 'react-native';
 
+import { loggedEvents } from '@test/support/analytics-guard';
+
 import { handleNotificationResponse, registerNotificationResponses } from '../notification-responses';
 import type { ReminderService } from '../reminder-service';
 
@@ -35,12 +37,22 @@ describe('handleNotificationResponse', () => {
     const { service, typed } = makeService();
     expect(await handleNotificationResponse(response('done'), typed)).toBe('done');
     expect(service.markDone).toHaveBeenCalledWith('r1@100');
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'notification' }]]);
   });
 
   it('snooze -> snooze', async () => {
     const { service, typed } = makeService();
     expect(await handleNotificationResponse(response('snooze'), typed)).toBe('snoozed');
     expect(service.snooze).toHaveBeenCalledWith('r1@100');
+    expect(loggedEvents()).toEqual([['reminder_snoozed', { source: 'notification' }]]);
+  });
+
+  it('a failed action and a default tap log nothing', async () => {
+    const { service, typed } = makeService();
+    service.markDone.mockRejectedValueOnce(new Error('db'));
+    await expect(handleNotificationResponse(response('done'), typed)).rejects.toThrow('db');
+    await handleNotificationResponse(response(Notifications.DEFAULT_ACTION_IDENTIFIER), typed);
+    expect(loggedEvents()).toEqual([]);
   });
 
   it('default tap -> opened', async () => {

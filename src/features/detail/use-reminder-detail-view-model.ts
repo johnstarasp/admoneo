@@ -6,6 +6,7 @@ import type { Occurrence, Reminder } from '@/domain/types';
 import type { DeleteIntent } from '@/features/home/use-home-view-model';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
+import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
@@ -77,22 +78,31 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     [reminder, lang, uses24h, t],
   );
 
-  const run = useCallback((op: string, action: () => Promise<void>) => {
-    // UI → service boundary: failures are reported; the screen keeps its last good state.
-    action().catch((e: unknown) => telemetry.captureException(e, { op }));
+  const run = useCallback((op: string, action: () => Promise<void>, track: () => void) => {
+    // UI → service boundary: failures are reported; the screen keeps its last good state. Only a
+    // completed action is counted.
+    action().then(track, (e: unknown) => telemetry.captureException(e, { op }));
   }, []);
 
+  const isRepeat = reminder?.schedule.type === 'repeat';
   const pendingId = pending?.id ?? null;
   const onDone = useCallback(() => {
-    if (pendingId) run('detail.done', () => service.markDone(pendingId));
+    if (pendingId) {
+      run('detail.done', () => service.markDone(pendingId), () => analytics.event('reminder_done', { source: 'detail' }));
+    }
   }, [run, service, pendingId]);
   const onSkip = useCallback(() => {
-    if (pendingId) run('detail.skip', () => service.skip(pendingId));
+    if (pendingId) run('detail.skip', () => service.skip(pendingId), () => analytics.event('occurrence_skipped'));
   }, [run, service, pendingId]);
-  const onStopRepeating = useCallback(() => run('detail.stop', () => service.stopRepeating(id)), [run, service, id]);
-  const onDeleteReminder = useCallback(() => run('detail.delete', () => service.deleteReminder(id)), [run, service, id]);
+  const onStopRepeating = useCallback(
+    () => run('detail.stop', () => service.stopRepeating(id), () => analytics.event('repeat_stopped')),
+    [run, service, id],
+  );
+  const onDeleteReminder = useCallback(() => {
+    const repeat = isRepeat ? 1 : 0;
+    run('detail.delete', () => service.deleteReminder(id), () => analytics.event('reminder_deleted', { repeat }));
+  }, [run, service, id, isRepeat]);
 
-  const isRepeat = reminder?.schedule.type === 'repeat';
   const onDelete = useCallback(
     (): DeleteIntent => (isRepeat && pendingId ? 'askSkipOrDelete' : 'confirmDelete'),
     [isRepeat, pendingId],

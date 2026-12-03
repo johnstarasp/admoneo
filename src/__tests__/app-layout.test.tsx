@@ -1,9 +1,12 @@
-import { renderRouter } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter } from 'expo-router/testing-library';
+
+import { updateSettings } from '@/data/settings';
 
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 
 import RootLayout from '@/app/_layout';
+import { analytics } from '@/services/analytics';
 import Home from '@/app/index';
 
 jest.mock('expo-splash-screen', () => ({
@@ -48,5 +51,73 @@ describe('RootLayout', () => {
     const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
     await findAllByText(en.home.title);
     expect(SplashScreen.hideAsync).toHaveBeenCalled();
+  });
+
+  it('keeps diagnostics collection off on startup while consent is unknown', async () => {
+    const { setCrashlyticsCollectionEnabled } = jest.requireMock<{ setCrashlyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/crashlytics',
+    );
+    const { setAnalyticsCollectionEnabled } = jest.requireMock<{ setAnalyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    setCrashlyticsCollectionEnabled.mockClear();
+    setAnalyticsCollectionEnabled.mockClear();
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    expect(setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
+    expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
+    expect(setCrashlyticsCollectionEnabled).not.toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it('drops pre-consent reports, then enables collection, when consent is granted at runtime', async () => {
+    const crashlytics = jest.requireMock<{ setCrashlyticsCollectionEnabled: jest.Mock; deleteUnsentReports: jest.Mock }>(
+      '@react-native-firebase/crashlytics',
+    );
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    crashlytics.setCrashlyticsCollectionEnabled.mockClear();
+    crashlytics.deleteUnsentReports.mockClear();
+
+    await act(async () => updateSettings({ diagnosticsConsent: 'granted' }));
+
+    expect(crashlytics.deleteUnsentReports).toHaveBeenCalledTimes(1);
+    expect(crashlytics.setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
+    expect(crashlytics.deleteUnsentReports.mock.invocationCallOrder[0]).toBeLessThan(
+      crashlytics.setCrashlyticsCollectionEnabled.mock.invocationCallOrder[0],
+    );
+    await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
+  });
+
+  it('tracks the first screen once, by route template', async () => {
+    (analytics.screen as jest.Mock).mockClear();
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    expect((analytics.screen as jest.Mock).mock.calls).toEqual([['home']]);
+  });
+
+  it('Yes on the Home consent card enables analytics collection, No turns it off', async () => {
+    const { setAnalyticsCollectionEnabled } = jest.requireMock<{ setAnalyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    const { findByRole } = await renderRouter(routes, { initialUrl: '/' });
+    setAnalyticsCollectionEnabled.mockClear();
+    const { logEvent, logScreenView } = jest.requireMock<{ logEvent: jest.Mock; logScreenView: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    logEvent.mockClear();
+    logScreenView.mockClear();
+    await act(async () => fireEvent.press(await findByRole('button', { name: en.consent.yes })));
+    expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), true);
+    // The grant and the screen the user is on are logged once collection is on, in that order.
+    expect(logEvent.mock.calls).toEqual([
+      [expect.anything(), 'setting_changed', { setting: 'diagnostics', value: 'granted' }],
+    ]);
+    expect(logScreenView.mock.calls).toEqual([[expect.anything(), { screen_name: 'home', screen_class: 'home' }]]);
+    const enabledAt = setAnalyticsCollectionEnabled.mock.invocationCallOrder.at(-1) ?? Infinity;
+    expect(enabledAt).toBeLessThan(logEvent.mock.invocationCallOrder[0]);
+    expect(logEvent.mock.invocationCallOrder[0]).toBeLessThan(logScreenView.mock.invocationCallOrder[0]);
+    await act(async () => updateSettings({ diagnosticsConsent: 'denied' }));
+    expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
+    await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
   });
 });

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Keyboard, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -37,6 +38,16 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+/** RN's Jest TextInput mock shares one prototype; record which input (by a11y label) each call targets. */
+type MockTextInput = { props: { accessibilityLabel?: string } };
+function spyOnFocus(): string[] {
+  const focused: string[] = [];
+  const proto = (TextInput as unknown as { prototype: { focus: () => void } }).prototype;
+  jest.spyOn(proto, 'focus').mockImplementation(function (this: MockTextInput) {
+    focused.push(this.props.accessibilityLabel ?? '');
+  });
+  return focused;
+}
 const router = jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router;
 
 async function renderSheet(reminderId?: string) {
@@ -88,5 +99,41 @@ describe('EditReminderScreen', () => {
     expect(await screen.findByText(en.edit.notFoundTitle)).toBeTruthy();
     await fireEvent.press(screen.getByText(en.a11y.close));
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it('keeps the primary button in a sticky footer outside the scrolling form', async () => {
+    await renderSheet();
+    await fireEvent.press(screen.getByText('In 1 h'));
+    const button = await screen.findByLabelText('Add · 13:00 today');
+    // The library mock renders KeyboardAwareScrollView as a ScrollView and KeyboardStickyView as a View:
+    // the button must not live inside the scroll view, or the keyboard could cover it.
+    const ancestors: string[] = [];
+    for (let node = button.parent; node; node = node.parent) ancestors.push(String(node.type));
+    expect(ancestors.length).toBeGreaterThan(0);
+    expect(ancestors).not.toContain('RCTScrollView');
+    // ...while the form fields do scroll.
+    const titleAncestors: string[] = [];
+    for (let node = screen.getByLabelText(en.edit.what).parent; node; node = node.parent) titleAncestors.push(String(node.type));
+    expect(titleAncestors).toContain('RCTScrollView');
+  });
+
+  it('moves focus from the title to the note on return, keeping the keyboard up', async () => {
+    const focused = spyOnFocus();
+    await renderSheet();
+    const title = screen.getByLabelText(en.edit.what);
+    expect(title.props.returnKeyType).toBe('next');
+    expect(title.props.submitBehavior).toBe('submit');
+    await fireEvent(title, 'submitEditing');
+    expect(focused).toEqual([en.edit.notePlaceholder]);
+  });
+
+  it('dismisses the keyboard on return in the note', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderSheet();
+    const note = screen.getByLabelText(en.edit.notePlaceholder);
+    expect(note.props.returnKeyType).toBe('done');
+    expect(note.props.submitBehavior).toBe('blurAndSubmit');
+    await fireEvent(note, 'submitEditing');
+    expect(dismiss).toHaveBeenCalled();
   });
 });

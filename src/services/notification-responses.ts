@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState } from 'react-native';
 
+import { analytics } from './analytics';
 import { ACTION_DONE, ACTION_SNOOZE } from './notification-scheduler';
 import type { ReminderService } from './reminder-service';
 import { telemetry } from './telemetry';
@@ -40,9 +41,11 @@ export async function handleNotificationResponse(
   switch (r.actionIdentifier) {
     case ACTION_DONE:
       await service.markDone(occurrenceId);
+      analytics.event('reminder_done', { source: 'notification' });
       return 'done';
     case ACTION_SNOOZE:
       await service.snooze(occurrenceId);
+      analytics.event('reminder_snoozed', { source: 'notification' });
       return 'snoozed';
     case Notifications.DEFAULT_ACTION_IDENTIFIER:
       return 'opened';
