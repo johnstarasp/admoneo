@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
+import { LaunchAnimation } from '@/components/LaunchAnimation';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
@@ -16,6 +17,8 @@ import { useAppFonts } from '@/theme/useAppFonts';
 void SplashScreen.preventAutoHideAsync();
 // Must run before the notification scheduler is created so action titles are localized.
 initI18n(getSettings().language);
+/** The launch animation plays once per cold start (module state survives a RootLayout remount). */
+let launchPlayed = false;
 
 function AppStack() {
   const t = useT();
@@ -77,8 +80,15 @@ function RootLayout() {
     void applyConsentAndTrack(settings.diagnosticsConsent, previous, currentScreen);
   }, [settings.diagnosticsConsent, currentScreen]);
 
+  const [splashHidden, setSplashHidden] = useState(false);
+  const [launchDone, setLaunchDone] = useState(launchPlayed);
   const hideSplash = useCallback(() => {
     SplashScreen.hideAsync().catch(() => undefined);
+    setSplashHidden(true);
+  }, []);
+  const finishLaunch = useCallback(() => {
+    launchPlayed = true;
+    setLaunchDone(true);
   }, []);
 
   if (!fontsReady) return null;
@@ -91,6 +101,8 @@ function RootLayout() {
           <AppServicesProvider onReady={hideSplash}>
             <AppStack />
           </AppServicesProvider>
+          {/* Covers the already-mounted app until the brand animation ends; never gates loading. */}
+          {!launchDone && <LaunchAnimation play={splashHidden} onFinish={finishLaunch} />}
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>
