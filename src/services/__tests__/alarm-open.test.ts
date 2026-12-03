@@ -161,8 +161,10 @@ describe('alarmOpenNavigation (no duplicate screen)', () => {
     });
   });
 
-  it('on its edit sheet → dismiss back to it', () => {
-    expect(alarmOpenNavigation('/reminder/r1/edit', target)).toEqual({ kind: 'dismissTo', href });
+  it('on any add/edit form → stay put (never discard unsaved edits)', () => {
+    expect(alarmOpenNavigation('/reminder/r1/edit', target)).toEqual({ kind: 'none' });
+    expect(alarmOpenNavigation('/reminder/r2/edit', target)).toEqual({ kind: 'none' });
+    expect(alarmOpenNavigation('/reminder/new', target)).toEqual({ kind: 'none' });
   });
 });
 
