@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { isDiagnosticsSmokeBuild, PRIVACY_POLICY_URL } from '@/config';
 import { getSettings, updateSettings, useSettings, type Settings } from '@/data/settings';
@@ -68,10 +68,13 @@ export type SettingsViewModel = {
 export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
   const { service } = useServices();
-  // Scheduled alarms carry their labels and colours: re-plan so they follow a change.
+  // Scheduled alarms carry their labels (both platforms) and colours (Android only): re-plan so they follow a change.
   const replan = useCallback(() => {
     service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'settings.replan' }));
   }, [service]);
+  const replanColours = useCallback(() => {
+    if (Platform.OS === 'android') replan();
+  }, [replan]);
   const [notificationPermission, setPermission] = useState<NotificationPermission>('undetermined');
   const [alarmStatus, setAlarmStatus] = useState<AlarmStatus>(() => ALARM_STATUS[getAlarmAvailability()]);
 
@@ -116,17 +119,17 @@ export function useSettingsViewModel(): SettingsViewModel {
     updateSettings({ theme });
     if (changed) {
       analytics.event('setting_changed', { setting: 'theme', value: theme });
-      replan();
+      replanColours();
     }
-  }, [replan]);
+  }, [replanColours]);
   const setPalette = useCallback((palette: PaletteName) => {
     const changed = getSettings().palette !== palette;
     updateSettings({ palette });
     if (changed) {
       analytics.event('setting_changed', { setting: 'palette', value: palette });
-      replan();
+      replanColours();
     }
-  }, [replan]);
+  }, [replanColours]);
   const setLanguage = useCallback((language: LanguagePreference) => {
     const changed = getSettings().language !== language;
     updateSettings({ language });
