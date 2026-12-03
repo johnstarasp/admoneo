@@ -5,7 +5,7 @@ import type { ReminderRepository } from '@/data/reminder-repository';
 import { buildAlertPlan } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
-import { newId, occurrenceId } from '@/domain/ids';
+import { newId, parseOccurrenceId } from '@/domain/ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
 import { isOnSchedule } from '@/domain/recurrence';
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
@@ -30,11 +30,6 @@ export type ReminderServiceDeps = {
 };
 
 const DAY_MS = 86_400_000;
-/**
- * A pending occurrence due within this window counts as fired when deciding which presented
- * banners to keep, so a banner delivered a moment before the mutation's clock is never dismissed.
- */
-const PRESENTED_GRACE_MS = 60_000;
 
 /** Fixed reference day for every-N cycle phases (a calendar date, compared as UTC Y/M/D). */
 const PHASE_EPOCH_DAY = Date.UTC(2000, 0, 1);
@@ -274,11 +269,9 @@ export class ReminderService {
    * does not exist yet (or only as a tombstone) and the time is on the reminder's schedule.
    */
   private async resolve(occId: string): Promise<{ reminder: Reminder; occurrence: Occurrence } | null> {
-    const sep = occId.lastIndexOf('@');
-    if (sep <= 0) return null;
-    const reminderId = occId.slice(0, sep);
-    const scheduledAt = Number(occId.slice(sep + 1));
-    if (!Number.isSafeInteger(scheduledAt) || occurrenceId(reminderId, scheduledAt) !== occId) return null;
+    const parsed = parseOccurrenceId(occId);
+    if (!parsed) return null;
+    const { reminderId, scheduledAt } = parsed;
 
     const reminder = await this.deps.reminders.get(reminderId);
     if (!reminder) return null;
@@ -337,6 +330,24 @@ export class ReminderService {
     return result.reminder;
   }
 
+  /**
+   * Whether a presented banner's occurrence is known to be settled, so the banner can go: its
+   * reminder is deleted/stopped/completed, or its row is tombstoned, done/skipped/missed, or snoozed
+   * with the re-ring still ahead (which presents a new banner). Anything unknown — a malformed id,
+   * an unknown reminder, or no row (a lookahead slot that rang before reconcile) — is kept.
+   */
+  private async isSettled(id: string, now: number): Promise<boolean> {
+    const parsed = parseOccurrenceId(id);
+    if (!parsed) return false;
+    const reminder = await this.deps.reminders.getIncludingDeleted(parsed.reminderId);
+    if (!reminder) return false;
+    if (reminder.deletedAt !== null || reminder.status !== 'active') return true;
+    const o = await this.deps.occurrences.get(id);
+    if (!o) return false;
+    if (o.deletedAt !== null || o.status !== 'pending') return true;
+    return o.snoozeCount > 0 && o.fireAt > now;
+  }
+
   /** Native/IO boundary: failures are reported, never thrown — the next refresh re-plans. */
   private async reschedule(now: number): Promise<void> {
     try {
@@ -348,13 +359,12 @@ export class ReminderService {
       ]);
       const items = join([...pending, ...settledAhead], active);
       const plan = buildAlertPlan(items, active, now, this.deps.scheduler.isAlarmSupported());
-      // Done/Snooze/Skip/Delete/Stop/Edit from the app clears the banner too: keep only open, fired ones.
-      const keepPresented = new Set(
-        items
-          .filter(({ occurrence: o }) => o.status === 'pending' && o.fireAt <= now + PRESENTED_GRACE_MS)
-          .map(({ occurrence: o }) => o.id),
-      );
-      await this.deps.scheduler.apply(plan, keepPresented);
+      // Done/Snooze/Skip/Delete/Stop/Edit from the app clears the banner too (spec 7.2).
+      const dismiss = new Set<string>();
+      for (const id of await this.deps.scheduler.presentedOccurrenceIds()) {
+        if (await this.isSettled(id, now)) dismiss.add(id);
+      }
+      await this.deps.scheduler.apply(plan, dismiss);
     } catch (e) {
       telemetry.captureException(e, { op: 'alerts.reschedule' });
     }

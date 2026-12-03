@@ -46,6 +46,8 @@ describe('ReminderRepository', () => {
     expect(await repo.listActive()).toEqual([]);
     expect((await repo.listAll()).map((r) => r.id)).toEqual(['r2']);
     expect(await repo.get('r1')).toBeNull();
+    expect(await repo.getIncludingDeleted('r1')).toMatchObject({ id: 'r1', deletedAt: 99 });
+    expect(await repo.getIncludingDeleted('missing')).toBeNull();
   });
 });
 

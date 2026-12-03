@@ -99,21 +99,36 @@ describe('notification scheduler', () => {
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
-  it('dismisses presented banners of occurrences that are no longer open, keeps the rest', async () => {
+  it('lists the occurrence ids of presented banners of ours (foreign ones are skipped)', async () => {
     N.getPresentedNotificationsAsync.mockResolvedValue([
-      presented('done@1', { occurrenceId: 'done@1' }),
-      presented('open@2', { occurrenceId: 'open@2' }),
+      presented('a@1', { occurrenceId: 'a@1' }),
       presented('foreign', { other: true }),
     ]);
-    await createNotificationScheduler().apply([], new Set(['open@2']));
+    expect(await createNotificationScheduler().presentedOccurrenceIds()).toEqual(['a@1']);
+  });
+
+  it('dismisses exactly the banners whose occurrence id it is given', async () => {
+    N.getPresentedNotificationsAsync.mockResolvedValue([
+      presented('done@1', { occurrenceId: 'done@1' }),
+      presented('lookahead@2', { occurrenceId: 'lookahead@2' }),
+      presented('foreign', { other: true }),
+    ]);
+    await createNotificationScheduler().apply([], new Set(['done@1']));
     expect(N.dismissNotificationAsync).toHaveBeenCalledTimes(1);
     expect(N.dismissNotificationAsync).toHaveBeenCalledWith('done@1');
+  });
+
+  it('does not touch the tray when there is nothing to dismiss', async () => {
+    await createNotificationScheduler().apply([], NONE);
+    expect(N.getPresentedNotificationsAsync).not.toHaveBeenCalled();
   });
 
   it('reports a failure to list presented banners without throwing', async () => {
     const spy = jest.spyOn(telemetry, 'captureException');
     N.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('boom'));
-    await expect(createNotificationScheduler().apply([], NONE)).resolves.toBeUndefined();
+    await expect(createNotificationScheduler().presentedOccurrenceIds()).resolves.toEqual([]);
+    N.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('boom'));
+    await expect(createNotificationScheduler().apply([], new Set(['x@1']))).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'notification.presented' });
   });
 
