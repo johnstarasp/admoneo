@@ -235,7 +235,10 @@ export class ReminderService {
     });
   }
 
-  /** Non-pending live occurrences within the retention window, with their non-deleted reminders. */
+  /**
+   * Non-pending live occurrences within the retention window whose slot has passed (rows settled
+   * ahead of time are not history yet), with their non-deleted reminders.
+   */
   loadHistoryItems(): Promise<HomeItem[]> {
     return this.serial(async () => {
       const now = this.deps.clock();
@@ -243,7 +246,7 @@ export class ReminderService {
         this.deps.reminders.listAll(),
         this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
       ]);
-      return join(past, reminders);
+      return join(past.filter((o) => o.scheduledAt <= now), reminders);
     });
   }
 
