@@ -18,7 +18,7 @@
     },
     "repeatMeta": {
       "daily": "κάθε μέρα",
-      "weekdays": "καθημερινές",
+      "weekdays": "εργάσιμες",
       "weekly": "κάθε εβδομάδα",
       "monthly": "κάθε μήνα",
       "everyNDays": "κάθε {{count}} μέρες"
@@ -70,8 +70,8 @@
     },
     "repeatOption": {
       "never": "Ποτέ",
-      "daily": "Καθημερινά",
-      "weekdays": "Καθημερινές",
+      "daily": "Κάθε μέρα",
+      "weekdays": "Εργάσιμες",
       "weekly": "Εβδομαδιαία",
       "monthly": "Μηνιαία",
       "everyNDays": "Προσαρμογή"
@@ -79,7 +79,7 @@
     "repeatValue": {
       "never": "Ποτέ",
       "daily": "Κάθε μέρα",
-      "weekdays": "Καθημερινές",
+      "weekdays": "Εργάσιμες",
       "weekly": "Εβδομαδιαία",
       "monthly": "Μηνιαία, στις {{day}}"
     },
