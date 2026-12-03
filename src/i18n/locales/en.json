@@ -1,0 +1,194 @@
+{
+  "home": {
+    "title": "Reminders",
+    "subtitle": "{{date}} · {{count}} today",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "later": "Later",
+    "nextUp": "Next up",
+    "emptyTitle": "All clear",
+    "emptyBody": "Nothing to remember right now. Add a reminder and we’ll nudge you at the right time.",
+    "done": "done",
+    "overdue": "overdue",
+    "alertKind": {
+      "alarm": "Alarm",
+      "notification": "Notification",
+      "both": "Alarm + notification"
+    },
+    "repeatMeta": {
+      "daily": "every day",
+      "weekdays": "weekdays",
+      "weekly": "every week",
+      "monthly": "every month",
+      "everyNDays": "every {{count}} days"
+    },
+    "deleteConfirmTitle": "Delete reminder?",
+    "deleteConfirmMessage": "“{{title}}” will be deleted.",
+    "repeatDeleteTitle": "“{{title}}” repeats",
+    "repeatDeleteMessage": "Skip only this time, or delete the whole reminder?",
+    "emptyAction": "Add a reminder"
+  },
+  "actions": {
+    "done": "Done",
+    "snooze": "Snooze",
+    "edit": "Edit",
+    "delete": "Delete",
+    "skipThisOne": "Skip this one",
+    "deleteReminder": "Delete reminder",
+    "stopRepeating": "Stop repeating",
+    "add": "Add",
+    "cancel": "Cancel",
+    "save": "Save",
+    "plusMinutes": "+{{count}} min"
+  },
+  "edit": {
+    "titleNew": "New reminder",
+    "titleEdit": "Edit reminder",
+    "what": "What to remember",
+    "whatPlaceholder": "e.g. Call the dentist",
+    "when": "When",
+    "repeat": "Repeat",
+    "snoozedCount": "snoozed {{count}}×",
+    "notePlaceholder": "Add a note…",
+    "alertWith": "Alert me with",
+    "snooze": "Snooze",
+    "pick": "Pick…",
+    "pickedAt": "{{date}}, {{time}}",
+    "quick": {
+      "in30": "In 30 min",
+      "in1h": "In 1 h",
+      "tonight": "Tonight {{time}}",
+      "tomorrowEvening": "Tomorrow {{time}}",
+      "tomorrowMorning": "Tomorrow {{time}}"
+    },
+    "saveLabel": {
+      "today": "{{action}} · {{time}} today",
+      "tomorrow": "{{action}} · {{time}} tomorrow",
+      "date": "{{action}} · {{date}}, {{time}}",
+      "repeat": "{{action}} · {{time}}, {{repeat}}"
+    },
+    "repeatOption": {
+      "never": "Never",
+      "daily": "Daily",
+      "weekdays": "Weekdays",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "everyNDays": "Custom"
+    },
+    "repeatValue": {
+      "never": "Never",
+      "daily": "Every day",
+      "weekdays": "Weekdays",
+      "weekly": "Weekly",
+      "monthly": "Monthly, day {{day}}"
+    },
+    "everyNDays_one": "Every {{count}} day",
+    "everyNDays_other": "Every {{count}} days",
+    "snoozeMinutes_one": "{{count}} min",
+    "snoozeMinutes_other": "{{count}} min",
+    "hint": {
+      "pastTime": "That time has already passed. Pick a later one.",
+      "noDays": "Pick at least one day.",
+      "saveFailed": "Couldn’t save. Please try again.",
+      "notificationsOff": "Notifications are off, so this reminder can’t alert you.",
+      "savedNotificationsOff": "Saved. Notifications are off, so it can’t alert you yet."
+    },
+    "openSettings": "Open Settings",
+    "notFoundTitle": "Reminder not found",
+    "notFoundBody": "It may have been deleted.",
+    "alertBoth": "Both"
+  },
+  "history": {
+    "filterAll": "All",
+    "filterDone": "Done",
+    "filterMissed": "Missed",
+    "filters": "Filter history",
+    "searchPlaceholder": "Search reminders",
+    "emptyAll": "Nothing here yet",
+    "emptyAllBody": "Finished, missed and skipped reminders will show up here for 90 days.",
+    "emptyDone": "No completed reminders",
+    "emptyMissed": "No missed reminders",
+    "emptySearch": "No matches",
+    "emptySearchBody": "Try a different search."
+  },
+  "settings": {
+    "language": "Language",
+    "languageSystem": "System default",
+    "languageEn": "English",
+    "languageEl": "Ελληνικά",
+    "theme": "Appearance",
+    "themeSystem": "System default",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "defaultSnooze": "Default snooze",
+    "notifications": "Notifications",
+    "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders.",
+    "remindersSection": "Reminders",
+    "defaultAlertMode": "Default alert",
+    "about": "About",
+    "privacyPolicy": "Privacy policy",
+    "version": "Version",
+    "permissionGranted": "Notifications are on",
+    "permissionDenied": "Notifications are off",
+    "permissionUndetermined": "Notifications not set up yet",
+    "openSettings": "Open Settings"
+  },
+  "notification": {
+    "channelName": "Reminders",
+    "done": "Done",
+    "snooze": "Snooze"
+  },
+  "countdown": {
+    "now": "now",
+    "inMinutes": "in {{m}}m",
+    "inHours": "in {{h}}h",
+    "inHoursMinutes": "in {{h}}h {{m}}m"
+  },
+  "a11y": {
+    "addReminder": "Add reminder",
+    "markDone": "Mark as done",
+    "snoozeReminder": "Snooze reminder",
+    "openReminder": "Open reminder",
+    "openSettings": "Open settings",
+    "openHistory": "Open history",
+    "back": "Go back",
+    "close": "Close",
+    "deleteReminder": "Delete reminder",
+    "reminderRow": "{{title}}, {{when}}",
+    "nextUp": "Next up: {{title}}, at {{time}}",
+    "repeats": "repeats {{label}}",
+    "alertWith": "alert: {{kind}}",
+    "completed": "completed",
+    "decreaseInterval": "Fewer days",
+    "increaseInterval": "More days",
+    "pickDateTime": "Pick a date and time"
+  },
+  "screens": {
+    "history": "History",
+    "settings": "Settings",
+    "newReminder": "New reminder",
+    "editReminder": "Edit reminder",
+    "reminder": "Reminder"
+  },
+  "errors": {
+    "generic": {
+      "title": "Something went wrong",
+      "retry": "Try again"
+    }
+  },
+  "detail": {
+    "schedule": "Schedule",
+    "alert": "Alert",
+    "upNext": "Up next",
+    "overdue": "Overdue",
+    "recent": "Recent",
+    "noHistory": "No history yet.",
+    "doneAt": "✓ Done at {{time}}",
+    "missed": "Missed",
+    "skipped": "Skipped",
+    "stopped": "Stopped",
+    "stoppedHint": "This reminder no longer repeats.",
+    "dayAt": "{{day}}, {{time}}"
+  }
+}

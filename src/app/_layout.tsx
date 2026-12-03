@@ -1,18 +1,89 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import * as Sentry from '@sentry/react-native';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { getSettings, useSettings } from '@/data/settings';
+import { initI18n, setLanguage, useT } from '@/i18n';
+import { AppServicesProvider } from '@/services/app-services';
+import { initTelemetry } from '@/services/telemetry';
+import { ThemeProvider, useTheme } from '@/theme';
+import { useAppFonts } from '@/theme/useAppFonts';
 
-SplashScreen.preventAutoHideAsync();
+initTelemetry();
+void SplashScreen.preventAutoHideAsync();
+// Must run before the notification scheduler is created so action titles are localized.
+initI18n(getSettings().language);
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function AppStack() {
+  const t = useT();
+  const { colors } = useTheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      {/* Home draws its own large title, subtitle and header buttons; the title backs the back button. */}
+      <Stack.Screen name="index" options={{ title: t('home.title'), headerShown: false }} />
+      <Stack.Screen name="history" options={{ title: t('screens.history') }} />
+      <Stack.Screen name="settings" options={{ title: t('screens.settings') }} />
+      <Stack.Screen
+        name="reminder/new"
+        options={{
+          title: t('screens.newReminder'),
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75, 1],
+          sheetGrabberVisible: true,
+          headerShown: false, // the sheet draws its own Cancel / title row
+        }}
+      />
+      <Stack.Screen name="reminder/[id]/index" options={{ title: t('screens.reminder') }} />
+      <Stack.Screen
+        name="reminder/[id]/edit"
+        options={{
+          title: t('screens.editReminder'),
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75, 1],
+          sheetGrabberVisible: true,
+          headerShown: false, // the sheet draws its own Cancel / title row
+        }}
+      />
+    </Stack>
   );
 }
+
+function RootLayout() {
+  const settings = useSettings();
+  const fontsReady = useAppFonts();
+
+  useEffect(() => {
+    setLanguage(settings.language);
+  }, [settings.language]);
+
+  const hideSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+
+  if (!fontsReady) return null;
+
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+      <ThemeProvider preference={settings.theme}>
+        <AppServicesProvider onReady={hideSplash}>
+          <AppStack />
+        </AppServicesProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+// The existing ErrorBoundary inside AppServicesProvider is the "Try again" screen; Sentry.wrap adds native crash/touch handling.
+export default Sentry.wrap(RootLayout);
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

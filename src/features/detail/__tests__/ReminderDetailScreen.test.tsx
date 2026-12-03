@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import type { Occurrence, Reminder } from '@/domain/types';
+import { initI18n } from '@/i18n';
+import { ThemeProvider } from '@/theme';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+
+import { ReminderDetailScreen } from '../ReminderDetailScreen';
+
+const NOW = new Date(2026, 11, 3, 12, 0).getTime();
+const DAY = 86_400_000;
+
+const mockService = {
+  get: jest.fn<Promise<Reminder | null>, [string]>(),
+  loadReminderOccurrences: jest.fn<Promise<Occurrence[]>, [string]>(),
+  markDone: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  skip: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  stopRepeating: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+};
+jest.mock('@/services/app-services', () => ({ useServices: () => ({ service: mockService, scheduler: {} }) }));
+jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
+jest.mock('@/features/shared/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() } }));
+
+const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+const repeat = makeReminder({
+  id: 'r1',
+  title: 'Water plants',
+  note: 'Balcony too',
+  schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 9, minute: 0 } }, startsAt: NOW - 9 * DAY },
+});
+
+function occ(day: number, partial: Partial<Occurrence>): Occurrence {
+  const at = new Date(2026, 11, 3 + day, 9, 0).getTime();
+  return makeOccurrence({ id: `r1@${at}`, reminderId: 'r1', scheduledAt: at, fireAt: at, ...partial });
+}
+
+async function renderDetail() {
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider preference="light">
+        <ReminderDetailScreen reminderId="r1" />
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+describe('ReminderDetailScreen', () => {
+  beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    mockService.get.mockResolvedValue(repeat);
+    mockService.loadReminderOccurrences.mockResolvedValue([
+      occ(-2, { status: 'done', completedAt: new Date(2026, 11, 1, 18, 12).getTime(), snoozeCount: 2 }),
+      occ(-1, { status: 'missed' }),
+      occ(0, { status: 'pending' }),
+    ]);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('shows details, history outcomes with snooze counts, and repeat actions', async () => {
+    await renderDetail();
+    expect(await screen.findByText('Water plants')).toBeOnTheScreen();
+    expect(screen.getByText('Balcony too')).toBeOnTheScreen();
+    expect(screen.getByText('Every day · 09:00')).toBeOnTheScreen();
+    expect(screen.getByText('✓ Done at 18:12 · snoozed 2×')).toBeOnTheScreen();
+    expect(screen.getByText('Missed')).toBeOnTheScreen();
+    expect(screen.getByText('Stop repeating')).toBeOnTheScreen();
+  });
+
+  it('Done marks the pending occurrence done', async () => {
+    await renderDetail();
+    fireEvent.press(await screen.findByLabelText('Done'));
+    expect(mockService.markDone).toHaveBeenCalledWith(expect.stringMatching(/^r1@/));
+  });
+
+  it('shows the stopped state without a Stop button', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, status: 'stopped' });
+    await renderDetail();
+    expect(await screen.findByText('Stopped')).toBeOnTheScreen();
+    expect(screen.queryByText('Stop repeating')).toBeNull();
+  });
+
+  it('shows a not-found state with a back button for an unknown id', async () => {
+    mockService.get.mockResolvedValue(null);
+    await renderDetail();
+    expect(await screen.findByText('Reminder not found')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Go back'));
+    expect(jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router.back).toHaveBeenCalled();
+  });
+});

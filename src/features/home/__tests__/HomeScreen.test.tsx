@@ -1,0 +1,105 @@
+import { act, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import type { HomeItem } from '@/domain/home';
+import { initI18n } from '@/i18n';
+import en from '@/i18n/locales/en.json';
+import { ThemeProvider } from '@/theme';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+
+import { HomeScreen } from '../HomeScreen';
+
+const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
+const mockServices = { service: { loadHomeItems: () => mockLoad() }, scheduler: {} };
+jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    __esModule: true,
+    default: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+    SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+  };
+});
+
+// Counts row renders; otherwise the real row.
+const mockRowRenders: { title: string; props: Record<string, unknown> }[] = [];
+jest.mock('../components/ReminderRow', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const actual = jest.requireActual<typeof import('../components/ReminderRow')>('../components/ReminderRow');
+  const Inner = actual.ReminderRow as unknown as React.ComponentType<Record<string, unknown>>;
+  return {
+    ReminderRow: React.memo(function CountingRow(props: Record<string, unknown>) {
+      mockRowRenders.push({ title: (props.item as HomeItem).reminder.title, props });
+      return React.createElement(Inner, props);
+    }),
+  };
+});
+
+const HOUR = 3_600_000;
+const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
+function item(id: string, title: string, fireAt: number): HomeItem {
+  return {
+    reminder: makeReminder({ id, title, schedule: { type: 'once', dueAt: fireAt } }),
+    occurrence: makeOccurrence({ id: `${id}@${fireAt}`, reminderId: id, scheduledAt: fireAt, fireAt }),
+  };
+}
+
+async function renderHome() {
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider preference="light">
+        <HomeScreen />
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+describe('HomeScreen', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('shows the next-up card and the remaining items under their day', async () => {
+    const now = Date.now();
+    mockLoad.mockResolvedValue([item('a', 'Pick up package', now + HOUR), item('b', 'Gym bag', now + 30 * HOUR)]);
+    await renderHome();
+    expect(await screen.findByText('Pick up package')).toBeTruthy();
+    expect(screen.getByText(en.actions.done)).toBeTruthy();
+    expect(screen.getByText('Gym bag')).toBeTruthy();
+    expect(screen.queryByText(en.home.emptyTitle)).toBeNull();
+  });
+
+  it('shows the friendly empty state when there is nothing', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome();
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(en.home.emptyAction)).toBeTruthy();
+  });
+
+  it('rows do not re-render on the minute tick; they get isOverdue, not the clock', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 12, 0, 30).getTime() });
+    try {
+      const now = Date.now();
+      mockLoad.mockResolvedValue([
+        item('a', 'Next', now + HOUR),
+        item('b', 'Late', now - HOUR),
+        item('c', 'Tomorrow thing', now + 30 * HOUR),
+      ]);
+      await renderHome();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByText('Late')).toBeTruthy();
+      const late = mockRowRenders.filter((r) => r.title === 'Late').at(-1);
+      expect(late?.props).toMatchObject({ isOverdue: true });
+      expect(late?.props).not.toHaveProperty('now');
+      const before = mockRowRenders.length;
+      await act(async () => {
+        jest.advanceTimersByTime(3 * 60_000);
+      });
+      expect(mockRowRenders.length).toBe(before);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

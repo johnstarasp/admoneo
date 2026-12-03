@@ -8,8 +8,14 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "@test/*": [
+        "./test/*"
       ]
-    }
+    },
+    "types": [
+      "jest"
+    ]
   },
   "include": [
     "**/*.ts",

@@ -1,0 +1,139 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import { notifyChanged } from '@/data/changes';
+import type { HomeItem } from '@/domain/home';
+import { initI18n } from '@/i18n';
+import { telemetry } from '@/services/telemetry';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+
+import { useHomeViewModel } from '../use-home-view-model';
+
+const NOW = new Date(2026, 11, 3, 12, 0).getTime(); // Thu 3 Dec 2026, 12:00 local
+const HOUR = 3_600_000;
+
+const mockService = {
+  loadHomeItems: jest.fn<Promise<HomeItem[]>, []>(),
+  markDone: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  snooze: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  skip: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+};
+
+jest.mock('@/services/app-services', () => ({
+  useServices: () => ({ service: mockService, scheduler: {} }),
+}));
+
+function item(id: string, fireAt: number, partial: Partial<HomeItem['reminder']> = {}): HomeItem {
+  return {
+    reminder: makeReminder({ id, title: `Reminder ${id}`, schedule: { type: 'once', dueAt: fireAt }, ...partial }),
+    occurrence: makeOccurrence({ id: `${id}@${fireAt}`, reminderId: id, scheduledAt: fireAt, fireAt }),
+  };
+}
+
+describe('useHomeViewModel', () => {
+  beforeAll(() => initI18n('en'));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('puts the next upcoming item in nextUp and leaves it out of the sections', async () => {
+    const soon = item('a', NOW + HOUR);
+    const later = item('b', NOW + 2 * HOUR);
+    const tomorrow = item('c', NOW + 24 * HOUR);
+    mockService.loadHomeItems.mockResolvedValue([later, soon, tomorrow]);
+
+    const { result } = await renderHook(() => useHomeViewModel());
+
+    await waitFor(() => expect(result.current.nextUp).not.toBeNull());
+    expect(result.current.nextUp?.occurrence.id).toBe(soon.occurrence.id);
+    const ids = result.current.sections.flatMap((s) => s.items.map((i) => i.occurrence.id));
+    expect(ids).not.toContain(soon.occurrence.id);
+    expect(result.current.sections.map((s) => s.key)).toEqual(['today', 'tomorrow']);
+    expect(result.current.isEmpty).toBe(false);
+    expect(result.current.subtitle).toBe('Thu, Dec 3 · 2 today');
+  });
+
+  it('is empty when there are no items', async () => {
+    mockService.loadHomeItems.mockResolvedValue([]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    await waitFor(() => expect(result.current.isEmpty).toBe(true));
+    expect(result.current.nextUp).toBeNull();
+    expect(result.current.sections).toEqual([]);
+  });
+
+  it('is not empty before the first load finishes (no flash of the empty state)', async () => {
+    mockService.loadHomeItems.mockReturnValue(new Promise(() => undefined));
+    const { result } = await renderHook(() => useHomeViewModel());
+    expect(result.current.isEmpty).toBe(false);
+  });
+
+  it('onDone marks the occurrence done through the service', async () => {
+    mockService.loadHomeItems.mockResolvedValue([]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    await act(async () => result.current.onDone('a@1'));
+    expect(mockService.markDone).toHaveBeenCalledWith('a@1');
+  });
+
+  it('onSnooze, onSkip and onDeleteReminder call the service', async () => {
+    mockService.loadHomeItems.mockResolvedValue([]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    await act(async () => {
+      result.current.onSnooze('a@1');
+      result.current.onSkip('a@2');
+      result.current.onDeleteReminder('a');
+    });
+    expect(mockService.snooze).toHaveBeenCalledWith('a@1');
+    expect(mockService.skip).toHaveBeenCalledWith('a@2');
+    expect(mockService.deleteReminder).toHaveBeenCalledWith('a');
+  });
+
+  it('onDelete asks skip-or-delete for repeats and confirm for one-time reminders', async () => {
+    mockService.loadHomeItems.mockResolvedValue([]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    const once = item('a', NOW + HOUR);
+    const repeat = item('b', NOW + HOUR, {
+      schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 13, minute: 0 } }, startsAt: 0 },
+    });
+    expect(result.current.onDelete(repeat)).toBe('askSkipOrDelete');
+    expect(result.current.onDelete(once)).toBe('confirmDelete');
+    const doneRepeat = { ...repeat, occurrence: { ...repeat.occurrence, status: 'done' as const } };
+    expect(result.current.onDelete(doneRepeat)).toBe('confirmDelete');
+    expect(mockService.deleteReminder).not.toHaveBeenCalled();
+  });
+
+  it('reloads when data changes', async () => {
+    mockService.loadHomeItems.mockResolvedValue([]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    await waitFor(() => expect(result.current.isEmpty).toBe(true));
+
+    mockService.loadHomeItems.mockResolvedValue([item('a', NOW + HOUR)]);
+    await act(async () => notifyChanged());
+    await waitFor(() => expect(result.current.nextUp?.reminder.id).toBe('a'));
+  });
+
+  it('moves a passed nextUp into Today when the minute ticks', async () => {
+    mockService.loadHomeItems.mockResolvedValue([item('a', NOW + 30_000)]);
+    const { result } = await renderHook(() => useHomeViewModel());
+    await waitFor(() => expect(result.current.nextUp?.reminder.id).toBe('a'));
+
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(result.current.nextUp).toBeNull();
+    expect(result.current.sections[0]?.items[0]?.reminder.id).toBe('a');
+  });
+
+  it('a failed first load is treated as loaded (empty state, not a blank screen) and reported', async () => {
+    const spy = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+    mockService.loadHomeItems.mockRejectedValue(new Error('db'));
+    const { result } = await renderHook(() => useHomeViewModel());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.isEmpty).toBe(true);
+    expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'liveQuery.load' });
+    spy.mockRestore();
+  });
+});
