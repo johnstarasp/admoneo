@@ -101,14 +101,25 @@ const periwinkle: PaletteValues = {
 
 export const palettes: Readonly<Record<PaletteName, PaletteValues>> = { orange, periwinkle };
 
-/** Brand mark colours (logo, app icon, launch animation). Mirrors assets/brand/*.svg and app.json. */
+/**
+ * Brand mark colours, sampled from the Stitch concept A reference (logo, app icon, launch animation).
+ * Mirrors assets/brand/*.svg and app.json.
+ */
 export const brand = {
-  /** Icon gradient, top-left (periwinkle). */
-  gradientStart: '#CCCCFF',
-  /** Icon gradient, bottom-right (lavender); also the ring around the check badge. */
-  gradientEnd: '#B57EDC',
-  /** The bell, ears, ripples and badge. */
+  /** Icon gradient, top-left (cornflower periwinkle). */
+  gradientStart: '#9AA8FC',
+  /** Icon gradient, bottom-right (pink-violet); also the ring around the check badge in the animation. */
+  gradientEnd: '#C67EE1',
+  /** Midpoint of the gradient: the Android adaptive icon background colour (app.json). */
+  gradientMid: '#B093EE',
+  /** The bell and ripples. */
   mark: '#FFFFFF',
+  /** The alarm-clock bells (ears) behind the dome: pale lavender-white. */
+  ear: '#CDD1FF',
+  /** Check badge fill: pale lavender. */
+  badge: '#D2D4FF',
   /** The check inside the badge; also the Android notification accent (app.json). */
-  check: '#8E5BB8',
+  check: '#9572CC',
+  /** SVG mask "hide" value (luminance masks), not a visible colour. */
+  knockout: '#000000',
 } as const;
