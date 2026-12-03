@@ -117,7 +117,12 @@ export function SettingsScreen() {
             {t('settings.notificationsDenied')}
           </Text>
         )}
-        <Chip label={t('settings.openSettings')} selected={false} onPress={vm.openSystemSettings} />
+        <Chip
+          label={t('settings.openSettings')}
+          selected={false}
+          accessibilityRole="button"
+          onPress={vm.openSystemSettings}
+        />
       </Section>
 
       <Section title={t('settings.about')}>

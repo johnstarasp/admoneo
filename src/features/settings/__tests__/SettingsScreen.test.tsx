@@ -1,0 +1,41 @@
+import { render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { DEFAULT_SETTINGS } from '@/data/settings';
+import { initI18n } from '@/i18n';
+import en from '@/i18n/locales/en.json';
+import { ThemeProvider } from '@/theme';
+
+import { SettingsScreen } from '../SettingsScreen';
+import type { SettingsViewModel } from '../use-settings-view-model';
+
+const mockVm: SettingsViewModel = {
+  settings: DEFAULT_SETTINGS,
+  setTheme: jest.fn(),
+  setLanguage: jest.fn(),
+  setDefaultAlertMode: jest.fn(),
+  setDefaultSnooze: jest.fn(),
+  alertModeOptions: ['notification'],
+  notificationPermission: 'denied',
+  openSystemSettings: jest.fn(),
+  privacyPolicyUrl: 'https://example.invalid/privacy',
+  version: '1.0.0',
+};
+jest.mock('../use-settings-view-model', () => ({ useSettingsViewModel: () => mockVm }));
+
+const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
+describe('SettingsScreen', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('exposes Open Settings as a button', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByRole('button', { name: en.settings.openSettings })).toBeTruthy();
+  });
+});
