@@ -122,4 +122,6 @@ export const brand = {
   check: '#9572CC',
   /** SVG mask "hide" value (luminance masks), not a visible colour. */
   knockout: '#000000',
+  /** Native splash background (app.json expo-splash-screen); the launch overlay starts on it. */
+  splashBackground: { light: '#F5F5FF', dark: '#0F0E17' },
 } as const;

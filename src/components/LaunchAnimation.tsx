@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, useColorScheme, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,232 +9,236 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 
-import { brand, useTheme } from '@/theme';
+import { brand } from '@/theme';
+
+import { TILE, TILE_RADIUS } from './launch/geometry';
+import { headerMarkTarget, revealHeaderMark } from './launch/launch-store';
+import { LogoTile } from './launch/LogoTile';
+import { getLaunchVariant, type LaunchVariant } from './launch/variant';
 
 /**
- * Brand-mark launch animation, drawn from the same vector geometry as assets/brand/logo.svg.
- * Shown once per cold start right after the native splash hides; Home is already mounted beneath it,
- * so it never delays loading. Timeline (ms): tile does a subtle 1 -> 1.08 -> 1 pop 0-300, bell swings twice 250-790 with ripple
- * arcs, check badge pops 700-950, overlay fades 950-1200. Reduce Motion: a plain 200 ms fade.
+ * Brand launch animation (prototype with three variants, picked at build time by
+ * EXPO_PUBLIC_LAUNCH_VARIANT). The first frame equals the native splash: the same 120 pt tile, centred
+ * in the window (SplashScreen.storyboard centres it on the container), on the splash background, so the
+ * hand-off is invisible. Home is already mounted beneath it, so it never delays loading.
+ *
+ * All variants: hold 150 ms, one soft bell ring (±8°, pivot at the knob) with the check badge popping in,
+ * then the exit:
+ * - A, logo reveal: the background becomes a window in the tile's shape that grows to uncover Home while
+ *   the tile fades (~1.3 s).
+ * - B, hand-off: the tile shrinks and glides onto the brand mark in the Home header while the background
+ *   fades; the header mark then stays (~1.2 s).
+ * - C, quiet fade: the tile fades lifting 12 pt to 0.96, the background fades, Home rises 8 pt (~1.0 s).
+ * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 
-/** Same size as the native splash image (app.json expo-splash-screen imageWidth) so the hand-off matches. */
+/** Same size as the native splash image (app.json expo-splash-screen imageWidth). */
 export const LAUNCH_TILE_SIZE = 120;
+/** How far Home starts below its resting place in variant C. */
+export const CONTENT_RISE = 8;
 
 export const LAUNCH_TIMING = {
-  swingStart: 250,
-  badgeStart: 700,
-  fadeStart: 950,
-  total: 1200,
+  hold: 150,
+  badgeAt: 300,
+  /** The exit starts here; touches pass through from then on. */
+  exitAt: 550,
+  total: { A: 1300, B: 1200, C: 1000 } satisfies Record<LaunchVariant, number>,
+  /** Variant B: the header mark takes over once the flying tile has landed. */
+  landAt: 1150,
+  skipFade: 200,
   reducedFade: 200,
   /** If the splash never reports hidden, stop covering the app after this long. */
   safety: 4000,
 } as const;
 
-// Geometry traced from Stitch concept A (reference pixels; see assets/brand/logo.svg), mapped onto the 1024 tile.
-const BELL =
-  'M387,214C306,214 241,266 241,329L240,430C238,478 216,503 197,514C181,523 186,548 210,548H564C588,548 593,523 577,514C558,503 536,478 534,430L533,329C533,266 468,214 387,214Z';
-const KNOB = 'M352,225V192C352,173 368,160 387,160C406,160 422,173 422,192V225Z';
-const KNOB_TOP = { x: 387, y: 165 };
-const CLAPPER = 'M334,566A52,52 0 0 0 438,566Z';
-/**
- * Alarm-clock bells: discs minus (dome + knob offset by EAR_GAP), via the mask below, so each ear's inner
- * edge is a concave arc following the dome and the gap is an even curved band.
- */
-const EARS = [
-  'M190,258A71,71 0 1 1 332,258A71,71 0 1 1 190,258Z',
-  'M442,258A71,71 0 1 1 584,258A71,71 0 1 1 442,258Z',
-] as const;
-const EAR_GAP = 26;
-const BADGE = { cx: 533, cy: 515, r: 87, gap: 18 };
-const CHECK = 'M493,512L520,539L573,486';
-const TILE_SCALE = 1.4047;
-const TILE_ORIGIN = { x: 23, y: 22 };
-const PLACE = `scale(${TILE_SCALE}) translate(${-TILE_ORIGIN.x} ${-TILE_ORIGIN.y})`;
-const TILE_RADIUS = 229; // iOS-like squircle approximation on a 1024 tile
+const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
+const DECEL = Easing.bezier(0.2, 0, 0, 1);
+/** Slow start, fast middle, long settle: emphasized accelerate into decelerate. */
+const EMPHASIZED = Easing.bezier(0.5, 0, 0.15, 1);
+const GENTLE_SPRING = { damping: 14, stiffness: 200 };
 
-/** A reference point as a percentage of the tile, for transformOrigin. */
-const pct = (v: number, o: number) => `${(((v - o) * TILE_SCALE) / 1024) * 100}%`;
-const BELL_PIVOT = `${pct(KNOB_TOP.x, TILE_ORIGIN.x)} ${pct(KNOB_TOP.y, TILE_ORIGIN.y)}`;
-const BADGE_PIVOT = `${pct(BADGE.cx, TILE_ORIGIN.x)} ${pct(BADGE.cy, TILE_ORIGIN.y)}`;
-
-/** Two ripple arcs each side of the bell's crown, in tile space. */
-const RIPPLES = [420, 480]
-  .map((r) => {
-    const at = (deg: number) => {
-      const a = (deg * Math.PI) / 180;
-      return `${(512 + r * Math.cos(a)).toFixed(1)},${(450 + r * Math.sin(a)).toFixed(1)}`;
-    };
-    return `M${at(-165)}A${r},${r} 0 0 1 ${at(-130)}M${at(-50)}A${r},${r} 0 0 1 ${at(-15)}`;
-  })
-  .join('');
+const TILE_RADIUS_PT = (TILE_RADIUS / TILE) * LAUNCH_TILE_SIZE;
+/** Distance from the tile centre to its rounded corner along the diagonal, at scale 1. */
+const TILE_DIAGONAL_REACH = (LAUNCH_TILE_SIZE / 2 - TILE_RADIUS_PT) * Math.SQRT2 + TILE_RADIUS_PT;
 
 type Props = {
   /** Start once the native splash has hidden; until then the overlay just covers the screen. */
   play: boolean;
   onFinish: () => void;
+  variant?: LaunchVariant;
+  /** Variant C: Home's vertical offset (starts at CONTENT_RISE, animated to 0). */
+  contentShift?: SharedValue<number>;
 };
 
-export function LaunchAnimation({ play, onFinish }: Props) {
-  const { colors } = useTheme();
+export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), contentShift }: Props) {
   const reduceMotion = useReducedMotion();
-  const [fading, setFading] = useState(false);
+  const splashBg = brand.splashBackground[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const { width, height } = useWindowDimensions();
+  const [leaving, setLeaving] = useState(false);
 
-  // Starts identical to the native splash image (tile + bell, no badge) so the hand-off is seamless.
-  const tileScale = useSharedValue(1);
-  const swing = useSharedValue(0);
-  const ripple = useSharedValue(0);
-  // The splash has no badge; it pops in (Reduce Motion just fades the splash look away).
-  const badge = useSharedValue(0);
   const overlay = useSharedValue(1);
+  const bg = useSharedValue(1);
+  const ring = useSharedValue(0);
+  const badge = useSharedValue(0); // the splash has no badge
+  const exit = useSharedValue(0); // 0 -> 1 progress of the variant's exit move
+  const dip = useSharedValue(1); // variant A anticipation
+  const tileFade = useSharedValue(1);
 
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const finished = useRef(false);
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  const finish = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    onFinish();
+  }, [onFinish]);
+
+  // Runs once: the timeline must not restart if a dependency identity changes mid-animation.
+  const started = useRef(false);
+  useEffect(() => () => clearTimers(), []);
   useEffect(() => {
-    if (!play) return;
-    const ease = { easing: Easing.inOut(Easing.quad) };
+    if (!play || started.current) return;
+    started.current = true;
+    const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
+
     if (reduceMotion) {
-      overlay.value = withTiming(0, { duration: LAUNCH_TIMING.reducedFade });
-    } else {
-      tileScale.value = withSequence(
-        withTiming(1.08, { duration: 120, easing: Easing.out(Easing.quad) }),
-        withSpring(1, { damping: 12, stiffness: 180 }),
-      );
-      swing.value = withDelay(
-        LAUNCH_TIMING.swingStart,
-        withSequence(
-          withTiming(12, { duration: 90, ...ease }),
-          withTiming(-12, { duration: 120, ...ease }),
-          withTiming(12, { duration: 120, ...ease }),
-          withTiming(-12, { duration: 120, ...ease }),
-          withTiming(0, { duration: 90, ...ease }),
-        ),
-      );
-      ripple.value = withDelay(
-        LAUNCH_TIMING.swingStart,
-        withSequence(
-          withTiming(0.9, { duration: 120 }),
-          withTiming(0, { duration: 150 }),
-          withTiming(0.9, { duration: 120 }),
-          withTiming(0, { duration: 150 }),
-        ),
-      );
-      badge.value = withDelay(
-        LAUNCH_TIMING.badgeStart,
-        withSequence(withTiming(1.15, { duration: 160 }), withSpring(1, { damping: 10, stiffness: 260 })),
-      );
-      overlay.value = withDelay(
-        LAUNCH_TIMING.fadeStart,
-        withTiming(0, { duration: LAUNCH_TIMING.total - LAUNCH_TIMING.fadeStart }),
-      );
+      revealHeaderMark();
+      if (contentShift) contentShift.set(0);
+      overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
+      at(LAUNCH_TIMING.reducedFade, finish);
+      return;
     }
-  }, [play, reduceMotion, tileScale, swing, ripple, badge, overlay]);
+
+    const { hold, badgeAt, exitAt } = LAUNCH_TIMING;
+    ring.set(
+      withDelay(
+        hold,
+        withSequence(
+          withTiming(8, { duration: 100, easing: STANDARD }),
+          withTiming(-6, { duration: 140, easing: STANDARD }),
+          withTiming(0, { duration: 110, easing: DECEL }),
+        ),
+      ),
+    );
+    badge.set(withDelay(badgeAt, withSpring(1, GENTLE_SPRING)));
+
+    if (variant === 'A') {
+      dip.set(withDelay(exitAt, withTiming(0.94, { duration: 120, easing: STANDARD })));
+      exit.set(withDelay(exitAt + 120, withTiming(1, { duration: 560, easing: EMPHASIZED })));
+      tileFade.set(withDelay(exitAt + 120, withTiming(0, { duration: 300, easing: STANDARD })));
+    } else if (variant === 'B') {
+      exit.set(withDelay(exitAt, withTiming(1, { duration: 600, easing: STANDARD })));
+      bg.set(withDelay(exitAt + 50, withTiming(0, { duration: 400, easing: STANDARD })));
+      at(LAUNCH_TIMING.landAt, revealHeaderMark);
+    } else {
+      exit.set(withDelay(exitAt, withTiming(1, { duration: 250, easing: STANDARD })));
+      bg.set(withDelay(exitAt + 50, withTiming(0, { duration: 350, easing: STANDARD })));
+      if (contentShift) contentShift.set(withDelay(exitAt + 50, withTiming(0, { duration: 400, easing: DECEL })));
+    }
+    at(exitAt, () => setLeaving(true));
+    at(LAUNCH_TIMING.total[variant], finish);
+  }, [play, reduceMotion, variant, contentShift, finish, overlay, bg, ring, badge, exit, dip, tileFade]);
 
   // Safety net: never cover the app indefinitely if `play` never arrives.
   useEffect(() => {
     if (play) return;
     const t = setTimeout(() => {
-      setFading(true);
-      onFinish();
+      setLeaving(true);
+      revealHeaderMark();
+      if (contentShift) contentShift.set(0);
+      finish();
     }, LAUNCH_TIMING.safety);
     return () => clearTimeout(t);
-  }, [play, onFinish]);
+  }, [play, finish, contentShift]);
 
-  // JS timers own the hand-off (touch release, onFinish) so it never depends on animation callbacks.
-  useEffect(() => {
-    if (!play) return;
-    const endAt = reduceMotion ? LAUNCH_TIMING.reducedFade : LAUNCH_TIMING.total;
-    const timers = [setTimeout(onFinish, endAt)];
-    if (!reduceMotion) timers.push(setTimeout(() => setFading(true), LAUNCH_TIMING.fadeStart));
-    return () => timers.forEach(clearTimeout);
-  }, [play, reduceMotion, onFinish]);
+  /** Tap to skip: a quick fade from wherever the animation is. */
+  const skip = () => {
+    if (!play || leaving) return;
+    clearTimers();
+    setLeaving(true);
+    revealHeaderMark();
+    if (contentShift) contentShift.set(withTiming(0, { duration: LAUNCH_TIMING.skipFade, easing: DECEL }));
+    overlay.set(withTiming(0, { duration: LAUNCH_TIMING.skipFade, easing: STANDARD }));
+    timers.current.push(setTimeout(finish, LAUNCH_TIMING.skipFade));
+  };
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
-  const tileStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: tileScale.value }],
+  const bgStyle = useAnimatedStyle(() => ({ opacity: bg.value }));
+  // Variant A: the window just clears the screen corners at the end of the grow.
+  const holeMax = (Math.hypot(width, height) / 2 / TILE_DIAGONAL_REACH) * 1.05;
+  const holeStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: dip.value * (1 + (holeMax - 1) * exit.value) }],
   }));
-  const bellStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${swing.value}deg` }] }));
-  const rippleStyle = useAnimatedStyle(() => ({ opacity: ripple.value }));
-  const badgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: badge.value }] }));
+  const tileStyle = useAnimatedStyle(() => {
+    const p = exit.value;
+    if (variant === 'A') {
+      return { opacity: tileFade.value, transform: [{ scale: dip.value * (1 + (holeMax - 1) * p) }] };
+    }
+    if (variant === 'B') {
+      const t = headerMarkTarget.value;
+      if (t.width <= 0) return { opacity: 1 - p }; // header not measured: just fade
+      const dx = t.x + t.width / 2 - width / 2;
+      const dy = t.y + t.height / 2 - height / 2;
+      const s = 1 + (t.width / LAUNCH_TILE_SIZE - 1) * p;
+      return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s }] };
+    }
+    return { opacity: 1 - p, transform: [{ translateY: -12 * p }, { scale: 1 - 0.04 * p }] };
+  });
+
+  // Variant A: a frame of splash colour around a tile-shaped window. Uniform border + radius stays a
+  // Core Animation border on iOS, so it scales crisply.
+  const frame = Math.ceil(Math.hypot(width, height));
+  const holeSize = LAUNCH_TILE_SIZE + frame * 2;
 
   return (
     <Animated.View
       testID="launch-animation"
-      pointerEvents={fading || (play && reduceMotion) ? 'none' : 'auto'}
+      pointerEvents={leaving || (play && reduceMotion) ? 'none' : 'auto'}
+      onTouchEnd={skip}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.background }, overlayStyle]}
+      style={[StyleSheet.absoluteFill, styles.overlay, overlayStyle]}
     >
-      <Animated.View style={[styles.tile, tileStyle]}>
-        <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
-          <Defs>
-            <LinearGradient id="launchBg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={brand.gradientStart} />
-              <Stop offset="1" stopColor={brand.gradientEnd} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="1024" height="1024" rx={TILE_RADIUS} ry={TILE_RADIUS} fill="url(#launchBg)" />
-        </Svg>
-        <Animated.View style={[StyleSheet.absoluteFill, rippleStyle]}>
-          <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
-            <Path d={RIPPLES} fill="none" stroke={brand.mark} strokeWidth={22} strokeLinecap="round" />
-          </Svg>
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BELL_PIVOT }, bellStyle]}>
-          <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
-            <Defs>
-              <Mask id="launchEarGap" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="1400">
-                <Rect x="-200" y="-200" width="1400" height="1400" fill={brand.mark} />
-                <G fill={brand.knockout} stroke={brand.knockout} strokeWidth={EAR_GAP * 2} strokeLinejoin="round">
-                  <Path d={BELL} />
-                  <Path d={KNOB} />
-                </G>
-              </Mask>
-            </Defs>
-            <G transform={PLACE}>
-              <G fill={brand.ear} mask="url(#launchEarGap)">
-                {EARS.map((d) => (
-                  <Path key={d} d={d} />
-                ))}
-              </G>
-              <G fill={brand.mark}>
-                <Path d={BELL} />
-                <Path d={KNOB} />
-                <Path d={CLAPPER} />
-              </G>
-            </G>
-          </Svg>
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BADGE_PIVOT }, badgeStyle]}>
-          <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
-            <G transform={PLACE}>
-              {/* The ring stands in for the icon's cut-out, since the bell moves under the badge. */}
-              <Circle
-                cx={BADGE.cx}
-                cy={BADGE.cy}
-                r={BADGE.r + BADGE.gap / 2}
-                fill={brand.badge}
-                stroke={brand.gradientEnd}
-                strokeWidth={BADGE.gap}
-              />
-              <Path
-                d={CHECK}
-                fill="none"
-                stroke={brand.check}
-                strokeWidth={20}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </G>
-          </Svg>
-        </Animated.View>
+      {variant === 'A' ? (
+        <Animated.View
+          style={[
+            styles.hole,
+            {
+              width: holeSize,
+              height: holeSize,
+              left: (width - holeSize) / 2,
+              top: (height - holeSize) / 2,
+              borderWidth: frame,
+              borderRadius: TILE_RADIUS_PT + frame,
+              borderColor: splashBg,
+            },
+            holeStyle,
+          ]}
+        />
+      ) : (
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: splashBg }, bgStyle]} />
+      )}
+      <Animated.View
+        style={[
+          styles.tile,
+          { left: (width - LAUNCH_TILE_SIZE) / 2, top: (height - LAUNCH_TILE_SIZE) / 2 },
+          tileStyle,
+        ]}
+      >
+        <LogoTile size={LAUNCH_TILE_SIZE} ring={ring} badge={badge} idPrefix="launch" />
       </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
-  tile: { width: LAUNCH_TILE_SIZE, height: LAUNCH_TILE_SIZE },
+  overlay: { zIndex: 1000 },
+  hole: { position: 'absolute' },
+  tile: { position: 'absolute', width: LAUNCH_TILE_SIZE, height: LAUNCH_TILE_SIZE },
 });

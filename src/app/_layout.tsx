@@ -1,11 +1,13 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
-import { LaunchAnimation } from '@/components/LaunchAnimation';
+import { CONTENT_RISE, LaunchAnimation } from '@/components/LaunchAnimation';
+import { getLaunchVariant } from '@/components/launch/variant';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
@@ -19,6 +21,18 @@ void SplashScreen.preventAutoHideAsync();
 initI18n(getSettings().language);
 /** The launch animation plays once per cold start (module state survives a RootLayout remount). */
 let launchPlayed = false;
+const launchVariant = getLaunchVariant();
+
+/** Home sits under the launch overlay; variant C lets it rise into place as the overlay fades. */
+function LaunchContent({ shift, children }: { shift: SharedValue<number>; children: ReactNode }) {
+  const { colors } = useTheme();
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <Animated.View style={[styles.fill, style]}>{children}</Animated.View>
+    </View>
+  );
+}
 
 function AppStack() {
   const t = useT();
@@ -82,6 +96,7 @@ function RootLayout() {
 
   const [splashHidden, setSplashHidden] = useState(false);
   const [launchDone, setLaunchDone] = useState(launchPlayed);
+  const contentShift = useSharedValue(!launchPlayed && launchVariant === 'C' ? CONTENT_RISE : 0);
   const hideSplash = useCallback(() => {
     SplashScreen.hideAsync().catch(() => undefined);
     setSplashHidden(true);
@@ -99,10 +114,19 @@ function RootLayout() {
       <KeyboardProvider>
         <ThemeProvider preference={settings.theme} palette={settings.palette}>
           <AppServicesProvider onReady={hideSplash}>
-            <AppStack />
+            <LaunchContent shift={contentShift}>
+              <AppStack />
+            </LaunchContent>
           </AppServicesProvider>
           {/* Covers the already-mounted app until the brand animation ends; never gates loading. */}
-          {!launchDone && <LaunchAnimation play={splashHidden} onFinish={finishLaunch} />}
+          {!launchDone && (
+            <LaunchAnimation
+              play={splashHidden}
+              onFinish={finishLaunch}
+              variant={launchVariant}
+              contentShift={contentShift}
+            />
+          )}
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>
