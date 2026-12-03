@@ -60,9 +60,13 @@ export class OccurrenceRepository {
     return row ? fromRow(row) : null;
   }
 
-  async upsertMany(os: Occurrence[]): Promise<void> {
+  /**
+   * Upserts atomically in its own transaction, or — with `inTransaction` — as part of a transaction
+   * the caller already opened (transactions do not nest).
+   */
+  async upsertMany(os: Occurrence[], opts: { inTransaction?: boolean } = {}): Promise<void> {
     if (os.length === 0) return;
-    await this.db.withTransactionAsync(async () => {
+    const write = async () => {
       for (const o of os) {
         await this.db.runAsync(
           `INSERT INTO occurrences (id, reminder_id, scheduled_at, fire_at, status, snooze_count, completed_at, updated_at, deleted_at)
@@ -83,7 +87,9 @@ export class OccurrenceRepository {
           o.deletedAt,
         );
       }
-    });
+    };
+    if (opts.inTransaction) await write();
+    else await this.db.withTransactionAsync(write);
   }
 
   /** Hard-deletes non-pending rows with fire_at older than ts. Returns the count. */
