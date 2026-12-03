@@ -56,6 +56,12 @@ export class ReminderRepository {
     return row ? fromRow(row) : null;
   }
 
+  /** Like `get`, but also returns a tombstoned (deleted) reminder. */
+  async getIncludingDeleted(id: string): Promise<Reminder | null> {
+    const row = await this.db.getFirstAsync<Row>('SELECT * FROM reminders WHERE id = ?', id);
+    return row ? fromRow(row) : null;
+  }
+
   async upsert(r: Reminder): Promise<void> {
     await this.db.runAsync(
       `INSERT INTO reminders (id, title, note, alert_mode, schedule_json, snooze_minutes, status, created_at, updated_at, deleted_at)
