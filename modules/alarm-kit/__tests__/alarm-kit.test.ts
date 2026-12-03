@@ -40,6 +40,13 @@ describe('alarm-kit on iOS (native mock)', () => {
     expect(native.sync).toHaveBeenCalledWith([alarm]);
   });
 
+  it('passes occurrence ids to stop, skipping the native call for an empty list', async () => {
+    await api.stop([alarm.occurrenceId, 'r2@1']);
+    expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId, 'r2@1']);
+    await api.stop([]);
+    expect(native.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('returns scheduled ids and drained actions from native', async () => {
     const action: AlarmAction = { key: 'k1', occurrenceId: alarm.occurrenceId, action: 'snooze', at: 1 };
     jest.mocked(native.scheduledOccurrenceIds).mockResolvedValueOnce([alarm.occurrenceId]);
@@ -98,6 +105,7 @@ describe('alarm-kit on iOS without the native module (Expo Go / old dev client)'
     expect(api.getAuthorization()).toBe('unsupported');
     await expect(api.requestAuthorization()).resolves.toBe('unsupported');
     await expect(api.sync([alarm])).resolves.toBeUndefined();
+    await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
     api.addActionListener(jest.fn()).remove();
@@ -162,6 +170,7 @@ describe.each(['android', 'web'] as const)('alarm-kit on %s', (os) => {
     expect(api.getAuthorization()).toBe('unsupported');
     await expect(api.requestAuthorization()).resolves.toBe('unsupported');
     await expect(api.sync([alarm])).resolves.toBeUndefined();
+    await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
     api.addActionListener(jest.fn()).remove();

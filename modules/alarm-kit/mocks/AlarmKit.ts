@@ -19,6 +19,8 @@ export async function requestAuthorization(): Promise<AlarmAuthorization> {
 
 export async function sync(_alarms: NativeAlarm[]): Promise<void> {}
 
+export async function stop(_occurrenceIds: string[]): Promise<void> {}
+
 export async function scheduledOccurrenceIds(): Promise<string[]> {
   return [];
 }
