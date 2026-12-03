@@ -20,8 +20,17 @@ const K = jest.mocked(AlarmKit);
 const snoozeAction: AlarmAction = { key: 'k1', occurrenceId: 'r1@100', action: 'snooze', at: 5_000 };
 const stopAction: AlarmAction = { key: 'k2', occurrenceId: 'r1@100', action: 'stop', at: 6_000 };
 
+/** Models the service's contract: a snooze carrying an action key applies at most once per key. */
 const makeService = () => {
-  const service = { snooze: jest.fn((_id: string, _o?: { at: number }) => Promise.resolve()), markDone: jest.fn() };
+  const applied = new Set<string>();
+  const service = {
+    snooze: jest.fn(async (_id: string, o?: { at?: number; actionKey?: string }) => {
+      if (o?.actionKey && applied.has(o.actionKey)) return 'duplicate' as const;
+      if (o?.actionKey) applied.add(o.actionKey);
+      return 'snoozed' as const;
+    }),
+    markDone: jest.fn(),
+  };
   return { service, typed: service as unknown as ReminderService };
 };
 
@@ -38,7 +47,7 @@ describe('drainAlarmActions', () => {
     const { service, typed } = makeService();
     K.drainActions.mockResolvedValueOnce([snoozeAction]);
     expect(await drainAlarmActions(typed)).toBe(1);
-    expect(service.snooze).toHaveBeenCalledWith('r1@100', { at: 5_000 });
+    expect(service.snooze).toHaveBeenCalledWith('r1@100', { at: 5_000, actionKey: 'alarm:k1' });
     expect(loggedEvents()).toEqual([['reminder_snoozed', { source: 'alarm' }]]);
   });
 
@@ -52,11 +61,10 @@ describe('drainAlarmActions', () => {
   });
 
   it('applies the same action once across two drains', async () => {
-    const { service, typed } = makeService();
+    const { typed } = makeService();
     K.drainActions.mockResolvedValueOnce([snoozeAction]).mockResolvedValueOnce([snoozeAction]);
     expect(await drainAlarmActions(typed)).toBe(1);
     expect(await drainAlarmActions(typed)).toBe(0);
-    expect(service.snooze).toHaveBeenCalledTimes(1);
     expect(loggedEvents()).toHaveLength(1);
   });
 
@@ -76,7 +84,8 @@ describe('drainAlarmActions', () => {
     await flush();
     await flush();
     expect(K.drainActions).toHaveBeenCalledTimes(2);
-    expect(service.snooze).toHaveBeenCalledTimes(1);
+    expect(service.snooze.mock.results.length).toBe(2);
+    expect(loggedEvents()).toEqual([['reminder_snoozed', { source: 'alarm' }]]);
   });
 
   it('drains one at a time (a listener event during a drain waits for it)', async () => {
@@ -104,6 +113,22 @@ describe('drainAlarmActions', () => {
     expect(await drainAlarmActions(typed)).toBe(0);
     expect(service.snooze).toHaveBeenCalledTimes(2);
     expect(loggedEvents()).toEqual([['reminder_snoozed', { source: 'alarm' }]]);
+  });
+
+  it('a crash after the snooze committed but before it was cleared re-applies as a duplicate, never twice', async () => {
+    const { service, typed } = makeService();
+    K.drainActions.mockResolvedValueOnce([snoozeAction]);
+    // The snooze commits, then the process dies before the pending entry is removed.
+    const real = service.snooze.getMockImplementation()!;
+    service.snooze.mockImplementationOnce(async (id, o) => {
+      await real(id, o);
+      throw new Error('killed');
+    });
+    expect(await drainAlarmActions(typed)).toBe(0);
+    expect(await drainAlarmActions(typed)).toBe(0); // retried: duplicate, then cleared
+    expect(await drainAlarmActions(typed)).toBe(0);
+    expect(service.snooze).toHaveBeenCalledTimes(2);
+    expect(loggedEvents()).toEqual([]);
   });
 
   it('a native drain failure is reported and applies nothing', async () => {
