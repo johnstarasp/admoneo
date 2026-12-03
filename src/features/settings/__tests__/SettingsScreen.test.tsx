@@ -12,6 +12,7 @@ import type { SettingsViewModel } from '../use-settings-view-model';
 let mockVm: SettingsViewModel = {
   settings: DEFAULT_SETTINGS,
   setTheme: jest.fn(),
+  setPalette: jest.fn(),
   setLanguage: jest.fn(),
   setDefaultAlertMode: jest.fn(),
   setDefaultSnooze: jest.fn(),
@@ -40,6 +41,21 @@ describe('SettingsScreen', () => {
       </SafeAreaProvider>,
     );
     expect(screen.getByRole('button', { name: en.settings.openSettings })).toBeTruthy();
+  });
+
+  it('offers the colour palette as radio chips with periwinkle selected by default', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText(en.settings.palette)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: en.settings.palettePeriwinkle, checked: true })).toBeTruthy();
+    const orange = screen.getByRole('radio', { name: en.settings.paletteOrange, checked: false });
+    await fireEvent.press(orange);
+    expect(mockVm.setPalette).toHaveBeenCalledWith('orange');
   });
 
   it('has a Privacy section whose switch turns diagnostics on and off', async () => {
