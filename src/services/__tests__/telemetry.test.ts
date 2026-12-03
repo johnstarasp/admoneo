@@ -14,6 +14,13 @@ describe('scrubBreadcrumb', () => {
     expect(scrubBreadcrumb({ category: 'touch', message: 'Pick up package' })?.message).toBeUndefined();
   });
 
+  it('drops data from ui, touch and navigation breadcrumbs', () => {
+    const data = { path: [{ label: 'Pick up package' }] };
+    for (const category of ['touch', 'ui.click', 'navigation']) {
+      expect(scrubBreadcrumb({ category, data })?.data).toBeUndefined();
+    }
+  });
+
   it('keeps other breadcrumbs untouched', () => {
     const b = { category: 'navigation', message: 'go' };
     expect(scrubBreadcrumb(b)).toEqual(b);
@@ -31,6 +38,28 @@ describe('scrubEvent', () => {
     expect(out.request).toBeUndefined();
     expect(out.extra).toBeUndefined();
     expect(out.contexts).toEqual({ device: { model: 'x' }, app: { app_version: '1' } });
+  });
+});
+
+describe('scrubEvent text', () => {
+  it('redacts exception values but keeps type, mechanism and stack', () => {
+    const frames = [{ filename: 'a.js', lineno: 1 }];
+    const out = scrubEvent({
+      type: undefined,
+      message: 'Pick up package',
+      logentry: { message: 'Pick up package', params: ['Pick up package'], formatted: undefined },
+      exception: {
+        values: [
+          { type: 'Error', value: 'Pick up package failed', mechanism: { type: 'generic', handled: true }, stacktrace: { frames } },
+        ],
+      },
+    });
+    const v = out.exception?.values?.[0];
+    expect(JSON.stringify(out)).not.toContain('Pick up package');
+    expect(v?.type).toBe('Error');
+    expect(v?.mechanism?.type).toBe('generic');
+    expect(v?.stacktrace?.frames).toEqual(frames);
+    expect(out.logentry?.params).toBeUndefined();
   });
 });
 
