@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/theme';
 import { AppServicesProvider, useServices } from '../app-services';
 import { registerNotificationResponses } from '../notification-responses';
 import { ReminderService } from '../reminder-service';
+import { getAppService } from '../service-registry';
 import { telemetry } from '../telemetry';
 
 const mockPush = jest.fn();
@@ -104,6 +105,13 @@ describe('AppServicesProvider', () => {
     expect(unsubscribe).not.toHaveBeenCalled();
     await view.unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes the service for background tasks while mounted, and clears it on unmount', async () => {
+    const view = await render(tree());
+    expect(getAppService()).toBe(MockService.mock.results[0].value);
+    await view.unmount();
+    expect(getAppService()).toBeNull();
   });
 
   it('opens the reminder route when a notification is tapped', async () => {
