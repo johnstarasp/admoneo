@@ -70,6 +70,7 @@
     "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders."
   },
   "notification": {
+    "channelName": "Reminders",
     "done": "Done",
     "snooze": "Snooze"
   },

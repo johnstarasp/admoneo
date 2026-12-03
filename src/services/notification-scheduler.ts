@@ -12,8 +12,16 @@ export const ACTION_DONE = 'done';
 export const ACTION_SNOOZE = 'snooze';
 export const CHANNEL_ID = 'reminders';
 
-/** (Re)registers the category with button titles in the current language. */
+/** (Re)registers the channel name and category with button titles in the current language. */
 export async function registerNotificationCategory(): Promise<void> {
+  try {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: t('notification.channelName'),
+      importance: AndroidImportance.HIGH,
+    });
+  } catch (e) {
+    telemetry.captureException(e, { op: 'notification.registerChannel' });
+  }
   try {
     await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY, [
       { identifier: ACTION_DONE, buttonTitle: t('notification.done'), options: { opensAppToForeground: false } },
@@ -33,10 +41,6 @@ async function setUp(): Promise<void> {
         shouldPlaySound: true,
         shouldSetBadge: false,
       }),
-    });
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Reminders',
-      importance: AndroidImportance.HIGH,
     });
   } catch (e) {
     telemetry.captureException(e, { op: 'notification.setUp' });
