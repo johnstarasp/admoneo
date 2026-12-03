@@ -7,7 +7,6 @@
     "yesterday": "Yesterday",
     "later": "Later",
     "nextUp": "Next up",
-    "empty": "Nothing to remember. Tap + to add a reminder.",
     "emptyTitle": "All clear",
     "emptyBody": "Nothing to remember right now. Add a reminder and we’ll nudge you at the right time.",
     "done": "done",
@@ -33,7 +32,6 @@
   "actions": {
     "done": "Done",
     "snooze": "Snooze",
-    "plus10": "+10 min",
     "edit": "Edit",
     "delete": "Delete",
     "skipThisOne": "Skip this one",
@@ -50,17 +48,13 @@
     "what": "What to remember",
     "whatPlaceholder": "e.g. Call the dentist",
     "when": "When",
-    "date": "Date",
-    "time": "Time",
     "repeat": "Repeat",
-    "alert": "Alert",
     "snoozedCount": "snoozed {{count}}×",
     "notePlaceholder": "Add a note…",
     "alertWith": "Alert me with",
     "snooze": "Snooze",
     "pick": "Pick…",
     "pickedAt": "{{date}}, {{time}}",
-    "pickTitle": "Pick a date and time",
     "quick": {
       "in30": "In 30 min",
       "in1h": "In 1 h",
@@ -105,24 +99,7 @@
     "notFoundBody": "It may have been deleted.",
     "alertBoth": "Both"
   },
-  "repeat": {
-    "none": "Does not repeat",
-    "daily": "Every day",
-    "weekly": "Every week",
-    "monthly": "Every month",
-    "yearly": "Every year"
-  },
-  "alertMode": {
-    "normal": "Normal",
-    "persistent": "Keep reminding me",
-    "silent": "Silent"
-  },
   "history": {
-    "title": "History",
-    "empty": "Nothing completed yet.",
-    "completed": "Completed",
-    "skipped": "Skipped",
-    "snoozed": "Snoozed",
     "filterAll": "All",
     "filterDone": "Done",
     "filterMissed": "Missed",
@@ -136,7 +113,6 @@
     "emptySearchBody": "Try a different search."
   },
   "settings": {
-    "title": "Settings",
     "language": "Language",
     "languageSystem": "System default",
     "languageEn": "English",
@@ -145,9 +121,6 @@
     "themeSystem": "System default",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "timeFormat": "Time format",
-    "time24h": "24-hour",
-    "time12h": "12-hour",
     "defaultSnooze": "Default snooze",
     "notifications": "Notifications",
     "notificationsDenied": "Notifications are turned off. Enable them in system settings to get reminders.",
@@ -189,8 +162,7 @@
     "completed": "completed",
     "decreaseInterval": "Fewer days",
     "increaseInterval": "More days",
-    "pickDateTime": "Pick a date and time",
-    "editReminder": "Edit reminder"
+    "pickDateTime": "Pick a date and time"
   },
   "screens": {
     "history": "History",
@@ -206,7 +178,6 @@
     }
   },
   "detail": {
-    "note": "Note",
     "schedule": "Schedule",
     "alert": "Alert",
     "upNext": "Up next",
