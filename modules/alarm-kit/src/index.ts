@@ -100,6 +100,16 @@ export async function currentAlerting(): Promise<AlertingAlarm | null> {
   return mod ? toAlertingAlarm(await mod.currentAlerting()) : null;
 }
 
+/**
+ * Android only: opens the system screen for whatever keeps alarms off (exact alarms, full-screen
+ * alarms, notifications or the alarm channel). Resolves false when nothing was opened (not
+ * Android, no module), so the caller can open the app's settings instead.
+ */
+export async function openAlarmSettings(): Promise<boolean> {
+  const mod = Platform.OS === 'android' ? native() : null;
+  return mod ? mod.openAlarmSettings() : false;
+}
+
 /** Returns and clears the actions queued natively (e.g. Snooze tapped while the app was killed). */
 export async function drainActions(): Promise<AlarmAction[]> {
   const raw = (await native()?.drainActions()) ?? [];
