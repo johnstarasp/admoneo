@@ -16,6 +16,7 @@ import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
+import { ensureAlarmPermission, getAlarmAvailability, isAlarmKitSupported } from '@/services/alarm-permissions';
 import { analytics, type EventParams, type QuickChip, type RepeatKindParam } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { ensureNotificationPermission, getNotificationPermission } from '@/services/notification-permissions';
@@ -34,10 +35,11 @@ export type EditStatus = 'loading' | 'ready' | 'notFound';
 /** Why the primary button is disabled; the screen shows a hint for the ones the user may not see. */
 export type SaveBlock = 'noTitle' | 'noTime' | 'noDays' | 'pastTime';
 /**
- * `savedNotificationsOff`: saved, but notifications were just denied — keep the sheet open so the
- * user sees the hint and can open Settings.
+ * `savedNotificationsOff` / `savedAlarmsOff`: saved, but notifications / alarms were just denied —
+ * keep the sheet open so the user sees the hint and can open Settings. Notifications off wins (then
+ * nothing alerts at all).
  */
-export type SaveOutcome = 'saved' | 'savedNotificationsOff' | 'notSaved';
+export type SaveOutcome = 'saved' | 'savedNotificationsOff' | 'savedAlarmsOff' | 'notSaved';
 export type TimeOption = { key: QuickTimeKey; label: string; selected: boolean };
 
 export const ALL_ALERT_MODES: readonly AlertMode[] = ['alarm', 'notification', 'both'];
@@ -83,6 +85,8 @@ export type EditReminderViewModel = {
   isSaving: boolean;
   /** Notifications are denied, so reminders will not alert until the user re-enables them. */
   notificationsOff: boolean;
+  /** Alarms are denied and Alarm / Both is chosen: the reminder will notify instead (mode kept). */
+  alarmsOff: boolean;
   saveFailed: boolean;
   save: () => Promise<SaveOutcome>;
 };
@@ -130,7 +134,9 @@ function buildRule(repeat: RepeatSetting, when: number, dayOfMonth: number): Rec
   }
 }
 
-function initialAlertMode(options: AlertMode[]): AlertMode {
+/** The last / default mode, as 'notification' when this device can't ring alarms (unsupported or denied). */
+function initialAlertMode(options: AlertMode[], alarmsDenied: boolean): AlertMode {
+  if (alarmsDenied) return 'notification';
   const s = getSettings();
   const preferred = s.lastAlertMode ?? s.defaultAlertMode;
   return options.includes(preferred) ? preferred : 'notification';
@@ -201,14 +207,18 @@ function trackSave(draft: ReminderDraft, quickKey: QuickTimeKey | null, original
 type Loaded = { when: number | null; rule: Recurrence | null; original: Reminder | null };
 
 export function useEditReminderViewModel(reminderId?: string): EditReminderViewModel {
-  const { service, scheduler } = useServices();
+  const { service } = useServices();
   const t = useT();
   const { lang, uses24h } = useLocale();
   const now = useNow(MINUTE);
   const isEdit = reminderId !== undefined;
 
+  // AlarmKit itself, not the permission: a user who was never asked still sees Alarm / Both.
   const [alertModeOptions] = useState<AlertMode[]>(() =>
-    scheduler.isAlarmSupported() ? [...ALL_ALERT_MODES] : ['notification'],
+    isAlarmKitSupported() ? [...ALL_ALERT_MODES] : ['notification'],
+  );
+  const [alarmsDenied, setAlarmsDenied] = useState(
+    () => alertModeOptions.length > 1 && getAlarmAvailability() === 'denied',
   );
 
   const [status, setStatus] = useState<EditStatus>(isEdit ? 'loading' : 'ready');
@@ -216,7 +226,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   const [note, setNote] = useState('');
   const [when, setWhen] = useState<number | null>(null);
   const [quickKey, setQuickKey] = useState<QuickTimeKey | null>(null);
-  const [alertMode, setAlertMode] = useState<AlertMode>(() => initialAlertMode(alertModeOptions));
+  const [alertMode, setAlertMode] = useState<AlertMode>(() => initialAlertMode(alertModeOptions, alarmsDenied));
   const [repeat, setRepeatState] = useState<RepeatSetting | null>(null);
   const [snoozeMinutes, setSnoozeMinutes] = useState<SnoozeMinutes>(() => getSettings().defaultSnoozeMinutes);
   const [isSaving, setIsSaving] = useState(false);
@@ -374,7 +384,10 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     setIsSaving(true);
     setSaveFailed(false);
     try {
-      // Contextual permission: prompts only the first time; the reminder is saved whatever the answer.
+      // Contextual permissions: each prompts only the first time; the reminder is saved whatever the
+      // answer, with the mode as chosen (scheduling falls back to notifications when alarms are denied).
+      const wantsAlarm = alertMode !== 'notification' && alertModeOptions.length > 1;
+      const alarmPermission = wantsAlarm ? await ensureAlarmPermission().catch(() => null) : null;
       const permission = await ensureNotificationPermission().catch(() => null);
       const trimmedNote = note.trim();
       const draft: ReminderDraft = {
@@ -393,11 +406,13 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
       abandoned.current.saved = true; // the sheet may close before the next render
       trackSave(draft, quickKey, loaded.original);
       if (alertModeOptions.length > 1) updateSettings({ lastAlertMode: alertMode });
+      if (alarmPermission === 'denied') setAlarmsDenied(true);
       if (permission === 'denied') {
         setNotificationsOff(true);
-        return knownDenied.current ? 'saved' : 'savedNotificationsOff';
+        if (!knownDenied.current) return 'savedNotificationsOff';
       }
-      return 'saved';
+      // Already denied before this save: the hint was on screen while choosing, so just close.
+      return alarmPermission === 'denied' && !alarmsDenied ? 'savedAlarmsOff' : 'saved';
     } catch (e) {
       // UI → service boundary: keep the form so the user can retry.
       telemetry.captureException(e, { op: isEdit ? 'edit.update' : 'edit.create' });
@@ -417,6 +432,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     reminderId,
     service,
     alertModeOptions,
+    alarmsDenied,
     isEdit,
     whenUnchanged,
     quickKey,
@@ -451,6 +467,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     saveLabel,
     isSaving,
     notificationsOff,
+    alarmsOff: alarmsDenied && alertMode !== 'notification',
     saveFailed,
     save,
   };
