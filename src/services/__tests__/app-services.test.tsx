@@ -8,13 +8,24 @@ import { ThemeProvider } from '@/theme';
 
 import { AppServicesProvider, useServices } from '../app-services';
 import { drainAlarmActions, registerAlarmActions } from '../alarm-actions';
+import { occurrenceStillPending, openFromAlarm, recentlyOpenedFromAlarm, type AlarmOpenTarget } from '../alarm-open';
 import { registerNotificationResponses } from '../notification-responses';
 import { ReminderService } from '../reminder-service';
 import { getAppService } from '../service-registry';
 import { telemetry } from '../telemetry';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
+const mockSetParams = jest.fn();
+const mockDismissTo = jest.fn();
+let mockPathname = '/';
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...a: unknown[]) => mockPush(...a),
+    setParams: (...a: unknown[]) => mockSetParams(...a),
+    dismissTo: (...a: unknown[]) => mockDismissTo(...a),
+  },
+  usePathname: () => mockPathname,
+}));
 
 // Faithful model of expo-sqlite's SQLiteProvider (hooks.tsx): the suspense variant caches one module-level
 // promise keyed on its props and chains a new key onto the previous (possibly rejected) promise; the
@@ -67,6 +78,12 @@ jest.mock('../alarm-actions', () => ({
   drainAlarmActions: jest.fn(() => Promise.resolve(0)),
   registerAlarmActions: jest.fn(),
 }));
+jest.mock('../alarm-open', () => ({
+  openFromAlarm: jest.fn(() => Promise.resolve(null)),
+  occurrenceStillPending: jest.fn(() => Promise.resolve(true)),
+  alarmOpenNavigation: jest.requireActual<typeof import('../alarm-open')>('../alarm-open').alarmOpenNavigation,
+  recentlyOpenedFromAlarm: jest.fn(() => false),
+}));
 jest.mock('../reminder-service', () => ({
   ReminderService: jest.fn().mockImplementation(() => ({ refresh: jest.fn(() => Promise.resolve()) })),
 }));
@@ -76,6 +93,7 @@ const mockRegister = jest.mocked(registerNotificationResponses);
 const MockService = jest.mocked(ReminderService);
 const mockDrain = jest.mocked(drainAlarmActions);
 const mockRegisterAlarms = jest.mocked(registerAlarmActions);
+const mockOpenFromAlarm = jest.mocked(openFromAlarm);
 
 function Probe() {
   useServices();
@@ -102,6 +120,7 @@ describe('AppServicesProvider', () => {
     mockRegister.mockReturnValue(unsubscribe);
     mockRegisterAlarms.mockReturnValue(unsubscribeAlarms);
     mockDrain.mockResolvedValue(0);
+    mockPathname = '/';
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -142,7 +161,7 @@ describe('AppServicesProvider', () => {
     expect(mockRegisterAlarms).toHaveBeenCalledWith(service);
     const beforeRefresh = mockRegister.mock.calls[0][2];
     mockDrain.mockClear();
-    await beforeRefresh?.();
+    await beforeRefresh?.({ resumed: false });
     expect(mockDrain).toHaveBeenCalledWith(service);
     await view.unmount();
     expect(unsubscribeAlarms).toHaveBeenCalledTimes(1);
@@ -160,6 +179,61 @@ describe('AppServicesProvider', () => {
     const onOpen = mockRegister.mock.calls[0][1];
     onOpen('abc');
     expect(mockPush).toHaveBeenCalledWith('/reminder/abc');
+  });
+
+  it('does not stack a notification open on an alarm open of the same reminder that just happened', async () => {
+    jest.mocked(recentlyOpenedFromAlarm).mockReturnValueOnce(true);
+    await render(tree());
+    mockRegister.mock.calls[0][1]('abc');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  const target: AlarmOpenTarget = { reminderId: 'r1', occurrenceId: 'r1@100', key: 'k' };
+  const focusHref = { pathname: '/reminder/[id]', params: { id: 'r1', focus: 'done', occurrence: 'r1@100' } };
+
+  it('after the drain, opens the alarm reminder on cold start and on a resume from background only', async () => {
+    const order: string[] = [];
+    mockDrain.mockImplementation(async () => {
+      order.push('drain');
+      return 0;
+    });
+    mockOpenFromAlarm.mockImplementation(async (navigate) => {
+      order.push('open');
+      navigate(target);
+      return null;
+    });
+    await render(tree());
+    expect(order).toEqual(['drain', 'open']);
+    expect(mockPush).toHaveBeenCalledWith(focusHref);
+    const beforeRefresh = mockRegister.mock.calls[0][2];
+    await beforeRefresh?.({ resumed: false }); // inactive → active blip: drain only
+    expect(order).toEqual(['drain', 'open', 'drain']);
+    await beforeRefresh?.({ resumed: true });
+    expect(order).toEqual(['drain', 'open', 'drain', 'drain', 'open']);
+  });
+
+  it('checks the occurrence is still pending with the service', async () => {
+    await render(tree());
+    const isPending = mockOpenFromAlarm.mock.calls[0][1];
+    await isPending(target);
+    expect(occurrenceStillPending).toHaveBeenCalledWith(MockService.mock.results[0].value, target);
+  });
+
+  it('does not push a second copy of the reminder, nor leave an open edit form', async () => {
+    mockOpenFromAlarm.mockImplementation(async (navigate) => {
+      navigate(target);
+      return null;
+    });
+    mockPathname = '/reminder/r1';
+    const view = await render(tree());
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledWith({ focus: 'done', occurrence: 'r1@100' });
+    mockPathname = '/reminder/r1/edit';
+    await view.rerender(tree());
+    await mockRegister.mock.calls[0][2]?.({ resumed: true });
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled(); // mid-edit: the form stays open
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
   });
 
   it('shows a fallback on DB failure, reports it, signals ready, and retry remounts', async () => {

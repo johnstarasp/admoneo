@@ -205,7 +205,9 @@
     "skipped": "Skipped",
     "stopped": "Stopped",
     "stoppedHint": "This reminder no longer repeats.",
-    "dayAt": "{{day}}, {{time}}"
+    "dayAt": "{{day}}, {{time}}",
+    "fromAlarm": "From your alarm",
+    "fromAlarmDoneHint": "Marks this reminder done and silences its alarm."
   },
   "consent": {
     "title": "Help improve the app?",
