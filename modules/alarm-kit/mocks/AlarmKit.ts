@@ -3,7 +3,7 @@
  * jest.fn) from `requireNativeModule('AlarmKit')`. Defaults model an iOS 26 device
  * that has not been asked for permission yet.
  */
-import type { AlarmAction, AlarmAuthorization, NativeAlarm } from '../src/AlarmKit.types';
+import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from '../src/AlarmKit.types';
 
 export function isSupported(): boolean {
   return true;
@@ -27,4 +27,8 @@ export async function scheduledOccurrenceIds(): Promise<string[]> {
 
 export async function drainActions(): Promise<AlarmAction[]> {
   return [];
+}
+
+export async function currentAlerting(): Promise<AlertingAlarm | null> {
+  return null;
 }

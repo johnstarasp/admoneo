@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Occurrence, Reminder } from '@/domain/types';
@@ -37,11 +38,11 @@ function occ(day: number, partial: Partial<Occurrence>): Occurrence {
   return makeOccurrence({ id: `r1@${at}`, reminderId: 'r1', scheduledAt: at, fireAt: at, ...partial });
 }
 
-async function renderDetail() {
+async function renderDetail(focusDone = false) {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
-        <ReminderDetailScreen reminderId="r1" />
+        <ReminderDetailScreen reminderId="r1" focusDone={focusDone} />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -75,6 +76,30 @@ describe('ReminderDetailScreen', () => {
     await renderDetail();
     fireEvent.press(await screen.findByLabelText('Done'));
     expect(mockService.markDone).toHaveBeenCalledWith(expect.stringMatching(/^r1@/));
+  });
+
+  it('focus=done (opened from the alarm): Done is highlighted first, focused, and marks done', async () => {
+    const a11yFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined);
+    await renderDetail(true);
+    expect(await screen.findByText('From your alarm')).toBeOnTheScreen();
+    expect(screen.queryByText('Up next')).toBeNull(); // the pending occurrence moved up, one Done only
+    const done = screen.getByLabelText('Done');
+    expect(done.props.accessibilityHint).toBe('Marks this reminder done and silences its alarm.');
+    await act(async () => {
+      fireEvent(screen.getByTestId('detail-focus-done'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 120, width: 400, height: 140 } },
+      });
+    });
+    expect(a11yFocus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    fireEvent.press(done);
+    expect(mockService.markDone).toHaveBeenCalledWith(expect.stringMatching(/^r1@/));
+    a11yFocus.mockRestore();
+  });
+
+  it('without focus=done, the pending occurrence stays under Up next', async () => {
+    await renderDetail();
+    expect(await screen.findByText('Up next')).toBeOnTheScreen();
+    expect(screen.queryByText('From your alarm')).toBeNull();
   });
 
   it('shows the stopped state without a Stop button', async () => {

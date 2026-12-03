@@ -115,6 +115,16 @@ public class ExpoAlarmKitModule: Module {
       return []
     }
 
+    // The alarm ringing now, as { occurrenceId, reminderId, fireAt }, or null. Lets JS open the app on
+    // the ringing reminder when the user taps the alarm UI (AlarmKit opens the app without a parameter
+    // before iOS 27, where `appEntityIdentifier` arrives).
+    AsyncFunction("currentAlerting") { () -> [String: Any]? in
+      if #available(iOS 26.0, *), let r = AlarmCoordinator.alerting() {
+        return ["occurrenceId": r.occurrenceId, "reminderId": r.reminderId, "fireAt": r.fireAt]
+      }
+      return nil
+    }
+
     // Returns and clears actions queued by the intents (e.g. Snooze tapped while the app was killed).
     AsyncFunction("drainActions") { () -> [AlarmActionRecord] in
       return AlarmStore.shared.drain().map(AlarmActionRecord.init)
