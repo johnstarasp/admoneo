@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
-  Suspense,
   useContext,
   useEffect,
   useMemo,
@@ -66,10 +65,9 @@ export function AppServicesProvider({ children, onReady }: { children: ReactNode
   };
   return (
     <ErrorBoundary onError={handleError} fallback={(retry) => <ErrorFallback onRetry={retry} />}>
-      <SQLiteProvider databaseName={DB_NAME} onInit={migrate} useSuspense>
-        <Suspense fallback={null}>
-          <ServicesBoundary onReady={onReady}>{children}</ServicesBoundary>
-        </Suspense>
+      {/* Not useSuspense: its module-level promise cache keeps a rejected init, so a remount could never retry. */}
+      <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
+        <ServicesBoundary onReady={onReady}>{children}</ServicesBoundary>
       </SQLiteProvider>
     </ErrorBoundary>
   );
