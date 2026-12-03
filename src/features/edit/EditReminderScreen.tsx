@@ -1,0 +1,315 @@
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Card } from '@/components/Card';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
+import type { QuickTimeKey } from '@/domain/quick-times';
+import { haptics } from '@/features/home/haptics';
+import { useT } from '@/i18n';
+import { useLocale } from '@/i18n/use-locale';
+import { radii, space, useTheme } from '@/theme';
+
+import { AlertModePicker } from './components/AlertModePicker';
+import { InlineDateTimePicker, openAndroidDateTimePicker } from './components/DateTimePicker';
+import { RepeatPicker } from './components/RepeatPicker';
+import { SnoozePicker } from './components/SnoozePicker';
+import { TimeChips } from './components/TimeChips';
+import { useEditReminderViewModel, type SaveBlock } from './use-edit-reminder-view-model';
+
+type Expanded = 'repeat' | 'snooze' | null;
+
+/** Hints for blocks the user might not notice; an empty title or missing time is self-evident. */
+const BLOCK_HINTS: Partial<Record<SaveBlock, string>> = {
+  pastTime: 'edit.hint.pastTime',
+  noDays: 'edit.hint.noDays',
+};
+
+function close(): void {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+function openSystemSettings(): void {
+  Linking.openSettings().catch(() => undefined); // best-effort deep link
+}
+
+function SectionLabel({ children }: { children: string }) {
+  return (
+    <Text variant="overline" color="textMuted" style={styles.sectionLabel} accessibilityRole="header">
+      {children}
+    </Text>
+  );
+}
+
+function TopBar({ title, onCancel }: { title: string; onCancel: () => void }) {
+  const t = useT();
+  return (
+    <View style={styles.topBar}>
+      <Pressable onPress={onCancel} accessibilityLabel={t('actions.cancel')} style={styles.topSide}>
+        <Text variant="headline">{t('actions.cancel')}</Text>
+      </Pressable>
+      <Text variant="headline" accessibilityRole="header" numberOfLines={2} style={styles.topTitle}>
+        {title}
+      </Text>
+      <View style={styles.topSide} />
+    </View>
+  );
+}
+
+function PrimaryButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={[styles.primary, { backgroundColor: colors.tint, opacity: disabled ? 0.45 : 1 }]}>
+      <Text variant="headline" color="onTint" style={styles.primaryLabel}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Hint({ message, action }: { message: string; action?: { label: string; onPress: () => void } }) {
+  return (
+    <Card style={styles.hint}>
+      <Text variant="callout" accessibilityLiveRegion="polite">
+        {message}
+      </Text>
+      {action ? (
+        <Pressable onPress={action.onPress} accessibilityRole="link" style={styles.hintAction}>
+          <Text variant="headline">{action.label} ›</Text>
+        </Pressable>
+      ) : null}
+    </Card>
+  );
+}
+
+function NotFound() {
+  const t = useT();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.fill, styles.notFound, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.lg }]}>
+      <View style={styles.notFoundBody}>
+        <Text variant="title" accessibilityRole="header">
+          {t('edit.notFoundTitle')}
+        </Text>
+        <Text variant="body" color="textMuted">
+          {t('edit.notFoundBody')}
+        </Text>
+      </View>
+      <PrimaryButton label={t('a11y.close')} disabled={false} onPress={close} />
+    </View>
+  );
+}
+
+/** Add / Edit bottom sheet: type → tap a time → Add. */
+export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
+  const vm = useEditReminderViewModel(reminderId);
+  const t = useT();
+  const { uses24h } = useLocale();
+  const { colors, typography } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [expanded, setExpanded] = useState<Expanded>(null);
+  const [showInlinePicker, setShowInlinePicker] = useState(false);
+  const [savedWithoutNotifications, setSavedWithoutNotifications] = useState(false);
+
+  const { selectQuickTime, pickDateTime, save } = vm;
+
+  const onQuickTime = useCallback(
+    (key: QuickTimeKey) => {
+      // Dismiss the keyboard so the Add button is in reach: type → chip → Add.
+      Keyboard.dismiss();
+      haptics.light();
+      setShowInlinePicker(false);
+      selectQuickTime(key);
+    },
+    [selectQuickTime],
+  );
+
+  const pickerValue = new Date(vm.when !== null && vm.when > vm.now ? vm.when : vm.now + 60 * 60_000);
+  const onPick = () => {
+    Keyboard.dismiss();
+    if (Platform.OS === 'android') {
+      openAndroidDateTimePicker({ value: pickerValue, minimumDate: new Date(vm.now), is24Hour: uses24h, onPick: pickDateTime });
+      return;
+    }
+    // Opening the inline picker also commits its starting value, so the button label is never stale.
+    if (!showInlinePicker) pickDateTime(pickerValue.getTime());
+    setShowInlinePicker((v) => !v);
+  };
+
+  const toggle = (section: Exclude<Expanded, null>) => () => {
+    Keyboard.dismiss();
+    setExpanded((e) => (e === section ? null : section));
+  };
+
+  const onSave = useCallback(async () => {
+    const outcome = await save();
+    if (outcome === 'notSaved') return;
+    haptics.success();
+    if (outcome === 'savedNotificationsOff') setSavedWithoutNotifications(true);
+    else close();
+  }, [save]);
+
+  if (vm.status === 'notFound') return <NotFound />;
+  if (vm.status === 'loading') return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
+
+  const blockHint = vm.blockReason ? BLOCK_HINTS[vm.blockReason] : undefined;
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.fill, { backgroundColor: colors.background }]}>
+      <TopBar title={t(vm.isEdit ? 'edit.titleEdit' : 'edit.titleNew')} onCancel={close} />
+
+      <ScrollView
+        style={styles.fill}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive">
+        <Card style={styles.titleCard}>
+          <TextInput
+            value={vm.title}
+            onChangeText={vm.setTitle}
+            placeholder={t('edit.whatPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={t('edit.what')}
+            autoFocus={!vm.isEdit}
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
+            maxLength={200}
+            style={[typography.headline, styles.input, { color: colors.text }]}
+          />
+          <TextInput
+            value={vm.note}
+            onChangeText={vm.setNote}
+            placeholder={t('edit.notePlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={t('edit.notePlaceholder')}
+            multiline
+            maxLength={1000}
+            style={[typography.body, styles.input, { color: colors.text }]}
+          />
+        </Card>
+
+        <SectionLabel>{t('edit.when')}</SectionLabel>
+        <TimeChips
+          options={vm.timeOptions}
+          pickedLabel={vm.pickedLabel}
+          onSelect={onQuickTime}
+          onPick={onPick}
+        />
+        {Platform.OS === 'ios' && showInlinePicker ? (
+          <Card style={styles.pickerCard}>
+            <InlineDateTimePicker value={pickerValue} minimumDate={new Date(vm.now)} onPick={pickDateTime} />
+          </Card>
+        ) : null}
+
+        {vm.alertModeOptions.length > 1 ? (
+          <>
+            <SectionLabel>{t('edit.alertWith')}</SectionLabel>
+            <AlertModePicker options={vm.alertModeOptions} value={vm.alertMode} onChange={vm.setAlertMode} />
+          </>
+        ) : null}
+
+        <Card style={styles.optionsCard}>
+          <RepeatPicker
+          value={vm.repeat}
+            when={vm.when}
+            monthDay={vm.monthDay}
+            expanded={expanded === 'repeat'}
+            onToggle={toggle('repeat')}
+            onChange={vm.setRepeat}
+/>
+          <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+          <SnoozePicker
+          value={vm.snoozeMinutes}
+            expanded={expanded === 'snooze'}
+            onToggle={toggle('snooze')}
+            onChange={vm.setSnoozeMinutes}
+/>
+        </Card>
+
+        {savedWithoutNotifications ? (
+          <Hint
+            message={t('edit.hint.savedNotificationsOff')}
+            action={{ label: t('edit.openSettings'), onPress: openSystemSettings }}
+/>
+        ) : vm.notificationsOff ? (
+          <Hint
+            message={t('edit.hint.notificationsOff')}
+            action={{ label: t('edit.openSettings'), onPress: openSystemSettings }}
+/>
+        ) : null}
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        {blockHint && !savedWithoutNotifications ? (
+          <Text variant="callout" color="textMuted" style={styles.footerHint} accessibilityLiveRegion="polite">
+            {t(blockHint)}
+          </Text>
+        ) : null}
+        {vm.saveFailed ? (
+          <Text variant="callout" color="overdue" style={styles.footerHint} accessibilityLiveRegion="assertive">
+            {t('edit.hint.saveFailed')}
+          </Text>
+        ) : null}
+        {savedWithoutNotifications ? (
+          <PrimaryButton label={t('actions.done')} disabled={false} onPress={close} />
+        ) : (
+          <PrimaryButton label={vm.saveLabel} disabled={!vm.canSave} onPress={onSave} />
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    gap: space.sm,
+  },
+  topSide: { flex: 1, alignItems: 'flex-start', justifyContent: 'center' },
+  topTitle: { flex: 2, textAlign: 'center' },
+  content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },
+  titleCard: { gap: space.xs, paddingVertical: space.md },
+  input: { paddingVertical: space.xs },
+  sectionLabel: { marginTop: space.md, marginHorizontal: space.xs },
+  pickerCard: { paddingHorizontal: space.sm, paddingVertical: space.sm },
+  optionsCard: { marginTop: space.md, paddingVertical: space.xs },
+  separator: { height: StyleSheet.hairlineWidth },
+  hint: { marginTop: space.md, gap: space.xs },
+  hintAction: { alignSelf: 'flex-start', justifyContent: 'center' },
+  footer: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm },
+  footerHint: { textAlign: 'center' },
+  primary: {
+    borderRadius: radii.pill,
+    paddingVertical: space.md + 2,
+    paddingHorizontal: space.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryLabel: { textAlign: 'center' },
+  notFound: { padding: space.lg, justifyContent: 'space-between' },
+  notFoundBody: { gap: space.sm, paddingTop: space.xl },
+});

@@ -53,7 +53,56 @@
     "time": "Ώρα",
     "repeat": "Επανάληψη",
     "alert": "Ειδοποίηση",
-    "snoozedCount": "αναβλήθηκε {{count}}×"
+    "snoozedCount": "αναβλήθηκε {{count}}×",
+    "notePlaceholder": "Πρόσθεσε σημείωση…",
+    "alertWith": "Ειδοποίησέ με με",
+    "snooze": "Αναβολή",
+    "pick": "Επιλογή…",
+    "pickedAt": "{{date}}, {{time}}",
+    "pickTitle": "Διάλεξε ημερομηνία και ώρα",
+    "quick": {
+      "in30": "Σε 30 λεπτά",
+      "in1h": "Σε 1 ώρα",
+      "tonight": "Απόψε {{time}}",
+      "tomorrowEvening": "Αύριο {{time}}",
+      "tomorrowMorning": "Αύριο {{time}}"
+    },
+    "saveLabel": {
+      "today": "{{action}} · {{time}} σήμερα",
+      "tomorrow": "{{action}} · {{time}} αύριο",
+      "date": "{{action}} · {{date}}, {{time}}",
+      "repeat": "{{action}} · {{time}}, {{repeat}}"
+    },
+    "repeatOption": {
+      "never": "Ποτέ",
+      "daily": "Καθημερινά",
+      "weekdays": "Καθημερινές",
+      "weekly": "Εβδομαδιαία",
+      "monthly": "Μηνιαία",
+      "everyNDays": "Προσαρμογή"
+    },
+    "repeatValue": {
+      "never": "Ποτέ",
+      "daily": "Κάθε μέρα",
+      "weekdays": "Καθημερινές",
+      "weekly": "Εβδομαδιαία",
+      "monthly": "Μηνιαία, στις {{day}}"
+    },
+    "everyNDays_one": "Κάθε {{count}} μέρα",
+    "everyNDays_other": "Κάθε {{count}} μέρες",
+    "snoozeMinutes_one": "{{count}} λεπτό",
+    "snoozeMinutes_other": "{{count}} λεπτά",
+    "hint": {
+      "pastTime": "Αυτή η ώρα έχει ήδη περάσει. Διάλεξε μια μεταγενέστερη.",
+      "noDays": "Διάλεξε τουλάχιστον μία μέρα.",
+      "saveFailed": "Η αποθήκευση απέτυχε. Δοκίμασε ξανά.",
+      "notificationsOff": "Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε η υπενθύμιση δεν μπορεί να σε ειδοποιήσει.",
+      "savedNotificationsOff": "Αποθηκεύτηκε. Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε δεν μπορεί να σε ειδοποιήσει ακόμη."
+    },
+    "openSettings": "Άνοιγμα Ρυθμίσεων",
+    "notFoundTitle": "Η υπενθύμιση δεν βρέθηκε",
+    "notFoundBody": "Ίσως έχει διαγραφεί.",
+    "alertBoth": "Και τα δύο"
   },
   "repeat": {
     "none": "Χωρίς επανάληψη",
@@ -116,7 +165,10 @@
     "nextUp": "Επόμενο: {{title}}, στις {{time}}",
     "repeats": "επαναλαμβάνεται {{label}}",
     "alertWith": "ειδοποίηση: {{kind}}",
-    "completed": "ολοκληρώθηκε"
+    "completed": "ολοκληρώθηκε",
+    "decreaseInterval": "Λιγότερες μέρες",
+    "increaseInterval": "Περισσότερες μέρες",
+    "pickDateTime": "Διάλεξε ημερομηνία και ώρα"
   },
   "screens": {
     "history": "Ιστορικό",
