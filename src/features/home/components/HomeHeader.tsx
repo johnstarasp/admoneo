@@ -14,7 +14,7 @@ function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string;
       onPress={onPress}
       accessibilityLabel={label}
       style={[styles.button, { backgroundColor: colors.card }, shadows.card]}>
-      <Icon name={icon} size={20} color="text" />
+      <Icon name={icon} size={22} color="text" />
     </Pressable>
   );
 }

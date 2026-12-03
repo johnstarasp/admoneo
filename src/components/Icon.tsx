@@ -1,38 +1,44 @@
-import { Platform, Text as RNText } from 'react-native';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+
 import { useTheme, type ColorRole } from '@/theme';
 
-type IconSpec = { symbol: SFSymbol; glyph: string };
+import { iconFont } from '@/theme/icon-font';
 
-const ICONS = {
-  alarm: { symbol: 'alarm.fill', glyph: '⏰' },
-  bell: { symbol: 'bell.fill', glyph: '🔔' },
-  repeat: { symbol: 'repeat', glyph: '↻' },
-  clock: { symbol: 'clock', glyph: '◷' },
-  gear: { symbol: 'gearshape.fill', glyph: '⚙' },
-  plus: { symbol: 'plus', glyph: '+' },
-  check: { symbol: 'checkmark', glyph: '✓' },
-  trash: { symbol: 'trash', glyph: '🗑' },
-  snooze: { symbol: 'moon.zzz.fill', glyph: '☾' },
-  'chevron-right': { symbol: 'chevron.right', glyph: '›' },
-  search: { symbol: 'magnifyingglass', glyph: '⌕' },
-  calendar: { symbol: 'calendar', glyph: '📅' },
-  minus: { symbol: 'minus', glyph: '−' },
+/** SF Symbol on iOS; Material Symbol on Android (Rounded: theme/icon-font.android.ts) and web. */
+type IconSpec = { ios: SFSymbol; android: AndroidSymbol };
+
+export const ICONS = {
+  alarm: { ios: 'alarm.fill', android: 'alarm' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
+  repeat: { ios: 'repeat', android: 'repeat' },
+  clock: { ios: 'clock', android: 'schedule' },
+  gear: { ios: 'gearshape.fill', android: 'settings' },
+  plus: { ios: 'plus', android: 'add' },
+  check: { ios: 'checkmark', android: 'check' },
+  trash: { ios: 'trash', android: 'delete' },
+  snooze: { ios: 'moon.zzz.fill', android: 'bedtime' },
+  'chevron-right': { ios: 'chevron.right', android: 'chevron_right' },
+  search: { ios: 'magnifyingglass', android: 'search' },
+  calendar: { ios: 'calendar', android: 'calendar_today' },
+  minus: { ios: 'minus', android: 'remove' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;
 
+/** A decorative, theme-tinted symbol. Always hidden from assistive tech: label the control instead. */
 export function Icon({ name, size = 22, color = 'text' }: { name: IconName; size?: number; color?: ColorRole }) {
   const { colors } = useTheme();
-  const spec = ICONS[name];
-  if (Platform.OS === 'ios') {
-    return <SymbolView name={spec.symbol} size={size} tintColor={colors[color]} />;
-  }
+  const spec: IconSpec = ICONS[name];
   return (
-    <RNText
+    <SymbolView
+      name={{ ios: spec.ios, android: spec.android, web: spec.android }}
+      size={size}
+      tintColor={colors[color]}
+      weight={iconFont ? { ios: 'unspecified', android: iconFont } : undefined}
       accessible={false}
-      style={{ fontSize: size, lineHeight: size * 1.1, color: colors[color], textAlign: 'center', width: size * 1.2 }}>
-      {spec.glyph}
-    </RNText>
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+    />
   );
 }
