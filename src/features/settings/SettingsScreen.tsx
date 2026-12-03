@@ -59,7 +59,7 @@ function AlarmsRow({ status, onOpenSettings }: { status: AlarmStatus; onOpenSett
       <Pressable
         onPress={onOpenSettings}
         accessibilityRole="link"
-        accessibilityLabel={value}
+        accessibilityLabel={`${label}, ${value}`}
         style={styles.linkRow}>
         <Text variant="body">{label}</Text>
         <Text variant="body" color="tint" style={styles.rowValue}>

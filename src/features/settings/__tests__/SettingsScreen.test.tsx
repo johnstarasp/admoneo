@@ -117,7 +117,7 @@ describe('SettingsScreen', () => {
       const openSystemSettings = jest.fn();
       mockVm = { ...mockVm, alarmStatus: 'off', openSystemSettings };
       await render(ui);
-      await fireEvent.press(screen.getByRole('link', { name: en.settings.alarmsOff }));
+      await fireEvent.press(screen.getByRole('link', { name: `${en.settings.alarms}, ${en.settings.alarmsOff}` }));
       expect(openSystemSettings).toHaveBeenCalledTimes(1);
     });
 

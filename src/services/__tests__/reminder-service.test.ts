@@ -246,6 +246,19 @@ describe('presented notifications: only settled occurrences lose their banner', 
     expect(scheduler.lastDismissed).toEqual([]);
   });
 
+  it('an ignored native snooze (settled occurrence) still reschedules, dismissing it', async () => {
+    const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 9) } }));
+    const id = occurrenceId(r.id, at(0, 9));
+    now = at(0, 9, 1);
+    await service.markDone(id);
+    scheduler.presented = [id];
+    const before = scheduler.dismissals.length;
+    expect(await service.snooze(id, { actionKey: 'alarm:z' })).toBe('ignored');
+    expect(scheduler.dismissals.length).toBe(before + 1);
+    expect(scheduler.lastDismissed).toEqual([id]);
+    expect(scheduler.last.map((p) => p.id)).not.toContain(id);
+  });
+
   it('a missed row and a skipped row are dismissed', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     const day0 = occurrenceId(r.id, at(0, 9));
