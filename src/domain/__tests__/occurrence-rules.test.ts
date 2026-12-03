@@ -56,6 +56,17 @@ describe('snooze / complete / skip', () => {
     expect(twice.scheduledAt).toBe(o.scheduledAt);
     expect(twice.status).toBe('pending');
   });
+  it('snooze on a not-yet-fired occurrence pushes it later from its fireAt, never earlier', () => {
+    const o = occ('r1', t(2026, 12, 3, 18));
+    const res = snooze(o, 10, t(2026, 12, 3, 14));
+    expect(res.fireAt).toBe(t(2026, 12, 3, 18, 10));
+    expect(res.snoozeCount).toBe(1);
+  });
+  it('snooze on a fired/overdue occurrence fires from now', () => {
+    const o = occ('r1', t(2026, 12, 3, 9));
+    const now = t(2026, 12, 3, 11);
+    expect(snooze(o, 15, now).fireAt).toBe(now + 15 * MIN);
+  });
   it('complete sets done and completedAt', () => {
     const now = t(2026, 12, 3, 9, 5);
     const r = complete(occ('r1', t(2026, 12, 3, 9)), now);
