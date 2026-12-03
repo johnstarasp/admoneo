@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/theme';
 
 import { AppServicesProvider, useServices } from '../app-services';
 import { drainAlarmActions, registerAlarmActions } from '../alarm-actions';
+import { noteNotificationOpen, openFromAlarm, recentlyOpenedFromAlarm } from '../alarm-open';
 import { registerNotificationResponses } from '../notification-responses';
 import { ReminderService } from '../reminder-service';
 import { getAppService } from '../service-registry';
@@ -67,6 +68,11 @@ jest.mock('../alarm-actions', () => ({
   drainAlarmActions: jest.fn(() => Promise.resolve(0)),
   registerAlarmActions: jest.fn(),
 }));
+jest.mock('../alarm-open', () => ({
+  openFromAlarm: jest.fn(() => Promise.resolve(null)),
+  noteNotificationOpen: jest.fn(),
+  recentlyOpenedFromAlarm: jest.fn(() => false),
+}));
 jest.mock('../reminder-service', () => ({
   ReminderService: jest.fn().mockImplementation(() => ({ refresh: jest.fn(() => Promise.resolve()) })),
 }));
@@ -76,6 +82,7 @@ const mockRegister = jest.mocked(registerNotificationResponses);
 const MockService = jest.mocked(ReminderService);
 const mockDrain = jest.mocked(drainAlarmActions);
 const mockRegisterAlarms = jest.mocked(registerAlarmActions);
+const mockOpenFromAlarm = jest.mocked(openFromAlarm);
 
 function Probe() {
   useServices();
@@ -155,11 +162,37 @@ describe('AppServicesProvider', () => {
     expect(getAppService()).toBeNull();
   });
 
-  it('opens the reminder route when a notification is tapped', async () => {
+  it('opens the reminder route when a notification is tapped, and lets the tap win over an alarm open', async () => {
     await render(tree());
     const onOpen = mockRegister.mock.calls[0][1];
     onOpen('abc');
     expect(mockPush).toHaveBeenCalledWith('/reminder/abc');
+    expect(noteNotificationOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not stack a notification open on an alarm open of the same reminder that just happened', async () => {
+    jest.mocked(recentlyOpenedFromAlarm).mockReturnValueOnce(true);
+    await render(tree());
+    mockRegister.mock.calls[0][1]('abc');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('after the drain (start and foreground), opens a ringing / just-stopped alarm reminder with focus=done', async () => {
+    const order: string[] = [];
+    mockDrain.mockImplementation(async () => {
+      order.push('drain');
+      return 0;
+    });
+    mockOpenFromAlarm.mockImplementation(async (navigate) => {
+      order.push('open');
+      navigate('r1');
+      return null;
+    });
+    await render(tree());
+    expect(order).toEqual(['drain', 'open']);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/reminder/[id]', params: { id: 'r1', focus: 'done' } });
+    await mockRegister.mock.calls[0][2]?.();
+    expect(order).toEqual(['drain', 'open', 'drain', 'open']);
   });
 
   it('shows a fallback on DB failure, reports it, signals ready, and retry remounts', async () => {
