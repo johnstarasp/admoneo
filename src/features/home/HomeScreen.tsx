@@ -26,7 +26,7 @@ import {
 
 type ListItem =
   | { type: 'header'; key: HomeSectionKey }
-  | { type: 'row'; item: HomeItem; showDay: boolean; isFirst: boolean; isLast: boolean };
+  | { type: 'row'; item: HomeItem; showDay: boolean; isLast: boolean };
 
 /** Sections flattened for FlashList: a header item followed by its rows. */
 function flatten(sections: HomeSection[]): ListItem[] {
@@ -34,7 +34,7 @@ function flatten(sections: HomeSection[]): ListItem[] {
   for (const s of sections) {
     out.push({ type: 'header', key: s.key });
     s.items.forEach((item, i) => {
-      out.push({ type: 'row', item, showDay: s.key === 'later', isFirst: i === 0, isLast: i === s.items.length - 1 });
+      out.push({ type: 'row', item, showDay: s.key === 'later', isLast: i === s.items.length - 1 });
     });
   }
   return out;
@@ -96,7 +96,6 @@ export function HomeScreen() {
         item={item.item}
         isOverdue={item.item.occurrence.status !== 'done' && item.item.occurrence.fireAt <= vm.now}
         showDay={item.showDay}
-        isFirst={item.isFirst}
         isLast={item.isLast}
         onPress={openReminder}
         onDone={done}
