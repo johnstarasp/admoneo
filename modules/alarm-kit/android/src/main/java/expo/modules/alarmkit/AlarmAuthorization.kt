@@ -20,14 +20,19 @@ data class AlarmCapabilities(
   val notificationsEnabled: Boolean,
   val canScheduleExactAlarms: Boolean,
   val canUseFullScreenIntent: Boolean,
+  /** The user turned our `alarms` notification channel off (importance NONE). */
+  val alarmChannelBlocked: Boolean,
 )
+
+/** The Settings screen that can turn alarms back on, most relevant first (see [AlarmAuthorization.settingsTarget]). */
+enum class AlarmSettingsTarget { EXACT_ALARMS, FULL_SCREEN, NOTIFICATIONS, ALARM_CHANNEL, APP }
 
 /**
  * `getAuthorization()` on Android (Plan 2b Global Constraints):
  * - `unsupported` below API 26;
  * - `notDetermined` while POST_NOTIFICATIONS (API 33+) has never been asked;
- * - `authorized` when notifications are enabled AND exact alarms are allowed AND
- *   (API < 34 OR `canUseFullScreenIntent()`);
+ * - `authorized` when notifications are enabled AND the `alarms` channel is not blocked AND
+ *   exact alarms are allowed AND (API < 34 OR `canUseFullScreenIntent()`);
  * - else `denied`.
  */
 object AlarmAuthorization {
@@ -46,12 +51,26 @@ object AlarmAuthorization {
       "notDetermined"
     c.notificationsPermissionGranted &&
       c.notificationsEnabled &&
+      !c.alarmChannelBlocked &&
       c.canScheduleExactAlarms &&
       (c.sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || c.canUseFullScreenIntent) -> "authorized"
     else -> "denied"
   }
 
   fun current(context: Context): String = map(capabilities(context))
+
+  /**
+   * Where Settings → Alarms "Off — Open Settings" goes: exact alarms off (API 31+) → their screen;
+   * full-screen alarms off (API 34+) → theirs; notifications off → the app's notification
+   * settings; only the `alarms` channel off → that channel's settings; otherwise the app's page.
+   */
+  fun settingsTarget(c: AlarmCapabilities): AlarmSettingsTarget = when {
+    c.sdkInt >= Build.VERSION_CODES.S && !c.canScheduleExactAlarms -> AlarmSettingsTarget.EXACT_ALARMS
+    c.sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !c.canUseFullScreenIntent -> AlarmSettingsTarget.FULL_SCREEN
+    !c.notificationsPermissionGranted || !c.notificationsEnabled -> AlarmSettingsTarget.NOTIFICATIONS
+    c.alarmChannelBlocked -> AlarmSettingsTarget.ALARM_CHANNEL
+    else -> AlarmSettingsTarget.APP
+  }
 
   fun capabilities(context: Context): AlarmCapabilities {
     val sdk = Build.VERSION.SDK_INT
@@ -62,7 +81,16 @@ object AlarmAuthorization {
       notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled(),
       canScheduleExactAlarms = canScheduleExactAlarms(context),
       canUseFullScreenIntent = canUseFullScreenIntent(context),
+      alarmChannelBlocked = alarmChannelBlocked(context),
     )
+  }
+
+  /** The `alarms` channel exists and the user set it to "off" (it is created at the first sync). */
+  fun alarmChannelBlocked(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val channel = context.getSystemService(NotificationManager::class.java)
+      ?.getNotificationChannel(AlarmNotifications.CHANNEL_ID) ?: return false
+    return channel.importance == NotificationManager.IMPORTANCE_NONE
   }
 
   fun notificationsPermissionGranted(context: Context): Boolean =

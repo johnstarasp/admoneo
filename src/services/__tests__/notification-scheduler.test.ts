@@ -30,6 +30,7 @@ const alert = (id: string, fireAt: number, over: Partial<PlannedAlert> = {}): Pl
   body: null,
   mode: 'notification',
   snoozeMinutes: 10,
+  snoozeCount: 0,
   ...over,
 });
 

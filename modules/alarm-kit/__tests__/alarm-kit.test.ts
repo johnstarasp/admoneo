@@ -166,6 +166,21 @@ describe('toAlarmAction (native drain payload → AlarmAction)', () => {
   });
 });
 
+describe('openAlarmSettings on iOS', () => {
+  it('is Android only: never calls native and returns false', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    let api!: AlarmKitApi;
+    let native!: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
+    jest.isolateModules(() => {
+      api = require('../src');
+      native = require('../src/AlarmKitModule').getAlarmKitModule()!;
+    });
+    await expect(api.openAlarmSettings()).resolves.toBe(false);
+    expect(native.openAlarmSettings).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+});
+
 describe('alarm-kit on android (native mock)', () => {
   let api: AlarmKitApi;
   let native: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
@@ -212,6 +227,11 @@ describe('alarm-kit on android (native mock)', () => {
     expect(native.sync).toHaveBeenLastCalledWith([alarm]);
   });
 
+  it('openAlarmSettings opens the most relevant system screen natively', async () => {
+    await expect(api.openAlarmSettings()).resolves.toBe(true);
+    expect(native.openAlarmSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('drains and emits the Android-only done action', async () => {
     const done: AlarmAction = { key: `${alarm.occurrenceId}:done:9`, occurrenceId: alarm.occurrenceId, action: 'done', at: 9 };
     jest.mocked(native.drainActions).mockResolvedValueOnce([done]);
@@ -251,6 +271,7 @@ describe('alarm-kit on android without the native module (Expo Go / build before
     await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
+    await expect(api.openAlarmSettings()).resolves.toBe(false);
     api.addActionListener(jest.fn()).remove();
   });
 });

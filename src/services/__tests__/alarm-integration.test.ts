@@ -190,6 +190,22 @@ describe('alarms through the service', () => {
     expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1 });
   });
 
+  it('a native Done (Android) marks the occurrence done exactly once and silences it', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR + MIN;
+    const done = { key: `${id}:done:${now}`, occurrenceId: id, action: 'done' as const, at: now };
+    K.drainActions.mockResolvedValueOnce([done]).mockResolvedValueOnce([done]);
+    expect(await drainAlarmActions(service)).toBe(1);
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', completedAt: now });
+    expect(stopped()).toContain(id);
+    expect(lastSync().some((a) => a.occurrenceId === id)).toBe(false);
+    // Delivered again (live event + drain on start): a duplicate, nothing changes.
+    now += MIN;
+    expect(await drainAlarmActions(service)).toBe(0);
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', completedAt: T0 + HOUR + MIN });
+  });
+
   it('a native snooze drained late counts once and re-rings from when it was tapped, not from the drain', async () => {
     const r = await createOk(draft());
     const id = occurrenceId(r.id, T0 + HOUR);

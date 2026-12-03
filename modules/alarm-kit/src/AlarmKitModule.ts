@@ -14,6 +14,8 @@ declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
   currentAlerting(): Promise<unknown>;
   /** Raw native payload; validated into `AlarmAction` by `src/index.ts`. */
   drainActions(): Promise<unknown[]>;
+  /** Android only: opens the most relevant alarm settings screen; false when none could be opened. */
+  openAlarmSettings(): Promise<boolean>;
 }
 
 export type { AlarmKitModule };

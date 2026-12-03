@@ -62,6 +62,7 @@ describe('buildAlertPlan', () => {
       body: 'N-r0',
       mode: 'alarm',
       snoozeMinutes: 10,
+      snoozeCount: 0,
     });
   });
 
