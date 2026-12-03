@@ -29,7 +29,7 @@ jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h:
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
 }));
-jest.mock('@/features/home/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
+jest.mock('@/features/shared/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
   default: () => null,

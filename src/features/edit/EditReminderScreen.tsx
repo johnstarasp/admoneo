@@ -16,7 +16,7 @@ import { Card } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { QuickTimeKey } from '@/domain/quick-times';
-import { haptics } from '@/features/home/haptics';
+import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
 import { radii, space, useTheme } from '@/theme';
