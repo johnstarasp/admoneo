@@ -95,7 +95,8 @@ export async function scheduledOccurrenceIds(): Promise<string[]> {
 
 /** The alarm ringing right now, or null (none ringing, not iOS 26+, or the module is missing). */
 export async function currentAlerting(): Promise<AlertingAlarm | null> {
-  const mod = native();
+  // iOS only: the Android module has no `currentAlerting` (its alarm screen offers Done itself).
+  const mod = Platform.OS === 'ios' ? native() : null;
   return mod ? toAlertingAlarm(await mod.currentAlerting()) : null;
 }
 
