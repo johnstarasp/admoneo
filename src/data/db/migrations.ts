@@ -3,7 +3,7 @@ import { telemetry } from '@/services/telemetry';
 import type { Db } from './types';
 
 export const DB_NAME = 'reminders.db';
-const LATEST_VERSION = 1;
+const LATEST_VERSION = 2;
 
 const V1 = `
 CREATE TABLE IF NOT EXISTS reminders (
@@ -33,6 +33,14 @@ CREATE INDEX IF NOT EXISTS idx_occurrences_reminder ON occurrences(reminder_id);
 CREATE INDEX IF NOT EXISTS idx_occurrences_status_fire ON occurrences(status, fire_at);
 `;
 
+/** Keys of native alarm actions already applied, written in the same transaction as their effect. */
+const V2 = `
+CREATE TABLE IF NOT EXISTS applied_actions (
+  key TEXT PRIMARY KEY NOT NULL,
+  applied_at INTEGER NOT NULL
+);
+`;
+
 /** Brings the database to the latest schema using PRAGMA user_version. Usable as SQLiteProvider's onInit. */
 export async function migrate(db: Db): Promise<void> {
   try {
@@ -42,6 +50,7 @@ export async function migrate(db: Db): Promise<void> {
     if (current >= LATEST_VERSION) return;
     await db.withTransactionAsync(async () => {
       if (current < 1) await db.execAsync(V1);
+      if (current < 2) await db.execAsync(V2);
       await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION}`);
     });
   } catch (e) {

@@ -11,6 +11,7 @@ import { telemetry } from '../telemetry';
 jest.mock('@modules/alarm-kit', () => ({
   sync: jest.fn(() => Promise.resolve()),
   stop: jest.fn(() => Promise.resolve()),
+  scheduledOccurrenceIds: jest.fn(() => Promise.resolve([])),
 }));
 jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } }));
 
@@ -59,11 +60,26 @@ describe('createAlarmScheduler', () => {
     expect(K.sync).toHaveBeenCalledWith([]);
   });
 
-  it('reports a native sync failure instead of throwing', async () => {
+  it('returns nothing to fall back on after a successful sync', async () => {
+    expect(await createAlarmScheduler(() => 0).apply([alert('r1@1', 1000)])).toEqual([]);
+    expect(K.scheduledOccurrenceIds).not.toHaveBeenCalled();
+  });
+
+  it('after a rejected sync returns the future alerts that are not scheduled natively, and reports it', async () => {
     const boom = new Error('schedule failed');
     K.sync.mockRejectedValueOnce(boom);
-    await expect(createAlarmScheduler().apply([alert('r1@1', 1000)])).resolves.toBeUndefined();
+    K.scheduledOccurrenceIds.mockResolvedValueOnce(['r1@1']);
+    const plan = [alert('r1@1', 1000), alert('r2@2', 2000), alert('r3@3', 50)];
+    // r3 is already past by now: a notification for it could re-ring an alarm the user just handled.
+    expect(await createAlarmScheduler(() => 100).apply(plan)).toEqual([plan[1]]);
     expect(telemetry.captureException).toHaveBeenCalledWith(boom, { op: 'alarm.sync' });
+  });
+
+  it('when the native list cannot be read either, every future alert falls back', async () => {
+    K.sync.mockRejectedValueOnce(new Error('schedule failed'));
+    K.scheduledOccurrenceIds.mockRejectedValueOnce(new Error('list failed'));
+    const plan = [alert('r1@1', 1000), alert('r2@2', 2000)];
+    expect(await createAlarmScheduler(() => 100).apply(plan)).toEqual(plan);
   });
 
   it('stop silences the given occurrences; nothing to do for none', async () => {

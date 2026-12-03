@@ -3,20 +3,20 @@ import type { AlarmAction } from '@modules/alarm-kit';
 import Storage from 'expo-sqlite/kv-store';
 
 import { analytics } from './analytics';
-import { claimKey, releaseKey } from './notification-responses';
 import type { ReminderService } from './reminder-service';
 import { telemetry } from './telemetry';
 
 /**
- * Actions taken from the native queue but not applied yet. The native drain is destructive, so a
- * failed (or interrupted) action is kept here and retried by the next drain instead of being lost —
- * a lost snooze would let the next sync cancel the alarm's native re-ring.
+ * Actions taken from the native queue but not yet known to be applied. The native drain is
+ * destructive, so an action stays here until its effect has committed and is retried by the next
+ * drain otherwise (a lost snooze would let the next sync cancel the alarm's native re-ring).
+ * Exactly-once is the service's: a snooze records its action key in the same transaction, so a
+ * retry of one that did commit (crash before it was removed here) is a duplicate no-op.
  */
 const PENDING_KEY = 'alarm.pendingActions.v1';
 const MAX_PENDING = 50;
 
-/** Claim keys share the notification-response store; the prefix keeps the namespaces apart. */
-const claimKeyOf = (a: AlarmAction) => `alarm:${a.key}`;
+const actionKeyOf = (a: AlarmAction) => `alarm:${a.key}`;
 
 function readPending(): AlarmAction[] {
   try {
@@ -31,12 +31,15 @@ function writePending(actions: AlarmAction[]): void {
   Storage.setItemSync(PENDING_KEY, JSON.stringify(actions.slice(-MAX_PENDING)));
 }
 
-async function apply(a: AlarmAction, service: ReminderService): Promise<void> {
+/** Returns whether the action took effect now (false: a stop, or a snooze already applied). */
+async function apply(a: AlarmAction, service: ReminderService): Promise<boolean> {
   // stop: no data change — the occurrence stays pending/overdue (spec); "Both" leaves a notification.
-  if (a.action !== 'snooze') return;
+  if (a.action !== 'snooze') return true;
   // From the tap time: native already re-rings at `at + N`, so a late drain must not add a ring.
-  await service.snooze(a.occurrenceId, { at: a.at });
+  const outcome = await service.snooze(a.occurrenceId, { at: a.at, actionKey: actionKeyOf(a) });
+  if (outcome === 'duplicate') return false;
   analytics.event('reminder_snoozed', { source: 'alarm' });
+  return true;
 }
 
 async function drainOnce(service: ReminderService): Promise<number> {
@@ -54,18 +57,12 @@ async function drainOnce(service: ReminderService): Promise<number> {
 
   let applied = 0;
   for (const a of queue) {
-    const done = () => writePending(readPending().filter((p) => p.key !== a.key));
-    if (!claimKey(claimKeyOf(a))) {
-      done(); // already applied by an earlier drain
-      continue;
-    }
     try {
-      await apply(a, service);
-      done();
-      applied++;
+      if (await apply(a, service)) applied++;
+      // Removed only once its effect has committed (or it was already applied).
+      writePending(readPending().filter((p) => p.key !== a.key));
     } catch (e) {
-      releaseKey(claimKeyOf(a)); // stays pending; the next drain retries it
-      telemetry.captureException(e, { op: 'alarm.action' });
+      telemetry.captureException(e, { op: 'alarm.action' }); // stays pending; the next drain retries it
     }
   }
   return applied;
