@@ -41,10 +41,8 @@ const BELL =
   'M480,282C400,282 354,340 352,428L344,540C342,578 322,602 296,620C274,634 282,662 308,662H652C678,662 686,634 664,620C638,602 618,578 616,540L608,428C606,340 560,282 480,282Z';
 const KNOB = { cx: 480, cy: 252, r: 30 };
 const CLAPPER = 'M432,684A48,48 0 0 0 528,684Z';
-const EARS = [
-  { cx: 350, cy: 330, r: 54 },
-  { cx: 610, cy: 330, r: 54 },
-] as const;
+/** Alarm-clock bell caps: half-discs, flat side toward the bell, tilted ~30 deg out, clear of the dome. */
+const EARS = ['M350.3,324.8A33,33 0 0 1 405.0,287.8Z', 'M555.0,287.8A33,33 0 0 1 609.7,324.8Z'] as const;
 const BADGE = { cx: 650, cy: 606, r: 92, gap: 20 };
 const CHECK = 'M610,608L638,636L690,582';
 const PLACE = `translate(512 512) scale(${ICON_SCALE}) translate(${-CENTER.x} ${-CENTER.y})`;
@@ -179,8 +177,8 @@ export function LaunchAnimation({ play, onFinish }: Props) {
           <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
             <G transform={PLACE}>
               <G fill={brand.mark}>
-                {EARS.map((e) => (
-                  <Circle key={e.cx} cx={e.cx} cy={e.cy} r={e.r} />
+                {EARS.map((d) => (
+                  <Path key={d} d={d} />
                 ))}
               </G>
               <G fill={brand.mark}>
