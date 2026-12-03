@@ -19,6 +19,7 @@ export type ColorRole =
   | 'heroBackground'
   | 'onHero'
   | 'onHeroMuted'
+  | 'heroAction'
   | 'chipAlarmBg'
   | 'chipNotificationBg'
   | 'chipRepeatBg';
@@ -58,6 +59,7 @@ export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole,
     heroBackground: palette.tint[s],
     onHero: palette.ink,
     onHeroMuted: palette.inkSoft,
+    heroAction: palette.heroAction[s],
     chipAlarmBg: dark ? palette.chip.alarmDark : palette.chip.alarmLight,
     chipNotificationBg: dark ? palette.chip.notificationDark : palette.chip.notificationLight,
     chipRepeatBg: dark ? palette.chip.repeatDark : palette.chip.repeatLight,

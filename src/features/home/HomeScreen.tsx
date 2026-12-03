@@ -1,0 +1,135 @@
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { router } from 'expo-router';
+import { useCallback, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { HomeItem } from '@/domain/home';
+import { useT } from '@/i18n';
+import { space, useTheme } from '@/theme';
+
+import { AddButton } from './components/AddButton';
+import { EmptyState } from './components/EmptyState';
+import { HomeHeader } from './components/HomeHeader';
+import { NextUpCard } from './components/NextUpCard';
+import { ReminderRow } from './components/ReminderRow';
+import { SectionHeader } from './components/SectionHeader';
+import { askSkipOrDelete, confirmDelete } from './delete-prompts';
+import { haptics } from './haptics';
+import { useHomeViewModel, type HomeSection, type HomeSectionKey } from './use-home-view-model';
+
+type ListItem =
+  | { type: 'header'; key: HomeSectionKey }
+  | { type: 'row'; item: HomeItem; showDay: boolean; isFirst: boolean; isLast: boolean };
+
+/** Sections flattened for FlashList: a header item followed by its rows. */
+function flatten(sections: HomeSection[]): ListItem[] {
+  const out: ListItem[] = [];
+  for (const s of sections) {
+    out.push({ type: 'header', key: s.key });
+    s.items.forEach((item, i) => {
+      out.push({ type: 'row', item, showDay: s.key === 'later', isFirst: i === 0, isLast: i === s.items.length - 1 });
+    });
+  }
+  return out;
+}
+
+const keyOf = (i: ListItem) => (i.type === 'header' ? `header:${i.key}` : i.item.occurrence.id);
+const typeOf = (i: ListItem) => i.type;
+
+const openReminder = (item: HomeItem) =>
+  router.push({ pathname: '/reminder/[id]', params: { id: item.reminder.id } });
+const editReminder = (id: string) => router.push({ pathname: '/reminder/[id]/edit', params: { id } });
+const addReminder = () => router.push('/reminder/new');
+const openHistory = () => router.push('/history');
+const openSettings = () => router.push('/settings');
+
+export function HomeScreen() {
+  const vm = useHomeViewModel();
+  const t = useT();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { onDone, onSnooze, onDelete, onSkip, onDeleteReminder } = vm;
+
+  const done = useCallback(
+    (occId: string) => {
+      haptics.success();
+      onDone(occId);
+    },
+    [onDone],
+  );
+  const snooze = useCallback(
+    (occId: string) => {
+      haptics.light();
+      onSnooze(occId);
+    },
+    [onSnooze],
+  );
+  const remove = useCallback(
+    (item: HomeItem) => {
+      const { id, title } = item.reminder;
+      if (onDelete(item) === 'askSkipOrDelete') {
+        askSkipOrDelete(title, t, { onSkip: () => onSkip(item.occurrence.id), onDelete: () => onDeleteReminder(id) });
+      } else {
+        confirmDelete(title, t, () => onDeleteReminder(id));
+      }
+    },
+    [onDelete, onSkip, onDeleteReminder, t],
+  );
+
+  const data = useMemo(() => flatten(vm.sections), [vm.sections]);
+
+  const renderItem: ListRenderItem<ListItem> = ({ item }) =>
+    item.type === 'header' ? (
+      <SectionHeader title={t(`home.${item.key}`)} />
+    ) : (
+      <ReminderRow
+        item={item.item}
+        now={vm.now}
+        showDay={item.showDay}
+        isFirst={item.isFirst}
+        isLast={item.isLast}
+        onPress={openReminder}
+        onDone={done}
+        onSnooze={snooze}
+        onDelete={remove}
+      />
+    );
+
+  const header = (
+    <View>
+      <HomeHeader subtitle={vm.subtitle} onHistory={openHistory} onSettings={openSettings} />
+      {vm.nextUp ? (
+        <NextUpCard item={vm.nextUp} onOpen={openReminder} onDone={done} onSnooze={snooze} onEdit={editReminder} />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <FlashList
+        data={data}
+        renderItem={renderItem}
+        keyExtractor={keyOf}
+        getItemType={typeOf}
+        extraData={vm.now}
+        ListHeaderComponent={header}
+        ListEmptyComponent={vm.isEmpty ? <EmptyState onAdd={addReminder} /> : null}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{
+          paddingTop: insets.top + space.sm,
+          paddingBottom: insets.bottom + 120,
+          paddingHorizontal: space.lg,
+        }}
+      />
+      {vm.isEmpty ? null : (
+        <AddButton onPress={addReminder} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  fab: { position: 'absolute', right: space.xl },
+});

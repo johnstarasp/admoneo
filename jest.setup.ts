@@ -9,3 +9,9 @@ jest.mock('expo-sqlite/kv-store', () => {
   };
   return { __esModule: true, default: Storage, Storage };
 });
+
+// Reanimated/worklets have no native runtime in Jest; use their official mocks.
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+// Reanimated 4.7's native initializer registers a CSS event handler that its JS (Jest) module rejects.
+jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanimatedModule: () => undefined }));

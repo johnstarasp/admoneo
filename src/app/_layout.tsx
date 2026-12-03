@@ -26,10 +26,8 @@ function AppStack() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{ title: t('home.title'), headerLargeTitle: true, headerLargeTitleShadowVisible: false }}
-      />
+      {/* Home draws its own large title, subtitle and header buttons; the title backs the back button. */}
+      <Stack.Screen name="index" options={{ title: t('home.title'), headerShown: false }} />
       <Stack.Screen name="history" options={{ title: t('screens.history') }} />
       <Stack.Screen name="settings" options={{ title: t('screens.settings') }} />
       <Stack.Screen
