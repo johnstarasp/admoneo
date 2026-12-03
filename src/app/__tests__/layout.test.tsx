@@ -18,7 +18,6 @@ jest.mock('@/services/app-services', () => {
       useEffect(() => onReady?.(), [onReady]);
       return <Fragment>{children}</Fragment>;
     },
-    useServices: () => ({ service: {}, scheduler: { isAlarmSupported: () => true } }),
   };
 });
 
