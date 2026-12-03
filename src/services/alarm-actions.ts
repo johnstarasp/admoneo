@@ -2,6 +2,7 @@ import * as AlarmKit from '@modules/alarm-kit';
 import type { AlarmAction } from '@modules/alarm-kit';
 import Storage from 'expo-sqlite/kv-store';
 
+import { noteAlarmStops } from './alarm-open';
 import { analytics } from './analytics';
 import type { ReminderService } from './reminder-service';
 import { telemetry } from './telemetry';
@@ -49,6 +50,8 @@ async function drainOnce(service: ReminderService): Promise<number> {
   } catch (e) {
     telemetry.captureException(e, { op: 'alarm.drain' });
   }
+  // A Stop tapped moments ago means the user is opening the app from that alarm (see alarm-open).
+  noteAlarmStops(drained);
   const pending = readPending();
   const known = new Set(pending.map((a) => a.key));
   const queue = [...pending, ...drained.filter((a) => !known.has(a.key))];

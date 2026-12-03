@@ -5,6 +5,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { loggedEvents } from '@test/support/analytics-guard';
 
 import { drainAlarmActions, registerAlarmActions } from '../alarm-actions';
+import { noteAlarmStops } from '../alarm-open';
 import type { ReminderService } from '../reminder-service';
 import { telemetry } from '../telemetry';
 
@@ -14,6 +15,7 @@ jest.mock('@modules/alarm-kit', () => ({
   addActionListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } }));
+jest.mock('../alarm-open', () => ({ noteAlarmStops: jest.fn() }));
 
 const K = jest.mocked(AlarmKit);
 
@@ -43,6 +45,13 @@ beforeEach(() => {
 });
 
 describe('drainAlarmActions', () => {
+  it('hands every drained action to the alarm-open navigator (it keeps the recent stops)', async () => {
+    const { typed } = makeService();
+    K.drainActions.mockResolvedValueOnce([snoozeAction, stopAction]);
+    await drainAlarmActions(typed);
+    expect(noteAlarmStops).toHaveBeenCalledWith([snoozeAction, stopAction]);
+  });
+
   it('snooze → service.snooze at the time it was tapped, logged with source alarm', async () => {
     const { service, typed } = makeService();
     K.drainActions.mockResolvedValueOnce([snoozeAction]);
