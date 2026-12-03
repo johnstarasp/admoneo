@@ -36,13 +36,19 @@ export const LAUNCH_TIMING = {
 
 // Geometry traced from Stitch concept A (reference pixels; see assets/brand/logo.svg), mapped onto the 1024 tile.
 const BELL =
-  'M387,212C318,212 250,252 245,338L240,430C238,478 216,503 197,514C181,523 186,548 210,548H564C588,548 593,523 577,514C558,503 536,478 534,430L529,338C524,252 456,212 387,212Z';
+  'M387,214C306,214 241,266 241,329L240,430C238,478 216,503 197,514C181,523 186,548 210,548H564C588,548 593,523 577,514C558,503 536,478 534,430L533,329C533,266 468,214 387,214Z';
 const KNOB = 'M352,225V192C352,173 368,160 387,160C406,160 422,173 422,192V225Z';
 const KNOB_TOP = { x: 387, y: 165 };
 const CLAPPER = 'M334,566A52,52 0 0 0 438,566Z';
-/** Alarm-clock "D" wedges behind the dome, tilted 45 deg, kept clear of the dome by EAR_GAP. */
-const EARS = ['M211.1,305.9A72,72 0 0 1 312.9,204.1Z', 'M461.1,204.1A72,72 0 0 1 562.9,305.9Z'] as const;
-const EAR_GAP = 14;
+/**
+ * Alarm-clock bells: discs minus (dome + knob offset by EAR_GAP), via the mask below, so each ear's inner
+ * edge is a concave arc following the dome and the gap is an even curved band.
+ */
+const EARS = [
+  'M190,258A71,71 0 1 1 332,258A71,71 0 1 1 190,258Z',
+  'M442,258A71,71 0 1 1 584,258A71,71 0 1 1 442,258Z',
+] as const;
+const EAR_GAP = 26;
 const BADGE = { cx: 533, cy: 515, r: 87, gap: 18 };
 const CHECK = 'M493,512L520,539L573,486';
 const TILE_SCALE = 1.4047;
