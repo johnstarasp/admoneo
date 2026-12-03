@@ -179,7 +179,10 @@ export class ReminderService {
       if (key !== undefined && (await this.appliedActions.has(key))) return 'duplicate';
       const target = await this.resolve(occId);
       if (!target || target.reminder.status !== 'active' || target.occurrence.status !== 'pending') {
-        if (key !== undefined) await this.appliedActions.record(key, now);
+        if (key !== undefined) {
+          // Native may have re-rung a settled occurrence: record the key and reschedule so it is silenced.
+          await this.mutate(now, () => this.appliedActions.record(key, now), [occId]);
+        }
         return 'ignored';
       }
       const { reminder, occurrence } = target;
