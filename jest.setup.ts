@@ -25,6 +25,7 @@ jest.mock('@react-native-firebase/crashlytics', () => {
     recordError: jest.fn(),
     setAttribute: jest.fn(() => Promise.resolve(null)),
     setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve(null)),
+    deleteUnsentReports: jest.fn(() => Promise.resolve()),
     log: jest.fn(),
   };
 });

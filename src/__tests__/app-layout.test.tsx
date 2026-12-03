@@ -1,4 +1,6 @@
-import { renderRouter } from 'expo-router/testing-library';
+import { act, renderRouter } from 'expo-router/testing-library';
+
+import { updateSettings } from '@/data/settings';
 
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
@@ -64,5 +66,24 @@ describe('RootLayout', () => {
     expect(setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
     expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
     expect(setCrashlyticsCollectionEnabled).not.toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it('drops pre-consent reports, then enables collection, when consent is granted at runtime', async () => {
+    const crashlytics = jest.requireMock<{ setCrashlyticsCollectionEnabled: jest.Mock; deleteUnsentReports: jest.Mock }>(
+      '@react-native-firebase/crashlytics',
+    );
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    crashlytics.setCrashlyticsCollectionEnabled.mockClear();
+    crashlytics.deleteUnsentReports.mockClear();
+
+    await act(async () => updateSettings({ diagnosticsConsent: 'granted' }));
+
+    expect(crashlytics.deleteUnsentReports).toHaveBeenCalledTimes(1);
+    expect(crashlytics.setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
+    expect(crashlytics.deleteUnsentReports.mock.invocationCallOrder[0]).toBeLessThan(
+      crashlytics.setCrashlyticsCollectionEnabled.mock.invocationCallOrder[0],
+    );
+    await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
   });
 });
