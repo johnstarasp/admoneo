@@ -1,0 +1,41 @@
+import type { TFunction } from 'i18next';
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
+
+/** Native confirm before deleting a one-time reminder. */
+export function confirmDelete(title: string, t: TFunction, onDelete: () => void): void {
+  Alert.alert(t('home.deleteConfirmTitle'), t('home.deleteConfirmMessage', { title }), [
+    { text: t('actions.cancel'), style: 'cancel' },
+    { text: t('actions.delete'), style: 'destructive', onPress: onDelete },
+  ]);
+}
+
+/** Repeating reminder: "Skip this one" / "Delete reminder" / Cancel. */
+export function askSkipOrDelete(
+  title: string,
+  t: TFunction,
+  handlers: { onSkip: () => void; onDelete: () => void },
+): void {
+  const heading = t('home.repeatDeleteTitle', { title });
+  const message = t('home.repeatDeleteMessage');
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: heading,
+        message,
+        options: [t('actions.skipThisOne'), t('actions.deleteReminder'), t('actions.cancel')],
+        destructiveButtonIndex: 1,
+        cancelButtonIndex: 2,
+      },
+      (index) => {
+        if (index === 0) handlers.onSkip();
+        else if (index === 1) handlers.onDelete();
+      },
+    );
+    return;
+  }
+  Alert.alert(heading, message, [
+    { text: t('actions.cancel'), style: 'cancel' },
+    { text: t('actions.deleteReminder'), style: 'destructive', onPress: handlers.onDelete },
+    { text: t('actions.skipThisOne'), onPress: handlers.onSkip },
+  ]);
+}
