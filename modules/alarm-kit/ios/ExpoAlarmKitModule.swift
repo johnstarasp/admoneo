@@ -99,6 +99,14 @@ public class ExpoAlarmKitModule: Module {
       }
     }
 
+    // Silences and removes these occurrences' alarms (scheduled or ringing) without queuing an
+    // action or posting the "Both" notification: JS calls it for Done / Skip / Delete / dismiss.
+    AsyncFunction("stop") { (occurrenceIds: [String]) async in
+      if #available(iOS 26.0, *) {
+        await AlarmCoordinator.shared.silence(occurrenceIds)
+      }
+    }
+
     // Occurrence ids of the alarms currently known to AlarmKit.
     AsyncFunction("scheduledOccurrenceIds") { () async throws -> [String] in
       if #available(iOS 26.0, *) {
