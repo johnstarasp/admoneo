@@ -12,6 +12,7 @@ import Home from '@/app/index';
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
   hideAsync: jest.fn(() => Promise.resolve()),
+  setOptions: jest.fn(),
 }));
 jest.mock('@/theme/useAppFonts', () => ({ useAppFonts: () => true }));
 const mockServices = { service: { loadHomeItems: () => Promise.resolve([]) }, scheduler: {} };

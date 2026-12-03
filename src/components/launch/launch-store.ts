@@ -1,40 +1,60 @@
 import { useSyncExternalStore } from 'react';
-import { makeMutable } from 'react-native-reanimated';
 
-/** Window rect of the Home header brand mark (variant B), where the launch logo lands. */
+/** Window rect of the Home header brand mark, where the launch logo lands. */
 export type MarkRect = { x: number; y: number; width: number; height: number };
 
-/** Read on the UI thread while the tile flies; width 0 = not measured yet. */
-export const headerMarkTarget = makeMutable<MarkRect>({ x: 0, y: 0, width: 0, height: 0 });
+export const NO_RECT: MarkRect = { x: 0, y: 0, width: 0, height: 0 };
 
+let markRect: MarkRect = NO_RECT;
 let markRevealed = false;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
+let remeasure: (() => void) | null = null;
+const rectListeners = new Set<(rect: MarkRect) => void>();
+const revealListeners = new Set<() => void>();
 
 export function setHeaderMarkRect(rect: MarkRect) {
-  headerMarkTarget.value = rect;
+  markRect = rect;
+  rectListeners.forEach((l) => l(rect));
+}
+export function getHeaderMarkRect(): MarkRect {
+  return markRect;
+}
+/** The launch animation mirrors the rect into a shared value it reads on the UI thread. */
+export function subscribeHeaderMarkRect(listener: (rect: MarkRect) => void) {
+  rectListeners.add(listener);
+  return () => {
+    rectListeners.delete(listener);
+  };
+}
+
+/** The header mark registers how to re-read its window position (layout can settle after onLayout). */
+export function registerHeaderMarkMeasure(fn: (() => void) | null) {
+  remeasure = fn;
+}
+export function remeasureHeaderMark() {
+  remeasure?.();
 }
 
 /** The header mark stays hidden until the flying launch logo has landed on it. */
 export function revealHeaderMark() {
   if (markRevealed) return;
   markRevealed = true;
-  emit();
+  revealListeners.forEach((l) => l());
 }
 
+const subscribeReveal = (l: () => void) => {
+  revealListeners.add(l);
+  return () => {
+    revealListeners.delete(l);
+  };
+};
 export function useHeaderMarkRevealed(): boolean {
-  return useSyncExternalStore(subscribe, () => markRevealed);
+  return useSyncExternalStore(subscribeReveal, () => markRevealed);
 }
 
 /** Tests only. */
 export function resetLaunchStore() {
-  headerMarkTarget.value = { x: 0, y: 0, width: 0, height: 0 };
+  markRect = NO_RECT;
   markRevealed = false;
-  emit();
+  remeasure = null;
+  revealListeners.forEach((l) => l());
 }

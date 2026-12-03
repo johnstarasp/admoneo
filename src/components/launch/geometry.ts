@@ -29,3 +29,8 @@ const pct = (v: number, o: number) => `${(((v - o) * TILE_SCALE) / TILE) * 100}%
 export const pivot = (p: { x: number; y: number }) => `${pct(p.x, TILE_ORIGIN.x)} ${pct(p.y, TILE_ORIGIN.y)}`;
 export const BELL_PIVOT = pivot(KNOB_TOP);
 export const BADGE_PIVOT = pivot({ x: BADGE.cx, y: BADGE.cy });
+
+/** Launch tile size in points: the native splash image width (app.json expo-splash-screen imageWidth). */
+export const LAUNCH_TILE_SIZE = 120;
+/** The brand mark beside the Home title, where the launch tile lands. */
+export const HEADER_MARK_SIZE = 28;

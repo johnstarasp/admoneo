@@ -80,6 +80,16 @@ describe('HomeScreen', () => {
     expect(screen.queryByText(en.home.emptyTitle)).toBeNull();
   });
 
+  it('shows the brand mark beside the title, hidden from screen readers', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome();
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    expect(screen.queryByTestId('header-brand-mark')).toBeNull(); // hidden from accessibility queries
+    const mark = screen.getByTestId('header-brand-mark', { includeHiddenElements: true });
+    expect(mark.props.accessibilityElementsHidden).toBe(true);
+    expect(mark.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
   it('shows the friendly empty state when there is nothing', async () => {
     mockLoad.mockResolvedValue([]);
     await renderHome();
