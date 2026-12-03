@@ -217,6 +217,12 @@
   },
   "alarm": {
     "stop": "Διακοπή",
-    "snooze": "Αναβολή"
+    "snooze": "Αναβολή",
+    "reminder": "Υπενθύμιση",
+    "done": "Έγινε",
+    "snoozeFor": "Αναβολή {{minutes}} λεπ.",
+    "snoozedCount": "αναβλήθηκε {{count}}×",
+    "channelName": "Ξυπνητήρια",
+    "channelDescription": "Χτυπάει για υπενθυμίσεις που ειδοποιούν με ξυπνητήρι"
   }
 }

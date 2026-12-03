@@ -217,6 +217,12 @@
   },
   "alarm": {
     "stop": "Stop",
-    "snooze": "Snooze"
+    "snooze": "Snooze",
+    "reminder": "Reminder",
+    "done": "Done",
+    "snoozeFor": "Snooze {{minutes}} min",
+    "snoozedCount": "snoozed {{count}}×",
+    "channelName": "Alarms",
+    "channelDescription": "Rings for reminders that alert with an alarm"
   }
 }

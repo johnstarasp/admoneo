@@ -21,6 +21,7 @@ let mockVm: SettingsViewModel = {
   notificationPermission: 'denied',
   alarmStatus: 'on',
   openSystemSettings: jest.fn(),
+  openAlarmSettings: jest.fn(),
   diagnosticsEnabled: false,
   setDiagnosticsEnabled: jest.fn(),
   smokeTest: null,
@@ -113,12 +114,39 @@ describe('SettingsScreen', () => {
       expect(screen.getByText(en.settings.alarmsOn)).toBeTruthy();
     });
 
-    it('shows Off with a link to Settings when alarms are denied', async () => {
+    it('shows Off with a link to the alarm settings when alarms are denied', async () => {
       const openSystemSettings = jest.fn();
-      mockVm = { ...mockVm, alarmStatus: 'off', openSystemSettings };
+      const openAlarmSettings = jest.fn();
+      mockVm = { ...mockVm, alarmStatus: 'off', openSystemSettings, openAlarmSettings };
       await render(ui);
       await fireEvent.press(screen.getByRole('link', { name: `${en.settings.alarms}, ${en.settings.alarmsOff}` }));
-      expect(openSystemSettings).toHaveBeenCalledTimes(1);
+      expect(openAlarmSettings).toHaveBeenCalledTimes(1);
+      expect(openSystemSettings).not.toHaveBeenCalled();
+    });
+
+    describe('on Android', () => {
+      beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
+      afterEach(() => jest.restoreAllMocks());
+
+      it('shows On', async () => {
+        mockVm = { ...mockVm, alarmStatus: 'on' };
+        await render(ui);
+        expect(screen.getByText(en.settings.alarmsOn)).toBeTruthy();
+      });
+
+      it('shows Off — Open Settings as a link to the alarm settings', async () => {
+        const openAlarmSettings = jest.fn();
+        mockVm = { ...mockVm, alarmStatus: 'off', openAlarmSettings };
+        await render(ui);
+        await fireEvent.press(screen.getByRole('link', { name: `${en.settings.alarms}, ${en.settings.alarmsOff}` }));
+        expect(openAlarmSettings).toHaveBeenCalledTimes(1);
+      });
+
+      it('says alarms are not available on this device (not iPhone)', async () => {
+        mockVm = { ...mockVm, alarmStatus: 'unavailable' };
+        await render(ui);
+        expect(screen.getByText(en.settings.alarmsUnavailable)).toBeTruthy();
+      });
     });
 
     it('shows that alarms are asked for later when not set up yet', async () => {

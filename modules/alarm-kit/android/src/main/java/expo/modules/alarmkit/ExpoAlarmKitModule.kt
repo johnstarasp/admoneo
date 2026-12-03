@@ -1,8 +1,12 @@
 package expo.modules.alarmkit
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import expo.modules.interfaces.permissions.PermissionsResponseListener
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -125,7 +129,7 @@ class ExpoAlarmKitModule : Module() {
     // Asks POST_NOTIFICATIONS (API 33+) through Expo's permission service when it was never
     // asked, then returns the current state. Exact alarms (API 31–32) and full-screen intents
     // (API 34+) have no runtime prompt: the state stays 'denied' until the user turns them on in
-    // Settings (deep links arrive with Task 4).
+    // Settings (`openAlarmSettings` deep-links there).
     AsyncFunction("requestAuthorization") { promise: Promise ->
       val ctx = context
       if (AlarmAuthorization.current(ctx) != "notDetermined") {
@@ -159,9 +163,49 @@ class ExpoAlarmKitModule : Module() {
       AlarmEngine.scheduledOccurrenceIds(context)
     }
 
+    // Opens the Settings screen for whatever keeps alarms off (see AlarmAuthorization.settingsTarget),
+    // falling back to the app's details page. Resolves false when no screen could be opened.
+    AsyncFunction("openAlarmSettings") { ->
+      val ctx = context
+      val target = AlarmAuthorization.settingsTarget(AlarmAuthorization.capabilities(ctx))
+      start(ctx, settingsIntent(ctx, target)) ||
+        (target != AlarmSettingsTarget.APP && start(ctx, settingsIntent(ctx, AlarmSettingsTarget.APP)))
+    }
+
     // Returns and clears actions queued by the receivers (e.g. Snooze tapped while the app was killed).
     AsyncFunction("drainActions") { ->
       AlarmStore.get(context).drain().map { it.toMap() }
+    }
+  }
+
+  private fun start(ctx: Context, intent: Intent): Boolean {
+    val activity = appContext.currentActivity
+    return try {
+      if (activity != null) activity.startActivity(intent)
+      else ctx.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    } catch (_: ActivityNotFoundException) {
+      false
+    } catch (_: SecurityException) {
+      false
+    }
+  }
+
+  private fun settingsIntent(ctx: Context, target: AlarmSettingsTarget): Intent {
+    val pkg = ctx.packageName
+    val packageUri = Uri.fromParts("package", pkg, null)
+    return when {
+      target == AlarmSettingsTarget.EXACT_ALARMS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+      target == AlarmSettingsTarget.FULL_SCREEN && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+      target == AlarmSettingsTarget.NOTIFICATIONS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+      target == AlarmSettingsTarget.ALARM_CHANNEL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+          .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+          .putExtra(Settings.EXTRA_CHANNEL_ID, AlarmNotifications.CHANNEL_ID)
+      else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
     }
   }
 }

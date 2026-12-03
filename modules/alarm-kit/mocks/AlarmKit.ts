@@ -39,3 +39,8 @@ export async function drainActions(): Promise<AlarmAction[]> {
 export async function currentAlerting(): Promise<AlertingAlarm | null> {
   return null;
 }
+
+/** Android only. */
+export async function openAlarmSettings(): Promise<boolean> {
+  return true;
+}
