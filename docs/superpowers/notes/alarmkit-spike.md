@@ -88,20 +88,23 @@ overload is `@available(iOS 27.0, *)` only (and needs an `AppEntity` plus an ope
 cannot serve iOS 26. `SecondaryButtonBehavior` is only `.countdown` / `.custom` (runs `secondaryIntent`,
 which is our Snooze) — no "open app" behaviour. Revisit `appEntityIdentifier` when the minimum is iOS 27.
 
-**Mechanism used (inference on open):** on start and on every foreground, after the native action drain,
+**Mechanism used (inference on open):** on a cold start and on every resume from the background (not on
+inactive→active blips such as Control Center, Face ID or a system alert), after the native action drain,
 `src/services/alarm-open.ts › openFromAlarm` decides (pure `decideAlarmOpen`):
 1. `AlarmKit.currentAlerting()` (native: `AlarmManager.shared.alarms` filtered to `.alerting`, joined with the
    `AlarmStore` record; latest `fireAt` wins) → that reminder; key `ring:<occurrenceId>:<fireAt>`.
 2. else the newest drained `stop` action with `at` within 120 s → that reminder; key `stop:<action key>`,
-   skipped if we already opened for that occurrence within 120 s before the stop (same ring).
-It then `router.push('/reminder/[id]', { focus: 'done' })`. Keys are persisted (kv-store) so each ring
+   skipped if that occurrence's ring was ever opened, or anything about it within 120 s before the stop.
+If the occurrence is still pending it opens `/reminder/<id>?focus=done&occurrence=<occurrenceId>` without
+stacking a duplicate: already on that reminder → params updated in place; on its edit sheet → `dismissTo` it;
+otherwise push. Keys are persisted (kv-store) so each ring
 navigates once; the decision is claimed synchronously after the only `await`, so overlapping calls cannot both
 navigate. Never on Android; skipped while `AppState` is `background` (an intent can launch the app there).
-A notification tap that opened a reminder within 10 s wins (no alarm navigation), and a notification tap for a
+A notification tap (noted as soon as the response arrives, before it is applied) within 10 s wins, and a notification tap for a
 reminder the alarm path opened within 10 s is not pushed a second time.
 
-The detail screen with `focus=done` shows the occurrence pending on arrival as a highlighted card (alarm-tint
-border, "From your alarm") right under the title with a full-width Done, scrolls it into view and sends
+The detail screen shows the highlighted card (brand-tint border, muted "From your alarm" label, alarm-coloured
+icon only) right under the title only while that occurrence is the pending one, with a full-width Done, scrolls it into view and sends
 screen-reader focus to Done. Done → `markDone` → reschedule → the composite scheduler stops the ringing alarm.
 
 **Simulator (iPhone SE, iOS 26.4, Release):** an Alarm reminder rang; opening the app while it rang landed on

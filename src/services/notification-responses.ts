@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState } from 'react-native';
 
+import { noteNotificationOpen } from './alarm-open';
 import { analytics } from './analytics';
 import { ACTION_DONE, ACTION_SNOOZE } from './notification-scheduler';
 import type { ReminderService } from './reminder-service';
@@ -82,6 +83,7 @@ function releaseKey(key: string): void {
 }
 
 const claim = (r: ResponseLike): boolean => claimKey(keyOf(r));
+const isClaimed = (r: ResponseLike): boolean => readKeys().includes(keyOf(r));
 const release = (r: ResponseLike): void => releaseKey(keyOf(r));
 
 /**
@@ -104,14 +106,20 @@ export async function applyResponseOnce(
 
 /**
  * `beforeRefresh` runs to completion before each foreground refresh (the native alarm action drain,
- * so a native snooze/stop is counted before a stale plan is applied). It must not throw.
+ * so a native snooze/stop is counted before a stale plan is applied). It must not throw. `resumed` is
+ * true only when the app was in the background since it was last active (not for inactive→active
+ * blips such as Control Center, Face ID or a system alert).
  */
 export function registerNotificationResponses(
   service: ReminderService,
   onOpen: (reminderId: string) => void,
-  beforeRefresh?: () => Promise<unknown>,
+  beforeRefresh?: (ctx: { resumed: boolean }) => Promise<unknown>,
 ): () => void {
   const process = async (r: Notifications.NotificationResponse): Promise<void> => {
+    // Before any await, so a notification open always wins over an alarm open, whichever runs first.
+    if (r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && !isClaimed(r)) {
+      noteNotificationOpen(Date.now());
+    }
     try {
       const outcome = await applyResponseOnce(r, service);
       if (outcome === 'opened') {
@@ -127,13 +135,17 @@ export function registerNotificationResponses(
   const last = Notifications.getLastNotificationResponse();
   if (last) void process(last);
 
-  const refreshOnForeground = async (): Promise<void> => {
-    if (beforeRefresh) await beforeRefresh();
+  const refreshOnForeground = async (resumed: boolean): Promise<void> => {
+    if (beforeRefresh) await beforeRefresh({ resumed });
     await service.refresh();
   };
+  let wasBackground = false;
   const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'background') wasBackground = true;
     if (state === 'active') {
-      refreshOnForeground().catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
+      const resumed = wasBackground;
+      wasBackground = false;
+      refreshOnForeground(resumed).catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
     }
   });
 
