@@ -6,8 +6,12 @@ import type { Occurrence, Reminder, SnoozeMinutes } from './types';
 export const MAX_BACKFILL_PERIODS = 30;
 const WALK_CHUNK = 64;
 
+/**
+ * Pushes the alert `minutes` later. A not-yet-fired occurrence moves from its own fireAt (never
+ * earlier than planned); a fired/overdue one re-rings `minutes` from now.
+ */
 export function snooze(o: Occurrence, minutes: SnoozeMinutes, now: number): Occurrence {
-  return { ...o, fireAt: now + minutes * 60_000, snoozeCount: o.snoozeCount + 1, updatedAt: now };
+  return { ...o, fireAt: Math.max(o.fireAt, now) + minutes * 60_000, snoozeCount: o.snoozeCount + 1, updatedAt: now };
 }
 
 export function complete(o: Occurrence, now: number): Occurrence {
