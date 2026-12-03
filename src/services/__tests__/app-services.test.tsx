@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { migrate } from '@/data/db/migrations';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
@@ -13,17 +14,46 @@ import { telemetry } from '../telemetry';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 
-let mockInitError: Error | null = null;
+// Faithful model of expo-sqlite's SQLiteProvider (hooks.tsx): the suspense variant caches one module-level
+// promise keyed on its props and chains a new key onto the previous (possibly rejected) promise; the
+// non-suspense variant opens afresh on every mount and throws its error during render.
 jest.mock('expo-sqlite', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
   const db = {};
+  let instance: { onInit: unknown; promise: Promise<object> } | null = null;
+  const open = async (onInit?: (d: object) => Promise<void>) => {
+    await onInit?.(db);
+    return db;
+  };
+  function Suspense_({ onInit, children }: { onInit?: (d: object) => Promise<void>; children: React.ReactNode }) {
+    if (!instance || instance.onInit !== onInit) {
+      const prev: Promise<object> | null = instance?.promise ?? null;
+      instance = { onInit, promise: prev ? prev.then(() => open(onInit)) : open(onInit) };
+    }
+    React.use(instance.promise);
+    return children;
+  }
+  function Plain({ onInit, children }: { onInit?: (d: object) => Promise<void>; children: React.ReactNode }) {
+    const [state, setState] = React.useState<{ ready: boolean; error: Error | null }>({ ready: false, error: null });
+    React.useEffect(() => {
+      open(onInit).then(
+        () => setState({ ready: true, error: null }),
+        (e: Error) => setState({ ready: false, error: e }),
+      );
+    }, [onInit]);
+    if (state.error) throw state.error;
+    return state.ready ? children : null;
+  }
   return {
-    SQLiteProvider: ({ children }: { children: React.ReactNode }) => {
-      if (mockInitError) throw mockInitError;
-      return children;
-    },
+    SQLiteProvider: (p: { useSuspense?: boolean; onInit?: (d: object) => Promise<void>; children: React.ReactNode }) =>
+      React.createElement(p.useSuspense ? Suspense_ : Plain, p),
     useSQLiteContext: () => db,
+    mockResetCache: () => {
+      instance = null;
+    },
   };
 });
+jest.mock('@/data/db/migrations', () => ({ DB_NAME: 'test.db', migrate: jest.fn(() => Promise.resolve()) }));
 jest.mock('../notification-scheduler', () => ({
   createNotificationScheduler: () => ({ isAlarmSupported: () => true, apply: jest.fn() }),
 }));
@@ -56,7 +86,7 @@ describe('AppServicesProvider', () => {
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     jest.clearAllMocks();
-    mockInitError = null;
+    jest.requireMock<{ mockResetCache: () => void }>('expo-sqlite').mockResetCache();
     mockRegister.mockReturnValue(unsubscribe);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
@@ -85,17 +115,18 @@ describe('AppServicesProvider', () => {
 
   it('shows a fallback on DB failure, reports it, signals ready, and retry remounts', async () => {
     const onReady = jest.fn();
-    mockInitError = new Error('migrate failed');
+    const failure = new Error('migrate failed');
+    jest.mocked(migrate).mockRejectedValueOnce(failure);
     await render(tree(onReady));
 
     expect(await screen.findByText(en.errors.generic.title)).toBeTruthy();
-    expect(telemetry.captureException).toHaveBeenCalledWith(mockInitError, expect.any(Object));
+    expect(telemetry.captureException).toHaveBeenCalledWith(failure, expect.any(Object));
     expect(onReady).toHaveBeenCalled();
 
-    mockInitError = null;
     await act(async () => {
       fireEvent.press(screen.getByText(en.errors.generic.retry));
     });
     expect(await screen.findByText('child')).toBeTruthy();
+    expect(migrate).toHaveBeenCalledTimes(2);
   });
 });
