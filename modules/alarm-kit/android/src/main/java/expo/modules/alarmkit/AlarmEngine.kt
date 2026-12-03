@@ -73,9 +73,12 @@ internal object AlarmEngine {
 
   /** The alarm time arrived: ring. */
   fun fire(context: Context, occurrenceId: String): Unit = synchronized(lock) {
+    val record = AlarmStore.get(context).record(occurrenceId)
+    // Removed meanwhile, or moved later by a sync while this broadcast was in flight: the new
+    // alarm (same PendingIntent) is registered and rings at its own time, so leave it alone.
+    if (record == null || !AlarmPlanner.shouldRing(record, now())) return@synchronized
     // Delivered: drop the PendingIntent so "registered" means "still to come".
     AlarmScheduler.cancel(context, occurrenceId)
-    val record = AlarmStore.get(context).record(occurrenceId) ?: return@synchronized // removed meanwhile
     AlarmNotifications.postRinging(context, record)
     AlarmScheduler.scheduleAutoStop(context, occurrenceId, now())
   }
