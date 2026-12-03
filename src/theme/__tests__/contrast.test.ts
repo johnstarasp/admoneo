@@ -17,7 +17,7 @@ describe('palette contrast (>= 4.5:1)', () => {
       for (const highContrast of [false, true]) {
         it(`${scheme}/${platform}/hc=${highContrast}`, () => {
           const c = getColors(scheme, { platform, highContrast });
-          for (const fg of ['text', 'textMuted'] as const) {
+          for (const fg of ['text', 'textMuted', 'overdue'] as const) {
             for (const bg of ['background', 'card'] as const) {
               expect(contrastRatio(c[fg], c[bg])).toBeGreaterThanOrEqual(4.5);
             }

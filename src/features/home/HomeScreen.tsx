@@ -68,6 +68,7 @@ export function HomeScreen() {
   const remove = useCallback(
     (item: HomeItem) => {
       const { id, title } = item.reminder;
+      haptics.light();
       if (onDelete(item) === 'askSkipOrDelete') {
         askSkipOrDelete(title, t, { onSkip: () => onSkip(item.occurrence.id), onDelete: () => onDeleteReminder(id) });
       } else {
