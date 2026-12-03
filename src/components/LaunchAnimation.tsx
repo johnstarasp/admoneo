@@ -10,7 +10,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 
 import { brand, useTheme } from '@/theme';
 
@@ -34,31 +34,33 @@ export const LAUNCH_TIMING = {
   safety: 4000,
 } as const;
 
-// Geometry in "mark space" (see assets/brand/logo.svg); the mark is centred on the 1024 tile at ICON_SCALE.
-const ICON_SCALE = 1.15;
-const CENTER = { x: 507, y: 477 };
+// Geometry traced from Stitch concept A (reference pixels; see assets/brand/logo.svg), mapped onto the 1024 tile.
 const BELL =
-  'M480,282C400,282 354,340 352,428L344,540C342,578 322,602 296,620C274,634 282,662 308,662H652C678,662 686,634 664,620C638,602 618,578 616,540L608,428C606,340 560,282 480,282Z';
-const KNOB = { cx: 480, cy: 252, r: 30 };
-const CLAPPER = 'M432,684A48,48 0 0 0 528,684Z';
-/** Alarm-clock bell caps: half-discs, flat side toward the bell, tilted ~30 deg out, clear of the dome. */
-const EARS = ['M350.3,324.8A33,33 0 0 1 405.0,287.8Z', 'M555.0,287.8A33,33 0 0 1 609.7,324.8Z'] as const;
-const BADGE = { cx: 650, cy: 606, r: 92, gap: 20 };
-const CHECK = 'M610,608L638,636L690,582';
-const PLACE = `translate(512 512) scale(${ICON_SCALE}) translate(${-CENTER.x} ${-CENTER.y})`;
+  'M387,212C318,212 250,252 245,338L240,430C238,478 216,503 197,514C181,523 186,548 210,548H564C588,548 593,523 577,514C558,503 536,478 534,430L529,338C524,252 456,212 387,212Z';
+const KNOB = 'M352,225V192C352,173 368,160 387,160C406,160 422,173 422,192V225Z';
+const KNOB_TOP = { x: 387, y: 165 };
+const CLAPPER = 'M334,566A52,52 0 0 0 438,566Z';
+/** Alarm-clock "D" wedges behind the dome, tilted 45 deg, kept clear of the dome by EAR_GAP. */
+const EARS = ['M211.1,305.9A72,72 0 0 1 312.9,204.1Z', 'M461.1,204.1A72,72 0 0 1 562.9,305.9Z'] as const;
+const EAR_GAP = 14;
+const BADGE = { cx: 533, cy: 515, r: 87, gap: 18 };
+const CHECK = 'M493,512L520,539L573,486';
+const TILE_SCALE = 1.4047;
+const TILE_ORIGIN = { x: 23, y: 22 };
+const PLACE = `scale(${TILE_SCALE}) translate(${-TILE_ORIGIN.x} ${-TILE_ORIGIN.y})`;
 const TILE_RADIUS = 229; // iOS-like squircle approximation on a 1024 tile
 
-/** A mark-space point as a percentage of the tile, for transformOrigin. */
-const pct = (v: number, c: number) => `${((512 + ICON_SCALE * (v - c)) / 1024) * 100}%`;
-const BELL_PIVOT = `${pct(KNOB.cx, CENTER.x)} ${pct(KNOB.cy, CENTER.y)}`;
-const BADGE_PIVOT = `${pct(BADGE.cx, CENTER.x)} ${pct(BADGE.cy, CENTER.y)}`;
+/** A reference point as a percentage of the tile, for transformOrigin. */
+const pct = (v: number, o: number) => `${(((v - o) * TILE_SCALE) / 1024) * 100}%`;
+const BELL_PIVOT = `${pct(KNOB_TOP.x, TILE_ORIGIN.x)} ${pct(KNOB_TOP.y, TILE_ORIGIN.y)}`;
+const BADGE_PIVOT = `${pct(BADGE.cx, TILE_ORIGIN.x)} ${pct(BADGE.cy, TILE_ORIGIN.y)}`;
 
 /** Two ripple arcs each side of the bell's crown, in tile space. */
-const RIPPLES = [380, 440]
+const RIPPLES = [420, 480]
   .map((r) => {
     const at = (deg: number) => {
       const a = (deg * Math.PI) / 180;
-      return `${(512 + r * Math.cos(a)).toFixed(1)},${(470 + r * Math.sin(a)).toFixed(1)}`;
+      return `${(512 + r * Math.cos(a)).toFixed(1)},${(450 + r * Math.sin(a)).toFixed(1)}`;
     };
     return `M${at(-165)}A${r},${r} 0 0 1 ${at(-130)}M${at(-50)}A${r},${r} 0 0 1 ${at(-15)}`;
   })
@@ -175,15 +177,24 @@ export function LaunchAnimation({ play, onFinish }: Props) {
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BELL_PIVOT }, bellStyle]}>
           <Svg width="100%" height="100%" viewBox="0 0 1024 1024">
+            <Defs>
+              <Mask id="launchEarGap" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="1400">
+                <Rect x="-200" y="-200" width="1400" height="1400" fill={brand.mark} />
+                <G fill={brand.knockout} stroke={brand.knockout} strokeWidth={EAR_GAP * 2} strokeLinejoin="round">
+                  <Path d={BELL} />
+                  <Path d={KNOB} />
+                </G>
+              </Mask>
+            </Defs>
             <G transform={PLACE}>
-              <G fill={brand.mark}>
+              <G fill={brand.ear} mask="url(#launchEarGap)">
                 {EARS.map((d) => (
                   <Path key={d} d={d} />
                 ))}
               </G>
               <G fill={brand.mark}>
                 <Path d={BELL} />
-                <Circle cx={KNOB.cx} cy={KNOB.cy} r={KNOB.r} />
+                <Path d={KNOB} />
                 <Path d={CLAPPER} />
               </G>
             </G>
@@ -197,7 +208,7 @@ export function LaunchAnimation({ play, onFinish }: Props) {
                 cx={BADGE.cx}
                 cy={BADGE.cy}
                 r={BADGE.r + BADGE.gap / 2}
-                fill={brand.mark}
+                fill={brand.badge}
                 stroke={brand.gradientEnd}
                 strokeWidth={BADGE.gap}
               />
@@ -205,7 +216,7 @@ export function LaunchAnimation({ play, onFinish }: Props) {
                 d={CHECK}
                 fill="none"
                 stroke={brand.check}
-                strokeWidth={26}
+                strokeWidth={20}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />

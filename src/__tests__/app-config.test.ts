@@ -35,9 +35,9 @@ describe('app.json brand config', () => {
     expect(existsSync(join(root, opts.image))).toBe(true);
   });
 
-  it('uses the brand gradient start as the adaptive icon background and ships every icon file', () => {
+  it('uses the brand gradient midpoint as the adaptive icon background and ships every icon file', () => {
     const adaptive = appJson.expo.android.adaptiveIcon;
-    expect(adaptive.backgroundColor).toBe(brand.gradientStart);
+    expect(adaptive.backgroundColor).toBe(brand.gradientMid);
     for (const file of [
       appJson.expo.icon,
       adaptive.foregroundImage,
