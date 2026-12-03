@@ -38,3 +38,32 @@ jest.mock('@react-native-firebase/analytics', () => {
     logScreenView: jest.fn(() => Promise.resolve()),
   };
 });
+
+// Privacy guard across every test: any analytics call whose event, params or screen name falls outside
+// the allowlist in test/support/analytics-guard.ts (enums/numbers only, never user text) fails the test.
+// Calls are recorded by a pass-through spy installed per test, so a test's own restoreAllMocks keeps them.
+let analyticsViolations: string[] = [];
+beforeEach(() => {
+  analyticsViolations = [];
+  const guard = jest.requireActual<typeof import('./test/support/analytics-guard')>('./test/support/analytics-guard');
+  const { analytics } = require('@/services/analytics') as typeof import('@/services/analytics');
+  const event = analytics.event;
+  const screen = analytics.screen;
+  if (!jest.isMockFunction(event)) {
+    jest.spyOn(analytics, 'event').mockImplementation((...args: Parameters<typeof event>) => {
+      analyticsViolations.push(...guard.findForbiddenParams(args[0], args[1]));
+      event(...args);
+    });
+  }
+  if (!jest.isMockFunction(screen)) {
+    jest.spyOn(analytics, 'screen').mockImplementation((name) => {
+      analyticsViolations.push(...guard.findForbiddenScreen(name));
+      screen(name);
+    });
+  }
+});
+afterEach(() => {
+  const found = analyticsViolations;
+  analyticsViolations = [];
+  if (found.length > 0) throw new Error(`Analytics params outside the allowlist: ${found.join(', ')}`);
+});

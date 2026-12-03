@@ -1,9 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import Storage from 'expo-sqlite/kv-store';
 
 import { notifyChanged } from '@/data/changes';
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
 import { telemetry } from '@/services/telemetry';
+import { getSettings, updateSettings } from '@/data/settings';
+import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { useHomeViewModel } from '../use-home-view-model';
@@ -36,6 +39,8 @@ describe('useHomeViewModel', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     jest.clearAllMocks();
+    Storage.clear();
+    updateSettings({});
   });
 
   afterEach(() => jest.useRealTimers());
@@ -74,7 +79,7 @@ describe('useHomeViewModel', () => {
   it('onDone marks the occurrence done through the service', async () => {
     mockService.loadHomeItems.mockResolvedValue([]);
     const { result } = await renderHook(() => useHomeViewModel());
-    await act(async () => result.current.onDone('a@1'));
+    await act(async () => result.current.onDone('a@1', 'row'));
     expect(mockService.markDone).toHaveBeenCalledWith('a@1');
   });
 
@@ -82,9 +87,9 @@ describe('useHomeViewModel', () => {
     mockService.loadHomeItems.mockResolvedValue([]);
     const { result } = await renderHook(() => useHomeViewModel());
     await act(async () => {
-      result.current.onSnooze('a@1');
+      result.current.onSnooze('a@1', 'swipe');
       result.current.onSkip('a@2');
-      result.current.onDeleteReminder('a');
+      result.current.onDeleteReminder(item('a', NOW + HOUR));
     });
     expect(mockService.snooze).toHaveBeenCalledWith('a@1');
     expect(mockService.skip).toHaveBeenCalledWith('a@2');
@@ -135,5 +140,84 @@ describe('useHomeViewModel', () => {
     expect(result.current.isEmpty).toBe(true);
     expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'liveQuery.load' });
     spy.mockRestore();
+  });
+
+  describe('analytics', () => {
+    const repeatItem = () =>
+      item('r', NOW + HOUR, {
+        schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 13, minute: 0 } }, startsAt: 0 },
+      });
+
+    it('logs done / snooze with where they came from, after the service succeeds', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await act(async () => {
+        result.current.onDone('a@1', 'hero');
+        result.current.onDone('a@2', 'swipe');
+        result.current.onSnooze('a@3', 'row');
+      });
+      expect(loggedEvents()).toEqual([
+        ['reminder_done', { source: 'hero' }],
+        ['reminder_done', { source: 'swipe' }],
+        ['reminder_snoozed', { source: 'row' }],
+      ]);
+    });
+
+    it('logs skip and delete (with the repeat flag), never ids', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await act(async () => {
+        result.current.onSkip('r@1');
+        result.current.onDeleteReminder(repeatItem());
+        result.current.onDeleteReminder(item('a', NOW + HOUR));
+      });
+      expect(loggedEvents()).toEqual([
+        ['occurrence_skipped', undefined],
+        ['reminder_deleted', { repeat: 1 }],
+        ['reminder_deleted', { repeat: 0 }],
+      ]);
+    });
+
+    it('logs nothing when the service fails', async () => {
+      const spy = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.markDone.mockRejectedValueOnce(new Error('db'));
+      const { result } = await renderHook(() => useHomeViewModel());
+      await act(async () => result.current.onDone('a@1', 'row'));
+      expect(loggedEvents()).toEqual([]);
+      spy.mockRestore();
+    });
+  });
+
+  describe('diagnostics consent card', () => {
+    it('shows only while consent is unknown', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      const { result } = await renderHook(() => useHomeViewModel());
+      expect(result.current.showConsentCard).toBe(true);
+      await act(async () => updateSettings({ diagnosticsConsent: 'denied' }));
+      expect(result.current.showConsentCard).toBe(false);
+      await act(async () => updateSettings({ diagnosticsConsent: 'granted' }));
+      expect(result.current.showConsentCard).toBe(false);
+    });
+
+    it('Yes grants consent and the card never shows again', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      const { result, unmount } = await renderHook(() => useHomeViewModel());
+      await act(async () => result.current.answerConsent(true));
+      expect(getSettings().diagnosticsConsent).toBe('granted');
+      expect(result.current.showConsentCard).toBe(false);
+      expect(loggedEvents()).toEqual([['setting_changed', { setting: 'diagnostics', value: 'granted' }]]);
+      await unmount();
+      const again = await renderHook(() => useHomeViewModel());
+      expect(again.result.current.showConsentCard).toBe(false);
+    });
+
+    it('No thanks denies consent and hides the card', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await act(async () => result.current.answerConsent(false));
+      expect(getSettings().diagnosticsConsent).toBe('denied');
+      expect(result.current.showConsentCard).toBe(false);
+    });
   });
 });

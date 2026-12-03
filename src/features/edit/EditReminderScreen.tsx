@@ -129,7 +129,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const [showInlinePicker, setShowInlinePicker] = useState(false);
   const [savedWithoutNotifications, setSavedWithoutNotifications] = useState(false);
 
-  const { selectQuickTime, pickDateTime, save } = vm;
+  const { selectQuickTime, pickDateTime, onDatePickerOpened, save } = vm;
 
   const onQuickTime = useCallback(
     (key: QuickTimeKey) => {
@@ -145,6 +145,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const pickerValue = new Date(vm.when !== null && vm.when > vm.now ? vm.when : vm.now + 60 * 60_000);
   const onPick = () => {
     Keyboard.dismiss();
+    if (Platform.OS === 'android' || !showInlinePicker) onDatePickerOpened();
     if (Platform.OS === 'android') {
       openAndroidDateTimePicker({ value: pickerValue, minimumDate: new Date(vm.now), is24Hour: uses24h, onPick: pickDateTime });
       return;

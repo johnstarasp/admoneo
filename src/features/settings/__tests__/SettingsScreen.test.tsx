@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_SETTINGS } from '@/data/settings';
@@ -18,6 +18,8 @@ const mockVm: SettingsViewModel = {
   alertModeOptions: ['notification'],
   notificationPermission: 'denied',
   openSystemSettings: jest.fn(),
+  diagnosticsEnabled: false,
+  setDiagnosticsEnabled: jest.fn(),
   privacyPolicyUrl: 'https://example.invalid/privacy',
   version: '1.0.0',
 };
@@ -37,5 +39,20 @@ describe('SettingsScreen', () => {
       </SafeAreaProvider>,
     );
     expect(screen.getByRole('button', { name: en.settings.openSettings })).toBeTruthy();
+  });
+
+  it('has a Privacy section whose switch turns diagnostics on and off', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText(en.settings.privacy)).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: en.settings.shareDiagnostics });
+    expect(toggle.props.value).toBe(false);
+    await fireEvent(toggle, 'valueChange', true);
+    expect(mockVm.setDiagnosticsEnabled).toHaveBeenCalledWith(true);
   });
 });

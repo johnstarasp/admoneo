@@ -40,7 +40,7 @@ export function HistoryScreen() {
   const t = useT();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const { setQuery } = vm;
+  const { setQuery, submitSearch } = vm;
   const isIos = Platform.OS === 'ios';
 
   const data = useMemo(() => flatten(vm.days), [vm.days]);
@@ -62,6 +62,7 @@ export function HistoryScreen() {
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={t('history.searchPlaceholder')}
           returnKeyType="search"
+          onSubmitEditing={submitSearch}
           clearButtonMode="while-editing"
           style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
         />
@@ -79,6 +80,7 @@ export function HistoryScreen() {
               placeholder: t('history.searchPlaceholder'),
               autoCapitalize: 'none',
               onChangeText: (e) => setQuery(e.nativeEvent.text),
+              onSearchButtonPress: submitSearch,
               onCancelButtonPress: () => setQuery(''),
             },
           }}
