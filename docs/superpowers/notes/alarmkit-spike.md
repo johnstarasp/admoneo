@@ -113,3 +113,68 @@ the reminder with the highlighted "From your alarm" Done card (native `currentAl
 banner itself on the simulator did not open the app: it dismissed the banner and AlarmKit dropped the alarm
 without running the Stop intent (no action queued), so neither signal fires afterwards. Check on a real device
 whether tapping the full-screen alarm / Live Activity opens the app while still `.alerting` (device checklist).
+
+## Android emulator results (Plan 2b, Task 5)
+
+Release APK (`EXPO_PUBLIC_DIAGNOSTICS_SMOKE=1`, `expo prebuild --clean` + `assembleRelease`) installed over the
+existing app (`adb install -r`, data kept) on AVD `Medium_Phone_API_37.0` (API 37). Reminders were created in the real
+UI ("In 30 min"); the clock was moved with `adb shell cmd alarm set-time <ms>` (auto_time off). Before each firing
+the app was backgrounded and `am kill`ed and the screen turned off. Verified with `dumpsys alarm` (RTC_WAKEUP
+`expo.modules.alarmkit.action.FIRE`, `exactAllowReason=policy_permission`), `dumpsys notification`, `dumpsys audio`.
+
+| Scenario | Result |
+|----------|--------|
+| Alarm, app killed, screen off → full-screen alarm screen | PASS: AlarmActivity on top, channel `alarms`, ONGOING\|INSISTENT, category alarm, 3 actions, audio `USAGE_ALARM` |
+| Over a real lock screen (swipe keyguard, `isKeyguardShowing=true`) | PASS |
+| Done on the alarm screen | PASS: sound + notification gone; app shows the reminder done |
+| Snooze | PASS: FIRE re-registered at tap + 10 min, re-rang showing "snoozed 1×"; app shows "snoozed 1×" (counted once) |
+| Both → Stop → follow-up notification | PASS: posted on `reminders` with Done / Snooze |
+| Follow-up **Done with the app killed** | **FAIL — known Plan 1 bug** (`notification-task.ts`): the headless task runs ("Finished task 'reminder-notification-actions'") but nothing changes; notification stays, reminder stays overdue. Same as Task 2's NotifT2 baseline; separate follow-up |
+| Native Done on a **repeating** (daily) alarm, app killed | PASS: occurrence done; the next day's FIRE stays registered before and after the app opens (lookahead topped up to 8); it rang the next day |
+| `adb reboot` | PASS: all 7 FIRE alarms re-registered by BootReceiver without opening the app (swipe keyguard, so the user unlocked at boot); one then rang |
+| Time-zone change Athens → London (`service call alarm 3 s16 Europe/London`) | PASS: native alarms keep their absolute times until the app runs; on opening, JS re-plans to the floating local time (03:41 London) and it rang at 03:41 GMT; other reminders show shifted local times. Side effect (Plan 1 floating-time reconcile, not alarm-specific): moving west created a "Missed" occurrence for the previous day at the new local 03:41 that never existed |
+| Revoke exact alarms | Not possible on the emulator: `appops set … SCHEDULE_EXACT_ALARM deny` has no effect (op stays `default`) because `USE_EXACT_ALARM` is held; `pm revoke` refuses it; there is no `USE_EXACT_ALARM` appop. The deep link is covered by unit tests only |
+| Revoke full-screen intent (`appops set … USE_FULL_SCREEN_INTENT deny`) | PASS: Settings → Alarms "Off — Open Settings"; all alarms fall back to notifications (8 `NOTIFICATION_EVENT`, 0 FIRE); the row opens "Full-screen notifications" for the app; allowing it → On and 8 FIRE again |
+| Block the `alarms` channel (system channel settings) | PASS: row Off; the row opens the `alarms` channel page; the edit form shows "Alarms are off — this reminder will notify instead."; a new Alarm reminder fired as a notification on `reminders` (no alarm screen); unblocking → On, native alarms back |
+
+Notes from the run:
+- The edit form's inline "Open Settings ›" (alarms off) still opens the app details page, not the targeted
+  `openAlarmSettings` deep link that the Settings row uses.
+- "In 30 min" + Repeat Daily: the Add button said "3:41 AM today" but the first occurrence was tomorrow (the
+  quick time carries seconds, so today's 03:41:00 is before `startsAt`). Not alarm-specific; follow-up.
+- The channel page shows Sound "Default notification sound" although the channel's sound is
+  `content://settings/system/alarm_alert` (system label only); "Override Do Not Disturb" is off.
+
+## Real Android device checks
+
+Run a release build on at least one Pixel and one OEM phone (Samsung / Xiaomi) with Android 12+.
+
+1. **Play Console declarations:** `USE_EXACT_ALARM` must be declared as a core alarm/reminder function (Play policy;
+   otherwise switch to `SCHEDULE_EXACT_ALARM` + the request flow). `USE_FULL_SCREEN_INTENT` on Android 14+ is only
+   auto-granted to alarm/calling apps — complete the full-screen intent declaration; if refused, users must allow it
+   (our row deep-links there).
+2. **Doze:** with the screen off for 1 h+ (`adb shell dumpsys deviceidle force-idle` to speed it up), an alarm still
+   rings on time (`setAlarmClock` is exempt from Doze).
+3. **OEM battery savers:** Xiaomi (Autostart off, battery saver "restrict"), Samsung (Sleeping / Deep sleeping apps),
+   Huawei (App launch "manage automatically"): swipe the app away, wait, check it rings and survives reboot. Document
+   the settings users must change if it does not.
+4. **Opening the notification shade silences the insistent sound** (platform FLAG_INSISTENT behaviour; accepted, no
+   foreground service). The alarm stays until acted on or auto-stopped after 5 min. Revisit an FGS if ringing feels weak.
+5. **Unlocked and in use:** the alarm shows as a heads-up notification, not the full-screen screen (Android
+   behaviour); sound still plays; the buttons work.
+6. **No direct boot:** with a PIN/pattern, reboot overnight and do not unlock → alarms are not re-registered until
+   the first unlock, so an alarm due before unlock is missed (accepted for v1; follow-up: device-protected storage +
+   `directBootAware` BootReceiver). Confirm the behaviour and that everything returns after unlock.
+7. **System locale change** (app language = System) does not trigger an alarm re-sync; scheduled alarms keep the
+   old labels until a later re-sync (an in-app language/theme/palette change, a reminder change, or a relaunch).
+   Check the alarm screen language after changing the system locale, before and after reopening the app.
+8. **Muted channel / blocked channel group** is not detected (only a blocked `alarms` channel = `IMPORTANCE_NONE`).
+   Check what the user sees if the `alarms` channel sound is set to silent.
+9. **notDetermined:** on a fresh install, Settings shows the Alarms row as not asked until the first Alarm save;
+   verify via the expo private prefs key `expo.modules.permissions.asked` that the POST_NOTIFICATIONS prompt
+   (ours or the Notifications one) flips it to asked.
+10. **Pre-API-27 lock flags** (minSdk 24): on an Android 7/8.0 device the alarm screen shows over the lock screen and
+    turns the screen on (legacy window flags path).
+11. **Do Not Disturb:** with DND on (alarms allowed, the default) the alarm still sounds (`USAGE_ALARM`); with
+    "alarms" disallowed in DND, document the result.
+12. **Notification Done with the app killed** (Plan 1 bug above) — re-test after the fix.
