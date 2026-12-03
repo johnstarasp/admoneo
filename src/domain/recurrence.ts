@@ -59,3 +59,9 @@ export function nextTimes(schedule: Schedule, after: number, count: number): num
   }
   return out;
 }
+
+/** Whether `scheduledAt` is one of the schedule's slots in the current local time zone. */
+export function isOnSchedule(s: Schedule, scheduledAt: number): boolean {
+  if (s.type === 'once') return s.dueAt === scheduledAt;
+  return nextTimes(s, scheduledAt - 1, 1)[0] === scheduledAt;
+}

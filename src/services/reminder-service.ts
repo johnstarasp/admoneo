@@ -7,7 +7,7 @@ import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { newId, occurrenceId } from '@/domain/ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
-import { nextTimes } from '@/domain/recurrence';
+import { isOnSchedule } from '@/domain/recurrence';
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
 
 import type { AlertScheduler } from './alert-scheduler';
@@ -65,11 +65,6 @@ function scheduleKey(s: Schedule): string {
 /** New series never backfill: a repeat starts no earlier than `now`. */
 function startingNoEarlierThan(s: Schedule, now: number): Schedule {
   return s.type === 'repeat' ? { ...s, startsAt: Math.max(s.startsAt, now) } : s;
-}
-
-function isOnSchedule(s: Schedule, scheduledAt: number): boolean {
-  if (s.type === 'once') return s.dueAt === scheduledAt;
-  return nextTimes(s, scheduledAt - 1, 1)[0] === scheduledAt;
 }
 
 function join(os: Occurrence[], rs: Reminder[]): HomeItem[] {
