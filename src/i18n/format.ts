@@ -1,0 +1,47 @@
+import type { TFunction } from 'i18next';
+import type { Language } from './index';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+export function formatTime(ts: number, lang: Language, uses24h: boolean): string {
+  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: !uses24h,
+    ...(uses24h ? { hourCycle: 'h23' as const } : {}),
+  }).format(ts).replace(/^24:/, '00:');
+}
+
+export function formatDayHeader(ts: number, lang: Language): string {
+  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(ts);
+}
+
+export function formatCountdown(ms: number, t: TFunction): string {
+  const totalMinutes = Math.floor(ms / MINUTE);
+  if (totalMinutes < 1) return t('countdown.now');
+  const h = Math.floor(ms / HOUR);
+  const m = totalMinutes - h * 60;
+  if (h === 0) return t('countdown.inMinutes', { m });
+  if (m === 0) return t('countdown.inHours', { h });
+  return t('countdown.inHoursMinutes', { h, m });
+}
+
+function startOfDay(ts: number): number {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function formatRelativeDay(ts: number, now: number, lang: Language, t: TFunction): string {
+  const a = new Date(startOfDay(ts));
+  const b = new Date(startOfDay(now));
+  const diffDays = Math.round((a.getTime() - b.getTime()) / 86_400_000);
+  if (diffDays === 0) return t('home.today');
+  if (diffDays === 1) return t('home.tomorrow');
+  return formatDayHeader(ts, lang);
+}
