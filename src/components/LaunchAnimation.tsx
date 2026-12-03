@@ -20,6 +20,7 @@ import {
   remeasureHeaderMark,
   revealHeaderMark,
   subscribeHeaderMarkRect,
+  type MarkRect,
 } from './launch/launch-store';
 import { LogoTile } from './launch/LogoTile';
 
@@ -31,6 +32,8 @@ import { LogoTile } from './launch/LogoTile';
  * Timeline (ms): hold 0-150; the bell rings (two damped swings, pivot at the knob) 150-550 while the check
  * badge pops in; 550-1150 the tile shrinks and glides onto the brand mark in the Home header, and the
  * background fades out over the second half of the flight; at 1150 the header mark takes over.
+ * When the app does not open on Home (a notification or alarm opens the reminder), the logo instead fades
+ * out lifting 12 pt with the background (550-850), since there is no header mark to land on.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 
@@ -42,6 +45,8 @@ export const LAUNCH_TIMING = {
   /** The flight starts here; touches pass through from then on. */
   exitAt: 550,
   flight: 600,
+  /** The quiet fade used when not opening on Home. */
+  fade: 300,
   /** The header mark takes over once the flying tile has landed. */
   landAt: 1150,
   total: 1200,
@@ -50,6 +55,14 @@ export const LAUNCH_TIMING = {
   /** If the splash never reports hidden, stop covering the app after this long. */
   safety: 4000,
 } as const;
+
+/**
+ * How the logo leaves: it glides into the Home header only when Home is the visible screen and its brand
+ * mark has been measured; otherwise (e.g. opened on a reminder from a notification or alarm) it fades.
+ */
+export function chooseLaunchExit(onHome: boolean, mark: MarkRect): 'glide' | 'fade' {
+  return onHome && mark.width > 0 && mark.height > 0 ? 'glide' : 'fade';
+}
 
 const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
 const DECEL = Easing.bezier(0.2, 0, 0, 1);
@@ -61,9 +74,11 @@ type Props = {
   /** Start once the native splash has hidden; until then the overlay just covers the screen. */
   play: boolean;
   onFinish: () => void;
+  /** Whether Home is the current screen; read when the logo leaves (the route may change after launch). */
+  onHome?: boolean;
 };
 
-export function LaunchAnimation({ play, onFinish }: Props) {
+export function LaunchAnimation({ play, onFinish, onHome = true }: Props) {
   const reduceMotion = useReducedMotion();
   // The native splash follows the system appearance, not the in-app theme setting.
   const splashBg = brand.splashBackground[useColorScheme() === 'dark' ? 'dark' : 'light'];
@@ -74,6 +89,11 @@ export function LaunchAnimation({ play, onFinish }: Props) {
   const ring = useSharedValue(0);
   const badge = useSharedValue(0); // the splash has no badge
   const flight = useSharedValue(0);
+  const fade = useSharedValue(0); // 0 -> 1 progress of the quiet fade (not on Home)
+  const onHomeRef = useRef(onHome);
+  useEffect(() => {
+    onHomeRef.current = onHome;
+  }, [onHome]);
   const target = useSharedValue(getHeaderMarkRect());
   useEffect(() => subscribeHeaderMarkRect((rect) => target.set(rect)), [target]);
 
@@ -120,13 +140,20 @@ export function LaunchAnimation({ play, onFinish }: Props) {
       ),
     );
     badge.set(withDelay(badgeAt, withSpring(1, GENTLE_SPRING)));
-    flight.set(withDelay(exitAt, withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD })));
     // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
     at(exitAt - 120, remeasureHeaderMark);
-    at(exitAt, () => setLeaving(true));
-    at(LAUNCH_TIMING.landAt, revealHeaderMark);
-    at(LAUNCH_TIMING.total, finish);
-  }, [play, reduceMotion, finish, overlay, ring, badge, flight]);
+    at(exitAt, () => {
+      setLeaving(true);
+      if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
+        flight.set(withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD }));
+        at(LAUNCH_TIMING.landAt - exitAt, revealHeaderMark);
+        at(LAUNCH_TIMING.total - exitAt, finish);
+      } else {
+        fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
+        at(LAUNCH_TIMING.fade, finish);
+      }
+    });
+  }, [play, reduceMotion, finish, overlay, ring, badge, flight, fade]);
 
   // Safety net: never cover the app indefinitely if `play` never arrives.
   useEffect(() => {
@@ -149,8 +176,14 @@ export function LaunchAnimation({ play, onFinish }: Props) {
   };
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
-  const bgStyle = useAnimatedStyle(() => ({ opacity: interpolate(flight.value, BG_FADE_RANGE, [1, 0], 'clamp') }));
+  const bgStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(flight.value, BG_FADE_RANGE, [1, 0], 'clamp') * (1 - fade.value),
+  }));
   const tileStyle = useAnimatedStyle(() => {
+    const q = fade.value;
+    if (q > 0) {
+      return { opacity: 1 - Math.min(1, q * 1.4), transform: [{ translateY: -12 * q }, { scale: 1 - 0.04 * q }] };
+    }
     const p = flight.value;
     const t = target.value;
     if (t.width <= 0) return { opacity: 1 - p }; // header not measured: just fade in place
