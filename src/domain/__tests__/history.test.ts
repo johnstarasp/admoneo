@@ -97,14 +97,17 @@ describe('isPrunable', () => {
 });
 
 describe('buildHistory — settled ahead of time', () => {
-  it('excludes occurrences whose slot is still in the future (done/skipped ahead)', () => {
+  it('shows done-early items under the completion day; skipped-ahead stay out', () => {
     const now = t(2026, 12, 3, 12);
     const items = [
       item('past', 'Past', t(2026, 12, 3, 9)),
-      item('ahead', 'Ahead', t(2026, 12, 5, 9), { completedAt: t(2026, 12, 3, 11) }),
+      item('ahead', 'Ahead', t(2026, 12, 4, 9), { completedAt: now }),
       item('skip', 'Skipped ahead', t(2026, 12, 4, 9), { status: 'skipped', completedAt: null }),
+      item('miss', 'Missed ahead', t(2026, 12, 4, 10), { status: 'missed', completedAt: null }),
     ];
-    const titles = buildHistory(items, 'all', '', now).flatMap((g) => g.items.map((i) => i.reminder.title));
-    expect(titles).toEqual(['Past']);
+    const groups = buildHistory(items, 'all', '', now);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].dayStart).toBe(t(2026, 12, 3));
+    expect(groups[0].items.map((i) => i.reminder.title)).toEqual(['Ahead', 'Past']);
   });
 });
