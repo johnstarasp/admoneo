@@ -7,6 +7,8 @@ export const palette = {
 
   tint: { light: '#FF9500', dark: '#FF9F0A' },
   alarm: { light: '#FF3B30', dark: '#FF453A' },
+  /** Text-safe red for overdue times (systemRed fails 4.5:1 on white). */
+  overdue: { light: '#D70015', dark: '#FF453A' },
   notification: { light: '#007AFF', dark: '#0A84FF' },
   repeat: { light: '#AF52DE', dark: '#BF5AF2' },
   done: { light: '#34C759', dark: '#30D158' },

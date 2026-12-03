@@ -33,10 +33,10 @@ describe('getColors', () => {
     expect(getColors('dark', { platform: 'ios', highContrast: false }).background).toBe('#000000');
   });
 
-  it('uses dark ink on tint and alarm red for overdue', () => {
+  it('uses dark ink on tint and a text-safe red for overdue', () => {
     const c = getColors('light', { platform: 'ios', highContrast: false });
     expect(c.onTint).toBe('#1C1C1E');
-    expect(c.overdue).toBe(c.alarm);
+    expect(c.overdue).toBe('#D70015');
     expect(c.heroBackground).toBe(c.tint);
   });
 });
