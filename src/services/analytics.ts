@@ -45,6 +45,7 @@ export type EventParams = {
   date_picker_opened: undefined;
   setting_changed: SettingChange;
   notification_permission: { result: 'granted' | 'denied' };
+  alarm_permission: { result: 'authorized' | 'denied' };
 };
 
 export type EventName = keyof EventParams;
