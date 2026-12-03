@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 
 import { ThemeProvider } from '@/theme';
 
@@ -86,6 +86,22 @@ describe('LaunchAnimation', () => {
     await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.safety - 100));
     await q.rerender(wrap(<LaunchAnimation play onFinish={onFinish} />));
     await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.total));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('replays after a Strict Mode remount instead of leaving the overlay up', async () => {
+    setHeaderMarkRect({ x: 16, y: 60, width: 28, height: 28 });
+    const onFinish = jest.fn();
+    await render(<StrictMode>{wrap(<LaunchAnimation play onFinish={onFinish} />)}</StrictMode>);
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.total));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(await markRevealed()).toBe(true);
+  });
+
+  it('keeps the safety timeout armed after play starts, and finishes only once', async () => {
+    const onFinish = jest.fn();
+    await render(wrap(<LaunchAnimation play onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.safety + LAUNCH_TIMING.total));
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
