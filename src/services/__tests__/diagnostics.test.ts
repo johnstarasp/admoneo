@@ -1,7 +1,9 @@
-import { setAnalyticsCollectionEnabled } from '@react-native-firebase/analytics';
+import { logEvent, logScreenView, setAnalyticsCollectionEnabled } from '@react-native-firebase/analytics';
 import { deleteUnsentReports, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
 
-import { applyDiagnosticsConsent } from '../diagnostics';
+import { updateSettings } from '@/data/settings';
+
+import { applyConsentAndTrack, applyDiagnosticsConsent } from '../diagnostics';
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -67,5 +69,43 @@ describe('applyDiagnosticsConsent', () => {
     await expect(applyDiagnosticsConsent('granted', 'unknown')).resolves.toBeUndefined();
     expect(setCrashlyticsCollectionEnabled).not.toHaveBeenCalledWith(expect.anything(), true);
     expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
+  });
+});
+
+describe('applyConsentAndTrack', () => {
+  afterEach(() => updateSettings({ diagnosticsConsent: 'unknown' }));
+
+  it.each(['unknown', 'denied'] as const)(
+    'on a grant (from %s): enables collection, then logs the grant, then the current screen',
+    async (previous) => {
+      updateSettings({ diagnosticsConsent: 'granted' });
+      await applyConsentAndTrack('granted', previous, () => 'home');
+      expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
+      expect(logEvent).toHaveBeenCalledWith(expect.anything(), 'setting_changed', {
+        setting: 'diagnostics',
+        value: 'granted',
+      });
+      expect(logScreenView).toHaveBeenCalledWith(expect.anything(), { screen_name: 'home', screen_class: 'home' });
+      const order = (m: unknown) => jest.mocked(m as jest.Mock).mock.invocationCallOrder[0];
+      expect(order(setAnalyticsCollectionEnabled)).toBeLessThan(order(logEvent));
+      expect(order(logEvent)).toBeLessThan(order(logScreenView));
+    },
+  );
+
+  it('logs nothing on a cold start that was already granted, on an unchanged grant, or when not granted', async () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    await applyConsentAndTrack('granted', null, () => 'home');
+    await applyConsentAndTrack('granted', 'granted', () => 'home');
+    updateSettings({ diagnosticsConsent: 'denied' });
+    await applyConsentAndTrack('denied', 'granted', () => 'home');
+    expect(logEvent).not.toHaveBeenCalled();
+    expect(logScreenView).not.toHaveBeenCalled();
+  });
+
+  it('skips the screen view when the current route is unknown', async () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    await applyConsentAndTrack('granted', 'unknown', () => null);
+    expect(logEvent).toHaveBeenCalledTimes(1);
+    expect(logScreenView).not.toHaveBeenCalled();
   });
 });

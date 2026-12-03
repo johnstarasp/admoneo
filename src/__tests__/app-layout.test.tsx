@@ -101,8 +101,21 @@ describe('RootLayout', () => {
     );
     const { findByRole } = await renderRouter(routes, { initialUrl: '/' });
     setAnalyticsCollectionEnabled.mockClear();
+    const { logEvent, logScreenView } = jest.requireMock<{ logEvent: jest.Mock; logScreenView: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    logEvent.mockClear();
+    logScreenView.mockClear();
     await act(async () => fireEvent.press(await findByRole('button', { name: en.consent.yes })));
     expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), true);
+    // The grant and the screen the user is on are logged once collection is on, in that order.
+    expect(logEvent.mock.calls).toEqual([
+      [expect.anything(), 'setting_changed', { setting: 'diagnostics', value: 'granted' }],
+    ]);
+    expect(logScreenView.mock.calls).toEqual([[expect.anything(), { screen_name: 'home', screen_class: 'home' }]]);
+    const enabledAt = setAnalyticsCollectionEnabled.mock.invocationCallOrder.at(-1) ?? Infinity;
+    expect(enabledAt).toBeLessThan(logEvent.mock.invocationCallOrder[0]);
+    expect(logEvent.mock.invocationCallOrder[0]).toBeLessThan(logScreenView.mock.invocationCallOrder[0]);
     await act(async () => updateSettings({ diagnosticsConsent: 'denied' }));
     expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
     await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));

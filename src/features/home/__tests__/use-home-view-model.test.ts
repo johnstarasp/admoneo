@@ -206,7 +206,7 @@ describe('useHomeViewModel', () => {
       await act(async () => result.current.answerConsent(true));
       expect(getSettings().diagnosticsConsent).toBe('granted');
       expect(result.current.showConsentCard).toBe(false);
-      expect(loggedEvents()).toEqual([['setting_changed', { setting: 'diagnostics', value: 'granted' }]]);
+      expect(loggedEvents()).toEqual([]); // the root layout logs the grant once collection is on
       await unmount();
       const again = await renderHook(() => useHomeViewModel());
       expect(again.result.current.showConsentCard).toBe(false);
