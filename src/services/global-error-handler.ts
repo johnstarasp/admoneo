@@ -19,6 +19,14 @@ export type HermesRejectionTracker = {
 
 type Deps = { errorUtils?: ErrorUtilsLike; hermes?: HermesRejectionTracker; isDev?: boolean };
 
+function redactedForNative(error: unknown): Error {
+  try {
+    return redactError(error);
+  } catch {
+    return new Error('[redacted]'); // e.g. a throwing getter on a hostile error object
+  }
+}
+
 function hermesRuntime(): HermesRejectionTracker | undefined {
   return (globalThis as { HermesInternal?: HermesRejectionTracker }).HermesInternal;
 }
@@ -43,9 +51,14 @@ export function installGlobalErrorHandlers({
   } catch {
     // Native module unavailable: nothing to replace, our handler still chains.
   }
+  // Must always reach `previous`, or a fatal error would no longer crash / red-box the app.
   errorUtils.setGlobalHandler((error, isFatal) => {
-    telemetry.captureException(error, { op: isFatal ? 'js.fatal' : 'js.error' });
-    previous(isDev ? error : redactError(error), isFatal); // dev keeps the readable red box
+    try {
+      telemetry.captureException(error, { op: isFatal ? 'js.fatal' : 'js.error' });
+    } catch {
+      // Reporting is best-effort.
+    }
+    previous(isDev ? error : redactedForNative(error), isFatal); // dev keeps the readable red box
   });
 
   // In dev React Native registers this tracker for LogBox warnings; keep that. In release nothing does.

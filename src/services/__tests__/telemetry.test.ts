@@ -1,11 +1,14 @@
 import { getCrashlytics, recordError, setAttribute } from '@react-native-firebase/crashlytics';
 import Storage from 'expo-sqlite/kv-store';
 
+import * as settings from '@/data/settings';
 import { updateSettings } from '@/data/settings';
 
 import { redactError, telemetry } from '../telemetry';
 
 const TITLE = 'Pick up package';
+
+afterEach(() => jest.restoreAllMocks());
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -37,6 +40,28 @@ describe('redactError', () => {
     e.name = 'MigrationError';
     expect(redactError(e).name).toBe('MigrationError');
     expect(redactError(e).stack).not.toContain(TITLE);
+  });
+
+  it('keeps frames when the message is short enough to appear inside them', () => {
+    for (const msg of ['a', 'at', 'js', 'x\ny']) {
+      const e = new Error(msg);
+      const frames = (s: string | undefined) => (s ?? '').split('\n').filter((l) => /^\s+at /.test(l));
+      expect(frames(redactError(e).stack)).toEqual(frames(e.stack));
+    }
+  });
+
+  it('copes with a non-string message, name or stack', () => {
+    const e = new Error('x');
+    Object.defineProperty(e, 'message', { value: { title: TITLE } });
+    const out = redactError(e);
+    expect(out.message).toBe('[redacted]');
+    expect(out.name).toBe('Error');
+    expect(out.stack?.split('\n').some((l) => /^\s+at /.test(l))).toBe(true);
+
+    const odd = new Error('x');
+    Object.defineProperty(odd, 'name', { value: 42 });
+    Object.defineProperty(odd, 'stack', { value: 7 });
+    expect(redactError(odd)).toMatchObject({ name: 'Error', message: '[redacted]' });
   });
 
   it('never leaks non-Error throwables', () => {
@@ -86,6 +111,14 @@ describe('telemetry.captureException', () => {
     telemetry.captureException(new Error('x'));
     expect(setAttribute).not.toHaveBeenCalled();
     expect(recordError).toHaveBeenCalledTimes(1);
+  });
+
+  it('never throws when reading the consent setting fails', () => {
+    jest.spyOn(settings, 'getSettings').mockImplementation(() => {
+      throw new Error('kv-store unavailable');
+    });
+    expect(() => telemetry.captureException(new Error('x'), { op: 'a' })).not.toThrow();
+    expect(recordError).not.toHaveBeenCalled();
   });
 
   it('never throws, even if the native module does', () => {
