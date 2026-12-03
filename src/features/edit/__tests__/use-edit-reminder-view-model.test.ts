@@ -27,12 +27,23 @@ jest.mock('@/services/notification-permissions', () => ({
   getNotificationPermission: jest.fn(() => Promise.resolve('undetermined')),
   ensureNotificationPermission: jest.fn(() => Promise.resolve('granted')),
 }));
+jest.mock('@/services/alarm-permissions', () => ({
+  isAlarmKitSupported: jest.fn(() => true),
+  getAlarmAvailability: jest.fn(() => 'notDetermined'),
+  ensureAlarmPermission: jest.fn(() => Promise.resolve('authorized')),
+}));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 
 const permissions = jest.requireMock<{
   getNotificationPermission: jest.Mock;
   ensureNotificationPermission: jest.Mock;
 }>('@/services/notification-permissions');
+
+const alarms = jest.requireMock<{
+  isAlarmKitSupported: jest.Mock;
+  getAlarmAvailability: jest.Mock;
+  ensureAlarmPermission: jest.Mock;
+}>('@/services/alarm-permissions');
 
 async function renderVm(reminderId?: string) {
   const hook = await renderHook(() => useEditReminderViewModel(reminderId));
@@ -49,6 +60,9 @@ describe('useEditReminderViewModel', () => {
     Storage.clear();
     updateSettings({});
     mockScheduler.isAlarmSupported.mockReturnValue(true);
+    alarms.isAlarmKitSupported.mockReturnValue(true);
+    alarms.getAlarmAvailability.mockReturnValue('notDetermined');
+    alarms.ensureAlarmPermission.mockResolvedValue('authorized');
     mockService.create.mockImplementation(async (d) => ({ ok: true, value: makeReminder({ ...d, title: d.title }) }));
     mockService.update.mockImplementation(async (id, d) => ({ ok: true, value: makeReminder({ ...d, id }) }));
   });
@@ -83,7 +97,8 @@ describe('useEditReminderViewModel', () => {
   });
 
   it('offers only notifications when alarms are unsupported', async () => {
-    mockScheduler.isAlarmSupported.mockReturnValue(false);
+    alarms.isAlarmKitSupported.mockReturnValue(false);
+    alarms.getAlarmAvailability.mockReturnValue('unsupported');
     updateSettings({ defaultAlertMode: 'alarm' });
     const { result } = await renderVm();
     expect(result.current.alertModeOptions).toEqual(['notification']);
@@ -99,6 +114,114 @@ describe('useEditReminderViewModel', () => {
     updateSettings({ lastAlertMode: 'notification' });
     const b = await renderVm();
     expect(b.result.current.alertMode).toBe('notification');
+  });
+
+  it('offers Alarm/Both when AlarmKit exists even though permission was never asked', async () => {
+    mockScheduler.isAlarmSupported.mockReturnValue(false); // the composite value is not what the UI offers
+    alarms.getAlarmAvailability.mockReturnValue('notDetermined');
+    const { result } = await renderVm();
+    expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+    expect(result.current.alarmsOff).toBe(false);
+  });
+
+  it.each(['alarm', 'both'] as const)('saving with %s asks for alarm permission once, before saving', async (mode) => {
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Wake up');
+      result.current.selectQuickTime('in1h');
+      result.current.setAlertMode(mode);
+    });
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(outcome).toBe('saved');
+    expect(alarms.ensureAlarmPermission).toHaveBeenCalledTimes(1);
+    expect(alarms.ensureAlarmPermission.mock.invocationCallOrder[0]).toBeLessThan(
+      mockService.create.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(result.current.alarmsOff).toBe(false);
+  });
+
+  it('does not ask for alarm permission when saving a notification', async () => {
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Call mum');
+      result.current.selectQuickTime('in1h');
+      result.current.setAlertMode('notification');
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(alarms.ensureAlarmPermission).not.toHaveBeenCalled();
+    expect(mockService.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('alarm permission denied on save: still saves with the chosen mode and shows the alarms-off hint', async () => {
+    alarms.ensureAlarmPermission.mockResolvedValueOnce('denied');
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Wake up');
+      result.current.selectQuickTime('in1h');
+      result.current.setAlertMode('alarm');
+    });
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(outcome).toBe('savedAlarmsOff');
+    expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ alertMode: 'alarm' }));
+    expect(getSettings().lastAlertMode).toBe('alarm');
+    expect(result.current.alarmsOff).toBe(true);
+  });
+
+  it('notifications denied too: the notifications-off outcome wins', async () => {
+    alarms.ensureAlarmPermission.mockResolvedValueOnce('denied');
+    permissions.ensureNotificationPermission.mockResolvedValueOnce('denied');
+    const { result } = await renderVm();
+    await act(async () => {
+      result.current.setTitle('Wake up');
+      result.current.selectQuickTime('in1h');
+      result.current.setAlertMode('both');
+    });
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(outcome).toBe('savedNotificationsOff');
+  });
+
+  it('alarms already denied: starts on notification, hints when Alarm is picked, saves without re-prompting', async () => {
+    alarms.getAlarmAvailability.mockReturnValue('denied');
+    alarms.ensureAlarmPermission.mockResolvedValue('denied');
+    updateSettings({ defaultAlertMode: 'alarm', lastAlertMode: 'both' });
+    const { result } = await renderVm();
+    expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+    expect(result.current.alertMode).toBe('notification');
+    expect(result.current.alarmsOff).toBe(false);
+
+    await act(async () => {
+      result.current.setTitle('Wake up');
+      result.current.selectQuickTime('in1h');
+      result.current.setAlertMode('alarm');
+    });
+    expect(result.current.alarmsOff).toBe(true);
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.save();
+    });
+    expect(outcome).toBe('saved'); // the hint was already on screen
+    expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ alertMode: 'alarm' }));
+  });
+
+  it('edit mode keeps the reminder\'s alarm mode when alarms are denied and shows the hint', async () => {
+    alarms.getAlarmAvailability.mockReturnValue('denied');
+    mockService.get.mockResolvedValue(
+      makeReminder({ id: 'r1', alertMode: 'both', schedule: { type: 'once', dueAt: NOW + 60 * MIN } }),
+    );
+    const { result } = await renderVm('r1');
+    expect(result.current.alertMode).toBe('both');
+    expect(result.current.alarmsOff).toBe(true);
   });
 
   it('saves a daily repeat whose time is taken from when, and remembers the alert mode', async () => {

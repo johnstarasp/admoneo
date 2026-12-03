@@ -92,7 +92,9 @@
       "noDays": "Pick at least one day.",
       "saveFailed": "Couldn’t save. Please try again.",
       "notificationsOff": "Notifications are off, so this reminder can’t alert you.",
-      "savedNotificationsOff": "Saved. Notifications are off, so it can’t alert you yet."
+      "savedNotificationsOff": "Saved. Notifications are off, so it can’t alert you yet.",
+      "alarmsOff": "Alarms are off — this reminder will notify instead.",
+      "savedAlarmsOff": "Saved. Alarms are off — this reminder will notify instead."
     },
     "openSettings": "Open Settings",
     "notFoundTitle": "Reminder not found",
@@ -135,6 +137,12 @@
     "permissionGranted": "Notifications are on",
     "permissionDenied": "Notifications are off",
     "permissionUndetermined": "Notifications not set up yet",
+    "alarms": "Alarms",
+    "alarmsOn": "On",
+    "alarmsOff": "Off — Open Settings",
+    "alarmsNotAsked": "You’ll be asked the first time you save an alarm",
+    "alarmsUnavailableIos": "Not available on this iPhone",
+    "alarmsUnavailable": "Not available on this device",
     "openSettings": "Open Settings",
     "privacy": "Privacy",
     "shareDiagnostics": "Share anonymous usage and crash reports",
@@ -204,5 +212,9 @@
     "body": "Share anonymous usage and crash reports — never your reminders or notes. You can change this anytime in Settings.",
     "yes": "Yes, share",
     "no": "No thanks"
+  },
+  "alarm": {
+    "stop": "Stop",
+    "snooze": "Snooze"
   }
 }

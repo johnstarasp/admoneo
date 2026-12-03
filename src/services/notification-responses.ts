@@ -68,9 +68,8 @@ function keyOf(r: ResponseLike): string {
   return `${r.notification.request.identifier}:${r.actionIdentifier}:${r.notification.date ?? ''}`;
 }
 
-/** Marks the response processed; returns false if it already was. Synchronous, so it is race-free. */
-function claim(r: ResponseLike): boolean {
-  const key = keyOf(r);
+/** Marks a response processed; returns false if it already was. Synchronous, so it is race-free. */
+function claimKey(key: string): boolean {
   const keys = readKeys();
   if (keys.includes(key)) return false;
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify([...keys, key].slice(-MAX_KEYS)));
@@ -78,10 +77,12 @@ function claim(r: ResponseLike): boolean {
 }
 
 /** Releases a claim so a later path retries a failed response. */
-function release(r: ResponseLike): void {
-  const key = keyOf(r);
+function releaseKey(key: string): void {
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
 }
+
+const claim = (r: ResponseLike): boolean => claimKey(keyOf(r));
+const release = (r: ResponseLike): void => releaseKey(keyOf(r));
 
 /**
  * Applies a response exactly once across every path that may see it (foreground listener, launch
@@ -101,9 +102,14 @@ export async function applyResponseOnce(
   }
 }
 
+/**
+ * `beforeRefresh` runs to completion before each foreground refresh (the native alarm action drain,
+ * so a native snooze/stop is counted before a stale plan is applied). It must not throw.
+ */
 export function registerNotificationResponses(
   service: ReminderService,
   onOpen: (reminderId: string) => void,
+  beforeRefresh?: () => Promise<unknown>,
 ): () => void {
   const process = async (r: Notifications.NotificationResponse): Promise<void> => {
     try {
@@ -121,9 +127,13 @@ export function registerNotificationResponses(
   const last = Notifications.getLastNotificationResponse();
   if (last) void process(last);
 
+  const refreshOnForeground = async (): Promise<void> => {
+    if (beforeRefresh) await beforeRefresh();
+    await service.refresh();
+  };
   const appState = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
-      service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
+      refreshOnForeground().catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
     }
   });
 

@@ -6,7 +6,7 @@ import { getSettings } from '@/data/settings';
 export type ScreenName = 'home' | 'history' | 'settings' | 'reminder_new' | 'reminder_detail' | 'reminder_edit';
 
 /** Where a Done / Snooze came from. */
-export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification';
+export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm';
 export type Flag = 0 | 1;
 export type SheetKind = 'new' | 'edit';
 export type QuickChip = 'in30' | 'in1h' | 'tonight' | 'tomorrow_evening' | 'tomorrow_morning';
@@ -45,6 +45,7 @@ export type EventParams = {
   date_picker_opened: undefined;
   setting_changed: SettingChange;
   notification_permission: { result: 'granted' | 'denied' };
+  alarm_permission: { result: 'authorized' | 'denied' };
 };
 
 export type EventName = keyof EventParams;

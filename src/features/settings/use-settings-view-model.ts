@@ -5,8 +5,8 @@ import { isDiagnosticsSmokeBuild, PRIVACY_POLICY_URL } from '@/config';
 import { getSettings, updateSettings, useSettings, type Settings } from '@/data/settings';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import { setLanguage as applyLanguage, type LanguagePreference } from '@/i18n';
+import { getAlarmAvailability, isAlarmKitSupported, type AlarmAuthorization } from '@/services/alarm-permissions';
 import { analytics } from '@/services/analytics';
-import { useServices } from '@/services/app-services';
 import { crashForSmokeTest } from '@/services/diagnostics';
 import { getNotificationPermission, type NotificationPermission } from '@/services/notification-permissions';
 import { registerNotificationCategory } from '@/services/notification-scheduler';
@@ -24,6 +24,16 @@ export type SmokeTest = {
   crash: () => void;
 };
 
+/** The Alarms row: `off` links to system Settings; `notAsked` until the first alarm is saved. */
+export type AlarmStatus = 'on' | 'off' | 'notAsked' | 'unavailable';
+
+const ALARM_STATUS: Record<AlarmAuthorization, AlarmStatus> = {
+  authorized: 'on',
+  denied: 'off',
+  notDetermined: 'notAsked',
+  unsupported: 'unavailable',
+};
+
 const sendTestError = () => telemetry.captureException(new Error('smoke test'), { op: 'smoke' });
 
 export type SettingsViewModel = {
@@ -39,6 +49,8 @@ export type SettingsViewModel = {
   setDiagnosticsEnabled: (enabled: boolean) => void;
   alertModeOptions: AlertMode[];
   notificationPermission: NotificationPermission;
+  /** Refreshed whenever the app returns to the foreground (the user may have changed it in Settings). */
+  alarmStatus: AlarmStatus;
   openSystemSettings: () => void;
   privacyPolicyUrl: string;
   version: string;
@@ -47,12 +59,13 @@ export type SettingsViewModel = {
 
 export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
-  const { scheduler } = useServices();
   const [notificationPermission, setPermission] = useState<NotificationPermission>('undetermined');
+  const [alarmStatus, setAlarmStatus] = useState<AlarmStatus>(() => ALARM_STATUS[getAlarmAvailability()]);
 
+  // AlarmKit itself (iOS 26+), not the permission: the default may be Alarm even while alarms are off.
   const alertModeOptions = useMemo<AlertMode[]>(
-    () => (scheduler.isAlarmSupported() ? ALL_ALERT_MODES : ['notification']),
-    [scheduler],
+    () => (isAlarmKitSupported() ? ALL_ALERT_MODES : ['notification']),
+    [],
   );
 
   const settings = useMemo<Settings>(
@@ -66,6 +79,7 @@ export function useSettingsViewModel(): SettingsViewModel {
   useEffect(() => {
     let alive = true;
     const refresh = () => {
+      setAlarmStatus(ALARM_STATUS[getAlarmAvailability()]);
       getNotificationPermission().then(
         (p) => {
           if (alive) setPermission(p);
@@ -135,6 +149,7 @@ export function useSettingsViewModel(): SettingsViewModel {
     setDiagnosticsEnabled,
     alertModeOptions,
     notificationPermission,
+    alarmStatus,
     openSystemSettings,
     privacyPolicyUrl: PRIVACY_POLICY_URL,
     version: getAppVersion(),

@@ -5,7 +5,7 @@
  */
 type Allowed = readonly string[] | 'flag' | 'number';
 
-const SOURCES = ['hero', 'swipe', 'row', 'detail', 'notification'] as const;
+const SOURCES = ['hero', 'swipe', 'row', 'detail', 'notification', 'alarm'] as const;
 
 const EVENTS: Record<string, Record<string, Allowed>> = {
   reminder_created: {
@@ -34,6 +34,7 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
     ),
   },
   notification_permission: { result: ['granted', 'denied'] },
+  alarm_permission: { result: ['authorized', 'denied'] },
 };
 
 export const SCREEN_NAMES: readonly string[] = [
