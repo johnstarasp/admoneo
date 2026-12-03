@@ -52,6 +52,19 @@ function dueTimes(r: Reminder, after: number, now: number, keep: number): number
   }
 }
 
+/** First scheduled time after `after` that has no live row yet (skips slots settled ahead of time). */
+function firstUnsettledAfter(r: Reminder, after: number, liveIds: Set<string>): number | undefined {
+  let cursor = after;
+  for (;;) {
+    const chunk = nextTimes(r.schedule, cursor, WALK_CHUNK);
+    for (const t of chunk) {
+      if (!liveIds.has(occurrenceId(r.id, t))) return t;
+    }
+    if (chunk.length < WALK_CHUNK) return undefined;
+    cursor = chunk[chunk.length - 1];
+  }
+}
+
 /**
  * The single rule that keeps exactly one pending row per active reminder.
  * Idempotent: reconciling the result again yields no upserts.
@@ -80,7 +93,12 @@ export function reconcileReminder(
   }
 
   const startsAt = r.schedule.startsAt;
-  const cursor = live.reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
+  // Rows settled ahead of time (done/skipped for a future slot) must not advance the cursor,
+  // or the slots between now and them would never be created.
+  const cursor = live
+    .filter((o) => o.scheduledAt <= now)
+    .reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
+  const liveIds = new Set(live.map((o) => o.id));
 
   const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS).map((t) => newOccurrence(r.id, t, now));
   const upserts = new Map<string, Occurrence>(created.map((o) => [o.id, o]));
@@ -100,7 +118,7 @@ export function reconcileReminder(
 
   if (!hasPending) {
     const latest = Math.max(cursor, ...created.map((o) => o.scheduledAt));
-    const next = nextTimes(r.schedule, Math.max(latest, now), 1)[0];
+    const next = firstUnsettledAfter(r, Math.max(latest, now), liveIds);
     if (next !== undefined) {
       const o = newOccurrence(r.id, next, now);
       upserts.set(o.id, o);

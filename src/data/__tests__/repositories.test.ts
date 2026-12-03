@@ -68,6 +68,20 @@ describe('OccurrenceRepository', () => {
     expect(await repo.listForReminder('r1')).toEqual([]);
   });
 
+  it('upsertMany inTransaction joins the caller transaction (rolled back with it)', async () => {
+    const repo = new OccurrenceRepository(db);
+    await expect(
+      db.withTransactionAsync(async () => {
+        await repo.upsertMany([makeOccurrence()], { inTransaction: true });
+        throw new Error('later write failed');
+      }),
+    ).rejects.toThrow('later write failed');
+    expect(await repo.listForReminder('r1')).toEqual([]);
+
+    await db.withTransactionAsync(() => repo.upsertMany([makeOccurrence()], { inTransaction: true }));
+    expect(await repo.listForReminder('r1')).toHaveLength(1);
+  });
+
   it('listForReminder includes tombstones; listPending/listPast exclude them', async () => {
     const repo = new OccurrenceRepository(db);
     await repo.upsertMany([
