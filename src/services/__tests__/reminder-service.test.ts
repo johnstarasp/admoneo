@@ -424,13 +424,19 @@ describe('loaders', () => {
 });
 
 describe('loadHistoryItems — future rows', () => {
-  it('excludes occurrences settled ahead of their slot', async () => {
+  it('includes done-early rows (by completion time)', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     await service.markDone(occurrenceId(r.id, at(2, 9))); // done ahead
     now = at(0, 10);
     await service.markDone(occurrenceId(r.id, at(0, 9)));
     const history = await service.loadHistoryItems();
-    expect(history.map((i) => i.occurrence.scheduledAt)).toEqual([at(0, 9)]);
+    expect(history.map((i) => i.occurrence.scheduledAt)).toEqual([at(2, 9), at(0, 9)]);
+  });
+
+  it('excludes a future occurrence that is not done', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.skip(occurrenceId(r.id, at(2, 9)));
+    expect(await service.loadHistoryItems()).toEqual([]);
   });
 });
 

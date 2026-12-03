@@ -3,7 +3,7 @@ import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
 import { buildAlertPlan } from '@/domain/alert-plan';
-import { HISTORY_RETENTION_DAYS } from '@/domain/history';
+import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { newId, parseOccurrenceId } from '@/domain/ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
@@ -231,8 +231,8 @@ export class ReminderService {
   }
 
   /**
-   * Non-pending live occurrences within the retention window whose slot has passed (rows settled
-   * ahead of time are not history yet), with their non-deleted reminders.
+   * Non-pending live occurrences within the retention window whose history moment has arrived (done
+   * early counts at once; skipped/missed future rows do not), with their non-deleted reminders.
    */
   loadHistoryItems(): Promise<HomeItem[]> {
     return this.serial(async () => {
@@ -241,7 +241,7 @@ export class ReminderService {
         this.deps.reminders.listAll(),
         this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
       ]);
-      return join(past.filter((o) => o.scheduledAt <= now), reminders);
+      return join(past.filter((o) => isInHistoryWindow(o, now)), reminders);
     });
   }
 

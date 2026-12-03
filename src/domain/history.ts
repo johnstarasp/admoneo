@@ -8,8 +8,13 @@ export const HISTORY_RETENTION_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 /** The moment an occurrence entered history (completion time for done, otherwise its slot). */
-function historyTime(o: Occurrence): number {
+export function historyTime(o: Occurrence): number {
   return o.status === 'done' && o.completedAt !== null ? o.completedAt : o.scheduledAt;
+}
+
+/** History membership: the occurrence's history moment has arrived (done early counts at once). */
+export function isInHistoryWindow(o: Occurrence, now: number): boolean {
+  return historyTime(o) <= now;
 }
 
 export function isPrunable(o: Occurrence, now: number): boolean {
@@ -40,7 +45,7 @@ export function buildHistory(
       ({ reminder, occurrence: o }) =>
         reminder.deletedAt === null &&
         o.deletedAt === null &&
-        o.scheduledAt <= now && // settled ahead of time: not history until its slot passes
+        isInHistoryWindow(o, now) && // done early counts now; skipped/missed future rows do not
         matchesFilter(o, filter) &&
         !isPrunable(o, now) &&
         (q === '' || normalizeForSearch(reminder.title).includes(q)),
