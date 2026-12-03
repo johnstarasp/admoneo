@@ -189,6 +189,14 @@ describe('alarm-kit on android (native mock)', () => {
       note: 'With water',
       snoozeCount: 2,
       colors: { background: '#F5F5FF', onBackground: '#0F0E17', tint: '#9572CC', onTint: '#FFFFFF' },
+      colorsDark: { background: '#0F0E17', onBackground: '#FFFFFF', tint: '#B4AEF5', onTint: '#1C1C1E' },
+      labels: {
+        ...alarm.labels,
+        reminder: 'Reminder',
+        done: 'Done',
+        snoozeFor: 'Snooze %d min',
+        snoozedCount: 'snoozed %d×',
+      },
     };
     await api.sync([full]);
     expect(native.sync).toHaveBeenCalledWith([full]);

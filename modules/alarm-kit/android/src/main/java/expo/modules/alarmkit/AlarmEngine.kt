@@ -81,6 +81,8 @@ internal object AlarmEngine {
     AlarmScheduler.cancel(context, occurrenceId)
     AlarmNotifications.postRinging(context, record)
     AlarmScheduler.scheduleAutoStop(context, occurrenceId, now())
+    // An alarm screen already open (another occurrence) switches to this newer one.
+    AlarmActivity.showIfOpen(occurrenceId)
   }
 
   /** Done / Snooze / Stop from the notification or the full-screen alarm, and auto-stop. */
