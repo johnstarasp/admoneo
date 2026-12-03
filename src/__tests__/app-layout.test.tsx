@@ -49,4 +49,20 @@ describe('RootLayout', () => {
     await findAllByText(en.home.title);
     expect(SplashScreen.hideAsync).toHaveBeenCalled();
   });
+
+  it('keeps diagnostics collection off on startup while consent is unknown', async () => {
+    const { setCrashlyticsCollectionEnabled } = jest.requireMock<{ setCrashlyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/crashlytics',
+    );
+    const { setAnalyticsCollectionEnabled } = jest.requireMock<{ setAnalyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    setCrashlyticsCollectionEnabled.mockClear();
+    setAnalyticsCollectionEnabled.mockClear();
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    expect(setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
+    expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
+    expect(setCrashlyticsCollectionEnabled).not.toHaveBeenCalledWith(expect.anything(), true);
+  });
 });

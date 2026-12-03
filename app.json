@@ -8,9 +8,13 @@
     "scheme": "reminderapp",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.johnstarasp.reminderapp",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.johnstarasp.reminderapp",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FF9500",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -58,7 +62,17 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "@sentry/react-native/expo"
+      "@react-native-firebase/app",
+      "@react-native-firebase/crashlytics",
+      "@react-native-firebase/analytics",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -16,10 +16,24 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 // Reanimated 4.7's native initializer registers a CSS event handler that its JS (Jest) module rejects.
 jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanimatedModule: () => undefined }));
 
-// Sentry's package pulls ESM-only @sentry/core; tests never talk to Sentry.
-// Minimal mock: extend it whenever app code starts using another Sentry API.
-jest.mock('@sentry/react-native', () => ({
-  init: jest.fn(),
-  captureException: jest.fn(),
-  wrap: <T>(component: T) => component,
-}));
+// React Native Firebase needs native modules; tests talk to these stand-ins (modular API only).
+jest.mock('@react-native-firebase/app', () => ({ getApp: jest.fn(() => ({ name: '[DEFAULT]' })) }));
+jest.mock('@react-native-firebase/crashlytics', () => {
+  const instance = { isCrashlyticsCollectionEnabled: false };
+  return {
+    getCrashlytics: jest.fn(() => instance),
+    recordError: jest.fn(),
+    setAttribute: jest.fn(() => Promise.resolve(null)),
+    setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve(null)),
+    log: jest.fn(),
+  };
+});
+jest.mock('@react-native-firebase/analytics', () => {
+  const instance = {};
+  return {
+    getAnalytics: jest.fn(() => instance),
+    setAnalyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+    logEvent: jest.fn(() => Promise.resolve()),
+    logScreenView: jest.fn(() => Promise.resolve()),
+  };
+});
