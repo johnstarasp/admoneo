@@ -31,8 +31,13 @@ data class AlarmChannelStrings(val name: String, val description: String?)
 internal object AlarmNotifications {
   const val CHANNEL_ID = "alarms"
 
-  /** Tag of our ringing notifications (id = the occurrence's request code). */
-  const val TAG = "expo.modules.alarmkit.ringing"
+  /**
+   * Tag prefix of our ringing notifications. The tag names the occurrence (id = its request code),
+   * so two occurrences whose request codes collide never replace or cancel each other.
+   */
+  private const val TAG_PREFIX = "expo.modules.alarmkit.ringing:"
+
+  private fun tag(occurrenceId: String) = TAG_PREFIX + occurrenceId
 
   /** The JS scheduler's notification channel and category ("Both" follow-up). */
   private const val REMINDERS_CHANNEL_ID = "reminders"
@@ -123,19 +128,18 @@ internal object AlarmNotifications {
     accentColor(context)?.let { builder.setColor(it) }
     val notification = builder.build()
     notification.flags = notification.flags or Notification.FLAG_INSISTENT
-    manager(context).notify(TAG, AlarmIds.requestCode(id), notification)
+    manager(context).notify(tag(id), AlarmIds.requestCode(id), notification)
   }
 
   fun cancelRinging(context: Context, occurrenceId: String) {
-    manager(context).cancel(TAG, AlarmIds.requestCode(occurrenceId))
+    manager(context).cancel(tag(occurrenceId), AlarmIds.requestCode(occurrenceId))
   }
 
   /** Occurrences whose alarm notification is showing now. */
   fun ringingOccurrenceIds(context: Context): Set<String> =
     runCatching {
       manager(context).activeNotifications
-        .filter { it.tag == TAG }
-        .mapNotNull { it.notification.extras.getString(AlarmScheduler.EXTRA_OCCURRENCE_ID) }
+        .mapNotNull { it.tag?.takeIf { t -> t.startsWith(TAG_PREFIX) }?.removePrefix(TAG_PREFIX) }
         .toSet()
     }.getOrDefault(emptySet())
 
