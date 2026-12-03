@@ -153,6 +153,15 @@ Run a release build on at least one Pixel and one OEM phone (Samsung / Xiaomi) w
    otherwise switch to `SCHEDULE_EXACT_ALARM` + the request flow). `USE_FULL_SCREEN_INTENT` on Android 14+ is only
    auto-granted to alarm/calling apps — complete the full-screen intent declaration; if refused, users must allow it
    (our row deep-links there).
+   - **Play-policy fallback for exact alarms:** `USE_EXACT_ALARM` is only allowed when alarm-clock / timer /
+     calendar is the app's core functionality. If Play rejects it, drop `USE_EXACT_ALARM` from the config plugin and
+     remove `android:maxSdkVersion="32"` from `SCHEDULE_EXACT_ALARM` (so it is requested on every API level). No other
+     change is needed: without the grant `getAuthorization()` is `denied`, Alarm reminders fall back to
+     notifications, and Settings → Alarms "Off — Open Settings" opens `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` (the
+     EXACT_ALARMS target).
+   - **`USE_FULL_SCREEN_INTENT` Play Console declaration:** fill in the full-screen intent declaration (Policy → App
+     content) for Android 14+; without it the permission is not pre-granted and users must allow it (the
+     FULL_SCREEN target of the same row).
 2. **Doze:** with the screen off for 1 h+ (`adb shell dumpsys deviceidle force-idle` to speed it up), an alarm still
    rings on time (`setAlarmClock` is exempt from Doze).
 3. **OEM battery savers:** Xiaomi (Autostart off, battery saver "restrict"), Samsung (Sleeping / Deep sleeping apps),

@@ -11,6 +11,7 @@ import type { QuickTimeKey } from '@/domain/quick-times';
 import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
+import { openAlarmSettings } from '@/services/alarm-permissions';
 import { radii, space, useTheme } from '@/theme';
 
 import { AlertModePicker } from './components/AlertModePicker';
@@ -254,14 +255,21 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
         </Card>
 
         {savedHint ? (
-          <Hint message={t(savedHint)} action={{ label: t('edit.openSettings'), onPress: openSystemSettings }} />
+          <Hint
+            message={t(savedHint)}
+            action={{
+              label: t('edit.openSettings'),
+              // Alarms off: the screen for what is off (Android); app settings on iOS.
+              onPress: savedHint === 'edit.hint.savedAlarmsOff' ? openAlarmSettings : openSystemSettings,
+            }}
+          />
         ) : vm.notificationsOff ? (
           <Hint
             message={t('edit.hint.notificationsOff')}
             action={{ label: t('edit.openSettings'), onPress: openSystemSettings }}
 />
         ) : vm.alarmsOff ? (
-          <Hint message={t('edit.hint.alarmsOff')} action={{ label: t('edit.openSettings'), onPress: openSystemSettings }} />
+          <Hint message={t('edit.hint.alarmsOff')} action={{ label: t('edit.openSettings'), onPress: openAlarmSettings }} />
         ) : null}
       </KeyboardAwareScrollView>
 
