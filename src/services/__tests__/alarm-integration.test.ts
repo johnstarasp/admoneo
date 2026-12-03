@@ -146,6 +146,50 @@ describe('alarms through the service', () => {
     expect(lastSync()).toEqual([expect.objectContaining({ occurrenceId: id, fireAt: now + 10 * MIN })]);
   });
 
+  it('editing the time while a rowless lookahead alarm rings stops it', async () => {
+    const daily = { type: 'repeat' as const, rule: { kind: 'daily' as const, time: { hour: 9, minute: 0 } }, startsAt: T0 };
+    const r = await createOk(draft({ schedule: daily }));
+    const tomorrow9 = new Date(2026, 11, 4, 9, 0).getTime();
+    const ringing = occurrenceId(r.id, tomorrow9);
+    expect(lastSync().map((a) => a.occurrenceId)).toContain(ringing); // planned as lookahead, no row
+    expect(await occurrences.get(ringing)).toBeNull();
+    now = tomorrow9 + 20_000; // it is ringing; nothing has reconciled yet
+    await service.update(r.id, draft({ schedule: { ...daily, rule: { kind: 'daily', time: { hour: 10, minute: 0 } } } }));
+    expect(stopped()).toContain(ringing);
+  });
+
+  it('a native snooze applied and then interrupted (crash before it was cleared) counts once', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const tapped = T0 + HOUR + MIN;
+    now = tapped + MIN;
+    K.drainActions.mockResolvedValueOnce([{ key: 'n1', occurrenceId: id, action: 'snooze', at: tapped }]);
+    const realSnooze = service.snooze.bind(service);
+    const spy = jest.spyOn(service, 'snooze').mockImplementationOnce(async (occ, o) => {
+      await realSnooze(occ, o);
+      throw new Error('killed after commit');
+    });
+    await drainAlarmActions(service);
+    spy.mockRestore();
+    await drainAlarmActions(service);
+    await drainAlarmActions(service);
+    expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1, fireAt: tapped + 10 * MIN });
+  });
+
+  it('a native snooze whose write failed is retried and counts once', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const tapped = T0 + HOUR + MIN;
+    now = tapped + MIN;
+    K.drainActions.mockResolvedValueOnce([{ key: 'n2', occurrenceId: id, action: 'snooze', at: tapped }]);
+    const spy = jest.spyOn(service, 'snooze').mockRejectedValueOnce(new Error('db'));
+    await drainAlarmActions(service);
+    spy.mockRestore();
+    expect(await drainAlarmActions(service)).toBe(1);
+    expect(await drainAlarmActions(service)).toBe(0);
+    expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1 });
+  });
+
   it('a native snooze drained late counts once and re-rings from when it was tapped, not from the drain', async () => {
     const r = await createOk(draft());
     const id = occurrenceId(r.id, T0 + HOUR);

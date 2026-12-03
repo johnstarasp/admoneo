@@ -65,7 +65,7 @@ export function useHomeViewModel(): HomeViewModel {
     count: home.today.length + nextUpToday,
   });
 
-  const run = useCallback((op: string, action: () => Promise<void>, track: () => void) => {
+  const run = useCallback((op: string, action: () => Promise<unknown>, track: () => void) => {
     // UI → service boundary: failures are reported; the list keeps its last good state. Only a
     // completed action is counted.
     action().then(track, (e: unknown) => telemetry.captureException(e, { op }));

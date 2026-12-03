@@ -32,7 +32,10 @@ function setup() {
     apply: jest.fn(async (_p: PlannedAlert[], _d: ReadonlySet<string>) => void calls.push('notifications.apply')),
   } satisfies AlertScheduler;
   const alarms = {
-    apply: jest.fn(async (_p: PlannedAlert[]) => void calls.push('alarms.apply')),
+    apply: jest.fn(async (_p: PlannedAlert[]): Promise<PlannedAlert[]> => {
+      calls.push('alarms.apply');
+      return [];
+    }),
     stop: jest.fn(async (_ids: string[]) => void calls.push('alarms.stop')),
   } satisfies AlarmScheduler;
   return { calls, notifications, alarms, composite: createCompositeScheduler(notifications, alarms) };
@@ -79,6 +82,17 @@ describe('createCompositeScheduler', () => {
     K.getAuthorization.mockReturnValue('authorized');
     K.isSupported.mockReturnValue(false);
     expect(composite.isAlarmSupported()).toBe(false);
+  });
+
+  it('an alarm AlarmKit failed to schedule is sent as a notification instead; the others are not', async () => {
+    const { calls, notifications, alarms, composite } = setup();
+    alarms.apply.mockImplementationOnce(async () => {
+      calls.push('alarms.apply');
+      return [plan[2]];
+    });
+    await composite.apply(plan, new Set());
+    expect(notifications.apply).toHaveBeenCalledWith([plan[1], plan[2]], new Set());
+    expect(calls.indexOf('alarms.apply')).toBeLessThan(calls.indexOf('notifications.apply'));
   });
 
   it('presented occurrences come from notifications', async () => {

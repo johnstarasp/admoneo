@@ -1,3 +1,4 @@
+import { AppliedActionRepository } from '@/data/applied-action-repository';
 import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
@@ -20,6 +21,9 @@ export type ReminderDraft = {
   schedule: Schedule;
   snoozeMinutes: SnoozeMinutes;
 };
+
+/** `duplicate`: an action key already applied; `ignored`: nothing to snooze (settled, unknown). */
+export type SnoozeOutcome = 'snoozed' | 'ignored' | 'duplicate';
 
 export type ReminderServiceDeps = {
   db: Db;
@@ -85,8 +89,11 @@ export class ReminderService {
   private tail: Promise<void> = Promise.resolve();
   /** The last plan handed to the scheduler (includes lookahead slots that have no row yet). */
   private lastPlan: PlannedAlert[] = [];
+  private readonly appliedActions: AppliedActionRepository;
 
-  constructor(private readonly deps: ReminderServiceDeps) {}
+  constructor(private readonly deps: ReminderServiceDeps) {
+    this.appliedActions = new AppliedActionRepository(deps.db);
+  }
 
   create(d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle'>> {
     return this.serial(async () => {
@@ -161,17 +168,27 @@ export class ReminderService {
 
   /**
    * Snooze. `at` is when it was tapped, if earlier than now (a native alarm snooze drained later):
-   * the re-ring is counted from then, matching the alarm native already rescheduled.
+   * the re-ring is counted from then, matching the alarm native already rescheduled. `actionKey`
+   * makes it exactly-once: the key is recorded in the same transaction as the snooze, and a key
+   * already recorded is a `duplicate` no-op (an action retried after a crash or failure).
    */
-  snooze(occId: string, opts: { at?: number } = {}): Promise<void> {
+  snooze(occId: string, opts: { at?: number; actionKey?: string } = {}): Promise<SnoozeOutcome> {
     return this.serial(async () => {
       const now = this.deps.clock();
+      const key = opts.actionKey;
+      if (key !== undefined && (await this.appliedActions.has(key))) return 'duplicate';
       const target = await this.resolve(occId);
-      if (!target) return;
+      if (!target || target.reminder.status !== 'active' || target.occurrence.status !== 'pending') {
+        if (key !== undefined) await this.appliedActions.record(key, now);
+        return 'ignored';
+      }
       const { reminder, occurrence } = target;
-      if (reminder.status !== 'active' || occurrence.status !== 'pending') return;
       const snoozed = snooze(occurrence, reminder.snoozeMinutes, now, Math.min(opts.at ?? now, now));
-      await this.mutate(now, () => this.persistReconciled(reminder, [snoozed], now, false));
+      await this.mutate(now, async () => {
+        await this.persistReconciled(reminder, [snoozed], now, false);
+        if (key !== undefined) await this.appliedActions.record(key, now);
+      });
+      return 'snoozed';
     });
   }
 
@@ -235,6 +252,7 @@ export class ReminderService {
           if (reminder !== r) await this.deps.reminders.upsert(reminder);
         }
         await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
+        await this.appliedActions.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
       });
     });
   }
@@ -369,8 +387,10 @@ export class ReminderService {
   /**
    * Whether a presented banner's occurrence is known to be settled, so the banner can go: its
    * reminder is deleted/stopped/completed, or its row is tombstoned, done/skipped/missed, or snoozed
-   * with the re-ring still ahead (which presents a new banner). Anything unknown — a malformed id,
-   * an unknown reminder, or no row (a lookahead slot that rang before reconcile) — is kept.
+   * with the re-ring still ahead (which presents a new banner), or it has no row and is no longer on
+   * the schedule (a lookahead slot an edit moved away, possibly ringing). Anything unknown — a
+   * malformed id, an unknown reminder, or no row for a slot still on the schedule (a lookahead slot
+   * that rang before reconcile) — is kept.
    */
   private async isSettled(id: string, now: number): Promise<boolean> {
     const parsed = parseOccurrenceId(id);
@@ -379,7 +399,7 @@ export class ReminderService {
     if (!reminder) return false;
     if (reminder.deletedAt !== null || reminder.status !== 'active') return true;
     const o = await this.deps.occurrences.get(id);
-    if (!o) return false;
+    if (!o) return !isOnSchedule(reminder.schedule, parsed.scheduledAt);
     if (o.deletedAt !== null || o.status !== 'pending') return true;
     return o.snoozeCount > 0 && o.fireAt > now;
   }
