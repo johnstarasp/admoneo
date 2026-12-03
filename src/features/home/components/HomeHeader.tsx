@@ -2,8 +2,11 @@ import { memo, useCallback, useEffect, useRef, type ComponentRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { HEADER_MARK_SIZE } from '@/components/launch/geometry';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { HEADER_MARK_FADE, HEADER_MARK_SIZE } from '@/components/launch/geometry';
 import {
+  NO_RECT,
   registerHeaderMarkMeasure,
   setHeaderMarkRect,
   useHeaderMarkRevealed,
@@ -39,19 +42,28 @@ function HeaderMark({ size }: { size: number }) {
   }, []);
   useEffect(() => {
     registerHeaderMarkMeasure(measure);
-    return () => registerHeaderMarkMeasure(null);
+    return () => {
+      registerHeaderMarkMeasure(null);
+      setHeaderMarkRect(NO_RECT); // no stale landing target once Home is gone
+    };
   }, [measure]);
+  // Fades in under the landed launch tile rather than popping (already shown after the first launch).
+  const opacity = useSharedValue(revealed ? 1 : 0);
+  useEffect(() => {
+    if (revealed) opacity.set(withTiming(1, { duration: HEADER_MARK_FADE }));
+  }, [revealed, opacity]);
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <View
+    <Animated.View
       ref={ref}
       testID="header-brand-mark"
       onLayout={measure}
-      style={{ width: size, height: size, opacity: revealed ? 1 : 0 }}
+      style={[{ width: size, height: size }, fadeStyle]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
       <LogoTile size={size} idPrefix="headerMark" />
-    </View>
+    </Animated.View>
   );
 }
 
