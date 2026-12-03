@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, waitFor } from 'expo-router/testing-library';
 
 import { updateSettings } from '@/data/settings';
 
@@ -40,6 +40,17 @@ const routes = {
 
 describe('RootLayout', () => {
   beforeAll(() => initI18n('en'));
+
+  // First: the launch animation plays once per cold start (module state), so later renders skip it.
+  it('shows the launch animation over Home after the splash hides, then removes it', async () => {
+    const { findAllByText, queryByTestId } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    expect(queryByTestId('launch-animation', { includeHiddenElements: true })).not.toBeNull();
+    await waitFor(() => expect(queryByTestId('launch-animation', { includeHiddenElements: true })).toBeNull(), {
+      timeout: 3000,
+    });
+    expect((await findAllByText(en.home.title)).length).toBeGreaterThan(0);
+  });
 
   it('renders the Home title from i18n', async () => {
     const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
