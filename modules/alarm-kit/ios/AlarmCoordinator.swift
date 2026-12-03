@@ -139,7 +139,9 @@ actor AlarmCoordinator {
       }
     }
     if let error = firstError {
-      throw AlarmScheduleException(String(describing: error))
+      // Type (and NSError domain/code) only: never a description, which could carry user text.
+      let ns = error as NSError
+      throw AlarmScheduleException("\(String(describing: type(of: error))) \(ns.domain)#\(ns.code)")
     }
   }
 
