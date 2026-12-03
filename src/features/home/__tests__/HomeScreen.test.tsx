@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
@@ -19,6 +19,20 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
     __esModule: true,
     default: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
     SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+  };
+});
+
+// Counts row renders; otherwise the real row.
+const mockRowRenders: { title: string; props: Record<string, unknown> }[] = [];
+jest.mock('../components/ReminderRow', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const actual = jest.requireActual<typeof import('../components/ReminderRow')>('../components/ReminderRow');
+  const Inner = actual.ReminderRow as unknown as React.ComponentType<Record<string, unknown>>;
+  return {
+    ReminderRow: React.memo(function CountingRow(props: Record<string, unknown>) {
+      mockRowRenders.push({ title: (props.item as HomeItem).reminder.title, props });
+      return React.createElement(Inner, props);
+    }),
   };
 });
 
@@ -60,5 +74,32 @@ describe('HomeScreen', () => {
     await renderHome();
     expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
     expect(screen.getByText(en.home.emptyAction)).toBeTruthy();
+  });
+
+  it('rows do not re-render on the minute tick; they get isOverdue, not the clock', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 12, 0, 30).getTime() });
+    try {
+      const now = Date.now();
+      mockLoad.mockResolvedValue([
+        item('a', 'Next', now + HOUR),
+        item('b', 'Late', now - HOUR),
+        item('c', 'Tomorrow thing', now + 30 * HOUR),
+      ]);
+      await renderHome();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByText('Late')).toBeTruthy();
+      const late = mockRowRenders.filter((r) => r.title === 'Late').at(-1);
+      expect(late?.props).toMatchObject({ isOverdue: true });
+      expect(late?.props).not.toHaveProperty('now');
+      const before = mockRowRenders.length;
+      await act(async () => {
+        jest.advanceTimersByTime(3 * 60_000);
+      });
+      expect(mockRowRenders.length).toBe(before);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

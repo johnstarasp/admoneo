@@ -86,7 +86,7 @@ export function HomeScreen() {
     ) : (
       <ReminderRow
         item={item.item}
-        now={vm.now}
+        isOverdue={item.item.occurrence.status !== 'done' && item.item.occurrence.fireAt <= vm.now}
         showDay={item.showDay}
         isFirst={item.isFirst}
         isLast={item.isLast}
@@ -113,7 +113,7 @@ export function HomeScreen() {
         renderItem={renderItem}
         keyExtractor={keyOf}
         getItemType={typeOf}
-        extraData={vm.now}
+        extraData={vm.now} // re-runs renderItem each minute; memoized rows re-render only if isOverdue flips
         ListHeaderComponent={header}
         ListEmptyComponent={vm.isEmpty ? <EmptyState onAdd={addReminder} /> : null}
         contentInsetAdjustmentBehavior="never"
