@@ -4,6 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/material-symbols-rounded": "^0.4.67",
     "@expo/ui": "~58.1.0",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-firebase/analytics": "^27.2.0",

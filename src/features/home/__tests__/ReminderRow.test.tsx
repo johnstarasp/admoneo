@@ -64,20 +64,20 @@ describe('ReminderRow', () => {
   beforeAll(() => initI18n('en'));
 
   it('renders the title and the snooze count', async () => {
-    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isFirst isLast {...handlers()} />));
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
     expect(screen.getByText('Pick up package')).toBeTruthy();
     expect(screen.getByText(/snoozed 2×/)).toBeTruthy();
   });
 
   it('has an accessibility label with the title and time', async () => {
-    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isFirst isLast {...handlers()} />));
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
     const row = screen.getByLabelText(/Pick up package/);
     expect(row.props.accessibilityLabel).toContain('18:30');
   });
 
   it('exposes done and snooze as accessibility actions', async () => {
     const h = handlers();
-    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isFirst isLast {...h} />));
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
     const row = screen.getByLabelText(/Pick up package/);
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'markDone' } });
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'snooze' } });
@@ -87,7 +87,7 @@ describe('ReminderRow', () => {
 
   it('tells where done / snooze came from: swipe or row', async () => {
     const h = handlers();
-    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isFirst isLast {...h} />));
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
     await fireEvent.press(screen.getByTestId('swipe-right'));
     await fireEvent.press(screen.getByLabelText('Snooze'));
     expect(h.onDone).toHaveBeenCalledWith('r1@1', 'swipe');
@@ -95,7 +95,17 @@ describe('ReminderRow', () => {
   });
 
   it('marks an overdue row in its accessibility label', async () => {
-    await render(wrap(<ReminderRow item={makeItem()} isOverdue showDay={false} isFirst isLast {...handlers()} />));
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue showDay={false} isLast {...handlers()} />));
     expect(screen.getByLabelText(/Pick up package/).props.accessibilityLabel).toMatch(/overdue/i);
+  });
+
+  it('keeps a done row readable: title, meta and a completed label', async () => {
+    await render(
+      wrap(<ReminderRow item={makeItem({ status: 'done' })} isOverdue={false} showDay={false} isLast {...handlers()} />),
+    );
+    expect(screen.getByText('Pick up package')).toBeTruthy();
+    expect(screen.getByText(/done/)).toBeTruthy();
+    const label = screen.getByLabelText(/Pick up package/).props.accessibilityLabel as string;
+    expect(label).toMatch(/completed/i);
   });
 });
