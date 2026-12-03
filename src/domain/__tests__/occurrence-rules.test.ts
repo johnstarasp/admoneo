@@ -1,3 +1,4 @@
+import { buildAlertPlan } from '../alert-plan';
 import { occurrenceId } from '../ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '../occurrence-rules';
 import type { Occurrence, Reminder, Schedule } from '../types';
@@ -228,6 +229,36 @@ describe('reconcileReminder — repeat', () => {
     expect(all.filter((o) => o.deletedAt === null && o.status === 'pending')).toHaveLength(1);
     expect(new Set(all.map((o) => o.id)).size).toBe(all.length);
     expect(reconcileReminder(r, all, now).upserts).toEqual([]);
+  });
+
+  it('time-zone change: an off-schedule future pending row is replaced by the on-schedule slot', () => {
+    // Created as Dec 4 09:00 in the old zone; after moving one hour west it reads 10:00 locally.
+    const now = t(2026, 12, 3, 12);
+    const stale = occ('r1', t(2026, 12, 4, 10));
+    const existing = [occ('r1', day0, { status: 'done', completedAt: t(2026, 12, 3, 9, 5) }), stale];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts.find((o) => o.id === stale.id)).toMatchObject({ deletedAt: now, updatedAt: now });
+    const all = merge(existing, res.upserts);
+    const live = all.filter((o) => o.deletedAt === null);
+    expect(live.filter((o) => o.status === 'pending').map((o) => o.scheduledAt)).toEqual([t(2026, 12, 4, 9)]);
+    expect(reconcileReminder(r, all, now).upserts).toEqual([]);
+
+    const plan = buildAlertPlan(live.map((occurrence) => ({ reminder: r, occurrence })), [r], now, false);
+    const dec4 = plan.filter((a) => new Date(a.fireAt).getDate() === 4);
+    expect(dec4.map((a) => a.fireAt)).toEqual([t(2026, 12, 4, 9)]);
+  });
+
+  it('time-zone change: a snoozed off-schedule row is left alone', () => {
+    const now = t(2026, 12, 3, 12);
+    const snoozed = occ('r1', t(2026, 12, 4, 10), { snoozeCount: 1, fireAt: t(2026, 12, 4, 10, 10) });
+    const existing = [occ('r1', day0, { status: 'done', completedAt: t(2026, 12, 3, 9, 5) }), snoozed];
+    expect(reconcileReminder(r, existing, now).upserts).toEqual([]);
+  });
+
+  it('an off-schedule pending row that is already due is left alone', () => {
+    const now = t(2026, 12, 3, 12);
+    const overdue = occ('r1', t(2026, 12, 3, 10));
+    expect(reconcileReminder(r, [overdue], now).upserts.some((o) => o.id === overdue.id)).toBe(false);
   });
 
   it('stopped reminder → no upserts', () => {
