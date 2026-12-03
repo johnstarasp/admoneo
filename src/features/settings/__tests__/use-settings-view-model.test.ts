@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import i18next from 'i18next';
 
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
@@ -63,7 +63,8 @@ describe('useSettingsViewModel', () => {
     expect(i18next.language).toBe('en');
   });
 
-  it('re-plans alerts when the language, theme or palette changes (alarm labels and colours), not on a re-select', async () => {
+  it('re-plans alerts on Android when the language, theme or palette changes (alarm labels and colours), not on a re-select', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(async () => result.current.setLanguage('el'));
     await act(async () => result.current.setTheme('dark'));
@@ -72,6 +73,17 @@ describe('useSettingsViewModel', () => {
     await act(async () => result.current.setPalette('orange'));
     await act(async () => result.current.setDefaultSnooze(30));
     expect(mockRefresh).toHaveBeenCalledTimes(3);
+    await act(async () => result.current.setLanguage('en'));
+  });
+
+  it('re-plans on iOS only for a language change (AlarmKit alarms carry no colours)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(async () => result.current.setTheme('dark'));
+    await act(async () => result.current.setPalette('orange'));
+    expect(mockRefresh).not.toHaveBeenCalled();
+    await act(async () => result.current.setLanguage('el'));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
     await act(async () => result.current.setLanguage('en'));
   });
 
