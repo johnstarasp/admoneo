@@ -1,5 +1,5 @@
 import { occurrenceId } from './ids';
-import { isOnSchedule, nextTimes } from './recurrence';
+import { isOnSchedule, nextTimes, startOfMinute } from './recurrence';
 import type { Occurrence, Reminder, SnoozeMinutes } from './types';
 
 /** Missed-occurrence backfill is capped to the most recent N periods. */
@@ -107,7 +107,7 @@ export function reconcileReminder(
   const stale = own.filter(isStale).map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
   const live = own.filter((o) => !isStale(o));
 
-  const startsAt = schedule.startsAt;
+  const startsAt = startOfMinute(schedule.startsAt);
   // Rows settled ahead of time (done/skipped for a future slot) must not advance the cursor,
   // or the slots between now and them would never be created.
   const cursor = live
