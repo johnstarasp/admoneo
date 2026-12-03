@@ -100,3 +100,15 @@ const periwinkle: PaletteValues = {
 };
 
 export const palettes: Readonly<Record<PaletteName, PaletteValues>> = { orange, periwinkle };
+
+/** Brand mark colours (logo, app icon, launch animation). Mirrors assets/brand/*.svg and app.json. */
+export const brand = {
+  /** Icon gradient, top-left (periwinkle). */
+  gradientStart: '#CCCCFF',
+  /** Icon gradient, bottom-right (lavender); also the ring around the check badge. */
+  gradientEnd: '#B57EDC',
+  /** The bell, ears, ripples and badge. */
+  mark: '#FFFFFF',
+  /** The check inside the badge; also the Android notification accent (app.json). */
+  check: '#8E5BB8',
+} as const;
