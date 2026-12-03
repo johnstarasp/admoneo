@@ -1,0 +1,57 @@
+import { type HomeItem, startOfDay } from './home';
+import type { Occurrence } from './types';
+
+export type HistoryFilter = 'all' | 'done' | 'missed';
+export type HistoryGroup = { dayStart: number; items: HomeItem[] };
+
+export const HISTORY_RETENTION_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+/** The moment an occurrence entered history (completion time for done, otherwise its slot). */
+function historyTime(o: Occurrence): number {
+  return o.status === 'done' && o.completedAt !== null ? o.completedAt : o.scheduledAt;
+}
+
+export function isPrunable(o: Occurrence, now: number): boolean {
+  if (o.status === 'pending') return false;
+  return historyTime(o) < now - HISTORY_RETENTION_DAYS * DAY_MS;
+}
+
+/** Case- and diacritic-insensitive search key: NFD, strip combining marks, locale lower-case. */
+export function normalizeForSearch(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+}
+
+function matchesFilter(o: Occurrence, filter: HistoryFilter): boolean {
+  if (o.status === 'pending') return false;
+  if (filter === 'all') return true;
+  return o.status === filter;
+}
+
+export function buildHistory(
+  items: HomeItem[],
+  filter: HistoryFilter,
+  query: string,
+  now: number,
+): HistoryGroup[] {
+  const q = normalizeForSearch(query.trim());
+  const selected = items
+    .filter(
+      ({ reminder, occurrence: o }) =>
+        reminder.deletedAt === null &&
+        o.deletedAt === null &&
+        matchesFilter(o, filter) &&
+        !isPrunable(o, now) &&
+        (q === '' || normalizeForSearch(reminder.title).includes(q)),
+    )
+    .sort((a, b) => historyTime(b.occurrence) - historyTime(a.occurrence));
+
+  const groups: HistoryGroup[] = [];
+  for (const item of selected) {
+    const dayStart = startOfDay(historyTime(item.occurrence));
+    const last = groups[groups.length - 1];
+    if (last && last.dayStart === dayStart) last.items.push(item);
+    else groups.push({ dayStart, items: [item] });
+  }
+  return groups;
+}
