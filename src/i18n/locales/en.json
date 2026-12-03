@@ -89,5 +89,12 @@
     "openHistory": "Open history",
     "back": "Go back",
     "close": "Close"
+  },
+  "screens": {
+    "history": "History",
+    "settings": "Settings",
+    "newReminder": "New reminder",
+    "editReminder": "Edit reminder",
+    "reminder": "Reminder"
   }
 }

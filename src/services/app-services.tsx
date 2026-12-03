@@ -1,0 +1,68 @@
+import { router } from 'expo-router';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  type ReactNode,
+} from 'react';
+
+import { OccurrenceRepository } from '@/data/occurrence-repository';
+import { ReminderRepository } from '@/data/reminder-repository';
+import { DB_NAME, migrate } from '@/data/db/migrations';
+
+import type { AlertScheduler } from './alert-scheduler';
+import { registerNotificationResponses } from './notification-responses';
+import { createNotificationScheduler } from './notification-scheduler';
+import { ReminderService } from './reminder-service';
+import { telemetry } from './telemetry';
+
+export type Services = { service: ReminderService; scheduler: AlertScheduler };
+
+const ServicesContext = createContext<Services | null>(null);
+
+export function useServices(): Services {
+  const services = useContext(ServicesContext);
+  if (!services) throw new Error('useServices must be used within an AppServicesProvider');
+  return services;
+}
+
+function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
+  const db = useSQLiteContext();
+  const services = useMemo<Services>(() => {
+    const scheduler = createNotificationScheduler();
+    const service = new ReminderService({
+      db,
+      reminders: new ReminderRepository(db),
+      occurrences: new OccurrenceRepository(db),
+      scheduler,
+      clock: Date.now,
+    });
+    return { service, scheduler };
+  }, [db]);
+
+  useEffect(() => {
+    const { service } = services;
+    service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }));
+    return registerNotificationResponses(service, (id) => router.push(`/reminder/${id}`));
+  }, [services]);
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+
+  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
+}
+
+/** Opens the database, builds the service once, and signals `onReady` when the DB is usable. */
+export function AppServicesProvider({ children, onReady }: { children: ReactNode; onReady?: () => void }) {
+  return (
+    <SQLiteProvider databaseName={DB_NAME} onInit={migrate} useSuspense>
+      <Suspense fallback={null}>
+        <ServicesBoundary onReady={onReady}>{children}</ServicesBoundary>
+      </Suspense>
+    </SQLiteProvider>
+  );
+}

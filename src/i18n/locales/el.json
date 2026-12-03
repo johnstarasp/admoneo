@@ -89,5 +89,12 @@
     "openHistory": "Άνοιγμα ιστορικού",
     "back": "Πίσω",
     "close": "Κλείσιμο"
+  },
+  "screens": {
+    "history": "Ιστορικό",
+    "settings": "Ρυθμίσεις",
+    "newReminder": "Νέα υπενθύμιση",
+    "editReminder": "Επεξεργασία υπενθύμισης",
+    "reminder": "Υπενθύμιση"
   }
 }
