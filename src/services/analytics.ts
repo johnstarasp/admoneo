@@ -13,6 +13,7 @@ export type QuickChip = 'in30' | 'in1h' | 'tonight' | 'tomorrow_evening' | 'tomo
 export type RepeatKindParam = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'every_n_days';
 export type SettingChange =
   | { setting: 'theme'; value: 'system' | 'light' | 'dark' }
+  | { setting: 'palette'; value: 'periwinkle' | 'orange' }
   | { setting: 'language'; value: 'system' | 'en' | 'el' }
   | { setting: 'default_alert_mode'; value: 'alarm' | 'notification' | 'both' }
   | { setting: 'default_snooze'; value: 5 | 10 | 15 | 30 }
