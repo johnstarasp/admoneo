@@ -7,6 +7,7 @@ declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
   getAuthorization(): AlarmAuthorization;
   requestAuthorization(): Promise<AlarmAuthorization>;
   sync(alarms: NativeAlarm[]): Promise<void>;
+  stop(occurrenceIds: string[]): Promise<void>;
   scheduledOccurrenceIds(): Promise<string[]>;
   /** Raw native payload; validated into `AlarmAction` by `src/index.ts`. */
   drainActions(): Promise<unknown[]>;
