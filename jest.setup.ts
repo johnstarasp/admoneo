@@ -16,6 +16,9 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 // Reanimated 4.7's native initializer registers a CSS event handler that its JS (Jest) module rejects.
 jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanimatedModule: () => undefined }));
 
+// Keyboard Controller is native-only; use the library's official Jest mock.
+jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
+
 // React Native Firebase needs native modules; tests talk to these stand-ins (modular API only).
 jest.mock('@react-native-firebase/app', () => ({ getApp: jest.fn(() => ({ name: '[DEFAULT]' })) }));
 jest.mock('@react-native-firebase/crashlytics', () => {
