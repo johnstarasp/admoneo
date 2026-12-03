@@ -1,5 +1,5 @@
 import { occurrenceId } from '../ids';
-import { nextTimes } from '../recurrence';
+import { isOnSchedule, nextTimes } from '../recurrence';
 import type { Schedule } from '../types';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -79,5 +79,15 @@ describe('nextTimes', () => {
 describe('ids', () => {
   it('occurrenceId is deterministic', () => {
     expect(occurrenceId('r1', 1000)).toBe('r1@1000');
+  });
+});
+
+describe('isOnSchedule', () => {
+  it('matches exact slots of a repeat and the due time of a once', () => {
+    const daily9 = rep({ kind: 'daily', time: { hour: 9, minute: 0 } });
+    expect(isOnSchedule(daily9, t(2026, 12, 4, 9))).toBe(true);
+    expect(isOnSchedule(daily9, t(2026, 12, 4, 10))).toBe(false);
+    expect(isOnSchedule({ type: 'once', dueAt: 5 }, 5)).toBe(true);
+    expect(isOnSchedule({ type: 'once', dueAt: 5 }, 6)).toBe(false);
   });
 });
