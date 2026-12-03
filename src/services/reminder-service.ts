@@ -1,8 +1,9 @@
+import { AppliedActionRepository } from '@/data/applied-action-repository';
 import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
-import { buildAlertPlan } from '@/domain/alert-plan';
+import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { newId, parseOccurrenceId } from '@/domain/ids';
@@ -20,6 +21,9 @@ export type ReminderDraft = {
   schedule: Schedule;
   snoozeMinutes: SnoozeMinutes;
 };
+
+/** `duplicate`: an action key already applied; `ignored`: nothing to snooze (settled, unknown). */
+export type SnoozeOutcome = 'snoozed' | 'ignored' | 'duplicate';
 
 export type ReminderServiceDeps = {
   db: Db;
@@ -83,8 +87,13 @@ function join(os: Occurrence[], rs: Reminder[]): HomeItem[] {
  */
 export class ReminderService {
   private tail: Promise<void> = Promise.resolve();
+  /** The last plan handed to the scheduler (includes lookahead slots that have no row yet). */
+  private lastPlan: PlannedAlert[] = [];
+  private readonly appliedActions: AppliedActionRepository;
 
-  constructor(private readonly deps: ReminderServiceDeps) {}
+  constructor(private readonly deps: ReminderServiceDeps) {
+    this.appliedActions = new AppliedActionRepository(deps.db);
+  }
 
   create(d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle'>> {
     return this.serial(async () => {
@@ -132,10 +141,15 @@ export class ReminderService {
         status,
         updatedAt: now,
       };
-      const value = await this.mutate(now, async () => {
-        if (scheduleChanged) await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-        return this.persistReconciled(reminder, [], now, true);
-      });
+      const affected = await this.alertedIdsOf(id, now);
+      const value = await this.mutate(
+        now,
+        async () => {
+          if (scheduleChanged) await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+          return this.persistReconciled(reminder, [], now, true);
+        },
+        affected,
+      );
       return { ok: true, value };
     });
   }
@@ -148,18 +162,36 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (occurrence.status !== 'pending' && occurrence.status !== 'missed') return;
-      await this.mutate(now, () => this.persistReconciled(reminder, [complete(occurrence, now)], now, false));
+      await this.mutate(now, () => this.persistReconciled(reminder, [complete(occurrence, now)], now, false), [occId]);
     });
   }
 
-  snooze(occId: string): Promise<void> {
+  /**
+   * Snooze. `at` is when it was tapped, if earlier than now (a native alarm snooze drained later):
+   * the re-ring is counted from then, matching the alarm native already rescheduled. `actionKey`
+   * makes it exactly-once: the key is recorded in the same transaction as the snooze, and a key
+   * already recorded is a `duplicate` no-op (an action retried after a crash or failure).
+   */
+  snooze(occId: string, opts: { at?: number; actionKey?: string } = {}): Promise<SnoozeOutcome> {
     return this.serial(async () => {
       const now = this.deps.clock();
+      const key = opts.actionKey;
+      if (key !== undefined && (await this.appliedActions.has(key))) return 'duplicate';
       const target = await this.resolve(occId);
-      if (!target) return;
+      if (!target || target.reminder.status !== 'active' || target.occurrence.status !== 'pending') {
+        if (key !== undefined) {
+          // Native may have re-rung a settled occurrence: record the key and reschedule so it is silenced.
+          await this.mutate(now, () => this.appliedActions.record(key, now), [occId]);
+        }
+        return 'ignored';
+      }
       const { reminder, occurrence } = target;
-      if (reminder.status !== 'active' || occurrence.status !== 'pending') return;
-      await this.mutate(now, () => this.persistReconciled(reminder, [snooze(occurrence, reminder.snoozeMinutes, now)], now, false));
+      const snoozed = snooze(occurrence, reminder.snoozeMinutes, now, Math.min(opts.at ?? now, now));
+      await this.mutate(now, async () => {
+        await this.persistReconciled(reminder, [snoozed], now, false);
+        if (key !== undefined) await this.appliedActions.record(key, now);
+      });
+      return 'snoozed';
     });
   }
 
@@ -171,7 +203,7 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (reminder.schedule.type !== 'repeat' || occurrence.status !== 'pending') return;
-      await this.mutate(now, () => this.persistReconciled(reminder, [skipOccurrence(occurrence, now)], now, false));
+      await this.mutate(now, () => this.persistReconciled(reminder, [skipOccurrence(occurrence, now)], now, false), [occId]);
     });
   }
 
@@ -181,10 +213,15 @@ export class ReminderService {
       const existing = await this.deps.reminders.get(id);
       if (!existing) return;
       const now = this.deps.clock();
-      await this.mutate(now, async () => {
-        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-        await this.deps.reminders.softDelete(id, now);
-      });
+      const affected = await this.alertedIdsOf(id, now);
+      await this.mutate(
+        now,
+        async () => {
+          await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+          await this.deps.reminders.softDelete(id, now);
+        },
+        affected,
+      );
     });
   }
 
@@ -194,10 +231,15 @@ export class ReminderService {
       const existing = await this.deps.reminders.get(id);
       if (!existing || existing.schedule.type !== 'repeat' || existing.status !== 'active') return;
       const now = this.deps.clock();
-      await this.mutate(now, async () => {
-        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-        await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
-      });
+      const affected = await this.alertedIdsOf(id, now);
+      await this.mutate(
+        now,
+        async () => {
+          await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+          await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
+        },
+        affected,
+      );
     });
   }
 
@@ -213,6 +255,7 @@ export class ReminderService {
           if (reminder !== r) await this.deps.reminders.upsert(reminder);
         }
         await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
+        await this.appliedActions.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
       });
     });
   }
@@ -295,17 +338,31 @@ export class ReminderService {
   }
 
   /**
+   * Occurrences of a reminder whose alert may be out, read before a write that may settle them:
+   * pending rows, plus planned lookahead slots already due (a ringing alarm with no row yet). Future
+   * slots without a row need nothing: the next sync drops them.
+   */
+  private async alertedIdsOf(reminderId: string, now: number): Promise<string[]> {
+    const rows = await this.deps.occurrences.listForReminder(reminderId);
+    const ids = new Set(rows.filter((o) => o.deletedAt === null && o.status === 'pending').map((o) => o.id));
+    for (const a of this.lastPlan) if (a.reminderId === reminderId && a.fireAt <= now) ids.add(a.id);
+    return [...ids];
+  }
+
+  /**
    * Runs `write` in one transaction, then always re-plans alerts — even when the write fails, so
    * native alerts never drift from the database. Listeners are notified only on success.
+   * `touched`: occurrences this write may settle; the settled ones are dismissed (banner and a
+   * scheduled or ringing alarm) even when no banner is presented.
    */
-  private async mutate<T>(now: number, write: () => Promise<T>): Promise<T> {
+  private async mutate<T>(now: number, write: () => Promise<T>, touched: readonly string[] = []): Promise<T> {
     let out!: T;
     try {
       await this.deps.db.withTransactionAsync(async () => {
         out = await write();
       });
     } finally {
-      await this.reschedule(now);
+      await this.reschedule(now, touched);
     }
     notifyChanged();
     return out;
@@ -333,8 +390,10 @@ export class ReminderService {
   /**
    * Whether a presented banner's occurrence is known to be settled, so the banner can go: its
    * reminder is deleted/stopped/completed, or its row is tombstoned, done/skipped/missed, or snoozed
-   * with the re-ring still ahead (which presents a new banner). Anything unknown — a malformed id,
-   * an unknown reminder, or no row (a lookahead slot that rang before reconcile) — is kept.
+   * with the re-ring still ahead (which presents a new banner), or it has no row and is no longer on
+   * the schedule (a lookahead slot an edit moved away, possibly ringing). Anything unknown — a
+   * malformed id, an unknown reminder, or no row for a slot still on the schedule (a lookahead slot
+   * that rang before reconcile) — is kept.
    */
   private async isSettled(id: string, now: number): Promise<boolean> {
     const parsed = parseOccurrenceId(id);
@@ -343,13 +402,13 @@ export class ReminderService {
     if (!reminder) return false;
     if (reminder.deletedAt !== null || reminder.status !== 'active') return true;
     const o = await this.deps.occurrences.get(id);
-    if (!o) return false;
+    if (!o) return !isOnSchedule(reminder.schedule, parsed.scheduledAt);
     if (o.deletedAt !== null || o.status !== 'pending') return true;
     return o.snoozeCount > 0 && o.fireAt > now;
   }
 
   /** Native/IO boundary: failures are reported, never thrown — the next refresh re-plans. */
-  private async reschedule(now: number): Promise<void> {
+  private async reschedule(now: number, touched: readonly string[] = []): Promise<void> {
     try {
       // Future settled rows (done/skipped ahead of time) keep lookahead from re-planning their slot.
       const [active, pending, settledAhead] = await Promise.all([
@@ -359,9 +418,12 @@ export class ReminderService {
       ]);
       const items = join([...pending, ...settledAhead], active);
       const plan = buildAlertPlan(items, active, now, this.deps.scheduler.isAlarmSupported());
-      // Done/Snooze/Skip/Delete/Stop/Edit from the app clears the banner too (spec 7.2).
+      this.lastPlan = plan;
+      // Done/Snooze/Skip/Delete/Stop/Edit from the app clears the banner too (spec 7.2), and stops
+      // the occurrence's alarm, even one ringing now (the scheduler never stops one still planned).
       const dismiss = new Set<string>();
-      for (const id of await this.deps.scheduler.presentedOccurrenceIds()) {
+      const candidates = new Set([...(await this.deps.scheduler.presentedOccurrenceIds()), ...touched]);
+      for (const id of candidates) {
         if (await this.isSettled(id, now)) dismiss.add(id);
       }
       await this.deps.scheduler.apply(plan, dismiss);

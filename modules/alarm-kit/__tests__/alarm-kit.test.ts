@@ -1,0 +1,179 @@
+import { Platform } from 'react-native';
+
+import type { AlarmAction, NativeAlarm } from '../src/AlarmKit.types';
+
+type AlarmKitApi = typeof import('../src');
+
+const alarm: NativeAlarm = {
+  occurrenceId: 'r1@1733990400000',
+  reminderId: 'r1',
+  fireAt: 1733990400000,
+  title: 'Pills',
+  mode: 'both',
+  snoozeMinutes: 10,
+  labels: { stop: 'Stop', snooze: 'Snooze', bothDone: 'Done', bothSnooze: 'Snooze' },
+};
+
+describe('alarm-kit on iOS (native mock)', () => {
+  let api: AlarmKitApi;
+  let native: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.isolateModules(() => {
+      api = require('../src');
+      native = require('../src/AlarmKitModule').getAlarmKitModule()!;
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('delegates support and authorization to the native module', async () => {
+    expect(api.isSupported()).toBe(true);
+    expect(api.getAuthorization()).toBe('notDetermined');
+    await expect(api.requestAuthorization()).resolves.toBe('authorized');
+    expect(native.requestAuthorization).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes alarms to sync unchanged', async () => {
+    await api.sync([alarm]);
+    expect(native.sync).toHaveBeenCalledWith([alarm]);
+  });
+
+  it('passes occurrence ids to stop, skipping the native call for an empty list', async () => {
+    await api.stop([alarm.occurrenceId, 'r2@1']);
+    expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId, 'r2@1']);
+    await api.stop([]);
+    expect(native.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns scheduled ids and drained actions from native', async () => {
+    const action: AlarmAction = { key: 'k1', occurrenceId: alarm.occurrenceId, action: 'snooze', at: 1 };
+    jest.mocked(native.scheduledOccurrenceIds).mockResolvedValueOnce([alarm.occurrenceId]);
+    jest.mocked(native.drainActions).mockResolvedValueOnce([action]);
+    await expect(api.scheduledOccurrenceIds()).resolves.toEqual([alarm.occurrenceId]);
+    await expect(api.drainActions()).resolves.toEqual([action]);
+  });
+
+  it('maps the native drain payload to AlarmAction, dropping malformed entries', async () => {
+    const stop = { key: `${alarm.occurrenceId}:stop:7`, occurrenceId: alarm.occurrenceId, action: 'stop', at: 7 };
+    jest.mocked(native.drainActions).mockResolvedValueOnce([stop, { key: 'x', action: 'stop' }, null]);
+    await expect(api.drainActions()).resolves.toEqual([stop]);
+  });
+
+  it('delivers onAlarmAction events to listeners until removed', () => {
+    const cb = jest.fn();
+    const sub = api.addActionListener(cb);
+    const action: AlarmAction = { key: 'k2', occurrenceId: alarm.occurrenceId, action: 'stop', at: 2 };
+    native.emit('onAlarmAction', action);
+    expect(cb).toHaveBeenCalledWith(action);
+    sub.remove();
+    native.emit('onAlarmAction', action);
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops malformed onAlarmAction payloads', () => {
+    const cb = jest.fn();
+    const sub = api.addActionListener(cb);
+    native.emit('onAlarmAction', { occurrenceId: alarm.occurrenceId } as unknown as AlarmAction);
+    expect(cb).not.toHaveBeenCalled();
+    sub.remove();
+  });
+});
+
+describe('alarm-kit on iOS without the native module (Expo Go / old dev client)', () => {
+  let api: AlarmKitApi;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.isolateModules(() => {
+      jest.doMock('expo', () => ({
+        ...jest.requireActual('expo'),
+        requireOptionalNativeModule: jest.fn(() => null),
+      }));
+      api = require('../src');
+    });
+  });
+
+  afterEach(() => {
+    jest.dontMock('expo');
+    jest.restoreAllMocks();
+  });
+
+  it('reports unsupported and no-ops instead of crashing', async () => {
+    expect(api.isSupported()).toBe(false);
+    expect(api.getAuthorization()).toBe('unsupported');
+    await expect(api.requestAuthorization()).resolves.toBe('unsupported');
+    await expect(api.sync([alarm])).resolves.toBeUndefined();
+    await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
+    await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
+    await expect(api.drainActions()).resolves.toEqual([]);
+    api.addActionListener(jest.fn()).remove();
+  });
+
+  it('treats a throwing lookup the same as a missing module', () => {
+    jest.isolateModules(() => {
+      jest.doMock('expo', () => ({
+        ...jest.requireActual('expo'),
+        requireOptionalNativeModule: jest.fn(() => {
+          throw new Error('boom');
+        }),
+      }));
+      api = require('../src');
+    });
+    expect(api.isSupported()).toBe(false);
+    expect(api.getAuthorization()).toBe('unsupported');
+  });
+});
+
+describe('toAlarmAction (native drain payload → AlarmAction)', () => {
+  const { toAlarmAction } = jest.requireActual<AlarmKitApi>('../src');
+  const valid = { key: 'r1@1:snooze:5', occurrenceId: 'r1@1', action: 'snooze', at: 5 };
+
+  it('keeps exactly the AlarmAction keys', () => {
+    expect(toAlarmAction({ ...valid, extra: 'x' })).toEqual(valid);
+    expect(toAlarmAction({ ...valid, action: 'stop' })).toEqual({ ...valid, action: 'stop' });
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'r1@1:snooze:5'],
+    ['missing key', { ...valid, key: undefined }],
+    ['empty key', { ...valid, key: '' }],
+    ['empty occurrenceId', { ...valid, occurrenceId: '' }],
+    ['unknown action', { ...valid, action: 'dismiss' }],
+    ['string at', { ...valid, at: '5' }],
+    ['NaN at', { ...valid, at: Number.NaN }],
+  ])('rejects %s', (_label, raw) => {
+    expect(toAlarmAction(raw)).toBeNull();
+  });
+});
+
+describe.each(['android', 'web'] as const)('alarm-kit on %s', (os) => {
+  let api: AlarmKitApi;
+  const getAlarmKitModule = jest.fn(() => {
+    throw new Error('native module must not be loaded');
+  });
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', os);
+    jest.isolateModules(() => {
+      jest.doMock('../src/AlarmKitModule', () => ({ getAlarmKitModule }));
+      api = require('../src');
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('reports unsupported and no-ops without touching the native module', async () => {
+    expect(api.isSupported()).toBe(false);
+    expect(api.getAuthorization()).toBe('unsupported');
+    await expect(api.requestAuthorization()).resolves.toBe('unsupported');
+    await expect(api.sync([alarm])).resolves.toBeUndefined();
+    await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
+    await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
+    await expect(api.drainActions()).resolves.toEqual([]);
+    api.addActionListener(jest.fn()).remove();
+    expect(getAlarmKitModule).not.toHaveBeenCalled();
+  });
+});

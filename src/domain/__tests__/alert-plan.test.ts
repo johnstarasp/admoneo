@@ -61,7 +61,16 @@ describe('buildAlertPlan', () => {
       title: 'T-r0',
       body: 'N-r0',
       mode: 'alarm',
+      snoozeMinutes: 10,
     });
+  });
+
+  it('carries each reminder\'s snooze length (the alarm re-rings natively by it)', () => {
+    const a = reminder('a', daily(13), { snoozeMinutes: 5 });
+    const b = reminder('b', { type: 'once', dueAt: t(2026, 12, 3, 14) }, { snoozeMinutes: 30 });
+    const plan = buildAlertPlan([pendingItem(a, t(2026, 12, 3, 13)), pendingItem(b, t(2026, 12, 3, 14))], [a, b], now, true);
+    expect(plan.filter((p) => p.reminderId === 'a').every((p) => p.snoozeMinutes === 5)).toBe(true);
+    expect(plan.find((p) => p.reminderId === 'b')?.snoozeMinutes).toBe(30);
   });
 
   it('one repeating reminder → pending + 7 lookahead, no duplicates', () => {
