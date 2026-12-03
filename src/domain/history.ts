@@ -40,6 +40,7 @@ export function buildHistory(
       ({ reminder, occurrence: o }) =>
         reminder.deletedAt === null &&
         o.deletedAt === null &&
+        o.scheduledAt <= now && // settled ahead of time: not history until its slot passes
         matchesFilter(o, filter) &&
         !isPrunable(o, now) &&
         (q === '' || normalizeForSearch(reminder.title).includes(q)),

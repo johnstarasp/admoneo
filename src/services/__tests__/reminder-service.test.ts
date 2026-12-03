@@ -400,6 +400,17 @@ describe('loaders', () => {
   });
 });
 
+describe('loadHistoryItems — future rows', () => {
+  it('excludes occurrences settled ahead of their slot', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    await service.markDone(occurrenceId(r.id, at(2, 9))); // done ahead
+    now = at(0, 10);
+    await service.markDone(occurrenceId(r.id, at(0, 9)));
+    const history = await service.loadHistoryItems();
+    expect(history.map((i) => i.occurrence.scheduledAt)).toEqual([at(0, 9)]);
+  });
+});
+
 describe('loadReminderOccurrences', () => {
   it('returns only live rows of that reminder, oldest first', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
