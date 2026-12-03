@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, useColorScheme, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -9,45 +10,41 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 
 import { brand } from '@/theme';
 
-import { TILE, TILE_RADIUS } from './launch/geometry';
-import { headerMarkTarget, revealHeaderMark } from './launch/launch-store';
+import { LAUNCH_TILE_SIZE } from './launch/geometry';
+import {
+  getHeaderMarkRect,
+  remeasureHeaderMark,
+  revealHeaderMark,
+  subscribeHeaderMarkRect,
+} from './launch/launch-store';
 import { LogoTile } from './launch/LogoTile';
-import { getLaunchVariant, type LaunchVariant } from './launch/variant';
 
 /**
- * Brand launch animation (prototype with three variants, picked at build time by
- * EXPO_PUBLIC_LAUNCH_VARIANT). The first frame equals the native splash: the same 120 pt tile, centred
- * in the window (SplashScreen.storyboard centres it on the container), on the splash background, so the
- * hand-off is invisible. Home is already mounted beneath it, so it never delays loading.
+ * Brand launch animation. The first frame equals the native splash: the same 120 pt tile centred in the
+ * window (SplashScreen.storyboard centres it on the container) on the splash background, so the hand-off is
+ * invisible. Home is already mounted beneath it, so it never delays loading.
  *
- * All variants: hold 150 ms, one soft bell ring (±8°, pivot at the knob) with the check badge popping in,
- * then the exit:
- * - A, logo reveal: the background becomes a window in the tile's shape that grows to uncover Home while
- *   the tile fades (~1.3 s).
- * - B, hand-off: the tile shrinks and glides onto the brand mark in the Home header while the background
- *   fades; the header mark then stays (~1.2 s).
- * - C, quiet fade: the tile fades lifting 12 pt to 0.96, the background fades, Home rises 8 pt (~1.0 s).
+ * Timeline (ms): hold 0-150; the bell rings (two damped swings, pivot at the knob) 150-550 while the check
+ * badge pops in; 550-1150 the tile shrinks and glides onto the brand mark in the Home header, and the
+ * background fades out over the second half of the flight; at 1150 the header mark takes over.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 
-/** Same size as the native splash image (app.json expo-splash-screen imageWidth). */
-export const LAUNCH_TILE_SIZE = 120;
-/** How far Home starts below its resting place in variant C. */
-export const CONTENT_RISE = 8;
+export { LAUNCH_TILE_SIZE };
 
 export const LAUNCH_TIMING = {
   hold: 150,
   badgeAt: 300,
-  /** The exit starts here; touches pass through from then on. */
+  /** The flight starts here; touches pass through from then on. */
   exitAt: 550,
-  total: { A: 1300, B: 1200, C: 1000 } satisfies Record<LaunchVariant, number>,
-  /** Variant B: the header mark takes over once the flying tile has landed. */
+  flight: 600,
+  /** The header mark takes over once the flying tile has landed. */
   landAt: 1150,
+  total: 1200,
   skipFade: 200,
   reducedFade: 200,
   /** If the splash never reports hidden, stop covering the app after this long. */
@@ -56,36 +53,29 @@ export const LAUNCH_TIMING = {
 
 const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
 const DECEL = Easing.bezier(0.2, 0, 0, 1);
-/** Slow start, fast middle, long settle: emphasized accelerate into decelerate. */
-const EMPHASIZED = Easing.bezier(0.5, 0, 0.15, 1);
 const GENTLE_SPRING = { damping: 14, stiffness: 200 };
-
-const TILE_RADIUS_PT = (TILE_RADIUS / TILE) * LAUNCH_TILE_SIZE;
-/** Distance from the tile centre to its rounded corner along the diagonal, at scale 1. */
-const TILE_DIAGONAL_REACH = (LAUNCH_TILE_SIZE / 2 - TILE_RADIUS_PT) * Math.SQRT2 + TILE_RADIUS_PT;
+/** Flight progress over which the background fades (Home stays hidden while the tile is still big). */
+const BG_FADE_RANGE = [0.55, 0.95];
 
 type Props = {
   /** Start once the native splash has hidden; until then the overlay just covers the screen. */
   play: boolean;
   onFinish: () => void;
-  variant?: LaunchVariant;
-  /** Variant C: Home's vertical offset (starts at CONTENT_RISE, animated to 0). */
-  contentShift?: SharedValue<number>;
 };
 
-export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), contentShift }: Props) {
+export function LaunchAnimation({ play, onFinish }: Props) {
   const reduceMotion = useReducedMotion();
+  // The native splash follows the system appearance, not the in-app theme setting.
   const splashBg = brand.splashBackground[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const { width, height } = useWindowDimensions();
   const [leaving, setLeaving] = useState(false);
 
   const overlay = useSharedValue(1);
-  const bg = useSharedValue(1);
   const ring = useSharedValue(0);
   const badge = useSharedValue(0); // the splash has no badge
-  const exit = useSharedValue(0); // 0 -> 1 progress of the variant's exit move
-  const dip = useSharedValue(1); // variant A anticipation
-  const tileFade = useSharedValue(1);
+  const flight = useSharedValue(0);
+  const target = useSharedValue(getHeaderMarkRect());
+  useEffect(() => subscribeHeaderMarkRect((rect) => target.set(rect)), [target]);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const finished = useRef(false);
@@ -96,6 +86,7 @@ export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), 
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
+    revealHeaderMark();
     onFinish();
   }, [onFinish]);
 
@@ -109,92 +100,65 @@ export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), 
 
     if (reduceMotion) {
       revealHeaderMark();
-      if (contentShift) contentShift.set(0);
       overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
       at(LAUNCH_TIMING.reducedFade, finish);
       return;
     }
 
     const { hold, badgeAt, exitAt } = LAUNCH_TIMING;
+    remeasureHeaderMark();
     ring.set(
       withDelay(
         hold,
         withSequence(
-          withTiming(8, { duration: 100, easing: STANDARD }),
-          withTiming(-6, { duration: 140, easing: STANDARD }),
-          withTiming(0, { duration: 110, easing: DECEL }),
+          withTiming(12, { duration: 80, easing: STANDARD }),
+          withTiming(-10, { duration: 110, easing: STANDARD }),
+          withTiming(6, { duration: 90, easing: STANDARD }),
+          withTiming(-3, { duration: 70, easing: STANDARD }),
+          withTiming(0, { duration: 60, easing: DECEL }),
         ),
       ),
     );
     badge.set(withDelay(badgeAt, withSpring(1, GENTLE_SPRING)));
-
-    if (variant === 'A') {
-      dip.set(withDelay(exitAt, withTiming(0.94, { duration: 120, easing: STANDARD })));
-      exit.set(withDelay(exitAt + 120, withTiming(1, { duration: 560, easing: EMPHASIZED })));
-      tileFade.set(withDelay(exitAt + 120, withTiming(0, { duration: 300, easing: STANDARD })));
-    } else if (variant === 'B') {
-      exit.set(withDelay(exitAt, withTiming(1, { duration: 600, easing: STANDARD })));
-      bg.set(withDelay(exitAt + 50, withTiming(0, { duration: 400, easing: STANDARD })));
-      at(LAUNCH_TIMING.landAt, revealHeaderMark);
-    } else {
-      exit.set(withDelay(exitAt, withTiming(1, { duration: 250, easing: STANDARD })));
-      bg.set(withDelay(exitAt + 50, withTiming(0, { duration: 350, easing: STANDARD })));
-      if (contentShift) contentShift.set(withDelay(exitAt + 50, withTiming(0, { duration: 400, easing: DECEL })));
-    }
+    flight.set(withDelay(exitAt, withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD })));
+    // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
+    at(exitAt - 120, remeasureHeaderMark);
     at(exitAt, () => setLeaving(true));
-    at(LAUNCH_TIMING.total[variant], finish);
-  }, [play, reduceMotion, variant, contentShift, finish, overlay, bg, ring, badge, exit, dip, tileFade]);
+    at(LAUNCH_TIMING.landAt, revealHeaderMark);
+    at(LAUNCH_TIMING.total, finish);
+  }, [play, reduceMotion, finish, overlay, ring, badge, flight]);
 
   // Safety net: never cover the app indefinitely if `play` never arrives.
   useEffect(() => {
     if (play) return;
     const t = setTimeout(() => {
       setLeaving(true);
-      revealHeaderMark();
-      if (contentShift) contentShift.set(0);
       finish();
     }, LAUNCH_TIMING.safety);
     return () => clearTimeout(t);
-  }, [play, finish, contentShift]);
+  }, [play, finish]);
 
-  /** Tap to skip: a quick fade from wherever the animation is. */
+  /** Tap to skip: a quick fade from wherever the animation is, with the header mark already in place. */
   const skip = () => {
     if (!play || leaving) return;
     clearTimers();
     setLeaving(true);
     revealHeaderMark();
-    if (contentShift) contentShift.set(withTiming(0, { duration: LAUNCH_TIMING.skipFade, easing: DECEL }));
     overlay.set(withTiming(0, { duration: LAUNCH_TIMING.skipFade, easing: STANDARD }));
     timers.current.push(setTimeout(finish, LAUNCH_TIMING.skipFade));
   };
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
-  const bgStyle = useAnimatedStyle(() => ({ opacity: bg.value }));
-  // Variant A: the window just clears the screen corners at the end of the grow.
-  const holeMax = (Math.hypot(width, height) / 2 / TILE_DIAGONAL_REACH) * 1.05;
-  const holeStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: dip.value * (1 + (holeMax - 1) * exit.value) }],
-  }));
+  const bgStyle = useAnimatedStyle(() => ({ opacity: interpolate(flight.value, BG_FADE_RANGE, [1, 0], 'clamp') }));
   const tileStyle = useAnimatedStyle(() => {
-    const p = exit.value;
-    if (variant === 'A') {
-      return { opacity: tileFade.value, transform: [{ scale: dip.value * (1 + (holeMax - 1) * p) }] };
-    }
-    if (variant === 'B') {
-      const t = headerMarkTarget.value;
-      if (t.width <= 0) return { opacity: 1 - p }; // header not measured: just fade
-      const dx = t.x + t.width / 2 - width / 2;
-      const dy = t.y + t.height / 2 - height / 2;
-      const s = 1 + (t.width / LAUNCH_TILE_SIZE - 1) * p;
-      return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s }] };
-    }
-    return { opacity: 1 - p, transform: [{ translateY: -12 * p }, { scale: 1 - 0.04 * p }] };
+    const p = flight.value;
+    const t = target.value;
+    if (t.width <= 0) return { opacity: 1 - p }; // header not measured: just fade in place
+    const dx = t.x + t.width / 2 - width / 2;
+    const dy = t.y + t.height / 2 - height / 2;
+    const s = 1 + (t.width / LAUNCH_TILE_SIZE - 1) * p;
+    return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s }] };
   });
-
-  // Variant A: a frame of splash colour around a tile-shaped window. Uniform border + radius stays a
-  // Core Animation border on iOS, so it scales crisply.
-  const frame = Math.ceil(Math.hypot(width, height));
-  const holeSize = LAUNCH_TILE_SIZE + frame * 2;
 
   return (
     <Animated.View
@@ -205,25 +169,7 @@ export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), 
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.overlay, overlayStyle]}
     >
-      {variant === 'A' ? (
-        <Animated.View
-          style={[
-            styles.hole,
-            {
-              width: holeSize,
-              height: holeSize,
-              left: (width - holeSize) / 2,
-              top: (height - holeSize) / 2,
-              borderWidth: frame,
-              borderRadius: TILE_RADIUS_PT + frame,
-              borderColor: splashBg,
-            },
-            holeStyle,
-          ]}
-        />
-      ) : (
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: splashBg }, bgStyle]} />
-      )}
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: splashBg }, bgStyle]} />
       <Animated.View
         style={[
           styles.tile,
@@ -239,6 +185,5 @@ export function LaunchAnimation({ play, onFinish, variant = getLaunchVariant(), 
 
 const styles = StyleSheet.create({
   overlay: { zIndex: 1000 },
-  hole: { position: 'absolute' },
   tile: { position: 'absolute', width: LAUNCH_TILE_SIZE, height: LAUNCH_TILE_SIZE },
 });
