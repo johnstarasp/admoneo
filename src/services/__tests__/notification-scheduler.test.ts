@@ -15,6 +15,8 @@ jest.mock('expo-notifications', () => ({
   getAllScheduledNotificationsAsync: jest.fn().mockResolvedValue([]),
   scheduleNotificationAsync: jest.fn().mockResolvedValue('id'),
   cancelScheduledNotificationAsync: jest.fn().mockResolvedValue(undefined),
+  getPresentedNotificationsAsync: jest.fn().mockResolvedValue([]),
+  dismissNotificationAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
 const N = jest.mocked(Notifications);
@@ -41,7 +43,12 @@ beforeAll(() => initI18n('en'));
 beforeEach(() => {
   jest.clearAllMocks();
   N.getAllScheduledNotificationsAsync.mockResolvedValue([]);
+  N.getPresentedNotificationsAsync.mockResolvedValue([]);
 });
+
+const NONE = new Set<string>();
+const presented = (identifier: string, data: unknown) =>
+  ({ date: 1, request: { identifier, content: { data }, trigger: null } }) as unknown as Notifications.Notification;
 
 describe('notification scheduler', () => {
   it('does not support alarms yet', () => {
@@ -49,7 +56,7 @@ describe('notification scheduler', () => {
   });
 
   it('schedules every planned alert with DATE triggers and the reminder category', async () => {
-    await createNotificationScheduler().apply([alert('a@1', 1000), alert('b@2', 2000, { body: 'note' })]);
+    await createNotificationScheduler().apply([alert('a@1', 1000), alert('b@2', 2000, { body: 'note' })], NONE);
     expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
     expect(N.scheduleNotificationAsync).toHaveBeenCalledWith({
       identifier: 'a@1',
@@ -66,36 +73,54 @@ describe('notification scheduler', () => {
 
   it('cancels and reschedules an alert whose fireAt changed', async () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([scheduled(alert('a@1', 1000))]);
-    await createNotificationScheduler().apply([alert('a@1', 5000)]);
+    await createNotificationScheduler().apply([alert('a@1', 5000)], NONE);
     expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('a@1');
     expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 
   it('cancels and reschedules an alert whose title changed', async () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([scheduled(alert('a@1', 1000))]);
-    await createNotificationScheduler().apply([alert('a@1', 1000, { title: 'New' })]);
+    await createNotificationScheduler().apply([alert('a@1', 1000, { title: 'New' })], NONE);
     expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('a@1');
     expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 
   it('leaves identical alerts untouched', async () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([scheduled(alert('a@1', 1000))]);
-    await createNotificationScheduler().apply([alert('a@1', 1000)]);
+    await createNotificationScheduler().apply([alert('a@1', 1000)], NONE);
     expect(N.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
   it('cancels scheduled ids that are not in the plan', async () => {
     N.getAllScheduledNotificationsAsync.mockResolvedValue([scheduled(alert('old@1', 1000))]);
-    await createNotificationScheduler().apply([]);
+    await createNotificationScheduler().apply([], NONE);
     expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('old@1');
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('dismisses presented banners of occurrences that are no longer open, keeps the rest', async () => {
+    N.getPresentedNotificationsAsync.mockResolvedValue([
+      presented('done@1', { occurrenceId: 'done@1' }),
+      presented('open@2', { occurrenceId: 'open@2' }),
+      presented('foreign', { other: true }),
+    ]);
+    await createNotificationScheduler().apply([], new Set(['open@2']));
+    expect(N.dismissNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(N.dismissNotificationAsync).toHaveBeenCalledWith('done@1');
+  });
+
+  it('reports a failure to list presented banners without throwing', async () => {
+    const spy = jest.spyOn(telemetry, 'captureException');
+    N.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('boom'));
+    await expect(createNotificationScheduler().apply([], NONE)).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith(expect.any(Error), { op: 'notification.presented' });
   });
 
   it('reports native failures to telemetry without throwing', async () => {
     const spy = jest.spyOn(telemetry, 'captureException');
     N.scheduleNotificationAsync.mockRejectedValueOnce(new Error('boom'));
-    await expect(createNotificationScheduler().apply([alert('a@1', 1000)])).resolves.toBeUndefined();
+    await expect(createNotificationScheduler().apply([alert('a@1', 1000)], NONE)).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
   });
 
