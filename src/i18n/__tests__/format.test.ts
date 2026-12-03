@@ -40,6 +40,8 @@ describe('i18n formatting', () => {
     const now = new Date(2026, 11, 3, 9, 0).getTime();
     expect(formatRelativeDay(new Date(2026, 11, 3, 20, 0).getTime(), now, 'en', tEn())).toBe('Today');
     expect(formatRelativeDay(new Date(2026, 11, 4, 8, 0).getTime(), now, 'en', tEn())).toBe('Tomorrow');
+    expect(formatRelativeDay(new Date(2026, 11, 2, 23, 0).getTime(), now, 'en', tEn())).toBe('Yesterday');
+    expect(formatRelativeDay(new Date(2026, 11, 2, 23, 0).getTime(), now, 'el', tEl())).toBe('Χθες');
     expect(formatRelativeDay(new Date(2026, 11, 4, 8, 0).getTime(), now, 'el', tEl())).toBe('Αύριο');
     expect(formatRelativeDay(new Date(2026, 11, 10, 8, 0).getTime(), now, 'en', tEn())).toContain('Dec');
   });
