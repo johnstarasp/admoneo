@@ -1,5 +1,5 @@
 import { occurrenceId } from './ids';
-import { nextTimes } from './recurrence';
+import { isOnSchedule, nextTimes } from './recurrence';
 import type { Occurrence, Reminder, SnoozeMinutes } from './types';
 
 /** Missed-occurrence backfill is capped to the most recent N periods. */
@@ -76,6 +76,9 @@ function firstUnsettledAfter(r: Reminder, after: number, liveIds: Set<string>): 
  * Only live rows (deletedAt === null) count: tombstones never advance the repeat cursor, so a
  * schedule edit that soft-deletes future rows re-plans from the last live row. When a time to
  * create matches a tombstone's id, that row is resurrected (same id, reset to pending).
+ *
+ * A future, never-snoozed pending repeat row that is no longer on the schedule (its absolute
+ * instant was computed in another time zone) is tombstoned and replaced by the on-schedule slot.
  */
 export function reconcileReminder(
   r: Reminder,
@@ -84,11 +87,11 @@ export function reconcileReminder(
 ): { upserts: Occurrence[]; reminder: Reminder } {
   if (r.deletedAt !== null || r.status !== 'active') return { upserts: [], reminder: r };
 
-  const live = existing.filter((o) => o.reminderId === r.id && o.deletedAt === null);
+  const own = existing.filter((o) => o.reminderId === r.id && o.deletedAt === null);
 
   if (r.schedule.type === 'once') {
     const id = occurrenceId(r.id, r.schedule.dueAt);
-    const found = live.find((o) => o.id === id);
+    const found = own.find((o) => o.id === id);
     if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now)], reminder: r };
     if (found.status === 'done') {
       return { upserts: [], reminder: { ...r, status: 'completed', updatedAt: now } };
@@ -96,7 +99,13 @@ export function reconcileReminder(
     return { upserts: [], reminder: r };
   }
 
-  const startsAt = r.schedule.startsAt;
+  const schedule = r.schedule;
+  const isStale = (o: Occurrence) =>
+    o.status === 'pending' && o.snoozeCount === 0 && o.scheduledAt > now && !isOnSchedule(schedule, o.scheduledAt);
+  const stale = own.filter(isStale).map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
+  const live = own.filter((o) => !isStale(o));
+
+  const startsAt = schedule.startsAt;
   // Rows settled ahead of time (done/skipped for a future slot) must not advance the cursor,
   // or the slots between now and them would never be created.
   const cursor = live
@@ -129,5 +138,8 @@ export function reconcileReminder(
     }
   }
 
-  return { upserts: [...upserts.values()].sort((a, b) => a.scheduledAt - b.scheduledAt), reminder: r };
+  return {
+    upserts: [...stale, ...upserts.values()].sort((a, b) => a.scheduledAt - b.scheduledAt),
+    reminder: r,
+  };
 }
