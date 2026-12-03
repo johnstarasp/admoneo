@@ -3,11 +3,21 @@ import { Platform } from 'react-native';
 import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
 
-export type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
+export type {
+  AlarmAction,
+  AlarmAuthorization,
+  AlarmColors,
+  AlertingAlarm,
+  NativeAlarm,
+} from './AlarmKit.types';
 
-/** Native module on iOS when present in the binary; null elsewhere (Android ships in Plan 2b, web never). */
+/**
+ * The native module on iOS and Android when present in the binary; null on web (never looked up)
+ * and in binaries without it (Expo Go, a build from before the module), which then fall back to
+ * notifications.
+ */
 function native(): AlarmKitModule | null {
-  return Platform.OS === 'ios' ? getAlarmKitModule() : null;
+  return Platform.OS === 'ios' || Platform.OS === 'android' ? getAlarmKitModule() : null;
 }
 
 /** Narrows one native queue entry to `AlarmAction`; anything malformed is dropped. */
@@ -16,7 +26,7 @@ export function toAlarmAction(raw: unknown): AlarmAction | null {
   const { key, occurrenceId, action, at } = raw as Record<string, unknown>;
   if (typeof key !== 'string' || key.length === 0) return null;
   if (typeof occurrenceId !== 'string' || occurrenceId.length === 0) return null;
-  if (action !== 'snooze' && action !== 'stop') return null;
+  if (action !== 'snooze' && action !== 'stop' && action !== 'done') return null;
   if (typeof at !== 'number' || !Number.isFinite(at)) return null;
   return { key, occurrenceId, action, at };
 }
@@ -31,7 +41,7 @@ export function toAlertingAlarm(raw: unknown): AlertingAlarm | null {
   return { occurrenceId, reminderId, fireAt };
 }
 
-/** True only on iOS 26+ where AlarmKit exists. */
+/** True on iOS 26+ (AlarmKit) and Android 8+ (API 26, exact alarms + full-screen alarm). */
 export function isSupported(): boolean {
   return native()?.isSupported() ?? false;
 }
@@ -40,6 +50,12 @@ export function getAuthorization(): AlarmAuthorization {
   return native()?.getAuthorization() ?? 'unsupported';
 }
 
+/**
+ * iOS: the AlarmKit prompt. Android: asks POST_NOTIFICATIONS (API 33+) through Expo's permission
+ * service, the same one expo-notifications uses, when it was never asked; then returns the current
+ * state, which is 'denied' while exact alarms or full-screen intents are off (no prompt exists for
+ * those: the app deep-links to their Settings screens).
+ */
 export async function requestAuthorization(): Promise<AlarmAuthorization> {
   const mod = native();
   return mod ? mod.requestAuthorization() : 'unsupported';

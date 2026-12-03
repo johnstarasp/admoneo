@@ -11,12 +11,21 @@ export type NativeAlarm = {
   mode: 'alarm' | 'both';
   snoozeMinutes: number;
   labels: { stop: string; snooze: string; bothDone: string; bothSnooze: string };
+  /** Reminder note shown on the Android full-screen alarm (stays on device). iOS ignores it. */
+  note?: string | null;
+  /** Times this occurrence was already snoozed ("snoozed N×" on Android). iOS ignores it. */
+  snoozeCount?: number;
+  /** Theme colours (hex) for the Android full-screen alarm. iOS ignores them. */
+  colors?: AlarmColors;
 };
+
+export type AlarmColors = { background: string; onBackground: string; tint: string; onTint: string };
 
 export type AlarmAction = {
   key: string;
   occurrenceId: string;
-  action: 'snooze' | 'stop';
+  /** 'done' is Android only (the full-screen alarm and its notification have a Done button). */
+  action: 'snooze' | 'stop' | 'done';
   at: number;
 };
 
