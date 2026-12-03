@@ -1,7 +1,7 @@
 {
   "name": "reminderapp",
   "version": "0.0.1",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
     "@expo/ui": "~58.1.0",
@@ -26,6 +26,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.15",
     "expo-web-browser": "~58.1.0",
     "i18next": "^27.2.10",
     "react": "19.3.0",

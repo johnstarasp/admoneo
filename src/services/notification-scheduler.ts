@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import type { PlannedAlert } from '@/domain/alert-plan';
 
@@ -11,6 +12,19 @@ export const NOTIFICATION_CATEGORY = 'reminder';
 export const ACTION_DONE = 'done';
 export const ACTION_SNOOZE = 'snooze';
 export const CHANNEL_ID = 'reminders';
+
+/**
+ * Done/Snooze buttons. With `opensAppToForeground: false` and the app killed, no JS listener runs.
+ * iOS: Snooze opens the app so the service can schedule the re-ring; Done stays in the background
+ * (best effort, recovered from the last response on next launch). Android: both stay in the
+ * background; the headless task in notification-task.ts applies them.
+ */
+export function notificationActions(os: string): Notifications.NotificationAction[] {
+  return [
+    { identifier: ACTION_DONE, buttonTitle: t('notification.done'), options: { opensAppToForeground: false } },
+    { identifier: ACTION_SNOOZE, buttonTitle: t('notification.snooze'), options: { opensAppToForeground: os === 'ios' } },
+  ];
+}
 
 /** (Re)registers the channel name and category with button titles in the current language. */
 export async function registerNotificationCategory(): Promise<void> {
@@ -23,10 +37,7 @@ export async function registerNotificationCategory(): Promise<void> {
     telemetry.captureException(e, { op: 'notification.registerChannel' });
   }
   try {
-    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY, [
-      { identifier: ACTION_DONE, buttonTitle: t('notification.done'), options: { opensAppToForeground: false } },
-      { identifier: ACTION_SNOOZE, buttonTitle: t('notification.snooze'), options: { opensAppToForeground: false } },
-    ]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY, notificationActions(Platform.OS));
   } catch (e) {
     telemetry.captureException(e, { op: 'notification.registerCategory' });
   }
