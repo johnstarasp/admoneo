@@ -1,4 +1,5 @@
 import { notifyChanged } from '@/data/changes';
+import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
 import { buildAlertPlan } from '@/domain/alert-plan';
@@ -21,6 +22,7 @@ export type ReminderDraft = {
 };
 
 export type ReminderServiceDeps = {
+  db: Db;
   reminders: ReminderRepository;
   occurrences: OccurrenceRepository;
   scheduler: AlertScheduler;
@@ -92,7 +94,7 @@ export class ReminderService {
         updatedAt: now,
         deletedAt: null,
       };
-      return { ok: true, value: await this.commit(reminder, [], now, true) };
+      return { ok: true, value: await this.mutate(now, () => this.persistReconciled(reminder, [], now, true)) };
     });
   }
 
@@ -106,8 +108,8 @@ export class ReminderService {
       const now = this.deps.clock();
 
       let { schedule, status } = existing;
-      if (scheduleKey(d.schedule) !== scheduleKey(existing.schedule)) {
-        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+      const scheduleChanged = scheduleKey(d.schedule) !== scheduleKey(existing.schedule);
+      if (scheduleChanged) {
         schedule = d.schedule.type === 'repeat' ? { ...d.schedule, startsAt: now } : d.schedule;
         status = 'active';
       }
@@ -121,7 +123,11 @@ export class ReminderService {
         status,
         updatedAt: now,
       };
-      return { ok: true, value: await this.commit(reminder, [], now, true) };
+      const value = await this.mutate(now, async () => {
+        if (scheduleChanged) await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+        return this.persistReconciled(reminder, [], now, true);
+      });
+      return { ok: true, value };
     });
   }
 
@@ -133,7 +139,7 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (occurrence.status !== 'pending' && occurrence.status !== 'missed') return;
-      await this.commit(reminder, [complete(occurrence, now)], now, false);
+      await this.mutate(now, () => this.persistReconciled(reminder, [complete(occurrence, now)], now, false));
     });
   }
 
@@ -144,7 +150,7 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (reminder.status !== 'active' || occurrence.status !== 'pending') return;
-      await this.commit(reminder, [snooze(occurrence, reminder.snoozeMinutes, now)], now, false);
+      await this.mutate(now, () => this.persistReconciled(reminder, [snooze(occurrence, reminder.snoozeMinutes, now)], now, false));
     });
   }
 
@@ -156,7 +162,7 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (reminder.schedule.type !== 'repeat' || occurrence.status !== 'pending') return;
-      await this.commit(reminder, [skipOccurrence(occurrence, now)], now, false);
+      await this.mutate(now, () => this.persistReconciled(reminder, [skipOccurrence(occurrence, now)], now, false));
     });
   }
 
@@ -166,9 +172,10 @@ export class ReminderService {
       const existing = await this.deps.reminders.get(id);
       if (!existing) return;
       const now = this.deps.clock();
-      await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-      await this.deps.reminders.softDelete(id, now);
-      await this.afterChange(now);
+      await this.mutate(now, async () => {
+        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+        await this.deps.reminders.softDelete(id, now);
+      });
     });
   }
 
@@ -178,9 +185,10 @@ export class ReminderService {
       const existing = await this.deps.reminders.get(id);
       if (!existing || existing.schedule.type !== 'repeat' || existing.status !== 'active') return;
       const now = this.deps.clock();
-      await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-      await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
-      await this.afterChange(now);
+      await this.mutate(now, async () => {
+        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+        await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
+      });
     });
   }
 
@@ -188,14 +196,15 @@ export class ReminderService {
   refresh(): Promise<void> {
     return this.serial(async () => {
       const now = this.deps.clock();
-      for (const r of await this.deps.reminders.listActive()) {
-        const existing = await this.deps.occurrences.listForReminder(r.id);
-        const { upserts, reminder } = reconcileReminder(r, existing, now);
-        await this.deps.occurrences.upsertMany(upserts);
-        if (reminder !== r) await this.deps.reminders.upsert(reminder);
-      }
-      await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
-      await this.afterChange(now);
+      await this.mutate(now, async () => {
+        for (const r of await this.deps.reminders.listActive()) {
+          const existing = await this.deps.occurrences.listForReminder(r.id);
+          const { upserts, reminder } = reconcileReminder(r, existing, now);
+          await this.deps.occurrences.upsertMany(upserts, { inTransaction: true });
+          if (reminder !== r) await this.deps.reminders.upsert(reminder);
+        }
+        await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
+      });
     });
   }
 
@@ -271,10 +280,29 @@ export class ReminderService {
   }
 
   /**
-   * Reconciles `reminder` with its stored rows overlaid by `changed`, then persists. Occurrences are
-   * written before the reminder so an interrupted write is healed by the next reconcile.
+   * Runs `write` in one transaction, then always re-plans alerts — even when the write fails, so
+   * native alerts never drift from the database. Listeners are notified only on success.
    */
-  private async commit(reminder: Reminder, changed: Occurrence[], now: number, reminderDirty: boolean): Promise<Reminder> {
+  private async mutate<T>(now: number, write: () => Promise<T>): Promise<T> {
+    let out!: T;
+    try {
+      await this.deps.db.withTransactionAsync(async () => {
+        out = await write();
+      });
+    } finally {
+      await this.reschedule(now);
+    }
+    notifyChanged();
+    return out;
+  }
+
+  /** Reconciles `reminder` with its stored rows overlaid by `changed` and writes the result. Call inside `mutate`. */
+  private async persistReconciled(
+    reminder: Reminder,
+    changed: Occurrence[],
+    now: number,
+    reminderDirty: boolean,
+  ): Promise<Reminder> {
     const stored = await this.deps.occurrences.listForReminder(reminder.id);
     const merged = new Map(stored.map((o) => [o.id, o]));
     for (const o of changed) merged.set(o.id, o);
@@ -282,32 +310,25 @@ export class ReminderService {
 
     const writes = new Map(changed.map((o) => [o.id, o]));
     for (const o of result.upserts) writes.set(o.id, o);
-    await this.deps.occurrences.upsertMany([...writes.values()]);
+    await this.deps.occurrences.upsertMany([...writes.values()], { inTransaction: true });
     if (reminderDirty || result.reminder !== reminder) await this.deps.reminders.upsert(result.reminder);
-
-    await this.afterChange(now);
     return result.reminder;
   }
 
-  private async afterChange(now: number): Promise<void> {
-    await this.reschedule(now);
-    notifyChanged();
-  }
-
+  /** Native/IO boundary: failures are reported, never thrown — the next refresh re-plans. */
   private async reschedule(now: number): Promise<void> {
-    // Future settled rows (done/skipped ahead of time) keep lookahead from re-planning their slot.
-    const [active, pending, settledAhead] = await Promise.all([
-      this.deps.reminders.listActive(),
-      this.deps.occurrences.listPending(),
-      this.deps.occurrences.listPast(now),
-    ]);
-    const items = join([...pending, ...settledAhead], active);
     try {
+      // Future settled rows (done/skipped ahead of time) keep lookahead from re-planning their slot.
+      const [active, pending, settledAhead] = await Promise.all([
+        this.deps.reminders.listActive(),
+        this.deps.occurrences.listPending(),
+        this.deps.occurrences.listPast(now),
+      ]);
+      const items = join([...pending, ...settledAhead], active);
       const plan = buildAlertPlan(items, active, now, this.deps.scheduler.isAlarmSupported());
       await this.deps.scheduler.apply(plan);
     } catch (e) {
-      // Native boundary: data is already saved; the next refresh retries the schedule.
-      telemetry.captureException(e, { op: 'alerts.apply' });
+      telemetry.captureException(e, { op: 'alerts.reschedule' });
     }
   }
 }
