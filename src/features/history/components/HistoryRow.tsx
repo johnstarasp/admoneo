@@ -1,0 +1,67 @@
+import { memo } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
+import type { HomeItem } from '@/domain/home';
+import { joinMeta } from '@/features/home/format';
+import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
+import { useT } from '@/i18n';
+import { formatTime } from '@/i18n/format';
+import { useLocale } from '@/i18n/use-locale';
+import { radii, space, useTheme } from '@/theme';
+
+export const HistoryRow = memo(function HistoryRow({
+  item,
+  isFirst,
+  isLast,
+  onPress,
+}: {
+  item: HomeItem;
+  isFirst: boolean;
+  isLast: boolean;
+  onPress: (item: HomeItem) => void;
+}) {
+  const t = useT();
+  const { lang, uses24h } = useLocale();
+  const { colors } = useTheme();
+  const { reminder, occurrence: occ } = item;
+  const time = formatTime(occ.scheduledAt, lang, uses24h);
+  const meta = joinMeta([outcomeLabel(occ, lang, uses24h, t), snoozedLabel(occ, t)]);
+  return (
+    <Pressable
+      onPress={() => onPress(item)}
+      accessibilityLabel={`${reminder.title}, ${time}, ${meta}`}
+      style={[
+        styles.row,
+        { backgroundColor: colors.card },
+        isFirst && styles.first,
+        isLast ? styles.last : { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}>
+      <View style={styles.text}>
+        <Text variant="headline" numberOfLines={1}>
+          {reminder.title}
+        </Text>
+        <Text variant="callout" color={occ.status === 'done' ? 'done' : 'textMuted'}>
+          {meta}
+        </Text>
+      </View>
+      <Text variant="callout" color="textMuted">
+        {time}
+      </Text>
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  first: { borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
+  last: { borderBottomLeftRadius: radii.lg, borderBottomRightRadius: radii.lg },
+  text: { flex: 1, gap: 2 },
+});
