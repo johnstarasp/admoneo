@@ -1,11 +1,17 @@
 import { logEvent, logScreenView, setAnalyticsCollectionEnabled } from '@react-native-firebase/analytics';
-import { deleteUnsentReports, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
+import { crash, deleteUnsentReports, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
 
 import { updateSettings } from '@/data/settings';
 
-import { applyConsentAndTrack, applyDiagnosticsConsent } from '../diagnostics';
+import { applyConsentAndTrack, applyDiagnosticsConsent, crashForSmokeTest } from '../diagnostics';
+import { loggedEvents } from '@test/support/analytics-guard';
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // The caller always applies the stored value; enabling re-reads it.
+  updateSettings({ diagnosticsConsent: 'granted' });
+});
+afterAll(() => updateSettings({ diagnosticsConsent: 'unknown' }));
 
 describe('applyDiagnosticsConsent', () => {
   it('enables Crashlytics and Analytics collection when granted', async () => {
@@ -107,5 +113,40 @@ describe('applyConsentAndTrack', () => {
     await applyConsentAndTrack('granted', 'unknown', () => null);
     expect(logEvent).toHaveBeenCalledTimes(1);
     expect(logScreenView).not.toHaveBeenCalled();
+  });
+});
+
+describe('consent toggled quickly (Settings switch on, then off)', () => {
+  it('serializes applies and never leaves collection on under denied', async () => {
+    let finishDelete: () => void = () => undefined;
+    jest.mocked(deleteUnsentReports).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishDelete = resolve)),
+    );
+    updateSettings({ diagnosticsConsent: 'granted' });
+    const grant = applyConsentAndTrack('granted', 'denied', () => 'settings');
+    await Promise.resolve();
+    updateSettings({ diagnosticsConsent: 'denied' });
+    const deny = applyConsentAndTrack('denied', 'granted', () => 'settings');
+    await new Promise((r) => setImmediate(r));
+    finishDelete();
+    await Promise.all([grant, deny]);
+
+    expect(setCrashlyticsCollectionEnabled).not.toHaveBeenCalledWith(expect.anything(), true);
+    expect(jest.mocked(setCrashlyticsCollectionEnabled).mock.calls.at(-1)?.[1]).toBe(false);
+    expect(jest.mocked(setAnalyticsCollectionEnabled).mock.calls.at(-1)?.[1]).toBe(false);
+    expect(logEvent).not.toHaveBeenCalled();
+    expect(logScreenView).not.toHaveBeenCalled();
+    expect(loggedEvents()).toEqual([]);
+  });
+});
+
+describe('crashForSmokeTest', () => {
+  it('crashes natively only with consent', () => {
+    updateSettings({ diagnosticsConsent: 'denied' });
+    crashForSmokeTest();
+    expect(crash).not.toHaveBeenCalled();
+    updateSettings({ diagnosticsConsent: 'granted' });
+    crashForSmokeTest();
+    expect(crash).toHaveBeenCalledTimes(1);
   });
 });
