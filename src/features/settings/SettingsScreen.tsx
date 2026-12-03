@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/Card';
@@ -11,7 +11,7 @@ import { AlertModePicker } from '@/features/edit/components/AlertModePicker';
 import { SNOOZE_OPTIONS } from '@/features/edit/use-edit-reminder-view-model';
 import { useT } from '@/i18n';
 import { openUrl } from '@/services/system';
-import { space } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 import { useSettingsViewModel } from './use-settings-view-model';
 
@@ -63,6 +63,7 @@ export function SettingsScreen() {
   const vm = useSettingsViewModel();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const { settings } = vm;
 
   const permissionKey = {
@@ -125,6 +126,24 @@ export function SettingsScreen() {
         />
       </Section>
 
+      <Section title={t('settings.privacy')}>
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text variant="body">{t('settings.shareDiagnostics')}</Text>
+            <Text variant="callout" color="textMuted">
+              {t('settings.shareDiagnosticsHint')}
+            </Text>
+          </View>
+          <Switch
+            value={vm.diagnosticsEnabled}
+            onValueChange={vm.setDiagnosticsEnabled}
+            accessibilityLabel={t('settings.shareDiagnostics')}
+            accessibilityRole="switch"
+            trackColor={{ true: colors.tint, false: colors.separator }}
+          />
+        </View>
+      </Section>
+
       <Section title={t('settings.about')}>
         <Pressable
           onPress={() => openUrl(vm.privacyPolicyUrl)}
@@ -152,5 +171,7 @@ const styles = StyleSheet.create({
   card: { gap: space.md },
   group: { gap: space.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  switchText: { flex: 1, gap: space.xs },
   linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
 });

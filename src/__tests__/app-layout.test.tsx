@@ -1,4 +1,4 @@
-import { act, renderRouter } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter } from 'expo-router/testing-library';
 
 import { updateSettings } from '@/data/settings';
 
@@ -6,6 +6,7 @@ import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 
 import RootLayout from '@/app/_layout';
+import { analytics } from '@/services/analytics';
 import Home from '@/app/index';
 
 jest.mock('expo-splash-screen', () => ({
@@ -84,6 +85,26 @@ describe('RootLayout', () => {
     expect(crashlytics.deleteUnsentReports.mock.invocationCallOrder[0]).toBeLessThan(
       crashlytics.setCrashlyticsCollectionEnabled.mock.invocationCallOrder[0],
     );
+    await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
+  });
+
+  it('tracks the first screen once, by route template', async () => {
+    (analytics.screen as jest.Mock).mockClear();
+    const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
+    await findAllByText(en.home.title);
+    expect((analytics.screen as jest.Mock).mock.calls).toEqual([['home']]);
+  });
+
+  it('Yes on the Home consent card enables analytics collection, No turns it off', async () => {
+    const { setAnalyticsCollectionEnabled } = jest.requireMock<{ setAnalyticsCollectionEnabled: jest.Mock }>(
+      '@react-native-firebase/analytics',
+    );
+    const { findByRole } = await renderRouter(routes, { initialUrl: '/' });
+    setAnalyticsCollectionEnabled.mockClear();
+    await act(async () => fireEvent.press(await findByRole('button', { name: en.consent.yes })));
+    expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), true);
+    await act(async () => updateSettings({ diagnosticsConsent: 'denied' }));
+    expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
     await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
   });
 });

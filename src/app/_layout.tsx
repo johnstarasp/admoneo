@@ -8,6 +8,7 @@ import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settin
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyDiagnosticsConsent } from '@/services/diagnostics';
+import { useScreenTracking } from '@/services/screen-tracking';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
 
@@ -59,6 +60,7 @@ function AppStack() {
 function RootLayout() {
   const settings = useSettings();
   const fontsReady = useAppFonts();
+  useScreenTracking(); // screen_view once per focus; sent only with consent
 
   useEffect(() => {
     setLanguage(settings.language);

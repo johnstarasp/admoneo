@@ -1,16 +1,23 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
+import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HomeScreen } from '../HomeScreen';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
-const mockServices = { service: { loadHomeItems: () => mockLoad() }, scheduler: {} };
+const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
+const mockServices = {
+  service: { loadHomeItems: () => mockLoad(), markDone: (id: string) => mockMarkDone(id) },
+  scheduler: {},
+};
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
@@ -58,6 +65,10 @@ async function renderHome() {
 
 describe('HomeScreen', () => {
   beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    Storage.clear();
+    updateSettings({});
+  });
 
   it('shows the next-up card and the remaining items under their day', async () => {
     const now = Date.now();
@@ -101,5 +112,42 @@ describe('HomeScreen', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('Done on the next-up card logs source hero', async () => {
+    mockLoad.mockResolvedValue([item('a', 'Pick up package', Date.now() + HOUR)]);
+    await renderHome();
+    await screen.findByText('Pick up package');
+    await fireEvent.press(screen.getByLabelText(en.actions.done));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(loggedEvents()).toContainEqual(['reminder_done', { source: 'hero' }]);
+  });
+
+  describe('diagnostics consent card', () => {
+    beforeEach(() => mockLoad.mockResolvedValue([]));
+
+    it('asks once while consent is unknown; Yes grants and hides it', async () => {
+      await renderHome();
+      expect(await screen.findByText(en.consent.title)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: en.consent.yes }));
+      expect(getSettings().diagnosticsConsent).toBe('granted');
+      expect(screen.queryByText(en.consent.title)).toBeNull();
+    });
+
+    it('No thanks denies and hides it', async () => {
+      await renderHome();
+      await fireEvent.press(await screen.findByRole('button', { name: en.consent.no }));
+      expect(getSettings().diagnosticsConsent).toBe('denied');
+      expect(screen.queryByText(en.consent.title)).toBeNull();
+    });
+
+    it.each(['granted', 'denied'] as const)('is not shown once the answer is %s', async (consent) => {
+      updateSettings({ diagnosticsConsent: consent });
+      await renderHome();
+      await screen.findByText(en.home.emptyTitle);
+      expect(screen.queryByText(en.consent.title)).toBeNull();
+    });
   });
 });
