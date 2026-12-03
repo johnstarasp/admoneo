@@ -30,6 +30,11 @@ export type ReminderServiceDeps = {
 };
 
 const DAY_MS = 86_400_000;
+/**
+ * A pending occurrence due within this window counts as fired when deciding which presented
+ * banners to keep, so a banner delivered a moment before the mutation's clock is never dismissed.
+ */
+const PRESENTED_GRACE_MS = 60_000;
 
 /** Fixed reference day for every-N cycle phases (a calendar date, compared as UTC Y/M/D). */
 const PHASE_EPOCH_DAY = Date.UTC(2000, 0, 1);
@@ -340,7 +345,13 @@ export class ReminderService {
       ]);
       const items = join([...pending, ...settledAhead], active);
       const plan = buildAlertPlan(items, active, now, this.deps.scheduler.isAlarmSupported());
-      await this.deps.scheduler.apply(plan);
+      // Done/Snooze/Skip/Delete/Stop/Edit from the app clears the banner too: keep only open, fired ones.
+      const keepPresented = new Set(
+        items
+          .filter(({ occurrence: o }) => o.status === 'pending' && o.fireAt <= now + PRESENTED_GRACE_MS)
+          .map(({ occurrence: o }) => o.id),
+      );
+      await this.deps.scheduler.apply(plan, keepPresented);
     } catch (e) {
       telemetry.captureException(e, { op: 'alerts.reschedule' });
     }

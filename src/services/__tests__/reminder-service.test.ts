@@ -25,13 +25,18 @@ const at = (dayOffset: number, hour: number, minute = 0) =>
 
 class FakeScheduler implements AlertScheduler {
   plans: PlannedAlert[][] = [];
+  keeps: ReadonlySet<string>[] = [];
   fail = false;
   isAlarmSupported(): boolean {
     return true;
   }
-  async apply(plan: PlannedAlert[]): Promise<void> {
+  async apply(plan: PlannedAlert[], keepPresented: ReadonlySet<string>): Promise<void> {
     if (this.fail) throw new Error('native boom');
     this.plans.push(plan);
+    this.keeps.push(keepPresented);
+  }
+  get lastKeep(): ReadonlySet<string> {
+    return this.keeps[this.keeps.length - 1] ?? new Set();
   }
   get last(): PlannedAlert[] {
     return this.plans[this.plans.length - 1] ?? [];
@@ -197,6 +202,38 @@ describe('snooze before the alert fired', () => {
     await service.snooze(occurrenceId(r.id, at(0, 18)));
     expect(scheduler.last.map((a) => a.fireAt)).toEqual([at(0, 18, 10)]);
     expect(scheduler.last.some((a) => a.fireAt === at(0, 14, 10))).toBe(false);
+  });
+});
+
+describe('presented notifications', () => {
+  it('after markDone only still-open, already-fired occurrences keep their banner', async () => {
+    const a = await createOk(draft({ title: 'A', schedule: { type: 'once', dueAt: at(0, 9) } }));
+    const b = await createOk(draft({ title: 'B', schedule: { type: 'once', dueAt: at(0, 9, 30) } }));
+    const c = await createOk(draft({ title: 'C', schedule: { type: 'once', dueAt: at(0, 18) } }));
+    const aId = occurrenceId(a.id, at(0, 9));
+    const bId = occurrenceId(b.id, at(0, 9, 30));
+    now = at(0, 10); // both A and B have rung
+    await service.markDone(aId);
+    expect(scheduler.lastKeep.has(aId)).toBe(false);
+    expect(scheduler.lastKeep.has(bId)).toBe(true);
+    expect(scheduler.lastKeep.has(occurrenceId(c.id, at(0, 18)))).toBe(false); // not fired yet
+  });
+
+  it('snoozing a fired occurrence drops its banner (it will ring again)', async () => {
+    const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 9) } }));
+    const id = occurrenceId(r.id, at(0, 9));
+    now = at(0, 9, 1);
+    await service.refresh();
+    expect(scheduler.lastKeep.has(id)).toBe(true);
+    await service.snooze(id);
+    expect(scheduler.lastKeep.has(id)).toBe(false);
+  });
+
+  it('deleting a reminder drops its banner', async () => {
+    const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 9) } }));
+    now = at(0, 10);
+    await service.deleteReminder(r.id);
+    expect(scheduler.lastKeep.size).toBe(0);
   });
 });
 
@@ -423,11 +460,11 @@ describe('I/O boundaries and serialization', () => {
     let inFlight = 0;
     let maxInFlight = 0;
     const orig = scheduler.apply.bind(scheduler);
-    scheduler.apply = async (plan) => {
+    scheduler.apply = async (plan, keep) => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((res) => setTimeout(res, 5));
-      await orig(plan);
+      await orig(plan, keep);
       inFlight--;
     };
     const r = await createOk(draft({ schedule: daily9 }));
