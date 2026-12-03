@@ -186,4 +186,15 @@ describe('installGlobalErrorHandlers', () => {
     expect(chained).toBeInstanceOf(Error);
     expect(chained.message).toBe('[redacted]');
   });
+
+  it('is a no-op when there is no global ErrorUtils', () => {
+    const g = globalThis as { ErrorUtils?: unknown };
+    const saved = g.ErrorUtils;
+    delete g.ErrorUtils;
+    try {
+      expect(() => installGlobalErrorHandlers({ isDev: true })).not.toThrow();
+    } finally {
+      g.ErrorUtils = saved;
+    }
+  });
 });

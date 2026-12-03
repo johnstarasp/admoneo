@@ -38,13 +38,16 @@ function hermesRuntime(): HermesRejectionTracker | undefined {
  * RNFB's handler with ours, chaining to that previous handler (RN's red box / native crash unchanged).
  * In release the chained error is redacted too: RN turns it into the native fatal (RCTFatal /
  * JavascriptException), whose text Crashlytics' native crash report would otherwise carry.
+ * Known limitation: RNFB's own `promise`-library rejection tracker (crashlytics/lib/handlers.ts) can still
+ * record raw messages for promises created by the `promise` npm package (rare under Hermes).
  * firebase.json additionally disables RNFB's JS error generation. Call once, from the app entry.
  */
 export function installGlobalErrorHandlers({
-  errorUtils = ErrorUtils,
+  errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils,
   hermes = hermesRuntime(),
   isDev = __DEV__,
 }: Deps = {}): void {
+  if (!errorUtils) return; // non-RN target (web/node): no global handler to wrap
   const previous = errorUtils.getGlobalHandler();
   try {
     getCrashlytics(); // installs RNFB's handlers now, so they are replaced below rather than wrapping ours
