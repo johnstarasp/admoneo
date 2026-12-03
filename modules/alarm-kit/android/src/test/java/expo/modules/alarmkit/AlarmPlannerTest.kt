@@ -74,6 +74,37 @@ class AlarmPlannerTest {
   }
 
   @Test
+  fun keepsARegisteredAlarmAboutToFireThatJsNoLongerLists() {
+    // Rescheduled for now + 1 s by a near-due sync; the next JS plan (future times only) omits it.
+    val due = alarm("a@1", now + AlarmPlanner.MIN_LEAD_MS)
+    assertTrue(decide(records = listOf(due)).remove.isEmpty())
+    val past = alarm("b@1", now - 500)
+    assertTrue(decide(records = listOf(past)).remove.isEmpty())
+    // Further ahead than that: JS dropped it on purpose.
+    val later = alarm("c@1", now + AlarmPlanner.MIN_LEAD_MS + 1)
+    assertEquals(listOf("c@1"), decide(records = listOf(later)).remove)
+  }
+
+  @Test
+  fun keepsAJustDeliveredAlarmWhoseNotificationIsNotShowingYet() {
+    // AlarmManager delivered it (PendingIntent gone) but notify() has not shown it yet.
+    val fired = alarm("a@1", now - 59_999)
+    assertTrue(decide(records = listOf(fired), registered = emptySet()).remove.isEmpty())
+    val old = alarm("b@1", now - 60_000)
+    assertEquals(listOf("b@1"), decide(records = listOf(old), registered = emptySet()).remove)
+  }
+
+  @Test
+  fun ringsOnlyARecordThatIsDue() {
+    val now = 5_000_000L
+    assertTrue(AlarmPlanner.shouldRing(alarm("a@1", now), now))
+    assertTrue(AlarmPlanner.shouldRing(alarm("a@1", now + AlarmPlanner.FIRE_TOLERANCE_MS), now))
+    // Moved later by a sync while the old broadcast was in flight.
+    assertTrue(!AlarmPlanner.shouldRing(alarm("a@1", now + AlarmPlanner.FIRE_TOLERANCE_MS + 1), now))
+    assertTrue(!AlarmPlanner.shouldRing(null, now))
+  }
+
+  @Test
   fun neverRemovesARingingAlarm() {
     // An occurrence drops out of the JS plan the moment it fires; the user's action ends it.
     val a = alarm("a@1", now - 5_000)

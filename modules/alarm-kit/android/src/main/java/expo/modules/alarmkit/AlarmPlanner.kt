@@ -15,6 +15,16 @@ object AlarmPlanner {
   /** Earliest we schedule relative to now. */
   const val MIN_LEAD_MS = 1_000L
 
+  /** How early a fire broadcast may arrive for its record's time and still ring. */
+  const val FIRE_TOLERANCE_MS = 2_000L
+
+  /**
+   * Whether a delivered fire broadcast should ring. False when the record is gone or a sync moved
+   * it later while the old broadcast was in flight (its new alarm is registered and will ring).
+   */
+  fun shouldRing(record: StoredAlarm?, now: Long): Boolean =
+    record != null && record.fireAt <= now + FIRE_TOLERANCE_MS
+
   data class State(
     val records: Map<String, StoredAlarm>,
     /** Epoch ms. */
@@ -51,6 +61,13 @@ object AlarmPlanner {
       // Snoozed natively and JS has not drained the snooze yet: its plan still has the old (past)
       // time and so omits the occurrence. Keep the re-ring until JS has seen the snooze.
       if (id in state.pendingSnoozeIds) continue
+      // Due now: JS plans hold future times only, so a sync right after a near-due reschedule (or
+      // between AlarmManager delivery and the notification showing) omits an alarm that must still
+      // ring. Explicit Done / Skip / Delete in the app go through stop() instead.
+      val record = state.records.getValue(id)
+      val registered = id in state.registeredIds
+      if (registered && record.fireAt <= now + MIN_LEAD_MS) continue
+      if (!registered && record.fireAt <= now && now - record.fireAt < NEAR_DUE_GRACE_MS) continue
       remove.add(id)
     }
 
