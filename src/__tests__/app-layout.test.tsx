@@ -3,8 +3,8 @@ import { renderRouter } from 'expo-router/testing-library';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 
-import RootLayout from '../_layout';
-import Home from '../index';
+import RootLayout from '@/app/_layout';
+import Home from '@/app/index';
 
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
