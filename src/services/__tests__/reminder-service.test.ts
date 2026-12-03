@@ -25,18 +25,22 @@ const at = (dayOffset: number, hour: number, minute = 0) =>
 
 class FakeScheduler implements AlertScheduler {
   plans: PlannedAlert[][] = [];
-  keeps: ReadonlySet<string>[] = [];
+  dismissals: ReadonlySet<string>[] = [];
+  presented: string[] = [];
   fail = false;
   isAlarmSupported(): boolean {
     return true;
   }
-  async apply(plan: PlannedAlert[], keepPresented: ReadonlySet<string>): Promise<void> {
+  async presentedOccurrenceIds(): Promise<string[]> {
+    return this.presented;
+  }
+  async apply(plan: PlannedAlert[], dismissIds: ReadonlySet<string>): Promise<void> {
     if (this.fail) throw new Error('native boom');
     this.plans.push(plan);
-    this.keeps.push(keepPresented);
+    this.dismissals.push(dismissIds);
   }
-  get lastKeep(): ReadonlySet<string> {
-    return this.keeps[this.keeps.length - 1] ?? new Set();
+  get lastDismissed(): string[] {
+    return [...(this.dismissals[this.dismissals.length - 1] ?? [])].sort();
   }
   get last(): PlannedAlert[] {
     return this.plans[this.plans.length - 1] ?? [];
@@ -205,35 +209,54 @@ describe('snooze before the alert fired', () => {
   });
 });
 
-describe('presented notifications', () => {
-  it('after markDone only still-open, already-fired occurrences keep their banner', async () => {
+describe('presented notifications: only settled occurrences lose their banner', () => {
+  it('(a) a lookahead slot of another reminder with no row survives markDone(A); (b) A is dismissed', async () => {
     const a = await createOk(draft({ title: 'A', schedule: { type: 'once', dueAt: at(0, 9) } }));
-    const b = await createOk(draft({ title: 'B', schedule: { type: 'once', dueAt: at(0, 9, 30) } }));
-    const c = await createOk(draft({ title: 'C', schedule: { type: 'once', dueAt: at(0, 18) } }));
+    const c = await createOk(draft({ title: 'C', schedule: daily9 }));
     const aId = occurrenceId(a.id, at(0, 9));
-    const bId = occurrenceId(b.id, at(0, 9, 30));
-    now = at(0, 10); // both A and B have rung
+    // C's day+1 slot rang from the lookahead plan; only C's day-0 row exists.
+    const cLookahead = occurrenceId(c.id, at(1, 9));
+    expect(await occurrences.get(cLookahead)).toBeNull();
+    now = at(1, 9, 5);
+    scheduler.presented = [aId, cLookahead, 'garbage', occurrenceId('unknown-reminder', at(1, 9))];
     await service.markDone(aId);
-    expect(scheduler.lastKeep.has(aId)).toBe(false);
-    expect(scheduler.lastKeep.has(bId)).toBe(true);
-    expect(scheduler.lastKeep.has(occurrenceId(c.id, at(0, 18)))).toBe(false); // not fired yet
+    expect(scheduler.lastDismissed).toEqual([aId]);
   });
 
-  it('snoozing a fired occurrence drops its banner (it will ring again)', async () => {
+  it('(c) a banner of a deleted reminder is dismissed', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(0, 9));
+    now = at(0, 10);
+    scheduler.presented = [id, occurrenceId(r.id, at(1, 9))];
+    await service.deleteReminder(r.id);
+    expect(scheduler.lastDismissed).toEqual([id, occurrenceId(r.id, at(1, 9))].sort());
+  });
+
+  it('(d) a snoozed occurrence whose re-ring is still ahead is dismissed; one that re-rang is kept', async () => {
     const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 9) } }));
     const id = occurrenceId(r.id, at(0, 9));
     now = at(0, 9, 1);
+    scheduler.presented = [id];
     await service.refresh();
-    expect(scheduler.lastKeep.has(id)).toBe(true);
+    expect(scheduler.lastDismissed).toEqual([]); // fired, still open
     await service.snooze(id);
-    expect(scheduler.lastKeep.has(id)).toBe(false);
+    expect(scheduler.lastDismissed).toEqual([id]);
+    now = at(0, 9, 12); // re-rang at 09:11
+    await service.refresh();
+    expect(scheduler.lastDismissed).toEqual([]);
   });
 
-  it('deleting a reminder drops its banner', async () => {
-    const r = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 9) } }));
-    now = at(0, 10);
-    await service.deleteReminder(r.id);
-    expect(scheduler.lastKeep.size).toBe(0);
+  it('a missed row and a skipped row are dismissed', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const day0 = occurrenceId(r.id, at(0, 9));
+    now = at(1, 10); // day 0 becomes missed on refresh
+    scheduler.presented = [day0];
+    await service.refresh();
+    expect(scheduler.lastDismissed).toEqual([day0]);
+    const day1 = occurrenceId(r.id, at(1, 9));
+    scheduler.presented = [day1];
+    await service.skip(day1);
+    expect(scheduler.lastDismissed).toEqual([day1]);
   });
 });
 
@@ -471,11 +494,11 @@ describe('I/O boundaries and serialization', () => {
     let inFlight = 0;
     let maxInFlight = 0;
     const orig = scheduler.apply.bind(scheduler);
-    scheduler.apply = async (plan, keep) => {
+    scheduler.apply = async (plan, dismiss) => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((res) => setTimeout(res, 5));
-      await orig(plan, keep);
+      await orig(plan, dismiss);
       inFlight--;
     };
     const r = await createOk(draft({ schedule: daily9 }));

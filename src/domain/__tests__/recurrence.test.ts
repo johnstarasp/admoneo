@@ -1,4 +1,4 @@
-import { occurrenceId } from '../ids';
+import { occurrenceId, parseOccurrenceId } from '../ids';
 import { isOnSchedule, nextTimes } from '../recurrence';
 import type { Schedule } from '../types';
 
@@ -89,5 +89,12 @@ describe('isOnSchedule', () => {
     expect(isOnSchedule(daily9, t(2026, 12, 4, 10))).toBe(false);
     expect(isOnSchedule({ type: 'once', dueAt: 5 }, 5)).toBe(true);
     expect(isOnSchedule({ type: 'once', dueAt: 5 }, 6)).toBe(false);
+  });
+});
+
+describe('parseOccurrenceId', () => {
+  it('inverts occurrenceId and rejects anything else', () => {
+    expect(parseOccurrenceId(occurrenceId('a@b', 123))).toEqual({ reminderId: 'a@b', scheduledAt: 123 });
+    for (const bad of ['garbage', '@123', 'r1@', 'r1@1.5', 'r1@0123', 'r1@abc']) expect(parseOccurrenceId(bad)).toBeNull();
   });
 });

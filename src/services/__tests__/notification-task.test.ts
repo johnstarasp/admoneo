@@ -35,7 +35,11 @@ jest.mock('expo-notifications', () => ({
 const mockApply = jest.fn().mockResolvedValue(undefined);
 jest.mock('../notification-scheduler', () => ({
   ...jest.requireActual<object>('../notification-scheduler'),
-  createNotificationScheduler: () => ({ isAlarmSupported: () => false, apply: mockApply }),
+  createNotificationScheduler: () => ({
+    isAlarmSupported: () => false,
+    presentedOccurrenceIds: async () => [],
+    apply: mockApply,
+  }),
 }));
 
 const N = jest.mocked(Notifications);
@@ -64,7 +68,7 @@ beforeEach(async () => {
     db: mockDb,
     reminders: new ReminderRepository(mockDb),
     occurrences: new OccurrenceRepository(mockDb),
-    scheduler: { isAlarmSupported: () => false, apply: async () => undefined },
+    scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
     clock: () => DUE - 3_600_000,
   });
   const res = await seed.create({
@@ -126,7 +130,7 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
       db: mockDb,
       reminders: new ReminderRepository(mockDb),
       occurrences: new OccurrenceRepository(mockDb),
-      scheduler: { isAlarmSupported: () => false, apply: async () => undefined },
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
       clock: Date.now,
     });
     const snooze = jest.spyOn(app, 'snooze');
@@ -143,7 +147,7 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
       db: mockDb,
       reminders: new ReminderRepository(mockDb),
       occurrences: new OccurrenceRepository(mockDb),
-      scheduler: { isAlarmSupported: () => false, apply: async () => undefined },
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
       clock: Date.now,
     });
     setAppService(app);
@@ -161,7 +165,7 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
       db: mockDb,
       reminders: new ReminderRepository(mockDb),
       occurrences: new OccurrenceRepository(mockDb),
-      scheduler: { isAlarmSupported: () => false, apply: async () => undefined },
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
       clock: Date.now,
     });
     setAppService(app);
