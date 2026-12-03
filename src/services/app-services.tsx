@@ -41,12 +41,11 @@ export function useServices(): Services {
   return services;
 }
 
-/** Opens the alarm's reminder without stacking a second copy of a screen already shown. */
+/** Opens the alarm's reminder without stacking a second copy or leaving an open add/edit form. */
 function openAlarmReminder(pathname: string, target: AlarmOpenTarget): void {
   const nav = alarmOpenNavigation(pathname, target);
   if (nav.kind === 'setParams') router.setParams(nav.params);
-  else if (nav.kind === 'dismissTo') router.dismissTo(nav.href);
-  else router.push(nav.href);
+  else if (nav.kind === 'push') router.push(nav.href);
 }
 
 function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?: () => void }) {

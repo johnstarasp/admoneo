@@ -219,7 +219,7 @@ describe('AppServicesProvider', () => {
     expect(occurrenceStillPending).toHaveBeenCalledWith(MockService.mock.results[0].value, target);
   });
 
-  it('does not push a second copy of the reminder already on screen', async () => {
+  it('does not push a second copy of the reminder, nor leave an open edit form', async () => {
     mockOpenFromAlarm.mockImplementation(async (navigate) => {
       navigate(target);
       return null;
@@ -232,7 +232,8 @@ describe('AppServicesProvider', () => {
     await view.rerender(tree());
     await mockRegister.mock.calls[0][2]?.({ resumed: true });
     expect(mockPush).not.toHaveBeenCalled();
-    expect(mockDismissTo).toHaveBeenCalledWith(focusHref);
+    expect(mockDismissTo).not.toHaveBeenCalled(); // mid-edit: the form stays open
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
   });
 
   it('shows a fallback on DB failure, reports it, signals ready, and retry remounts', async () => {
