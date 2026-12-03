@@ -120,12 +120,14 @@ function writeHandled(handled: HandledOpen[]): void {
 
 /** Where to go: the reminder's detail with the alarm's occurrence highlighted. */
 export type AlarmOpenNavigation =
-  | { kind: 'push' | 'dismissTo'; href: { pathname: '/reminder/[id]'; params: { id: string; focus: 'done'; occurrence: string } } }
+  | { kind: 'none' }
+  | { kind: 'push'; href: { pathname: '/reminder/[id]'; params: { id: string; focus: 'done'; occurrence: string } } }
   | { kind: 'setParams'; params: { focus: 'done'; occurrence: string } };
 
 /**
- * Pure: never stacks a second copy of the reminder. Already on it → update its params in place;
- * on its edit sheet → dismiss back to it; anywhere else → push it.
+ * Pure: never stacks a second copy of the reminder and never discards unsaved edits. On any add/edit
+ * form → stay put (the alarm can still be handled from the alarm UI); already on the reminder →
+ * update its params in place; anywhere else → push it.
  */
 export function alarmOpenNavigation(pathname: string, target: AlarmOpenTarget): AlarmOpenNavigation {
   const params = { focus: 'done', occurrence: target.occurrenceId } as const;
@@ -136,9 +138,8 @@ export function alarmOpenNavigation(pathname: string, target: AlarmOpenTarget): 
   } catch {
     // keep the raw pathname
   }
-  const own = `/reminder/${target.reminderId}`;
-  if (path === own) return { kind: 'setParams', params };
-  if (path === `${own}/edit`) return { kind: 'dismissTo', href };
+  if (path === '/reminder/new' || path.endsWith('/edit')) return { kind: 'none' };
+  if (path === `/reminder/${target.reminderId}`) return { kind: 'setParams', params };
   return { kind: 'push', href };
 }
 

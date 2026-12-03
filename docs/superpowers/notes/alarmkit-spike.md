@@ -96,8 +96,8 @@ inactive→active blips such as Control Center, Face ID or a system alert), afte
 2. else the newest drained `stop` action with `at` within 120 s → that reminder; key `stop:<action key>`,
    skipped if that occurrence's ring was ever opened, or anything about it within 120 s before the stop.
 If the occurrence is still pending it opens `/reminder/<id>?focus=done&occurrence=<occurrenceId>` without
-stacking a duplicate: already on that reminder → params updated in place; on its edit sheet → `dismissTo` it;
-otherwise push. Keys are persisted (kv-store) so each ring
+stacking a duplicate or discarding edits: on any add/edit form → no navigation (the alarm UI still handles the
+alarm); already on that reminder → params updated in place; otherwise push. Keys are persisted (kv-store) so each ring
 navigates once; the decision is claimed synchronously after the only `await`, so overlapping calls cannot both
 navigate. Never on Android; skipped while `AppState` is `background` (an intent can launch the app there).
 A notification tap (noted as soon as the response arrives, before it is applied) within 10 s wins, and a notification tap for a
