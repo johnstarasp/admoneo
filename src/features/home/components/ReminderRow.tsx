@@ -26,8 +26,8 @@ import { joinMeta, repeatMeta } from '../format';
 
 export type ReminderRowProps = {
   item: HomeItem;
-  /** Minute-granular clock, used to mark overdue items. */
-  now: number;
+  /** Already due and not done. A boolean (not the clock) so rows re-render only when it flips. */
+  isOverdue: boolean;
   /** Prefix the time with the date (Later section). */
   showDay: boolean;
   isFirst: boolean;
@@ -91,7 +91,7 @@ function SwipeAction({
  */
 export const ReminderRow = memo(function ReminderRow({
   item,
-  now,
+  isOverdue,
   showDay,
   isFirst,
   isLast,
@@ -111,7 +111,6 @@ export const ReminderRow = memo(function ReminderRow({
   const { reminder, occurrence } = item;
   const occId = occurrence.id;
   const isDone = occurrence.status === 'done';
-  const isOverdue = !isDone && occurrence.fireAt <= now;
   const canSnooze = !isDone && reminder.status === 'active';
 
   const time = formatTime(occurrence.fireAt, lang, uses24h);
