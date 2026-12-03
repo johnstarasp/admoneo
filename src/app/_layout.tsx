@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
-import { applyDiagnosticsConsent } from '@/services/diagnostics';
+import { applyConsentAndTrack } from '@/services/diagnostics';
 import { useScreenTracking } from '@/services/screen-tracking';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
@@ -60,20 +60,21 @@ function AppStack() {
 function RootLayout() {
   const settings = useSettings();
   const fontsReady = useAppFonts();
-  useScreenTracking(); // screen_view once per focus; sent only with consent
+  const currentScreen = useScreenTracking(); // screen_view once per focus; sent only with consent
 
   useEffect(() => {
     setLanguage(settings.language);
   }, [settings.language]);
 
   // Startup and every later change: Crashlytics + Analytics collect only while consent is 'granted'.
-  // The previous value lets it drop reports cached without consent; this is the only caller.
+  // The previous value lets it drop reports cached without consent; this is the only caller. On a grant
+  // it then logs the grant and the current screen, after collection is on.
   const appliedConsent = useRef<DiagnosticsConsent | null>(null);
   useEffect(() => {
     const previous = appliedConsent.current;
     appliedConsent.current = settings.diagnosticsConsent;
-    void applyDiagnosticsConsent(settings.diagnosticsConsent, previous);
-  }, [settings.diagnosticsConsent]);
+    void applyConsentAndTrack(settings.diagnosticsConsent, previous, currentScreen);
+  }, [settings.diagnosticsConsent, currentScreen]);
 
   const hideSplash = useCallback(() => {
     SplashScreen.hideAsync().catch(() => undefined);
