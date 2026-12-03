@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "131807257690",
+    "project_id": "reminder-app-is26",
+    "storage_bucket": "reminder-app-is26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:131807257690:android:24f6f70885ae3c9d76e463",
+        "android_client_info": {
+          "package_name": "com.johnstarasp.reminderapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCIYGF8SqVR5fcCVGdEgPWnU48jTdxzzg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
