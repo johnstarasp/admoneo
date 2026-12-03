@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getSettings, updateSettings } from '@/data/settings';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
-import { nextTimes } from '@/domain/recurrence';
+import { nextTimes, startOfMinute } from '@/domain/recurrence';
 import type {
   AlertMode,
   Recurrence,
@@ -90,10 +90,6 @@ export type EditReminderViewModel = {
   saveFailed: boolean;
   save: () => Promise<SaveOutcome>;
 };
-
-function toMinute(ts: number): number {
-  return Math.floor(ts / MINUTE) * MINUTE;
-}
 
 function startOfDay(ts: number): number {
   const d = new Date(ts);
@@ -310,7 +306,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   );
 
   const pickDateTime = useCallback((ts: number) => {
-    setWhen(toMinute(ts));
+    setWhen(startOfMinute(ts));
     setQuickKey(null);
   }, []);
 
