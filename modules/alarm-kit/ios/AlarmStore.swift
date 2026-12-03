@@ -110,6 +110,11 @@ final class AlarmStore: @unchecked Sendable {
     }
   }
 
+  /// Occurrences with any native action (snooze or stop) JS has not drained yet.
+  func pendingActionOccurrenceIds() -> Set<String> {
+    lock.withLock { Set(readActions().map(\.occurrenceId)) }
+  }
+
   /// Occurrences with a native snooze JS has not drained yet.
   func pendingSnoozeOccurrenceIds() -> Set<String> {
     lock.withLock { Set(readActions().filter { $0.action == "snooze" }.map(\.occurrenceId)) }
