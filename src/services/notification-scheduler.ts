@@ -99,13 +99,41 @@ async function applyPlan(plan: PlannedAlert[]): Promise<void> {
   }
 }
 
+function occurrenceIdOf(n: Notifications.Notification): string | null {
+  const data: unknown = n.request.content.data;
+  if (typeof data !== 'object' || data === null) return null;
+  const id = (data as { occurrenceId?: unknown }).occurrenceId;
+  return typeof id === 'string' ? id : null;
+}
+
+/** Removes banners of this app's alerts whose occurrence is no longer open; others are untouched. */
+async function dismissSettled(keep: ReadonlySet<string>): Promise<void> {
+  let presented: Notifications.Notification[];
+  try {
+    presented = await Notifications.getPresentedNotificationsAsync();
+  } catch (e) {
+    telemetry.captureException(e, { op: 'notification.presented' });
+    return;
+  }
+  for (const n of presented) {
+    const occ = occurrenceIdOf(n);
+    if (occ === null || keep.has(occ)) continue;
+    try {
+      await Notifications.dismissNotificationAsync(n.request.identifier);
+    } catch (e) {
+      telemetry.captureException(e, { op: 'notification.dismiss' });
+    }
+  }
+}
+
 export function createNotificationScheduler(): AlertScheduler {
   const ready = setUp();
   return {
     isAlarmSupported: () => false,
-    async apply(plan) {
+    async apply(plan, keepPresented) {
       await ready;
       await applyPlan(plan);
+      await dismissSettled(keepPresented);
     },
   };
 }
