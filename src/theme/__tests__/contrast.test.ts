@@ -25,6 +25,12 @@ describe('palette contrast (>= 4.5:1)', () => {
           expect(contrastRatio(c.onTint, c.tint)).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(c.onHero, c.heroBackground)).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(c.onHeroMuted, c.heroBackground)).toBeGreaterThanOrEqual(4.5);
+          // Hero buttons and swipe actions.
+          expect(contrastRatio(c.onHero, c.heroAction)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(c.heroBackground, c.onHero)).toBeGreaterThanOrEqual(4.5);
+          for (const bg of ['done', 'alarm'] as const) {
+            expect(contrastRatio(c.onTint, c[bg])).toBeGreaterThanOrEqual(4.5);
+          }
         });
       }
     }

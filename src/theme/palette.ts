@@ -10,6 +10,8 @@ export const palette = {
   notification: { light: '#007AFF', dark: '#0A84FF' },
   repeat: { light: '#AF52DE', dark: '#BF5AF2' },
   done: { light: '#34C759', dark: '#30D158' },
+  /** Secondary buttons on the hero card: the tint blended ~38% toward white. */
+  heroAction: { light: '#FFBD61', dark: '#FFC467' },
 
   background: {
     light: '#F2F2F7',
