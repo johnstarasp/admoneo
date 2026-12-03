@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
+import { loggedEvents } from '@test/support/analytics-guard';
+
 import { ensureNotificationPermission, getNotificationPermission } from '../notification-permissions';
 
 jest.mock('expo-notifications', () => ({
@@ -24,6 +26,16 @@ describe('notification permissions', () => {
     N.requestPermissionsAsync.mockResolvedValue(perm('granted'));
     expect(await ensureNotificationPermission()).toBe('granted');
     expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(loggedEvents()).toEqual([['notification_permission', { result: 'granted' }]]);
+  });
+
+  it('logs the answer to the prompt only when it was shown', async () => {
+    N.getPermissionsAsync.mockResolvedValue(perm('undetermined'));
+    N.requestPermissionsAsync.mockResolvedValue(perm('denied'));
+    expect(await ensureNotificationPermission()).toBe('denied');
+    N.getPermissionsAsync.mockResolvedValue(perm('granted'));
+    expect(await ensureNotificationPermission()).toBe('granted');
+    expect(loggedEvents()).toEqual([['notification_permission', { result: 'denied' }]]);
   });
 
   it('does not re-request when denied', async () => {

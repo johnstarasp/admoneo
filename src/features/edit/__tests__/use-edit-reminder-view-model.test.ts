@@ -5,6 +5,7 @@ import { getSettings, updateSettings } from '@/data/settings';
 import type { Reminder, Result } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import type { ReminderDraft } from '@/services/reminder-service';
+import { loggedEvents } from '@test/support/analytics-guard';
 import { makeReminder } from '@test/support/fixtures';
 
 import { useEditReminderViewModel } from '../use-edit-reminder-view-model';
@@ -266,5 +267,121 @@ describe('useEditReminderViewModel', () => {
     mockService.get.mockResolvedValue(null);
     const { result } = await renderHook(() => useEditReminderViewModel('gone'));
     await waitFor(() => expect(result.current.status).toBe('notFound'));
+  });
+
+  describe('analytics', () => {
+    const saveNow = async (save: () => Promise<unknown>) =>
+      act(async () => {
+        await save();
+      });
+    const named = (name: string) => loggedEvents().filter(([n]) => n === name);
+
+    it('logs the quick chip and reminder_created with enum params only', async () => {
+      const { result } = await renderVm();
+      await act(async () => result.current.setTitle('Call mum about the keys'));
+      await act(async () => result.current.selectQuickTime('in1h'));
+      await act(async () => result.current.setRepeat({ kind: 'daily' }));
+      await saveNow(result.current.save);
+      expect(loggedEvents()).toEqual([
+        ['quick_time_chip', { chip: 'in1h' }],
+        ['reminder_created', { alert_mode: 'alarm', repeat_kind: 'daily', time_source: 'in1h', has_note: 0 }],
+      ]);
+    });
+
+    it('maps camelCase keys to snake_case and logs note_added for a new note', async () => {
+      const { result } = await renderVm();
+      await act(async () => result.current.setTitle('Gym'));
+      await act(async () => result.current.setNote('Bring towel'));
+      await act(async () => result.current.selectQuickTime('tomorrowMorning'));
+      await act(async () => result.current.onDatePickerOpened());
+      await act(async () => result.current.pickDateTime(NOW + 3 * 60 * MIN));
+      await act(async () => result.current.setRepeat({ kind: 'everyNDays', interval: 3 }));
+      await saveNow(result.current.save);
+      expect(loggedEvents()).toEqual([
+        ['quick_time_chip', { chip: 'tomorrow_morning' }],
+        ['date_picker_opened', undefined],
+        ['reminder_created', { alert_mode: 'alarm', repeat_kind: 'every_n_days', time_source: 'custom', has_note: 1 }],
+        ['note_added', { sheet: 'new' }],
+      ]);
+    });
+
+    it('logs nothing on a failed save', async () => {
+      mockService.create.mockRejectedValueOnce(new Error('db'));
+      const { result } = await renderVm();
+      await act(async () => result.current.setTitle('Gym'));
+      await act(async () => result.current.selectQuickTime('in30'));
+      await saveNow(result.current.save);
+      expect(named('reminder_created')).toEqual([]);
+    });
+
+    it('logs reminder_updated with what changed, and note_added / note_removed', async () => {
+      const dueAt = new Date(2026, 11, 4, 9, 0).getTime();
+      mockService.get.mockResolvedValue(
+        makeReminder({ id: 'r9', title: 'Dentist', note: null, schedule: { type: 'once', dueAt } }),
+      );
+      const first = await renderVm('r9');
+      await act(async () => first.result.current.setNote('  Bring card '));
+      await saveNow(first.result.current.save);
+      expect(loggedEvents()).toEqual([
+        ['reminder_updated', { schedule_changed: 0, note_changed: 1, title_changed: 0 }],
+        ['note_added', { sheet: 'edit' }],
+      ]);
+
+      jest.clearAllMocks();
+      mockService.update.mockImplementation(async (id, d) => ({ ok: true, value: makeReminder({ ...d, id }) }));
+      mockService.get.mockResolvedValue(
+        makeReminder({ id: 'r9', title: 'Dentist', note: 'Bring card', schedule: { type: 'once', dueAt } }),
+      );
+      const second = await renderVm('r9');
+      await act(async () => second.result.current.setNote('   '));
+      await act(async () => second.result.current.setTitle('Dentist!'));
+      await act(async () => second.result.current.selectQuickTime('in30'));
+      await saveNow(second.result.current.save);
+      expect(loggedEvents()).toEqual([
+        ['quick_time_chip', { chip: 'in30' }],
+        ['reminder_updated', { schedule_changed: 1, note_changed: 1, title_changed: 1 }],
+        ['note_removed', undefined],
+      ]);
+    });
+
+    it('an untouched repeat counts as schedule unchanged', async () => {
+      mockService.get.mockResolvedValue(
+        makeReminder({
+          id: 'r2',
+          schedule: { type: 'repeat', rule: { kind: 'weekly', days: [3, 1], time: { hour: 8, minute: 15 } }, startsAt: 0 },
+        }),
+      );
+      const { result } = await renderVm('r2');
+      await saveNow(result.current.save);
+      expect(loggedEvents()).toEqual([['reminder_updated', { schedule_changed: 0, note_changed: 0, title_changed: 0 }]]);
+    });
+
+    it('logs sheet_cancelled when the sheet closes without saving', async () => {
+      const added = await renderVm();
+      await act(async () => added.result.current.setTitle('Never mind'));
+      await added.unmount();
+      expect(loggedEvents()).toEqual([['sheet_cancelled', { sheet: 'new' }]]);
+
+      jest.clearAllMocks();
+      mockService.get.mockResolvedValue(makeReminder({ id: 'r9', schedule: { type: 'once', dueAt: NOW + 60 * MIN } }));
+      const edited = await renderVm('r9');
+      await edited.unmount();
+      expect(loggedEvents()).toEqual([['sheet_cancelled', { sheet: 'edit' }]]);
+    });
+
+    it('does not log sheet_cancelled after a save or for a missing reminder', async () => {
+      const { result, unmount } = await renderVm();
+      await act(async () => result.current.setTitle('Gym'));
+      await act(async () => result.current.selectQuickTime('in30'));
+      await saveNow(result.current.save);
+      await unmount();
+      expect(named('sheet_cancelled')).toEqual([]);
+
+      mockService.get.mockResolvedValue(null);
+      const gone = await renderHook(() => useEditReminderViewModel('gone'));
+      await waitFor(() => expect(gone.result.current.status).toBe('notFound'));
+      await gone.unmount();
+      expect(named('sheet_cancelled')).toEqual([]);
+    });
   });
 });

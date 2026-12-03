@@ -1,11 +1,13 @@
 import { useCallback, useMemo } from 'react';
 
+import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
 import { addDays, buildHome, type HomeItem } from '@/domain/home';
 import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
 import { formatDayHeader } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
+import { analytics, type ActionSource } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
@@ -13,6 +15,8 @@ export type HomeSectionKey = 'today' | 'tomorrow' | 'later';
 export type HomeSection = { key: HomeSectionKey; items: HomeItem[] };
 /** What the screen must ask before deleting: a plain confirm, or "skip this one / delete reminder". */
 export type DeleteIntent = 'confirmDelete' | 'askSkipOrDelete';
+/** Where on Home a Done / Snooze was tapped: the next-up card, a swipe, or the row itself. */
+export type HomeActionSource = Extract<ActionSource, 'hero' | 'swipe' | 'row'>;
 
 export type HomeViewModel = {
   /** Minute-granular clock the lists were built with. */
@@ -23,11 +27,14 @@ export type HomeViewModel = {
   isLoaded: boolean;
   isEmpty: boolean;
   subtitle: string;
-  onDone: (occId: string) => void;
-  onSnooze: (occId: string) => void;
+  onDone: (occId: string, source: HomeActionSource) => void;
+  onSnooze: (occId: string, source: HomeActionSource) => void;
   onDelete: (item: HomeItem) => DeleteIntent;
   onSkip: (occId: string) => void;
-  onDeleteReminder: (id: string) => void;
+  onDeleteReminder: (item: HomeItem) => void;
+  /** The one-time "help improve the app?" card: only while diagnostics consent was never answered. */
+  showConsentCard: boolean;
+  answerConsent: (granted: boolean) => void;
 };
 
 const SECTION_KEYS: readonly HomeSectionKey[] = ['today', 'tomorrow', 'later'];
@@ -58,18 +65,39 @@ export function useHomeViewModel(): HomeViewModel {
     count: home.today.length + nextUpToday,
   });
 
-  const run = useCallback((op: string, action: () => Promise<void>) => {
-    // UI → service boundary: failures are reported; the list keeps its last good state.
-    action().catch((e: unknown) => telemetry.captureException(e, { op }));
+  const run = useCallback((op: string, action: () => Promise<void>, track: () => void) => {
+    // UI → service boundary: failures are reported; the list keeps its last good state. Only a
+    // completed action is counted.
+    action().then(track, (e: unknown) => telemetry.captureException(e, { op }));
   }, []);
 
-  const onDone = useCallback((occId: string) => run('home.done', () => service.markDone(occId)), [run, service]);
-  const onSnooze = useCallback((occId: string) => run('home.snooze', () => service.snooze(occId)), [run, service]);
-  const onSkip = useCallback((occId: string) => run('home.skip', () => service.skip(occId)), [run, service]);
-  const onDeleteReminder = useCallback(
-    (id: string) => run('home.delete', () => service.deleteReminder(id)),
+  const onDone = useCallback(
+    (occId: string, source: HomeActionSource) =>
+      run('home.done', () => service.markDone(occId), () => analytics.event('reminder_done', { source })),
     [run, service],
   );
+  const onSnooze = useCallback(
+    (occId: string, source: HomeActionSource) =>
+      run('home.snooze', () => service.snooze(occId), () => analytics.event('reminder_snoozed', { source })),
+    [run, service],
+  );
+  const onSkip = useCallback(
+    (occId: string) => run('home.skip', () => service.skip(occId), () => analytics.event('occurrence_skipped')),
+    [run, service],
+  );
+  const onDeleteReminder = useCallback(
+    ({ reminder }: HomeItem) => {
+      const repeat = reminder.schedule.type === 'repeat' ? 1 : 0;
+      run('home.delete', () => service.deleteReminder(reminder.id), () => analytics.event('reminder_deleted', { repeat }));
+    },
+    [run, service],
+  );
+
+  const showConsentCard = useSettings().diagnosticsConsent === 'unknown';
+  const answerConsent = useCallback((granted: boolean) => {
+    // The root layout applies it to Crashlytics + Analytics and, on a grant, logs it once collection is on.
+    updateSettings({ diagnosticsConsent: granted ? 'granted' : 'denied' });
+  }, []);
   const onDelete = useCallback(
     // Skipping only makes sense for a still-pending occurrence of a repeat.
     (item: HomeItem): DeleteIntent =>
@@ -91,5 +119,7 @@ export function useHomeViewModel(): HomeViewModel {
     onDelete,
     onSkip,
     onDeleteReminder,
+    showConsentCard,
+    answerConsent,
   };
 }
