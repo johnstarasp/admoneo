@@ -53,6 +53,25 @@ describe('LaunchAnimation', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
+  it('releases touches and finishes on its own if play never starts', async () => {
+    const onFinish = jest.fn();
+    const { getByTestId } = await render(wrap(<LaunchAnimation play={false} onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.safety - 1));
+    expect(onFinish).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(getByTestId('launch-animation', { includeHiddenElements: true }).props.pointerEvents).toBe('none');
+  });
+
+  it('does not fire the safety timeout once play has started', async () => {
+    const onFinish = jest.fn();
+    const { rerender } = await render(wrap(<LaunchAnimation play={false} onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.safety - 100));
+    await rerender(wrap(<LaunchAnimation play onFinish={onFinish} />));
+    await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.total));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
   it('is hidden from screen readers', async () => {
     const { getByTestId } = await render(wrap(<LaunchAnimation play={false} onFinish={jest.fn()} />));
     expect(getByTestId('launch-animation', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
