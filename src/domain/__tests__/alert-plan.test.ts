@@ -101,6 +101,24 @@ describe('buildAlertPlan', () => {
     expect(plan[0].mode).toBe('both');
   });
 
+  it('lookahead skips future occurrences already done or skipped', () => {
+    const r = reminder('r', daily(13));
+    const settled = (scheduledAt: number, status: 'done' | 'skipped'): HomeItem => {
+      const item = pendingItem(r, scheduledAt);
+      return { ...item, occurrence: { ...item.occurrence, status } };
+    };
+    const plan = buildAlertPlan(
+      [pendingItem(r, t(2026, 12, 3, 13)), settled(t(2026, 12, 5, 13), 'done'), settled(t(2026, 12, 6, 13), 'skipped')],
+      [r],
+      now,
+      true,
+    );
+    const times = plan.map((p) => p.occurrenceScheduledAt);
+    expect(times).not.toContain(t(2026, 12, 5, 13));
+    expect(times).not.toContain(t(2026, 12, 6, 13));
+    expect(times).toContain(t(2026, 12, 4, 13));
+  });
+
   it('completed/stopped/deleted reminders excluded', () => {
     const c = reminder('c', { type: 'once', dueAt: t(2026, 12, 4, 9) }, { status: 'completed' });
     const s = reminder('s', daily(13), { status: 'stopped' });

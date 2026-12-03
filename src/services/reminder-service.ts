@@ -1,0 +1,313 @@
+import { notifyChanged } from '@/data/changes';
+import type { OccurrenceRepository } from '@/data/occurrence-repository';
+import type { ReminderRepository } from '@/data/reminder-repository';
+import { buildAlertPlan } from '@/domain/alert-plan';
+import { HISTORY_RETENTION_DAYS } from '@/domain/history';
+import type { HomeItem } from '@/domain/home';
+import { newId, occurrenceId } from '@/domain/ids';
+import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
+import { nextTimes } from '@/domain/recurrence';
+import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
+
+import type { AlertScheduler } from './alert-scheduler';
+import { telemetry } from './telemetry';
+
+export type ReminderDraft = {
+  title: string;
+  note: string | null;
+  alertMode: AlertMode;
+  schedule: Schedule;
+  snoozeMinutes: SnoozeMinutes;
+};
+
+export type ReminderServiceDeps = {
+  reminders: ReminderRepository;
+  occurrences: OccurrenceRepository;
+  scheduler: AlertScheduler;
+  clock: () => number;
+};
+
+const DAY_MS = 86_400_000;
+
+/** Identity of a schedule for change detection; a repeat's startsAt is not user-editable. */
+function scheduleKey(s: Schedule): string {
+  if (s.type === 'once') return `once:${s.dueAt}`;
+  const r = s.rule;
+  const time = `${r.time.hour}:${r.time.minute}`;
+  switch (r.kind) {
+    case 'weekly':
+      return `weekly:${[...r.days].sort((a, b) => a - b).join(',')}@${time}`;
+    case 'monthly':
+      return `monthly:${r.dayOfMonth}@${time}`;
+    case 'everyNDays':
+      return `everyNDays:${r.interval}@${time}`;
+    default:
+      return `${r.kind}@${time}`;
+  }
+}
+
+/** New series never backfill: a repeat starts no earlier than `now`. */
+function startingNoEarlierThan(s: Schedule, now: number): Schedule {
+  return s.type === 'repeat' ? { ...s, startsAt: Math.max(s.startsAt, now) } : s;
+}
+
+function isOnSchedule(s: Schedule, scheduledAt: number): boolean {
+  if (s.type === 'once') return s.dueAt === scheduledAt;
+  return nextTimes(s, scheduledAt - 1, 1)[0] === scheduledAt;
+}
+
+function join(os: Occurrence[], rs: Reminder[]): HomeItem[] {
+  const byId = new Map(rs.map((r) => [r.id, r]));
+  const out: HomeItem[] = [];
+  for (const occurrence of os) {
+    const reminder = byId.get(occurrence.reminderId);
+    if (reminder) out.push({ reminder, occurrence });
+  }
+  return out;
+}
+
+/**
+ * The only place app state changes. Each mutation reconciles the reminder with the domain rules,
+ * persists, re-plans alerts and notifies listeners. All operations run one at a time.
+ */
+export class ReminderService {
+  private tail: Promise<void> = Promise.resolve();
+
+  constructor(private readonly deps: ReminderServiceDeps) {}
+
+  create(d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle'>> {
+    return this.serial(async () => {
+      const title = d.title.trim();
+      if (title === '') return { ok: false, error: 'emptyTitle' };
+      const now = this.deps.clock();
+      const reminder: Reminder = {
+        id: newId(),
+        title,
+        note: d.note,
+        alertMode: d.alertMode,
+        schedule: startingNoEarlierThan(d.schedule, now),
+        snoozeMinutes: d.snoozeMinutes,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      return { ok: true, value: await this.commit(reminder, [], now, true) };
+    });
+  }
+
+  /** Edits the whole series. A changed schedule discards all pending rows and re-plans from now. */
+  update(id: string, d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle' | 'notFound'>> {
+    return this.serial(async () => {
+      const title = d.title.trim();
+      if (title === '') return { ok: false, error: 'emptyTitle' };
+      const existing = await this.deps.reminders.get(id);
+      if (!existing) return { ok: false, error: 'notFound' };
+      const now = this.deps.clock();
+
+      let { schedule, status } = existing;
+      if (scheduleKey(d.schedule) !== scheduleKey(existing.schedule)) {
+        await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+        schedule = d.schedule.type === 'repeat' ? { ...d.schedule, startsAt: now } : d.schedule;
+        status = 'active';
+      }
+      const reminder: Reminder = {
+        ...existing,
+        title,
+        note: d.note,
+        alertMode: d.alertMode,
+        snoozeMinutes: d.snoozeMinutes,
+        schedule,
+        status,
+        updatedAt: now,
+      };
+      return { ok: true, value: await this.commit(reminder, [], now, true) };
+    });
+  }
+
+  /** Done: completes a one-time reminder, or just this occurrence of a repeat. Idempotent. */
+  markDone(occId: string): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const target = await this.resolve(occId);
+      if (!target) return;
+      const { reminder, occurrence } = target;
+      if (occurrence.status !== 'pending' && occurrence.status !== 'missed') return;
+      await this.commit(reminder, [complete(occurrence, now)], now, false);
+    });
+  }
+
+  snooze(occId: string): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const target = await this.resolve(occId);
+      if (!target) return;
+      const { reminder, occurrence } = target;
+      if (reminder.status !== 'active' || occurrence.status !== 'pending') return;
+      await this.commit(reminder, [snooze(occurrence, reminder.snoozeMinutes, now)], now, false);
+    });
+  }
+
+  /** "Skip this one" — repeats only; a no-op for one-time reminders. */
+  skip(occId: string): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const target = await this.resolve(occId);
+      if (!target) return;
+      const { reminder, occurrence } = target;
+      if (reminder.schedule.type !== 'repeat' || occurrence.status !== 'pending') return;
+      await this.commit(reminder, [skipOccurrence(occurrence, now)], now, false);
+    });
+  }
+
+  /** Deletes the reminder (whole series) with a tombstone; its pending rows go too. */
+  deleteReminder(id: string): Promise<void> {
+    return this.serial(async () => {
+      const existing = await this.deps.reminders.get(id);
+      if (!existing) return;
+      const now = this.deps.clock();
+      await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+      await this.deps.reminders.softDelete(id, now);
+      await this.afterChange(now);
+    });
+  }
+
+  /** Ends a repeating series: no further occurrences, history is kept. */
+  stopRepeating(id: string): Promise<void> {
+    return this.serial(async () => {
+      const existing = await this.deps.reminders.get(id);
+      if (!existing || existing.schedule.type !== 'repeat' || existing.status !== 'active') return;
+      const now = this.deps.clock();
+      await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+      await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
+      await this.afterChange(now);
+    });
+  }
+
+  /** Reconciles every active reminder, prunes old history and re-plans alerts. */
+  refresh(): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      for (const r of await this.deps.reminders.listActive()) {
+        const existing = await this.deps.occurrences.listForReminder(r.id);
+        const { upserts, reminder } = reconcileReminder(r, existing, now);
+        await this.deps.occurrences.upsertMany(upserts);
+        if (reminder !== r) await this.deps.reminders.upsert(reminder);
+      }
+      await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
+      await this.afterChange(now);
+    });
+  }
+
+  /** Pending occurrences plus done ones (buildHome picks today's), for non-deleted reminders. */
+  loadHomeItems(): Promise<HomeItem[]> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const [reminders, pending, past] = await Promise.all([
+        this.deps.reminders.listAll(),
+        this.deps.occurrences.listPending(),
+        this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
+      ]);
+      return join([...pending, ...past.filter((o) => o.status === 'done')], reminders);
+    });
+  }
+
+  /** Non-pending live occurrences within the retention window, with their non-deleted reminders. */
+  loadHistoryItems(): Promise<HomeItem[]> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const [reminders, past] = await Promise.all([
+        this.deps.reminders.listAll(),
+        this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
+      ]);
+      return join(past, reminders);
+    });
+  }
+
+  get(id: string): Promise<Reminder | null> {
+    return this.serial(() => this.deps.reminders.get(id));
+  }
+
+  /** Runs `op` after every previously queued op settles; a failure never blocks the queue. */
+  private serial<T>(op: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(op);
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  /**
+   * Finds the occurrence for `reminderId@scheduledAt`, materializing a fresh pending one when it
+   * does not exist yet (or only as a tombstone) and the time is on the reminder's schedule.
+   */
+  private async resolve(occId: string): Promise<{ reminder: Reminder; occurrence: Occurrence } | null> {
+    const sep = occId.lastIndexOf('@');
+    if (sep <= 0) return null;
+    const reminderId = occId.slice(0, sep);
+    const scheduledAt = Number(occId.slice(sep + 1));
+    if (!Number.isSafeInteger(scheduledAt) || occurrenceId(reminderId, scheduledAt) !== occId) return null;
+
+    const reminder = await this.deps.reminders.get(reminderId);
+    if (!reminder) return null;
+    const stored = await this.deps.occurrences.get(occId);
+    if (stored && stored.deletedAt === null) return { reminder, occurrence: stored };
+    if (reminder.status !== 'active' || !isOnSchedule(reminder.schedule, scheduledAt)) return null;
+    return {
+      reminder,
+      occurrence: {
+        id: occId,
+        reminderId,
+        scheduledAt,
+        fireAt: scheduledAt,
+        status: 'pending',
+        snoozeCount: 0,
+        completedAt: null,
+        updatedAt: this.deps.clock(),
+        deletedAt: null,
+      },
+    };
+  }
+
+  /**
+   * Reconciles `reminder` with its stored rows overlaid by `changed`, then persists. Occurrences are
+   * written before the reminder so an interrupted write is healed by the next reconcile.
+   */
+  private async commit(reminder: Reminder, changed: Occurrence[], now: number, reminderDirty: boolean): Promise<Reminder> {
+    const stored = await this.deps.occurrences.listForReminder(reminder.id);
+    const merged = new Map(stored.map((o) => [o.id, o]));
+    for (const o of changed) merged.set(o.id, o);
+    const result = reconcileReminder(reminder, [...merged.values()], now);
+
+    const writes = new Map(changed.map((o) => [o.id, o]));
+    for (const o of result.upserts) writes.set(o.id, o);
+    await this.deps.occurrences.upsertMany([...writes.values()]);
+    if (reminderDirty || result.reminder !== reminder) await this.deps.reminders.upsert(result.reminder);
+
+    await this.afterChange(now);
+    return result.reminder;
+  }
+
+  private async afterChange(now: number): Promise<void> {
+    await this.reschedule(now);
+    notifyChanged();
+  }
+
+  private async reschedule(now: number): Promise<void> {
+    // Future settled rows (done/skipped ahead of time) keep lookahead from re-planning their slot.
+    const [active, pending, settledAhead] = await Promise.all([
+      this.deps.reminders.listActive(),
+      this.deps.occurrences.listPending(),
+      this.deps.occurrences.listPast(now),
+    ]);
+    const items = join([...pending, ...settledAhead], active);
+    try {
+      const plan = buildAlertPlan(items, active, now, this.deps.scheduler.isAlarmSupported());
+      await this.deps.scheduler.apply(plan);
+    } catch (e) {
+      // Native boundary: data is already saved; the next refresh retries the schedule.
+      telemetry.captureException(e, { op: 'alerts.apply' });
+    }
+  }
+}
