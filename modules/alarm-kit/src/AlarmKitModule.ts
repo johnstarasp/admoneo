@@ -1,12 +1,13 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-import type { AlarmAuthorization, AlarmKitModuleEvents, NativeAlarm } from './AlarmKit.types';
+import type { AlarmAuthorization, AlarmKitModuleEvents, AlarmSyncOptions, NativeAlarm } from './AlarmKit.types';
 
 declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
   isSupported(): boolean;
   getAuthorization(): AlarmAuthorization;
   requestAuthorization(): Promise<AlarmAuthorization>;
-  sync(alarms: NativeAlarm[]): Promise<void>;
+  /** `options` is Android only (iOS's sync takes one argument). */
+  sync(alarms: NativeAlarm[], options?: AlarmSyncOptions): Promise<void>;
   stop(occurrenceIds: string[]): Promise<void>;
   scheduledOccurrenceIds(): Promise<string[]>;
   /** Raw native payload; validated into `AlertingAlarm | null` by `src/index.ts`. */

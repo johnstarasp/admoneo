@@ -4,7 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Declared in AndroidManifest.xml by the config plugin. Behaviour arrives in Plan 2b Task 2. */
+/** AlarmManager delivers an occurrence's alarm here (`setAlarmClock`), even with the app killed. */
 class AlarmReceiver : BroadcastReceiver() {
-  override fun onReceive(context: Context, intent: Intent) = Unit
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action != AlarmScheduler.ACTION_FIRE) return
+    val occurrenceId = AlarmScheduler.occurrenceIdOf(intent) ?: return
+    AlarmEngine.fire(context.applicationContext, occurrenceId)
+  }
 }

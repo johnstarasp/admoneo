@@ -19,6 +19,9 @@ export type NativeAlarm = {
   colors?: AlarmColors;
 };
 
+/** Android only: the alarm notification channel's name/description in the user's language. */
+export type AlarmSyncOptions = { channelName?: string; channelDescription?: string };
+
 export type AlarmColors = { background: string; onBackground: string; tint: string; onTint: string };
 
 export type AlarmAction = {
