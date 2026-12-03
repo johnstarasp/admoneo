@@ -38,7 +38,7 @@ async function apply(a: AlarmAction, service: ReminderService): Promise<boolean>
   // From the tap time: native already re-rings at `at + N`, so a late drain must not add a ring.
   const outcome = await service.snooze(a.occurrenceId, { at: a.at, actionKey: actionKeyOf(a) });
   if (outcome === 'duplicate') return false;
-  analytics.event('reminder_snoozed', { source: 'alarm' });
+  if (outcome === 'snoozed') analytics.event('reminder_snoozed', { source: 'alarm' });
   return true;
 }
 

@@ -51,6 +51,14 @@ describe('drainAlarmActions', () => {
     expect(loggedEvents()).toEqual([['reminder_snoozed', { source: 'alarm' }]]);
   });
 
+  it('an ignored snooze is not logged as a snooze', async () => {
+    const { service, typed } = makeService();
+    service.snooze.mockResolvedValueOnce('ignored' as never);
+    K.drainActions.mockResolvedValueOnce([snoozeAction]);
+    await drainAlarmActions(typed);
+    expect(loggedEvents()).toEqual([]);
+  });
+
   it('stop → no data change and nothing logged', async () => {
     const { service, typed } = makeService();
     K.drainActions.mockResolvedValueOnce([stopAction]);
