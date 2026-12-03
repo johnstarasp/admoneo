@@ -43,6 +43,7 @@ export function formatRelativeDay(ts: number, now: number, lang: Language, t: TF
   const diffDays = Math.round((a.getTime() - b.getTime()) / 86_400_000);
   if (diffDays === 0) return t('home.today');
   if (diffDays === 1) return t('home.tomorrow');
+  if (diffDays === -1) return t('home.yesterday');
   return formatDayHeader(ts, lang);
 }
 

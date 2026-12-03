@@ -4,6 +4,7 @@
     "subtitle": "{{date}} · {{count}} today",
     "today": "Today",
     "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
     "later": "Later",
     "nextUp": "Next up",
     "empty": "Nothing to remember. Tap + to add a reminder.",
@@ -121,7 +122,18 @@
     "empty": "Nothing completed yet.",
     "completed": "Completed",
     "skipped": "Skipped",
-    "snoozed": "Snoozed"
+    "snoozed": "Snoozed",
+    "filterAll": "All",
+    "filterDone": "Done",
+    "filterMissed": "Missed",
+    "filters": "Filter history",
+    "searchPlaceholder": "Search reminders",
+    "emptyAll": "Nothing here yet",
+    "emptyAllBody": "Finished, missed and skipped reminders will show up here for 90 days.",
+    "emptyDone": "No completed reminders",
+    "emptyMissed": "No missed reminders",
+    "emptySearch": "No matches",
+    "emptySearchBody": "Try a different search."
   },
   "settings": {
     "title": "Settings",

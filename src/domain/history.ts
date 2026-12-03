@@ -17,9 +17,9 @@ export function isPrunable(o: Occurrence, now: number): boolean {
   return historyTime(o) < now - HISTORY_RETENTION_DAYS * DAY_MS;
 }
 
-/** Case- and diacritic-insensitive search key: NFD, strip combining marks, locale lower-case. */
+/** Case-, diacritic- and final-sigma-insensitive search key (fixed-locale lower-case, ς → σ). */
 export function normalizeForSearch(s: string): string {
-  return s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ');
 }
 
 function matchesFilter(o: Occurrence, filter: HistoryFilter): boolean {

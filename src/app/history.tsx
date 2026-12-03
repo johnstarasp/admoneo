@@ -1,5 +1,3 @@
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder';
+import { HistoryScreen } from '@/features/history/HistoryScreen';
 
-export default function HistoryScreen() {
-  return <ScreenPlaceholder titleKey="screens.history" />;
-}
+export default HistoryScreen;
