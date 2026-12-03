@@ -61,8 +61,18 @@ function readKeys(): string[] {
 }
 
 /** Marks the response processed; returns false if it already was. Synchronous, so it is race-free. */
+function keyOf(r: Notifications.NotificationResponse): string {
+  return `${r.notification.request.identifier}:${r.actionIdentifier}:${r.notification.date ?? ''}`;
+}
+
+/** Releases a claim so a later registration retries a failed response. */
+function release(r: Notifications.NotificationResponse): void {
+  const key = keyOf(r);
+  Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
+}
+
 function claim(r: Notifications.NotificationResponse): boolean {
-  const key = `${r.notification.request.identifier}:${r.actionIdentifier}:${r.notification.date ?? ''}`;
+  const key = keyOf(r);
   const keys = readKeys();
   if (keys.includes(key)) return false;
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify([...keys, key].slice(-MAX_KEYS)));
@@ -83,6 +93,7 @@ export function registerNotificationResponses(
       }
     } catch (e) {
       telemetry.captureException(e, { op: 'notification.response' });
+      release(r);
     }
   };
 

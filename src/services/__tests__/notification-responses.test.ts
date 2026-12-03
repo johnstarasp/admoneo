@@ -99,4 +99,18 @@ describe('registerNotificationResponses', () => {
     expect(remove).toHaveBeenCalled();
     expect(appRemove).toHaveBeenCalled();
   });
+
+  it('retries a launch response whose action failed, then applies it once', async () => {
+    const { service, typed } = makeService();
+    N.getLastNotificationResponse.mockReturnValue(response('done'));
+    service.markDone.mockRejectedValueOnce(new Error('db'));
+    const flush = () => new Promise((r) => setImmediate(r));
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    registerNotificationResponses(typed, jest.fn())();
+    await flush();
+    expect(service.markDone).toHaveBeenCalledTimes(2);
+  });
 });
