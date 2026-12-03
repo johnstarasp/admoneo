@@ -204,5 +204,9 @@
     "body": "Share anonymous usage and crash reports — never your reminders or notes. You can change this anytime in Settings.",
     "yes": "Yes, share",
     "no": "No thanks"
+  },
+  "alarm": {
+    "stop": "Stop",
+    "snooze": "Snooze"
   }
 }
