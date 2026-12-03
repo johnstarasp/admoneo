@@ -40,6 +40,11 @@ describe('alarm-kit on iOS (native mock)', () => {
     expect(native.sync).toHaveBeenCalledWith([alarm]);
   });
 
+  it('never passes the Android-only sync options to iOS (its sync takes one argument)', async () => {
+    await api.sync([alarm], { channelName: 'Alarms' });
+    expect(native.sync).toHaveBeenCalledWith([alarm]);
+  });
+
   it('passes occurrence ids to stop, skipping the native call for an empty list', async () => {
     await api.stop([alarm.occurrenceId, 'r2@1']);
     expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId, 'r2@1']);
@@ -189,6 +194,14 @@ describe('alarm-kit on android (native mock)', () => {
     expect(native.sync).toHaveBeenCalledWith([full]);
     await api.stop([alarm.occurrenceId]);
     expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId]);
+  });
+
+  it('passes the alarm channel strings to sync only when given', async () => {
+    const options = { channelName: 'Alarms', channelDescription: 'Ringing reminders' };
+    await api.sync([alarm], options);
+    expect(native.sync).toHaveBeenLastCalledWith([alarm], options);
+    await api.sync([alarm]);
+    expect(native.sync).toHaveBeenLastCalledWith([alarm]);
   });
 
   it('drains and emits the Android-only done action', async () => {

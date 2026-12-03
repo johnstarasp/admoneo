@@ -4,7 +4,13 @@
  * iOS 26 / Android 8+ device that has not been asked for permission yet. Actions may include
  * the Android-only 'done'.
  */
-import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from '../src/AlarmKit.types';
+import type {
+  AlarmAction,
+  AlarmAuthorization,
+  AlarmSyncOptions,
+  AlertingAlarm,
+  NativeAlarm,
+} from '../src/AlarmKit.types';
 
 export function isSupported(): boolean {
   return true;
@@ -18,7 +24,7 @@ export async function requestAuthorization(): Promise<AlarmAuthorization> {
   return 'authorized';
 }
 
-export async function sync(_alarms: NativeAlarm[]): Promise<void> {}
+export async function sync(_alarms: NativeAlarm[], _options?: AlarmSyncOptions): Promise<void> {}
 
 export async function stop(_occurrenceIds: string[]): Promise<void> {}
 
