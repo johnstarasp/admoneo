@@ -13,6 +13,13 @@ const mockAlarmSupported = jest.fn(() => true);
 const mockServices = { service: {}, scheduler: { isAlarmSupported: mockAlarmSupported } };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 
+const mockAlarmKitSupported = jest.fn(() => true);
+const mockAlarmAvailability = jest.fn<string, []>(() => 'authorized');
+jest.mock('@/services/alarm-permissions', () => ({
+  isAlarmKitSupported: () => mockAlarmKitSupported(),
+  getAlarmAvailability: () => mockAlarmAvailability(),
+}));
+
 const mockGetPermission = jest.fn<Promise<string>, []>();
 jest.mock('@/services/notification-permissions', () => ({
   getNotificationPermission: () => mockGetPermission(),
@@ -37,6 +44,8 @@ describe('useSettingsViewModel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAlarmSupported.mockReturnValue(true);
+    mockAlarmKitSupported.mockReturnValue(true);
+    mockAlarmAvailability.mockReturnValue('authorized');
     mockGetPermission.mockResolvedValue('granted');
     updateSettings(DEFAULT_SETTINGS);
   });
@@ -71,7 +80,8 @@ describe('useSettingsViewModel', () => {
   });
 
   it('hides alarm options when unsupported and shows notification as the effective default', async () => {
-    mockAlarmSupported.mockReturnValue(false);
+    mockAlarmKitSupported.mockReturnValue(false);
+    mockAlarmAvailability.mockReturnValue('unsupported');
     const { result } = await renderHook(() => useSettingsViewModel());
     expect(result.current.alertModeOptions).toEqual(['notification']);
     expect(result.current.settings.defaultAlertMode).toBe('notification');
@@ -81,6 +91,41 @@ describe('useSettingsViewModel', () => {
   it('offers all modes when alarms are supported', async () => {
     const { result } = await renderHook(() => useSettingsViewModel());
     expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+  });
+
+  it('offers Alarm/Both whenever AlarmKit exists, even with alarms denied', async () => {
+    mockAlarmSupported.mockReturnValue(false); // composite: denied
+    mockAlarmAvailability.mockReturnValue('denied');
+    updateSettings({ defaultAlertMode: 'both' });
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+    expect(result.current.settings.defaultAlertMode).toBe('both');
+  });
+
+  it.each([
+    ['authorized', 'on'],
+    ['denied', 'off'],
+    ['notDetermined', 'notAsked'],
+    ['unsupported', 'unavailable'],
+  ] as const)('alarm status: %s → %s', async (availability, status) => {
+    mockAlarmAvailability.mockReturnValue(availability);
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.alarmStatus).toBe(status);
+  });
+
+  it('refreshes the alarm status when the app returns to the foreground', async () => {
+    const listeners: ((s: string) => void)[] = [];
+    // Once only: AppState.addEventListener is already a jest mock, which restoring would blank.
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, cb) => {
+      listeners.push(cb as (s: string) => void);
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    mockAlarmAvailability.mockReturnValue('denied');
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.alarmStatus).toBe('off');
+    mockAlarmAvailability.mockReturnValue('authorized');
+    await act(async () => listeners.forEach((l) => l('active')));
+    await waitFor(() => expect(result.current.alarmStatus).toBe('on'));
   });
 
   it('logs setting_changed with the setting and its enum value', async () => {
