@@ -1,0 +1,156 @@
+import { type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Card } from '@/components/Card';
+import { Pressable } from '@/components/Pressable';
+import { Text } from '@/components/Text';
+import type { SnoozeMinutes } from '@/domain/types';
+import { Chip } from '@/features/edit/components/Chip';
+import { AlertModePicker } from '@/features/edit/components/AlertModePicker';
+import { SNOOZE_OPTIONS } from '@/features/edit/use-edit-reminder-view-model';
+import { useT } from '@/i18n';
+import { openUrl } from '@/services/system';
+import { space } from '@/theme';
+
+import { useSettingsViewModel } from './use-settings-view-model';
+
+const THEMES = [
+  ['system', 'settings.themeSystem'],
+  ['light', 'settings.themeLight'],
+  ['dark', 'settings.themeDark'],
+] as const;
+
+const LANGUAGES = [
+  ['system', 'settings.languageSystem'],
+  ['en', 'settings.languageEn'],
+  ['el', 'settings.languageEl'],
+] as const;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted" accessibilityRole="header">
+        {title}
+      </Text>
+      <Card style={styles.card}>{children}</Card>
+    </View>
+  );
+}
+
+function Choice<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: readonly (readonly [T, string])[];
+  value: T;
+  onChange: (v: T) => void;
+  label: (key: string) => string;
+}) {
+  return (
+    <View accessibilityRole="radiogroup" style={styles.wrap}>
+      {options.map(([v, key]) => (
+        <Chip key={v} label={label(key)} selected={v === value} accessibilityRole="radio" onPress={() => onChange(v)} />
+      ))}
+    </View>
+  );
+}
+
+/** Appearance, language, reminder defaults, notification permission and About. */
+export function SettingsScreen() {
+  const vm = useSettingsViewModel();
+  const t = useT();
+  const insets = useSafeAreaInsets();
+  const { settings } = vm;
+
+  const permissionKey = {
+    granted: 'settings.permissionGranted',
+    denied: 'settings.permissionDenied',
+    undetermined: 'settings.permissionUndetermined',
+  }[vm.notificationPermission];
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
+      <Section title={t('settings.theme')}>
+        <Choice options={THEMES} value={settings.theme} onChange={vm.setTheme} label={t} />
+      </Section>
+
+      <Section title={t('settings.language')}>
+        <Choice options={LANGUAGES} value={settings.language} onChange={vm.setLanguage} label={t} />
+      </Section>
+
+      <Section title={t('settings.remindersSection')}>
+        {vm.alertModeOptions.length > 1 ? (
+          <View style={styles.group}>
+            <Text variant="body">{t('settings.defaultAlertMode')}</Text>
+            <AlertModePicker
+              options={vm.alertModeOptions}
+              value={settings.defaultAlertMode}
+              onChange={vm.setDefaultAlertMode}
+            />
+          </View>
+        ) : null}
+        <View style={styles.group}>
+          <Text variant="body">{t('settings.defaultSnooze')}</Text>
+          <View accessibilityRole="radiogroup" style={styles.wrap}>
+            {SNOOZE_OPTIONS.map((m: SnoozeMinutes) => (
+              <Chip
+                key={m}
+                label={t('edit.snoozeMinutes', { count: m })}
+                selected={m === settings.defaultSnoozeMinutes}
+                accessibilityRole="radio"
+                onPress={() => vm.setDefaultSnooze(m)}
+              />
+            ))}
+          </View>
+        </View>
+      </Section>
+
+      <Section title={t('settings.notifications')}>
+        <Text variant="body">{t(permissionKey)}</Text>
+        {vm.notificationPermission === 'granted' ? null : (
+          <Text variant="callout" color="textMuted">
+            {t('settings.notificationsDenied')}
+          </Text>
+        )}
+        <Chip
+          label={t('settings.openSettings')}
+          selected={false}
+          accessibilityRole="button"
+          onPress={vm.openSystemSettings}
+        />
+      </Section>
+
+      <Section title={t('settings.about')}>
+        <Pressable
+          onPress={() => openUrl(vm.privacyPolicyUrl)}
+          accessibilityRole="link"
+          accessibilityLabel={t('settings.privacyPolicy')}
+          style={styles.linkRow}>
+          <Text variant="body" color="tint">
+            {t('settings.privacyPolicy')}
+          </Text>
+        </Pressable>
+        <View accessible accessibilityLabel={`${t('settings.version')}, ${vm.version}`} style={styles.linkRow}>
+          <Text variant="body">{t('settings.version')}</Text>
+          <Text variant="body" color="textMuted">
+            {vm.version}
+          </Text>
+        </View>
+      </Section>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: space.lg, gap: space.lg },
+  section: { gap: space.sm },
+  card: { gap: space.md },
+  group: { gap: space.sm },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+});
