@@ -6,12 +6,16 @@ import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import type { ThemePreference } from '@/theme';
 
 
+/** GDPR opt-in for anonymous crash reports + usage analytics; 'unknown' (never asked) means off. */
+export type DiagnosticsConsent = 'unknown' | 'granted' | 'denied';
+
 export type Settings = {
   theme: ThemePreference;
   language: LanguagePreference;
   defaultAlertMode: AlertMode;
   defaultSnoozeMinutes: SnoozeMinutes;
   lastAlertMode: AlertMode | null;
+  diagnosticsConsent: DiagnosticsConsent;
 };
 
 const KEY = 'settings.v1';
@@ -22,12 +26,14 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultAlertMode: 'alarm',
   defaultSnoozeMinutes: 10,
   lastAlertMode: null,
+  diagnosticsConsent: 'unknown',
 };
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 const LANGUAGES: readonly LanguagePreference[] = ['system', 'en', 'el'];
 const ALERT_MODES: readonly AlertMode[] = ['alarm', 'notification', 'both'];
 const SNOOZES: readonly SnoozeMinutes[] = [5, 10, 15, 30];
+const CONSENTS: readonly DiagnosticsConsent[] = ['unknown', 'granted', 'denied'];
 
 function pick<T>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((a) => a === value) ?? fallback;
@@ -50,6 +56,7 @@ function parse(raw: string | null): Settings {
     defaultAlertMode: pick(ALERT_MODES, d.defaultAlertMode, d0.defaultAlertMode),
     defaultSnoozeMinutes: pick(SNOOZES, d.defaultSnoozeMinutes, d0.defaultSnoozeMinutes),
     lastAlertMode: d.lastAlertMode === null ? null : pick<AlertMode | null>(ALERT_MODES, d.lastAlertMode, null),
+    diagnosticsConsent: pick(CONSENTS, d.diagnosticsConsent, d0.diagnosticsConsent),
   };
 }
 

@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect } from 'react';
@@ -8,11 +7,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { getSettings, useSettings } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { AppServicesProvider } from '@/services/app-services';
-import { initTelemetry } from '@/services/telemetry';
+import { applyDiagnosticsConsent } from '@/services/diagnostics';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
 
-initTelemetry();
 void SplashScreen.preventAutoHideAsync();
 // Must run before the notification scheduler is created so action titles are localized.
 initI18n(getSettings().language);
@@ -66,6 +64,11 @@ function RootLayout() {
     setLanguage(settings.language);
   }, [settings.language]);
 
+  // Startup and every later change: Crashlytics + Analytics collect only while consent is 'granted'.
+  useEffect(() => {
+    void applyDiagnosticsConsent(settings.diagnosticsConsent);
+  }, [settings.diagnosticsConsent]);
+
   const hideSplash = useCallback(() => {
     SplashScreen.hideAsync().catch(() => undefined);
   }, []);
@@ -83,7 +86,7 @@ function RootLayout() {
   );
 }
 
-// The existing ErrorBoundary inside AppServicesProvider is the "Try again" screen; Sentry.wrap adds native crash/touch handling.
-export default Sentry.wrap(RootLayout);
+// The ErrorBoundary inside AppServicesProvider is the "Try again" screen and reports via telemetry.
+export default RootLayout;
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });
