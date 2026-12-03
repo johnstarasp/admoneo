@@ -100,15 +100,40 @@ object AlarmScreen {
     return argb.toLong(16).toInt()
   }
 
-  /** True when [argb] is light enough for dark status-bar icons (WCAG relative luminance > 0.5). */
-  fun isLight(argb: Int): Boolean {
+  /** WCAG relative luminance of an opaque ARGB colour (alpha ignored). */
+  fun luminance(argb: Int): Double {
     fun channel(shift: Int): Double {
       val c = ((argb shr shift) and 0xFF) / 255.0
       return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
     }
-    val l = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    return l > 0.5
+    return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
   }
+
+  /** True when [argb] is light enough for dark status-bar icons (relative luminance > 0.5). */
+  fun isLight(argb: Int): Boolean = luminance(argb) > 0.5
+
+  /** WCAG contrast ratio (1..21) of two opaque colours. */
+  fun contrast(a: Int, b: Int): Double {
+    val la = luminance(a)
+    val lb = luminance(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+  }
+
+  /**
+   * Colour of the small "Reminder" heading: the tint when it reaches 4.5:1 on the background (small
+   * text, WCAG AA), else the text colour (e.g. the light periwinkle tint is 4.47:1 on its background).
+   */
+  fun headingColor(c: AlarmScreenColors): Int = if (contrast(c.tint, c.background) >= 4.5) c.tint else c.onBackground
+
+  /** Minimum time after (re)rendering before a button tap counts (a double tap must not act on the next alarm). */
+  const val CLICK_GUARD_MS = 500L
+
+  /**
+   * Whether a tap on a button rendered for [renderedId] may act: the screen still shows that
+   * occurrence and the guard time since the last render has passed.
+   */
+  fun acceptsClick(renderedId: String?, shownId: String?, now: Long, renderedAt: Long): Boolean =
+    renderedId != null && renderedId == shownId && now - renderedAt >= CLICK_GUARD_MS
 
   /**
    * The occurrence the alarm screen should show: the most recently due one still ringing, except

@@ -100,4 +100,27 @@ class AlarmScreenTest {
     assertNull(AlarmScreen.nextToShow(setOf("a@1"), records, setOf("a@1")))
     assertNull(AlarmScreen.nextToShow(emptySet(), records, emptySet()))
   }
+
+  @Test
+  fun headingUsesTintOnlyWithEnoughContrast() {
+    val light = AlarmScreen.colors(alarm("a@1"), night = false)
+    // The light periwinkle tint is 4.47:1 on its background: below AA for 14 sp text.
+    assertTrue(AlarmScreen.contrast(light.tint, light.background) < 4.5)
+    assertEquals(light.onBackground, AlarmScreen.headingColor(light))
+    assertTrue(AlarmScreen.contrast(AlarmScreen.headingColor(light), light.background) >= 4.5)
+    val dark = AlarmScreen.colors(alarm("a@1"), night = true)
+    assertEquals(dark.tint, AlarmScreen.headingColor(dark))
+    assertEquals(21.0, AlarmScreen.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01)
+  }
+
+  @Test
+  fun clicksOnlyForTheShownOccurrenceAfterTheGuard() {
+    val t = 10_000L
+    assertTrue(AlarmScreen.acceptsClick("a@1", "a@1", t + AlarmScreen.CLICK_GUARD_MS, t))
+    // Just re-rendered (e.g. switched to the next alarm under a double tap).
+    assertFalse(AlarmScreen.acceptsClick("a@1", "a@1", t + 100, t))
+    // A button of the previous occurrence after the screen moved on.
+    assertFalse(AlarmScreen.acceptsClick("a@1", "b@2", t + 5_000, t))
+    assertFalse(AlarmScreen.acceptsClick(null, null, t + 5_000, t))
+  }
 }
