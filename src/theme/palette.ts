@@ -122,4 +122,13 @@ export const brand = {
   check: '#9572CC',
   /** SVG mask "hide" value (luminance masks), not a visible colour. */
   knockout: '#000000',
+  /**
+   * Native splash + launch overlay background (app.json expo-splash-screen), by system scheme. The periwinkle
+   * background, fixed so the hand-off is invisible whatever palette the user picked.
+   */
+  launchBackground: { light: periwinkle.background.light, dark: periwinkle.background.iosDark },
+  /** Draw-on outline strokes in the launch animation: the darker gradient stop on light, the mark on dark. */
+  launchOutline: { light: '#C67EE1', dark: '#FFFFFF' },
+  /** Soft halo behind the tile during the bell swing. */
+  launchGlow: '#B093EE',
 } as const;

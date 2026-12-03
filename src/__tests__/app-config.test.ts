@@ -1,5 +1,6 @@
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { inflateSync } from 'zlib';
 
 import appJson from '../../app.json';
 import { brand, getColors } from '@/theme';
@@ -23,7 +24,7 @@ describe('app.json brand config', () => {
     expect(existsSync(join(root, opts.icon as string))).toBe(true);
   });
 
-  it('matches the splash background to the theme background in light and dark', () => {
+  it('shows no logo on the native splash, only the launch background in light and dark', () => {
     const opts = pluginOptions('expo-splash-screen') as {
       backgroundColor: string;
       image: string;
@@ -31,8 +32,18 @@ describe('app.json brand config', () => {
     };
     expect(opts.backgroundColor).toBe(lightBg);
     expect(opts.dark.backgroundColor).toBe(darkBg);
-    expect(opts.image).toBe('./assets/images/splash-icon.png');
-    expect(existsSync(join(root, opts.image))).toBe(true);
+    // The launch animation overlay uses the same colours, so the hand-off is invisible.
+    expect(brand.launchBackground).toEqual({ light: lightBg, dark: darkBg });
+    // A fully transparent 1x1 image (not none): Android 12+ would otherwise show the launcher icon.
+    expect(opts.image).toBe('./assets/images/splash-blank.png');
+    expect(opts.dark.image).toBe(opts.image);
+    const png = readFileSync(join(root, opts.image));
+    expect(png.readUInt32BE(16)).toBe(1); // IHDR width
+    expect(png.readUInt32BE(20)).toBe(1); // IHDR height
+    expect(png[25]).toBe(6); // colour type RGBA
+    const idat = png.indexOf('IDAT');
+    const pixel = inflateSync(png.subarray(idat + 4, idat + 4 + png.readUInt32BE(idat - 4)));
+    expect([...pixel]).toEqual([0, 0, 0, 0, 0]); // filter byte + one fully transparent pixel
   });
 
   it('uses the brand gradient midpoint as the adaptive icon background and ships every icon file', () => {
