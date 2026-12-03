@@ -101,7 +101,13 @@ describe('reconcileReminder — repeat', () => {
     const now = t(2027, 2, 1, 10);
     const res = reconcileReminder(r, existing, now);
     const all = merge(existing, res.upserts);
-    expect(all.filter((o) => o.status === 'missed').length).toBeLessThanOrEqual(30);
+    const missed = all.filter((o) => o.status === 'missed');
+    expect(missed).toHaveLength(30);
+    // existing day-0 row closed + the 29 most recent backfilled periods (Jan 3 … Jan 31)
+    expect(missed[0].scheduledAt).toBe(day0);
+    expect(missed[1].scheduledAt).toBe(t(2027, 1, 3, 9));
+    expect(missed[29].scheduledAt).toBe(t(2027, 1, 31, 9));
+    expect(res.upserts.filter((o) => o.scheduledAt > day0 && o.scheduledAt < t(2027, 1, 3, 9))).toEqual([]);
     const pending = all.filter((o) => o.status === 'pending');
     expect(pending).toHaveLength(1);
     expect(pending[0].scheduledAt).toBe(t(2027, 2, 1, 9));
@@ -142,6 +148,37 @@ describe('reconcileReminder — repeat', () => {
     expect(res.upserts.map((o) => o.id)).toEqual([occurrenceId('r1', day0)]);
   });
 
+  it('schedule edit: soft-deleted future rows do not advance the cursor', () => {
+    // daily 09:00 edited to 18:00 at Dec 3 12:00; today's 09:00 done; tomorrow's 09:00 tombstoned by the edit
+    const now = t(2026, 12, 3, 12);
+    const edited = reminder({ type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 0 } }, startsAt: day0 });
+    const existing = [
+      occ('r1', day0, { status: 'done', completedAt: t(2026, 12, 3, 9, 5) }),
+      occ('r1', t(2026, 12, 4, 9), { deletedAt: now }),
+    ];
+    const res = reconcileReminder(edited, existing, now);
+    expect(res.upserts).toHaveLength(1);
+    expect(res.upserts[0]).toMatchObject({ scheduledAt: t(2026, 12, 3, 18), status: 'pending', deletedAt: null });
+    expect(reconcileReminder(edited, merge(existing, res.upserts), now).upserts).toEqual([]);
+  });
+
+  it('editing back resurrects the tombstoned row at the target time', () => {
+    // 09:00 → 18:00 → back to 09:00, all at Dec 3 12:00 (today's 09:00 done)
+    const now = t(2026, 12, 3, 12);
+    const tomb = occ('r1', t(2026, 12, 4, 9), { snoozeCount: 2, fireAt: 1, deletedAt: now - 1, updatedAt: now - 1 });
+    const existing = [
+      occ('r1', day0, { status: 'done', completedAt: t(2026, 12, 3, 9, 5) }),
+      tomb,
+      occ('r1', t(2026, 12, 3, 18), { deletedAt: now }),
+    ];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts).toEqual([occ('r1', t(2026, 12, 4, 9), { updatedAt: now })]);
+    const all = merge(existing, res.upserts);
+    expect(all.filter((o) => o.deletedAt === null && o.status === 'pending')).toHaveLength(1);
+    expect(new Set(all.map((o) => o.id)).size).toBe(all.length);
+    expect(reconcileReminder(r, all, now).upserts).toEqual([]);
+  });
+
   it('stopped reminder → no upserts', () => {
     const stopped = reminder(daily9(day0), { status: 'stopped' });
     const res = reconcileReminder(stopped, [occ('r1', day0)], t(2026, 12, 10, 10));
@@ -164,6 +201,12 @@ describe('reconcileReminder — once', () => {
     const res = reconcileReminder(r, [], now);
     expect(res.upserts).toEqual([occ('r1', due, { updatedAt: now })]);
     expect(reconcileReminder(r, res.upserts, now).upserts).toEqual([]);
+  });
+
+  it('resurrects a tombstoned occurrence at dueAt (edited back)', () => {
+    const now = t(2026, 12, 3, 9);
+    const res = reconcileReminder(r, [occ('r1', due, { deletedAt: now - 1, snoozeCount: 1 })], now);
+    expect(res.upserts).toEqual([occ('r1', due, { updatedAt: now })]);
   });
 
   it('stays overdue (pending) long after dueAt', () => {
