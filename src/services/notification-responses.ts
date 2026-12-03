@@ -68,19 +68,16 @@ function keyOf(r: ResponseLike): string {
   return `${r.notification.request.identifier}:${r.actionIdentifier}:${r.notification.date ?? ''}`;
 }
 
-/**
- * Marks a user action (notification response or native alarm action) processed; returns false if
- * it already was. Synchronous, so it is race-free across paths in this runtime.
- */
-export function claimKey(key: string): boolean {
+/** Marks a response processed; returns false if it already was. Synchronous, so it is race-free. */
+function claimKey(key: string): boolean {
   const keys = readKeys();
   if (keys.includes(key)) return false;
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify([...keys, key].slice(-MAX_KEYS)));
   return true;
 }
 
-/** Releases a claim so a later attempt retries a failed action. */
-export function releaseKey(key: string): void {
+/** Releases a claim so a later path retries a failed response. */
+function releaseKey(key: string): void {
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
 }
 
@@ -130,9 +127,13 @@ export function registerNotificationResponses(
   const last = Notifications.getLastNotificationResponse();
   if (last) void process(last);
 
+  const refreshOnForeground = async (): Promise<void> => {
+    if (beforeRefresh) await beforeRefresh();
+    await service.refresh();
+  };
   const appState = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
-      (beforeRefresh ? beforeRefresh().then(() => service.refresh()) : service.refresh()).catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
+      refreshOnForeground().catch((e: unknown) => telemetry.captureException(e, { op: 'notification.refresh' }));
     }
   });
 
