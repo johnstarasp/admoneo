@@ -39,7 +39,7 @@ export function useHomeViewModel(): HomeViewModel {
   const now = useNow(60_000);
 
   const load = useCallback(() => service.loadHomeItems(), [service]);
-  const { data } = useLiveQuery(load);
+  const { data, error } = useLiveQuery(load);
 
   const home = useMemo(() => buildHome(data ?? [], now), [data, now]);
 
@@ -48,7 +48,8 @@ export function useHomeViewModel(): HomeViewModel {
     [home],
   );
 
-  const isLoaded = data !== undefined;
+  // A failed first load (already reported) shows the empty state rather than a blank screen.
+  const isLoaded = data !== undefined || error !== null;
   const isEmpty = isLoaded && home.nextUp === null && sections.length === 0;
 
   const nextUpToday = home.nextUp !== null && home.nextUp.occurrence.fireAt < addDays(now, 1) ? 1 : 0;
