@@ -17,6 +17,7 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanimatedModule: () => undefined }));
 
 // Sentry's package pulls ESM-only @sentry/core; tests never talk to Sentry.
+// Minimal mock: extend it whenever app code starts using another Sentry API.
 jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   captureException: jest.fn(),
