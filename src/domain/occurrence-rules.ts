@@ -18,6 +18,10 @@ export function skipOccurrence(o: Occurrence, now: number): Occurrence {
   return { ...o, status: 'skipped', updatedAt: now };
 }
 
+/**
+ * A fresh pending row. Ids are deterministic (`occurrenceId`), so if a soft-deleted row with
+ * the same id exists, upserting this resurrects it (deletedAt null, counters reset).
+ */
 function newOccurrence(reminderId: string, scheduledAt: number, now: number): Occurrence {
   return {
     id: occurrenceId(reminderId, scheduledAt),
@@ -51,6 +55,10 @@ function dueTimes(r: Reminder, after: number, now: number, keep: number): number
 /**
  * The single rule that keeps exactly one pending row per active reminder.
  * Idempotent: reconciling the result again yields no upserts.
+ *
+ * Only live rows (deletedAt === null) count: tombstones never advance the repeat cursor, so a
+ * schedule edit that soft-deletes future rows re-plans from the last live row. When a time to
+ * create matches a tombstone's id, that row is resurrected (same id, reset to pending).
  */
 export function reconcileReminder(
   r: Reminder,
@@ -59,22 +67,20 @@ export function reconcileReminder(
 ): { upserts: Occurrence[]; reminder: Reminder } {
   if (r.deletedAt !== null || r.status !== 'active') return { upserts: [], reminder: r };
 
-  // All rows (incl. soft-deleted) occupy their id; only live rows take part in status rules.
-  const own = existing.filter((o) => o.reminderId === r.id);
-  const live = own.filter((o) => o.deletedAt === null);
+  const live = existing.filter((o) => o.reminderId === r.id && o.deletedAt === null);
 
   if (r.schedule.type === 'once') {
     const id = occurrenceId(r.id, r.schedule.dueAt);
-    const found = own.find((o) => o.id === id);
+    const found = live.find((o) => o.id === id);
     if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now)], reminder: r };
-    if (found.deletedAt === null && found.status === 'done') {
+    if (found.status === 'done') {
       return { upserts: [], reminder: { ...r, status: 'completed', updatedAt: now } };
     }
     return { upserts: [], reminder: r };
   }
 
   const startsAt = r.schedule.startsAt;
-  const cursor = own.reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
+  const cursor = live.reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
 
   const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS).map((t) => newOccurrence(r.id, t, now));
   const upserts = new Map<string, Occurrence>(created.map((o) => [o.id, o]));
