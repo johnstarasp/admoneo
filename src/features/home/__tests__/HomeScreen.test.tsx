@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { getHeaderMarkRect, NO_RECT, setHeaderMarkRect } from '@/components/launch/launch-store';
 import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
@@ -78,6 +79,25 @@ describe('HomeScreen', () => {
     expect(screen.getByText(en.actions.done)).toBeTruthy();
     expect(screen.getByText('Gym bag')).toBeTruthy();
     expect(screen.queryByText(en.home.emptyTitle)).toBeNull();
+  });
+
+  it('shows the brand mark beside the title, hidden from screen readers', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome();
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    expect(screen.queryByTestId('header-brand-mark')).toBeNull(); // hidden from accessibility queries
+    const mark = screen.getByTestId('header-brand-mark', { includeHiddenElements: true });
+    expect(mark.props.accessibilityElementsHidden).toBe(true);
+    expect(mark.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('clears the launch landing target when Home unmounts', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome();
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    setHeaderMarkRect({ x: 16, y: 60, width: 28, height: 28 });
+    await screen.unmount();
+    expect(getHeaderMarkRect()).toEqual(NO_RECT);
   });
 
   it('shows the friendly empty state when there is nothing', async () => {
