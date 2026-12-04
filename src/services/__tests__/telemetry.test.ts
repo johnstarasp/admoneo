@@ -130,3 +130,18 @@ describe('telemetry.captureException', () => {
     expect(() => telemetry.captureException(new Error('x'), { op: 'a' })).not.toThrow();
   });
 });
+
+describe('telemetry.captureCount', () => {
+  it('records the fixed text with the count, unredacted, and the op attribute when consent is granted', () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    telemetry.captureCount('sync.docsRejected', 3, 'sync.push');
+    expect(setAttribute).toHaveBeenCalledWith(expect.anything(), 'op', 'sync.push');
+    expect(recordError).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(recordError).mock.calls[0][1].message).toBe('sync.push: 3 docs rejected by the security rules');
+  });
+
+  it('is a no-op without consent', () => {
+    telemetry.captureCount('sync.malformedDocsSkipped', 2, 'sync.pull');
+    expect(recordError).not.toHaveBeenCalled();
+  });
+});
