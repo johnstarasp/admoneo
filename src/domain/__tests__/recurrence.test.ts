@@ -66,6 +66,12 @@ describe('nextTimes', () => {
     r.forEach((x) => expect(new Date(x).getHours()).toBe(9));
     expect(new Date(r[0]).getDate()).toBe(d);
   });
+  it('a startsAt with seconds still counts the slot of its own minute', () => {
+    const startsAt = t(2026, 12, 3, 10, 47) + 42_000; // 10:47:42
+    const daily = rep({ kind: 'daily', time: { hour: 10, minute: 47 } }, startsAt);
+    expect(nextTimes(daily, t(2026, 12, 3, 10, 17), 1)).toEqual([t(2026, 12, 3, 10, 47)]);
+    expect(isOnSchedule(daily, t(2026, 12, 3, 10, 47))).toBe(true);
+  });
   it('once', () => {
     const X = t(2026, 12, 5, 9);
     expect(nextTimes({ type: 'once', dueAt: X }, X - 1, 5)).toEqual([X]);
