@@ -201,6 +201,76 @@ describe('SyncEngine.syncNow', () => {
     expect(await a.repo.outboxSize()).toBe(0);
   });
 
+  it('converges when a newer push lands between a pull and an older push', async () => {
+    const a = await makeDevice(remote);
+    const b = await makeDevice(remote);
+    const r = await createOn(a, { title: 'Original' });
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+
+    a.now = T0 + 5 * MIN;
+    await a.service.update(r.id, draft({ title: 'From A (older)' }));
+    b.now = T0 + 10 * MIN;
+    await b.service.update(r.id, draft({ title: 'From B (newer)' }));
+
+    // A has pulled; B pushes its newer edit; then A's older push overwrites it.
+    remote.onPush = async () => {
+      remote.onPush = null;
+      expect(await b.engine.syncNow()).toBe('ok');
+    };
+    a.now = T0 + 11 * MIN;
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(remote.reminder(UID, r.id)?.title).toBe('From A (older)');
+
+    // One more round on both.
+    b.now = T0 + 12 * MIN;
+    expect(await b.engine.syncNow()).toBe('ok');
+    a.now = T0 + 13 * MIN;
+    expect(await a.engine.syncNow()).toBe('ok');
+
+    expect(remote.reminder(UID, r.id)?.title).toBe('From B (newer)');
+    expect((await a.service.get(r.id))?.title).toBe('From B (newer)');
+    expect((await b.service.get(r.id))?.title).toBe('From B (newer)');
+    expect(await a.repo.outboxSize()).toBe(0);
+    expect(await b.repo.outboxSize()).toBe(0);
+  });
+
+  it('a Done made offline survives a later pristine (and a missed) row from another device', async () => {
+    const daily9 = { type: 'repeat' as const, rule: { kind: 'daily' as const, time: { hour: 9, minute: 0 } }, startsAt: T0 };
+    const a = await makeDevice(remote);
+    const b = await makeDevice(remote);
+    const r = await createOn(a, { schedule: daily9 });
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+    const today = occurrenceId(r.id, new Date(2026, 11, 3, 9, 0).getTime());
+    const tomorrow = occurrenceId(r.id, new Date(2026, 11, 4, 9, 0).getTime());
+
+    // A, offline: Done today at 09:05 (reconcile plans tomorrow), then Done tomorrow early.
+    a.now = new Date(2026, 11, 3, 9, 5).getTime();
+    expect(await a.service.markDone(today)).toBe('done');
+    expect(await a.service.markDone(tomorrow)).toBe('done');
+
+    // B, next day after 09:00: today's row closes as missed there; tomorrow's is generated pristine now.
+    b.now = new Date(2026, 11, 4, 9, 30).getTime();
+    await b.service.refresh();
+    const onB = await b.service.loadReminderOccurrences(r.id);
+    expect(onB.find((o) => o.id === tomorrow)).toMatchObject({ status: 'pending', snoozeCount: 0, updatedAt: b.now });
+    expect(onB.find((o) => o.id === today)?.status).toBe('missed');
+    expect(await b.engine.syncNow()).toBe('ok');
+
+    a.now = new Date(2026, 11, 4, 9, 35).getTime();
+    expect(await a.engine.syncNow()).toBe('ok');
+    b.now = new Date(2026, 11, 4, 9, 40).getTime();
+    expect(await b.engine.syncNow()).toBe('ok');
+
+    for (const id of [today, tomorrow]) {
+      expect((await a.service.loadReminderOccurrences(r.id)).find((o) => o.id === id)?.status).toBe('done');
+      expect((await b.service.loadReminderOccurrences(r.id)).find((o) => o.id === id)?.status).toBe('done');
+      expect(remote.occurrence(UID, id)?.status).toBe('done');
+    }
+    expect(b.scheduler.last.map((p) => p.id)).not.toContain(tomorrow);
+  });
+
   it('delivers a delete to the other device and cancels its alert', async () => {
     const a = await makeDevice(remote);
     const b = await makeDevice(remote);
