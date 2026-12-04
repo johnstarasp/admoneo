@@ -10,10 +10,12 @@ import { Chip } from '@/features/edit/components/Chip';
 import { AlertModePicker } from '@/features/edit/components/AlertModePicker';
 import { SNOOZE_OPTIONS } from '@/features/edit/use-edit-reminder-view-model';
 import { useT } from '@/i18n';
+import type { NotificationPermission } from '@/services/notification-permissions';
 import { openUrl } from '@/services/system';
 import { space, useTheme } from '@/theme';
 
 import { AccountSection } from './components/AccountSection';
+import { SettingsLinkRow } from './components/SettingsLinkRow';
 import { useSettingsViewModel, type AlarmStatus } from './use-settings-view-model';
 
 const THEMES = [
@@ -60,28 +62,37 @@ function AlarmsRow({ status, onOpenSettings }: { status: AlarmStatus; onOpenSett
   const t = useT();
   const label = t('settings.alarms');
   if (status === 'off') {
-    const value = t('settings.alarmsOff');
-    return (
-      <Pressable
-        onPress={onOpenSettings}
-        accessibilityRole="link"
-        accessibilityLabel={`${label}, ${value}`}
-        style={styles.linkRow}>
-        <Text variant="body">{label}</Text>
-        <Text variant="body" color="tint" style={styles.rowValue}>
-          {value}
-        </Text>
-      </Pressable>
-    );
+    return <SettingsLinkRow label={label} value={t('settings.alarmsOff')} onPress={onOpenSettings} action />;
   }
-  const value = t(alarmStatusKey(status));
+  return <SettingsLinkRow label={label} value={t(alarmStatusKey(status))} />;
+}
+
+const NOTIFICATION_STATUS_KEY: Record<NotificationPermission, string> = {
+  granted: 'settings.notificationsOn',
+  denied: 'settings.notificationsOff',
+  undetermined: 'settings.notificationsNotAsked',
+};
+
+/**
+ * "Notifications  On", laid out like the Alarms row. The whole row opens the app's notification
+ * settings; when denied its status reads "Off — Open Settings" as a link.
+ */
+function NotificationsRow({
+  permission,
+  onOpenSettings,
+}: {
+  permission: NotificationPermission;
+  onOpenSettings: () => void;
+}) {
+  const t = useT();
   return (
-    <View accessible accessibilityLabel={`${label}, ${value}`} style={styles.linkRow}>
-      <Text variant="body">{label}</Text>
-      <Text variant="body" color="textMuted" style={styles.rowValue}>
-        {value}
-      </Text>
-    </View>
+    <SettingsLinkRow
+      label={t('settings.notifications')}
+      value={t(NOTIFICATION_STATUS_KEY[permission])}
+      onPress={onOpenSettings}
+      action={permission === 'denied'}
+      accessibilityRole="button"
+    />
   );
 }
 
@@ -112,12 +123,6 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { settings } = vm;
-
-  const permissionKey = {
-    granted: 'settings.permissionGranted',
-    denied: 'settings.permissionDenied',
-    undetermined: 'settings.permissionUndetermined',
-  }[vm.notificationPermission];
 
   return (
     <ScrollView
@@ -167,18 +172,14 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={t('settings.notifications')}>
-        <Text variant="body">{t(permissionKey)}</Text>
-        {vm.notificationPermission === 'granted' ? null : (
-          <Text variant="callout" color="textMuted">
-            {t('settings.notificationsDenied')}
-          </Text>
-        )}
-        <Chip
-          label={t('settings.openSettings')}
-          selected={false}
-          accessibilityRole="button"
-          onPress={vm.openSystemSettings}
-        />
+        <View>
+          <NotificationsRow permission={vm.notificationPermission} onOpenSettings={vm.openNotificationSettings} />
+          {vm.notificationPermission === 'denied' ? (
+            <Text variant="callout" color="textMuted">
+              {t('settings.notificationsDenied')}
+            </Text>
+          ) : null}
+        </View>
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
         <AlarmsRow status={vm.alarmStatus} onOpenSettings={vm.openAlarmSettings} />
       </Section>
@@ -247,6 +248,5 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   switchText: { flex: 1, gap: space.xs },
   linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md },
-  rowValue: { flexShrink: 1, textAlign: 'right' },
   separator: { height: StyleSheet.hairlineWidth },
 });
