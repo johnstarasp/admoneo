@@ -58,11 +58,19 @@ jest.mock('@react-native-firebase/auth', () => {
   };
 });
 // Native sign-in modules: each test scripts the responses through these jest.fn()s.
-jest.mock('expo-apple-authentication', () => ({
-  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
-  signInAsync: jest.fn(() => Promise.reject(Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' }))),
-  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
-}));
+jest.mock('expo-apple-authentication', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  const React = jest.requireActual<typeof import('react')>('react');
+  return {
+    isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+    signInAsync: jest.fn(() => Promise.reject(Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' }))),
+    AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+    AppleAuthenticationButtonType: { SIGN_IN: 0, CONTINUE: 1, SIGN_UP: 2 },
+    AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1, BLACK: 2 },
+    // The system button stands in as a plain pressable carrying its props.
+    AppleAuthenticationButton: (props: Record<string, unknown>) => React.createElement(Pressable, props),
+  };
+});
 jest.mock('@react-native-google-signin/google-signin', () => ({
   GoogleSignin: {
     configure: jest.fn(),

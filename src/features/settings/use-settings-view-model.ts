@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { isDiagnosticsSmokeBuild, PRIVACY_POLICY_URL } from '@/config';
 import { getSettings, updateSettings, useSettings, type Settings } from '@/data/settings';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
-import { setLanguage as applyLanguage, type LanguagePreference } from '@/i18n';
+import { useNow } from '@/hooks/use-now';
+import { setLanguage as applyLanguage, useT, type LanguagePreference } from '@/i18n';
+import { formatAgo } from '@/i18n/format';
+import { useLocale } from '@/i18n/use-locale';
 import {
   getAlarmAvailability,
   isAlarmKitSupported,
@@ -13,9 +16,11 @@ import {
 } from '@/services/alarm-permissions';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
+import { useAccount, type AuthProvider } from '@/services/auth/auth-service';
 import { crashForSmokeTest } from '@/services/diagnostics';
 import { getNotificationPermission, type NotificationPermission } from '@/services/notification-permissions';
 import { registerNotificationCategory } from '@/services/notification-scheduler';
+import { useSyncState } from '@/services/sync/sync-status';
 import { getAppVersion, openSystemSettings } from '@/services/system';
 import { telemetry } from '@/services/telemetry';
 import type { PaletteName, ThemePreference } from '@/theme';
@@ -42,6 +47,26 @@ const ALARM_STATUS: Record<AlarmAuthorization, AlarmStatus> = {
 
 const sendTestError = () => telemetry.captureException(new Error('smoke test'), { op: 'smoke' });
 
+/** Settings → Account: backup status and the sign-in / sign-out / delete intents. Nothing personal is shown. */
+export type AccountViewModel = {
+  signedIn: boolean;
+  /** "Not backed up", "Backed up · last sync …", "Syncing…" or "Couldn't sync — will retry". */
+  status: string;
+  /** Sign in with Apple is offered (iOS with it available). */
+  appleAvailable: boolean;
+  /** An account action (sign-in, sign-out, deletion) is running: the others are ignored until it ends. */
+  busy: boolean;
+  syncing: boolean;
+  /** The last account action's failure, ready to show; null when it worked or was cancelled. */
+  error: string | null;
+  signIn: (provider: AuthProvider) => void;
+  syncNow: () => void;
+  /** Call after the user confirmed: local reminders stay on the phone. */
+  signOut: () => void;
+  /** Call after the user confirmed: deletes the backup and the account; local reminders stay. */
+  deleteAccount: () => void;
+};
+
 export type SettingsViewModel = {
   /** defaultAlertMode is already coerced to a mode this device supports. */
   settings: Settings;
@@ -63,11 +88,119 @@ export type SettingsViewModel = {
   privacyPolicyUrl: string;
   version: string;
   smokeTest: SmokeTest | null;
+  account: AccountViewModel;
 };
+
+// One account action at a time, app-wide: leaving and reopening Settings mid-deletion must not start another.
+let accountActionRunning = false;
+const runningListeners = new Set<() => void>();
+function setAccountActionRunning(running: boolean): void {
+  accountActionRunning = running;
+  for (const l of [...runningListeners]) l();
+}
+function subscribeAccountAction(l: () => void): () => void {
+  runningListeners.add(l);
+  return () => {
+    runningListeners.delete(l);
+  };
+}
+const isAccountActionRunning = () => accountActionRunning;
+
+function useAccountViewModel(): AccountViewModel {
+  const { auth, sync, deleteAccount: removeAccount } = useServices();
+  const t = useT();
+  const { lang, uses24h } = useLocale();
+  const now = useNow(60_000);
+  const account = useAccount(auth);
+  const { phase, lastSyncAt } = useSyncState();
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const busy = useSyncExternalStore(subscribeAccountAction, isAccountActionRunning, isAccountActionRunning);
+  /** A message key, so a language change re-translates it. */
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    auth.isAppleAvailable().then((available) => {
+      if (alive) setAppleAvailable(available);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [auth]);
+
+  /**
+   * Runs one account action at a time. It resolves to an error message key (or null when it worked or
+   * was cancelled); a rejection (none expected) is reported and shown as `failKey`.
+   */
+  const runExclusive = useCallback(
+    (failKey: string, action: () => Promise<string | null>) => {
+      // Checked synchronously: two taps in one frame must not start two actions (e.g. two deletions).
+      if (accountActionRunning) return;
+      setAccountActionRunning(true);
+      setErrorKey(null);
+      void action()
+        .catch((e: unknown) => {
+          telemetry.captureException(e, { op: 'settings.account' });
+          return failKey;
+        })
+        .then((key) => {
+          setAccountActionRunning(false);
+          setErrorKey(key);
+        });
+    },
+    [],
+  );
+
+  const signIn = useCallback(
+    (provider: AuthProvider) =>
+      runExclusive('account.signInFailed', async () =>
+        (await auth.signIn(provider)) === 'failed' ? 'account.signInFailed' : null,
+      ),
+    [auth, runExclusive],
+  );
+  const signOut = useCallback(
+    () =>
+      runExclusive('account.signOutFailed', async () => {
+        await auth.signOut(); // never rejects; still signed in means it didn't happen
+        return auth.current() === null ? null : 'account.signOutFailed';
+      }),
+    [auth, runExclusive],
+  );
+  const deleteAccount = useCallback(
+    () =>
+      runExclusive('account.deleteFailed', async () =>
+        (await removeAccount()) === 'failed' ? 'account.deleteFailed' : null,
+      ),
+    [removeAccount, runExclusive],
+  );
+  const syncNow = useCallback(() => void sync.syncNow(), [sync]);
+
+  const signedIn = account !== null;
+  let status: string;
+  if (!signedIn) status = t('account.notBackedUp');
+  else if (phase === 'syncing') status = t('account.syncing');
+  else if (phase === 'error') status = t('account.syncError');
+  else if (lastSyncAt === null) status = t('account.notBackedUp');
+  else status = t('account.backedUp', { when: formatAgo(lastSyncAt, now, lang, uses24h, t) });
+
+  return {
+    signedIn,
+    status,
+    appleAvailable,
+    busy,
+    syncing: phase === 'syncing',
+    error: errorKey === null ? null : t(errorKey),
+    signIn,
+    syncNow,
+    signOut,
+    deleteAccount,
+  };
+}
 
 export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
   const { service } = useServices();
+  const account = useAccountViewModel();
   // Scheduled alarms carry their labels (both platforms) and colours (Android only): re-plan so they follow a change.
   const replan = useCallback(() => {
     service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'settings.replan' }));
@@ -178,5 +311,6 @@ export function useSettingsViewModel(): SettingsViewModel {
     privacyPolicyUrl: PRIVACY_POLICY_URL,
     version: getAppVersion(),
     smokeTest,
+    account,
   };
 }

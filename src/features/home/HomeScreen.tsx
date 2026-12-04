@@ -17,6 +17,7 @@ import { HomeHeader } from './components/HomeHeader';
 import { NextUpCard } from './components/NextUpCard';
 import { ReminderRow } from './components/ReminderRow';
 import { SectionHeader } from './components/SectionHeader';
+import { SignInCard } from './components/SignInCard';
 import {
   useHomeViewModel,
   type HomeActionSource,
@@ -108,6 +109,8 @@ export function HomeScreen() {
     <View>
       <HomeHeader subtitle={vm.subtitle} onHistory={openHistory} onSettings={openSettings} />
       {vm.showConsentCard ? <DiagnosticsConsentCard onAnswer={vm.answerConsent} /> : null}
+      {/* Settings opens with Account at the top. */}
+      {vm.showSignInCard ? <SignInCard onSignIn={openSettings} onDismiss={vm.dismissSignInCard} /> : null}
       {vm.nextUp ? (
         <NextUpCard
           item={vm.nextUp}

@@ -1,6 +1,6 @@
 import { getFixedT } from 'i18next';
 import { initI18n, resolveLanguage } from '../index';
-import { formatCountdown, formatDayHeader, formatRelativeDay, formatTime, formatWeekday } from '../format';
+import { formatAgo, formatCountdown, formatDayHeader, formatRelativeDay, formatTime, formatWeekday } from '../format';
 
 describe('i18n formatting', () => {
   beforeAll(() => {
@@ -50,5 +50,19 @@ describe('i18n formatting', () => {
     expect(formatWeekday(0, 'en', 'long')).toBe('Sunday');
     expect(formatWeekday(1, 'en', 'short')).toBe('Mon');
     expect(formatWeekday(1, 'el', 'long')).toBe('Δευτέρα');
+  });
+
+  it('formats how long ago something happened', () => {
+    const now = new Date(2026, 11, 3, 15, 0).getTime();
+    expect(formatAgo(now - 30_000, now, 'en', true, tEn())).toBe('just now');
+    expect(formatAgo(now + 5_000, now, 'en', true, tEn())).toBe('just now'); // a clock a little behind
+    expect(formatAgo(now - 60_000, now, 'en', true, tEn())).toBe('1 min ago');
+    expect(formatAgo(now - 59 * 60_000, now, 'en', true, tEn())).toBe('59 min ago');
+    expect(formatAgo(now - 2 * 3_600_000, now, 'en', true, tEn())).toBe('today at 13:00');
+    expect(formatAgo(new Date(2026, 11, 2, 9, 30).getTime(), now, 'en', true, tEn())).toBe('yesterday at 09:30');
+    expect(formatAgo(new Date(2026, 10, 28, 9, 30).getTime(), now, 'en', true, tEn())).toBe('Sat, Nov 28 at 09:30');
+    expect(formatAgo(now - 30_000, now, 'el', true, tEl())).toBe('μόλις τώρα');
+    expect(formatAgo(now - 5 * 60_000, now, 'el', true, tEl())).toBe('πριν από 5 λεπτά');
+    expect(formatAgo(now - 2 * 3_600_000, now, 'el', true, tEl())).toBe('σήμερα στις 13:00');
   });
 });
