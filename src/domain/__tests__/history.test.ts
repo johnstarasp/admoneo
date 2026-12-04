@@ -29,6 +29,7 @@ const item = (id: string, title: string, scheduledAt: number, o: Partial<Occurre
     completedAt: scheduledAt,
     updatedAt: 0,
     deletedAt: null,
+    plannedTz: 'Europe/Athens',
     ...o,
   },
 });

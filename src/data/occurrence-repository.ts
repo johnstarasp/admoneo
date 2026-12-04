@@ -12,6 +12,7 @@ type Row = {
   completed_at: number | null;
   updated_at: number;
   deleted_at: number | null;
+  planned_tz: string | null;
 };
 
 function fromRow(r: Row): Occurrence {
@@ -25,6 +26,7 @@ function fromRow(r: Row): Occurrence {
     completedAt: r.completed_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
+    plannedTz: r.planned_tz,
   };
 }
 
@@ -69,13 +71,14 @@ export class OccurrenceRepository {
     const write = async () => {
       for (const o of os) {
         await this.db.runAsync(
-          `INSERT INTO occurrences (id, reminder_id, scheduled_at, fire_at, status, snooze_count, completed_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO occurrences (id, reminder_id, scheduled_at, fire_at, status, snooze_count, completed_at, updated_at, deleted_at, planned_tz)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              reminder_id = excluded.reminder_id, scheduled_at = excluded.scheduled_at,
              fire_at = excluded.fire_at, status = excluded.status,
              snooze_count = excluded.snooze_count, completed_at = excluded.completed_at,
-             updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+             updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
+             planned_tz = excluded.planned_tz`,
           o.id,
           o.reminderId,
           o.scheduledAt,
@@ -85,6 +88,7 @@ export class OccurrenceRepository {
           o.completedAt,
           o.updatedAt,
           o.deletedAt,
+          o.plannedTz,
         );
       }
     };
