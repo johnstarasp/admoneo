@@ -4,7 +4,6 @@ import { getSettings, updateSettings } from '@/data/settings';
 
 const DEFAULTS = {
   theme: 'system',
-  palette: 'periwinkle',
   language: 'system',
   defaultAlertMode: 'alarm',
   defaultSnoozeMinutes: 10,
@@ -56,14 +55,13 @@ describe('settings', () => {
     }
   });
 
-  it('defaults the palette to periwinkle, persists orange and falls back on a corrupt value', () => {
-    expect(getSettings().palette).toBe('periwinkle');
-    updateSettings({ palette: 'orange' });
-    expect(getSettings().palette).toBe('orange');
-    for (const bad of ['pink', 1, null, true]) {
-      Storage.setItemSync('settings.v1', JSON.stringify({ palette: bad, theme: 'dark' }));
+  it('ignores and drops a stored palette from an older version', () => {
+    for (const old of ['orange', 'periwinkle', 'pink', 1, null, true]) {
+      Storage.setItemSync('settings.v1', JSON.stringify({ palette: old, theme: 'dark' }));
       updateSettings({});
       expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
+      expect(getSettings()).not.toHaveProperty('palette');
+      expect(JSON.parse(Storage.getItemSync('settings.v1') as string)).not.toHaveProperty('palette');
     }
   });
 

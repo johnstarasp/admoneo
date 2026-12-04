@@ -106,7 +106,7 @@ function RootLayout() {
     <GestureHandlerRootView style={styles.fill}>
       {/* Tracks the keyboard for KeyboardAwareScrollView / KeyboardStickyView (Add / Edit sheet). */}
       <KeyboardProvider>
-        <ThemeProvider preference={settings.theme} palette={settings.palette}>
+        <ThemeProvider preference={settings.theme}>
           <AppServicesProvider onReady={hideSplash}>
             <AppStack />
           </AppServicesProvider>

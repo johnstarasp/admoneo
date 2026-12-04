@@ -20,9 +20,9 @@ export interface AlarmScheduler {
   stop(occurrenceIds: string[]): Promise<void>;
 }
 
-/** The Android alarm screen's colours from the app's theme tokens (chosen palette) for `scheme`. */
+/** The Android alarm screen's colours from the app's theme tokens for `scheme`. */
 function alarmColors(scheme: Scheme): AlarmColors {
-  const c = getColors(scheme, { platform: 'android', highContrast: false, palette: getSettings().palette });
+  const c = getColors(scheme, { platform: 'android', highContrast: false });
   return { background: c.background, onBackground: c.text, tint: c.tint, onTint: c.onTint };
 }
 

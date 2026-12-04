@@ -1,6 +1,6 @@
 export { getColors, type ColorRole, type Scheme, type ColorOptions } from './colors';
 export { contrastRatio } from './contrast';
-export { brand, PALETTE_NAMES, type PaletteName } from './palette';
+export { brand } from './palette';
 export { fontFamily } from './fonts';
 export { motion } from './motion';
 export { radii } from './radii';

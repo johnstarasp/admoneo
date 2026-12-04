@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 import type { LanguagePreference } from '@/i18n';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import type { ThemePreference } from '@/theme';
-import { PALETTE_NAMES, type PaletteName } from '@/theme/palette';
 
 
 /** GDPR opt-in for anonymous crash reports + usage analytics; 'unknown' (never asked) means off. */
@@ -15,8 +14,6 @@ export type SignInNudgeState = { dismissCount: number; lastDismissedAt: number |
 
 export type Settings = {
   theme: ThemePreference;
-  /** Accent colour palette; periwinkle is the default. */
-  palette: PaletteName;
   language: LanguagePreference;
   defaultAlertMode: AlertMode;
   defaultSnoozeMinutes: SnoozeMinutes;
@@ -29,7 +26,6 @@ const KEY = 'settings.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
-  palette: 'periwinkle',
   language: 'system',
   defaultAlertMode: 'alarm',
   defaultSnoozeMinutes: 10,
@@ -69,7 +65,6 @@ function parse(raw: string | null): Settings {
   const d0 = DEFAULT_SETTINGS;
   return {
     theme: pick(THEMES, d.theme, d0.theme),
-    palette: pick(PALETTE_NAMES, d.palette, d0.palette),
     language: pick(LANGUAGES, d.language, d0.language),
     defaultAlertMode: pick(ALERT_MODES, d.defaultAlertMode, d0.defaultAlertMode),
     defaultSnoozeMinutes: pick(SNOOZES, d.defaultSnoozeMinutes, d0.defaultSnoozeMinutes),
