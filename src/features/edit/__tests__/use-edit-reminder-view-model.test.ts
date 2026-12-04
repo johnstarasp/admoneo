@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import Storage from 'expo-sqlite/kv-store';
+import { Platform } from 'react-native';
 
 import { getSettings, updateSettings } from '@/data/settings';
 import type { Reminder, Result } from '@/domain/types';
@@ -141,6 +142,26 @@ describe('useEditReminderViewModel', () => {
       mockService.create.mock.invocationCallOrder[0] ?? 0,
     );
     expect(result.current.alarmsOff).toBe(false);
+  });
+
+  it('on Android offers Alarm/Both when supported and asks the alarm permission on save, like iOS', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const { result } = await renderVm();
+      expect(result.current.alertModeOptions).toEqual(['alarm', 'notification', 'both']);
+      await act(async () => {
+        result.current.setTitle('Wake up');
+        result.current.selectQuickTime('in1h');
+        result.current.setAlertMode('alarm');
+      });
+      await act(async () => {
+        await result.current.save();
+      });
+      expect(alarms.ensureAlarmPermission).toHaveBeenCalledTimes(1);
+      expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ alertMode: 'alarm' }));
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('does not ask for alarm permission when saving a notification', async () => {

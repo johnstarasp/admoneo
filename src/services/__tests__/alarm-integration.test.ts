@@ -190,6 +190,41 @@ describe('alarms through the service', () => {
     expect(await occurrences.get(id)).toMatchObject({ snoozeCount: 1 });
   });
 
+  it('a native Done (Android) marks the occurrence done exactly once and silences it', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR + MIN;
+    const done = { key: `${id}:done:${now}`, occurrenceId: id, action: 'done' as const, at: now };
+    K.drainActions.mockResolvedValueOnce([done]).mockResolvedValueOnce([done]);
+    expect(await drainAlarmActions(service)).toBe(1);
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', completedAt: now });
+    expect(stopped()).toContain(id);
+    expect(lastSync().some((a) => a.occurrenceId === id)).toBe(false);
+    // Delivered again (live event + drain on start): a duplicate, nothing changes.
+    now += MIN;
+    expect(await drainAlarmActions(service)).toBe(0);
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', completedAt: T0 + HOUR + MIN });
+  });
+
+  it('a native Done on a repeating reminder settles that occurrence and keeps the next one ringing', async () => {
+    const daily = { type: 'repeat' as const, rule: { kind: 'daily' as const, time: { hour: 9, minute: 0 } }, startsAt: T0 };
+    const r = await createOk(draft({ schedule: daily }));
+    const today9 = new Date(2026, 11, 3, 9, 0).getTime();
+    const tomorrow9 = new Date(2026, 11, 4, 9, 0).getTime();
+    const id = occurrenceId(r.id, today9);
+    const next = occurrenceId(r.id, tomorrow9);
+    now = today9 + MIN;
+    K.stop.mockClear();
+    K.sync.mockClear();
+    K.drainActions.mockResolvedValueOnce([{ key: `${id}:done:${now}`, occurrenceId: id, action: 'done', at: now }]);
+    expect(await drainAlarmActions(service)).toBe(1);
+    expect(await occurrences.get(id)).toMatchObject({ status: 'done', completedAt: now });
+    expect(stopped()).toContain(id);
+    expect(stopped()).not.toContain(next);
+    expect(lastSync().some((a) => a.occurrenceId === id)).toBe(false);
+    expect(lastSync()).toEqual(expect.arrayContaining([expect.objectContaining({ occurrenceId: next, fireAt: tomorrow9 })]));
+  });
+
   it('a native snooze drained late counts once and re-rings from when it was tapped, not from the drain', async () => {
     const r = await createOk(draft());
     const id = occurrenceId(r.id, T0 + HOUR);

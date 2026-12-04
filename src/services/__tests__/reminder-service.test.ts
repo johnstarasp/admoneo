@@ -185,6 +185,50 @@ describe('markDone', () => {
   });
 });
 
+describe('markDone with an action key (native alarm Done)', () => {
+  it('applies once: done, then duplicate', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR + 60_000;
+    expect(await service.markDone(id, { actionKey: 'alarm:d1' })).toBe('done');
+    const o1 = await occurrences.get(id);
+    expect(o1).toMatchObject({ status: 'done', completedAt: now });
+    now += HOUR;
+    expect(await service.markDone(id, { actionKey: 'alarm:d1' })).toBe('duplicate');
+    expect(await occurrences.get(id)).toEqual(o1);
+  });
+
+  it('a settled occurrence is ignored but its key is recorded and it is dismissed', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    now = T0 + HOUR + 60_000;
+    await service.skip(id); // one-time: no-op, stays pending
+    await service.markDone(id);
+    scheduler.presented = [id];
+    expect(await service.markDone(id, { actionKey: 'alarm:d2' })).toBe('ignored');
+    expect(scheduler.lastDismissed).toEqual([id]);
+    expect(await service.markDone(id, { actionKey: 'alarm:d2' })).toBe('duplicate');
+  });
+
+  it('without a key it reports done / ignored', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    expect(await service.markDone(id)).toBe('done');
+    expect(await service.markDone(id)).toBe('ignored');
+  });
+});
+
+describe('plan carries the snooze count', () => {
+  it('a snoozed occurrence is planned with its count; a lookahead slot with 0', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(0, 9));
+    now = at(0, 9);
+    await service.snooze(id);
+    expect(scheduler.last.find((a) => a.id === id)?.snoozeCount).toBe(1);
+    expect(scheduler.last.filter((a) => a.id !== id).every((a) => a.snoozeCount === 0)).toBe(true);
+  });
+});
+
 describe('snooze', () => {
   it('increments snoozeCount and moves fireAt in the plan', async () => {
     const r = await createOk(draft({ snoozeMinutes: 15 }));
