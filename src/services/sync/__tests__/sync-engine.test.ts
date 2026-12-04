@@ -529,6 +529,42 @@ describe('SyncEngine.schedulePush and reset', () => {
     expect(await a.repo.outboxSize()).toBe(queued);
   });
 
+  it('a push failing after a reset (sign-out) is a cancelled run, not a failure', async () => {
+    const capture = jest.spyOn(telemetry, 'captureException');
+    const a = await makeDevice(remote);
+    await createOn(a);
+    remote.failNextPush();
+    remote.onPush = async () => {
+      a.engine.reset();
+    };
+    expect(await a.engine.syncNow()).toBe('skipped');
+    expect(capture).not.toHaveBeenCalled();
+    expect(a.onFailed).not.toHaveBeenCalled();
+    expect(getSyncState().phase).toBe('off');
+  });
+
+  it('a push failing while account deletion suspends sync is a cancelled run, not a failure', async () => {
+    const capture = jest.spyOn(telemetry, 'captureException');
+    const a = await makeDevice(remote);
+    await createOn(a);
+    await createOn(a, { title: 'Second' });
+    remote.failNextPush();
+    let suspended!: Promise<void>;
+    remote.onPush = async () => {
+      remote.onPush = null;
+      suspended = a.engine.suspend();
+    };
+    expect(await a.engine.syncNow()).toBe('skipped');
+    await suspended;
+    expect(capture).not.toHaveBeenCalled();
+    expect(a.onFailed).not.toHaveBeenCalled();
+    expect(getSyncState().phase).not.toBe('error');
+
+    a.engine.resume();
+    expect(await a.engine.syncNow()).toBe('ok'); // no backoff was counted; the outbox is still there
+    expect(await a.repo.outboxSize()).toBe(0);
+  });
+
   it('a run cut short by reset does not restore the account or status', async () => {
     const a = await makeDevice(remote);
     await createOn(a);
