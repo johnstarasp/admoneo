@@ -1,4 +1,4 @@
-import { remoteWins } from '@/domain/sync-docs';
+import { compareOccurrenceVersions, remoteWins } from '@/domain/sync-docs';
 import type { Occurrence, Reminder } from '@/domain/types';
 
 import type { Db } from './db/types';
@@ -63,9 +63,11 @@ export class SyncRepository {
   }
 
   /**
-   * Last-write-wins merge of remote rows. Must run inside a transaction the caller opened
-   * (transactions do not nest). Applied rows are not queued; a local row at least as new as the
-   * remote one no longer needs pushing over it, so its outbox entry is dropped.
+   * Merges remote rows: reminders by last write wins (`remoteWins`), occurrences by
+   * `compareOccurrenceVersions`. Must run inside a transaction the caller opened (transactions do
+   * not nest). Applied rows are not queued. A local row the remote version wins or ties no longer
+   * needs pushing, so its outbox entry is dropped; a local row that strictly wins is queued, so a
+   * stale remote doc (an older push that overwrote a newer one) is written over again.
    */
   async applyRemote(changes: {
     reminders: Reminder[];
@@ -80,15 +82,16 @@ export class SyncRepository {
           await this.reminders.upsert(r);
           applied++;
         }
-        if (local && r.updatedAt >= local.updatedAt) await this.dropEntry('reminder', r.id);
+        if (local) await this.settleEntry('reminder', r.id, Math.sign(r.updatedAt - local.updatedAt));
       }
       for (const o of changes.occurrences) {
         const local = await this.occurrences.get(o.id);
-        if (remoteWins(local?.updatedAt ?? null, o.updatedAt)) {
+        const order = local ? Math.sign(compareOccurrenceVersions(o, local)) : 1;
+        if (order > 0) {
           await this.occurrences.upsertMany([o], { inTransaction: true });
           applied++;
         }
-        if (local && o.updatedAt >= local.updatedAt) await this.dropEntry('occurrence', o.id);
+        if (local) await this.settleEntry('occurrence', o.id, order);
       }
     } finally {
       await this.db.runAsync('UPDATE sync_flags SET applying_remote = 0 WHERE id = 1');
@@ -101,7 +104,12 @@ export class SyncRepository {
     return row?.n ?? 0;
   }
 
-  private async dropEntry(kind: OutboxEntry['kind'], id: string): Promise<void> {
-    await this.db.runAsync('DELETE FROM sync_outbox WHERE kind = ? AND id = ?', kind, id);
+  /** `remoteOrder`: the remote version wins (1), ties (0) or loses (-1) against the local row. */
+  private async settleEntry(kind: OutboxEntry['kind'], id: string, remoteOrder: number): Promise<void> {
+    if (remoteOrder >= 0) {
+      await this.db.runAsync('DELETE FROM sync_outbox WHERE kind = ? AND id = ?', kind, id);
+    } else {
+      await this.db.runAsync('INSERT OR IGNORE INTO sync_outbox (kind, id) VALUES (?, ?)', kind, id);
+    }
   }
 }
