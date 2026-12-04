@@ -56,7 +56,7 @@ a few minutes ahead.
 
 Run on a physical iPhone with iOS 26+ (AlarmKit is unavailable below 26; those devices must fall back to notifications).
 
-1. **Install:** open `ios/reminderApp.xcworkspace` in Xcode after `npx expo prebuild --platform ios --clean` and
+1. **Install:** open `ios/Admoneo.xcworkspace` in Xcode after `npx expo prebuild --platform ios --clean` and
    `pod install`; sign with a free Apple ID (Personal Team), pick the device, Run (Release scheme for realistic
    behavior). Trust the developer profile in Settings › General › VPN & Device Management.
 2. **Permission prompt:** first save of an Alarm reminder shows the system AlarmKit prompt with our usage text
