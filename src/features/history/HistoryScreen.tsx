@@ -8,6 +8,7 @@ import type { HomeItem } from '@/domain/home';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import { useT } from '@/i18n';
 import { radii, space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { HistoryEmpty } from './components/HistoryEmpty';
 import { HistoryFilter } from './components/HistoryFilter';
@@ -42,6 +43,9 @@ export function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const { setQuery, submitSearch } = vm;
   const isIos = Platform.OS === 'ios';
+  // Larger text: the short placeholder fits the search field instead of truncating ("Search remin…").
+  const { isEnlarged } = useTextScale();
+  const searchPlaceholder = t(isEnlarged ? 'history.searchPlaceholderShort' : 'history.searchPlaceholder');
 
   const data = useMemo(() => flatten(vm.days), [vm.days]);
 
@@ -58,7 +62,7 @@ export function HistoryScreen() {
         <TextInput
           value={vm.query}
           onChangeText={setQuery}
-          placeholder={t('history.searchPlaceholder')}
+          placeholder={searchPlaceholder}
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={t('history.searchPlaceholder')}
           returnKeyType="search"
@@ -77,7 +81,7 @@ export function HistoryScreen() {
         <Stack.Screen
           options={{
             headerSearchBarOptions: {
-              placeholder: t('history.searchPlaceholder'),
+              placeholder: searchPlaceholder,
               autoCapitalize: 'none',
               onChangeText: (e) => setQuery(e.nativeEvent.text),
               onSearchButtonPress: submitSearch,

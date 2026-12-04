@@ -22,6 +22,7 @@ import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { radii, space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { useReminderDetailViewModel } from './use-reminder-detail-view-model';
 
@@ -59,7 +60,10 @@ function ActionButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       style={[styles.action, tone === 'primary' && { backgroundColor: colors.tint }]}>
-      <Text variant="headline" color={tone === 'primary' ? 'onTint' : tone === 'destructive' ? 'overdue' : 'text'}>
+      <Text
+        variant="headline"
+        color={tone === 'primary' ? 'onTint' : tone === 'destructive' ? 'overdue' : 'text'}
+        style={styles.actionLabel}>
         {label}
       </Text>
     </Pressable>
@@ -110,6 +114,7 @@ export function ReminderDetailScreen({
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { isLarge } = useTextScale();
   const { reminder, pending, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
 
   const focused = focusOccurrenceId !== undefined && pending !== null && pending.id === focusOccurrenceId;
@@ -238,8 +243,9 @@ export function ReminderDetailScreen({
       {pending && !focused ? (
         <>
           <Label>{t('detail.upNext')}</Label>
-          <Card style={styles.pending}>
-            <View style={styles.pendingText}>
+          {/* Large text: the date gets the full width and Done sits under it. */}
+          <Card style={[styles.pending, isLarge && styles.pendingLarge]}>
+            <View style={[styles.pendingText, isLarge && styles.pendingTextLarge]}>
               <Text variant="headline" color={isOverdue ? 'overdue' : 'text'}>
                 {pendingWhen}
               </Text>
@@ -290,7 +296,9 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   factText: { flex: 1 },
   pending: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  pendingLarge: { flexDirection: 'column', alignItems: 'stretch' },
   pendingText: { flex: 1, gap: 2 },
+  pendingTextLarge: { flex: 0 },
   focus: { borderWidth: 2, gap: space.md },
   history: { paddingVertical: space.xs },
   historyRow: { paddingVertical: space.md, gap: 2 },
@@ -302,6 +310,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.lg,
   },
+  actionLabel: { textAlign: 'center' }, // a label that wraps at large text stays centred
   notFound: { padding: space.lg, justifyContent: 'space-between' },
   notFoundBody: { flex: 1, justifyContent: 'center', gap: space.sm },
 });

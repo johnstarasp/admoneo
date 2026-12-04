@@ -1,11 +1,12 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
-import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { GoogleSignInButton, signInButtonHeight } from '@/components/GoogleSignInButton';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
 import { radii, space, useTheme, type ColorRole } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import type { AccountViewModel } from '../use-settings-view-model';
 
@@ -45,6 +46,8 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
   const t = useT();
   const { colors, scheme } = useTheme();
   const { busy } = account;
+  const { fontScale } = useTextScale();
+  const signInHeight = signInButtonHeight(fontScale);
 
   const confirmSignOut = () =>
     Alert.alert(t('account.signOutTitle'), t('account.signOutMessage'), [
@@ -105,7 +108,7 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
                   }
                   cornerRadius={radii.md}
                   accessibilityState={{ disabled: busy }}
-                  style={styles.appleButton}
+                  style={[styles.appleButton, { height: signInHeight }]}
                   onPress={() => {
                     if (!busy) account.signIn('apple');
                   }}
@@ -115,6 +118,7 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
             <GoogleSignInButton
               label={t('account.signInWithGoogle')}
               disabled={busy}
+              height={signInHeight}
               onPress={() => account.signIn('google')}
             />
           </View>
@@ -128,7 +132,7 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   statusText: { flex: 1 },
   buttons: { gap: space.sm },
-  appleButton: { height: BUTTON_HEIGHT, width: '100%' },
+  appleButton: { width: '100%' },
   row: { justifyContent: 'center', minHeight: BUTTON_HEIGHT },
   disabled: { opacity: DISABLED_OPACITY },
   separator: { height: StyleSheet.hairlineWidth },

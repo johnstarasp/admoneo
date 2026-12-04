@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import type { NotificationPermission } from '@/services/notification-permissions';
 import { openUrl } from '@/services/system';
 import { space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSection } from './components/AccountSection';
 import { SettingsLinkRow } from './components/SettingsLinkRow';
@@ -117,6 +118,7 @@ export function SettingsScreen() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { isLarge } = useTextScale();
   const { settings } = vm;
 
   return (
@@ -176,7 +178,8 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={t('settings.privacy')}>
-        <View style={styles.switchRow}>
+        {/* Large text: the switch goes under the text, which then gets the full width. */}
+        <View style={[styles.switchRow, isLarge && styles.switchRowLarge]}>
           <View style={styles.switchText}>
             <Text variant="body">{t('settings.shareDiagnostics')}</Text>
             <Text variant="callout" color="textMuted">
@@ -238,6 +241,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   switchText: { flex: 1, gap: space.xs },
+  switchRowLarge: { flexDirection: 'column', alignItems: 'flex-start' },
   linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md },
   separator: { height: StyleSheet.hairlineWidth },
 });

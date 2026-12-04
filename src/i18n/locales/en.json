@@ -107,6 +107,7 @@
     "filterMissed": "Missed",
     "filters": "Filter history",
     "searchPlaceholder": "Search reminders",
+    "searchPlaceholderShort": "Search",
     "emptyAll": "Nothing here yet",
     "emptyAllBody": "Finished, missed and skipped reminders will show up here for 90 days.",
     "emptyDone": "No completed reminders",
