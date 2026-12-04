@@ -71,6 +71,12 @@ describe('useEditReminderViewModel', () => {
 
   afterEach(() => jest.useRealTimers());
 
+  it('turns line breaks in a typed or pasted title into spaces', async () => {
+    const { result } = await renderVm();
+    await act(async () => result.current.setTitle('Call\nmum\r\nnow'));
+    expect(result.current.title).toBe('Call mum now');
+  });
+
   it('cannot save with a whitespace title or without a time', async () => {
     const { result } = await renderVm();
     expect(result.current.canSave).toBe(false);

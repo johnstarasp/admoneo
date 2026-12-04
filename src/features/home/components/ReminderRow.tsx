@@ -80,7 +80,8 @@ function SwipeAction({
   const content = (
     <>
       <Icon name={icon} size={20} color="onTint" />
-      <Text variant="caption" color="onTint" numberOfLines={1}>
+      {/* Fixed-width action: a long (Greek) label shrinks a little at large text sizes instead of truncating. */}
+      <Text variant="caption" color="onTint" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {label}
       </Text>
     </>
