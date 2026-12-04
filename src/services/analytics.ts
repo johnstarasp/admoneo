@@ -1,6 +1,7 @@
 import { getAnalytics, logEvent, logScreenView } from '@react-native-firebase/analytics';
 
 import { getSettings } from '@/data/settings';
+import type { AuthProvider, DeleteResult, SignInResult } from '@/services/auth/auth-service';
 
 /** Route templates only: never ids or other route params. */
 export type ScreenName = 'home' | 'history' | 'settings' | 'reminder_new' | 'reminder_detail' | 'reminder_edit';
@@ -46,6 +47,11 @@ export type EventParams = {
   setting_changed: SettingChange;
   notification_permission: { result: 'granted' | 'denied' };
   alarm_permission: { result: 'authorized' | 'denied' };
+  sign_in: { provider: AuthProvider; result: SignInResult };
+  sign_out: undefined;
+  account_deleted: { result: DeleteResult };
+  /** A sync run failed; no row counts. */
+  sync_failed: undefined;
 };
 
 export type EventName = keyof EventParams;
