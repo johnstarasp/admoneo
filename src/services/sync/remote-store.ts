@@ -10,12 +10,13 @@ export interface RemoteStore {
   pull(uid: string, since: number): Promise<PullResult>;
   /**
    * Writes the rows (≤ PUSH_BATCH_SIZE docs per batch) with syncedAt = serverTimestamp(); resolves when
-   * acknowledged. A batch denied by the rules is retried doc by doc, skipping the docs denied on their own.
+   * acknowledged. A batch denied by the rules is retried doc by doc, skipping the docs denied on their
+   * own; when every doc of the batch is denied (an auth problem, not bad docs) the push rejects.
    */
   push(uid: string, changes: RemoteChanges): Promise<PushResult>;
   /**
-   * Deletes up to PUSH_BATCH_SIZE settled (non-pending) occurrence docs with fireAt < before (history
-   * past retention); reminder docs are kept. Returns the number deleted.
+   * Deletes up to PUSH_BATCH_SIZE occurrence docs with fireAt < before that are settled (non-pending) or
+   * tombstoned (history past retention); live pending docs and reminder docs are kept. Returns the count.
    */
   pruneHistory(uid: string, before: number): Promise<number>;
   /** Deletes every doc under users/{uid}. */
