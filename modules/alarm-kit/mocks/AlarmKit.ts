@@ -44,3 +44,8 @@ export async function currentAlerting(): Promise<AlertingAlarm | null> {
 export async function openAlarmSettings(): Promise<boolean> {
   return true;
 }
+
+/** iOS only. */
+export async function openAppNotificationSettings(): Promise<boolean> {
+  return true;
+}

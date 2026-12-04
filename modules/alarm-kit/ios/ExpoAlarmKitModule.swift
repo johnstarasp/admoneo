@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UIKit
 // Weak-linked (see podspec): every AlarmKit symbol is behind `#available(iOS 26.0, *)`.
 import AlarmKit
 
@@ -129,6 +130,27 @@ public class ExpoAlarmKitModule: Module {
     AsyncFunction("drainActions") { () -> [AlarmActionRecord] in
       return AlarmStore.shared.drain().map(AlarmActionRecord.init)
     }
+
+    // Opens this app's page under Settings → Notifications (iOS 16+), falling back to the app's
+    // settings page. `openSettingsURLString` alone (RN's Linking.openSettings) lands on the Settings
+    // root on iOS 26. Resolves whether either URL was opened.
+    AsyncFunction("openAppNotificationSettings") { (promise: Promise) in
+      Self.open(UIApplication.openNotificationSettingsURLString) { opened in
+        if opened {
+          promise.resolve(true)
+          return
+        }
+        Self.open(UIApplication.openSettingsURLString) { promise.resolve($0) }
+      }
+    }.runOnQueue(.main)
+  }
+
+  private static func open(_ string: String, completion: @escaping (Bool) -> Void) {
+    guard let url = URL(string: string) else {
+      completion(false)
+      return
+    }
+    UIApplication.shared.open(url, options: [:], completionHandler: completion)
   }
 
   /// Intents queue actions in AlarmStore and post this; forward to JS when it is running.

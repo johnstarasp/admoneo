@@ -3,7 +3,7 @@ import type { AlarmAuthorization } from '@modules/alarm-kit';
 import { Platform } from 'react-native';
 
 import { analytics } from './analytics';
-import { openSystemSettings } from './system';
+import { openNotificationSettings, openSystemSettings } from './system';
 import { telemetry } from './telemetry';
 
 export type { AlarmAuthorization };
@@ -37,13 +37,14 @@ export async function ensureAlarmPermission(): Promise<AlarmAuthorization> {
 }
 
 /**
- * Settings → Alarms "Off — Open Settings". iOS: the app's settings page (as before). Android: the
- * screen for what is off — exact alarms, full-screen alarms, or notifications / the alarm channel —
- * falling back to the app's settings page when none can be opened.
+ * Settings → Alarms "Off — Open Settings". iOS: the app's own page via its notification settings
+ * (plain openSettings lands on the Settings root on iOS 26; Back from there reaches the app page with
+ * the Alarms switch). Android: the screen for what is off — exact alarms, full-screen alarms, or
+ * notifications / the alarm channel — falling back to the app's settings page when none can be opened.
  */
 export function openAlarmSettings(): void {
   if (Platform.OS !== 'android') {
-    openSystemSettings();
+    openNotificationSettings();
     return;
   }
   AlarmKit.openAlarmSettings().then(

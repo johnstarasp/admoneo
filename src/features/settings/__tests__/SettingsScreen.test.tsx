@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Alert, Platform, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -33,7 +33,7 @@ let mockVm: SettingsViewModel = {
   alertModeOptions: ['notification'],
   notificationPermission: 'denied',
   alarmStatus: 'on',
-  openSystemSettings: jest.fn(),
+  openNotificationSettings: jest.fn(),
   openAlarmSettings: jest.fn(),
   diagnosticsEnabled: false,
   setDiagnosticsEnabled: jest.fn(),
@@ -49,15 +49,52 @@ const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top:
 describe('SettingsScreen', () => {
   beforeAll(() => initI18n('en'));
 
-  it('exposes Open Settings as a button', async () => {
-    await render(
+  describe('Notifications row', () => {
+    const ui = (
       <SafeAreaProvider initialMetrics={metrics}>
         <ThemeProvider preference="light">
           <SettingsScreen />
         </ThemeProvider>
-      </SafeAreaProvider>,
+      </SafeAreaProvider>
     );
-    expect(screen.getByRole('button', { name: en.settings.openSettings })).toBeTruthy();
+
+    it('denied: one pressable row "Notifications  Off — Open Settings" with the reason below and no separate chip', async () => {
+      const openNotificationSettings = jest.fn();
+      mockVm = { ...mockVm, notificationPermission: 'denied', openNotificationSettings };
+      await render(ui);
+      const row = screen.getByRole('button', {
+        name: `${en.settings.notifications}, ${en.settings.notificationsOff}`,
+      });
+      // Label and status sit inside the same row.
+      expect(within(row).getByText(en.settings.notifications)).toBeTruthy();
+      expect(within(row).getByText(en.settings.notificationsOff)).toBeTruthy();
+      expect(screen.getByText(en.settings.notificationsDenied)).toBeTruthy();
+      // The old full-width "Open Settings" chip is gone.
+      expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+      expect(screen.queryByText('Open Settings')).toBeNull();
+      await fireEvent.press(row);
+      expect(openNotificationSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('granted: "Notifications  On" on one row, still opening the settings, without the denied hint', async () => {
+      const openNotificationSettings = jest.fn();
+      mockVm = { ...mockVm, notificationPermission: 'granted', openNotificationSettings };
+      await render(ui);
+      const row = screen.getByRole('button', { name: `${en.settings.notifications}, ${en.settings.notificationsOn}` });
+      expect(within(row).getByText(en.settings.notificationsOn)).toBeTruthy();
+      expect(screen.queryByText(en.settings.notificationsDenied)).toBeNull();
+      await fireEvent.press(row);
+      expect(openNotificationSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('not asked yet: says so on the row, without the denied hint', async () => {
+      mockVm = { ...mockVm, notificationPermission: 'undetermined' };
+      await render(ui);
+      expect(
+        screen.getByRole('button', { name: `${en.settings.notifications}, ${en.settings.notificationsNotAsked}` }),
+      ).toBeTruthy();
+      expect(screen.queryByText(en.settings.notificationsDenied)).toBeNull();
+    });
   });
 
   it('offers the colour palette as radio chips with periwinkle selected by default', async () => {
@@ -129,13 +166,13 @@ describe('SettingsScreen', () => {
     });
 
     it('shows Off with a link to the alarm settings when alarms are denied', async () => {
-      const openSystemSettings = jest.fn();
+      const openNotificationSettings = jest.fn();
       const openAlarmSettings = jest.fn();
-      mockVm = { ...mockVm, alarmStatus: 'off', openSystemSettings, openAlarmSettings };
+      mockVm = { ...mockVm, alarmStatus: 'off', openNotificationSettings, openAlarmSettings };
       await render(ui);
       await fireEvent.press(screen.getByRole('link', { name: `${en.settings.alarms}, ${en.settings.alarmsOff}` }));
       expect(openAlarmSettings).toHaveBeenCalledTimes(1);
-      expect(openSystemSettings).not.toHaveBeenCalled();
+      expect(openNotificationSettings).not.toHaveBeenCalled();
     });
 
     describe('on Android', () => {

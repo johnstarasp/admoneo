@@ -16,6 +16,11 @@ declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
   drainActions(): Promise<unknown[]>;
   /** Android only: opens the most relevant alarm settings screen; false when none could be opened. */
   openAlarmSettings(): Promise<boolean>;
+  /**
+   * iOS only: opens the app's notification settings (`UIApplication.openNotificationSettingsURLString`),
+   * falling back to its settings page; false when neither opened. Missing in binaries built before it.
+   */
+  openAppNotificationSettings?(): Promise<boolean>;
 }
 
 export type { AlarmKitModule };

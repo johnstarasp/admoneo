@@ -10,7 +10,7 @@ import {
   isAlarmKitSupported,
   openAlarmSettings,
 } from '../alarm-permissions';
-import { openSystemSettings } from '../system';
+import { openNotificationSettings, openSystemSettings } from '../system';
 import { telemetry } from '../telemetry';
 
 jest.mock('@modules/alarm-kit', () => ({
@@ -19,7 +19,7 @@ jest.mock('@modules/alarm-kit', () => ({
   requestAuthorization: jest.fn(() => Promise.resolve('authorized')),
   openAlarmSettings: jest.fn(() => Promise.resolve(true)),
 }));
-jest.mock('../system', () => ({ openSystemSettings: jest.fn() }));
+jest.mock('../system', () => ({ openSystemSettings: jest.fn(), openNotificationSettings: jest.fn() }));
 jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } }));
 
 const K = jest.mocked(AlarmKit);
@@ -81,11 +81,12 @@ describe('openAlarmSettings', () => {
   const flush = () => new Promise((r) => setImmediate(r));
   afterEach(() => jest.restoreAllMocks());
 
-  it('on iOS opens the app settings, as before', async () => {
+  it("on iOS opens the app's own page (its notification settings), not the Settings root", async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     openAlarmSettings();
     await flush();
-    expect(openSystemSettings).toHaveBeenCalledTimes(1);
+    expect(openNotificationSettings).toHaveBeenCalledTimes(1);
+    expect(openSystemSettings).not.toHaveBeenCalled();
     expect(K.openAlarmSettings).not.toHaveBeenCalled();
   });
 
