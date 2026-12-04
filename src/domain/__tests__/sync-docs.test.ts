@@ -3,6 +3,7 @@ import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 import {
   fromOccurrenceDoc,
   fromReminderDoc,
+  compareOccurrenceVersions,
   remoteWins,
   SYNC_DOC_VERSION,
   toOccurrenceDoc,
@@ -81,5 +82,27 @@ describe('remoteWins', () => {
     expect(remoteWins(5, 5)).toBe(false);
     expect(remoteWins(5, 6)).toBe(true);
     expect(remoteWins(6, 5)).toBe(false);
+  });
+});
+
+describe('compareOccurrenceVersions', () => {
+  const o = (status: 'pending' | 'missed' | 'done' | 'skipped', snoozeCount: number, updatedAt: number) =>
+    makeOccurrence({ status, snoozeCount, updatedAt, completedAt: status === 'done' ? updatedAt : null });
+  const sign = (n: number) => Math.sign(n);
+
+  it.each([
+    ['done beats a later pending', o('done', 0, 1), o('pending', 0, 9), 1],
+    ['done beats a later snoozed pending', o('done', 0, 1), o('pending', 3, 9), 1],
+    ['done beats a later missed', o('done', 0, 1), o('missed', 0, 9), 1],
+    ['skipped beats a later missed', o('skipped', 0, 1), o('missed', 0, 9), 1],
+    ['missed beats a later pending', o('missed', 0, 1), o('pending', 0, 9), 1],
+    ['a snoozed pending beats a later pristine pending', o('pending', 1, 1), o('pending', 0, 9), 1],
+    ['more snoozes win', o('pending', 2, 1), o('pending', 1, 9), 1],
+    ['same rank and snoozes: later wins', o('pending', 0, 9), o('pending', 0, 1), 1],
+    ['done vs skipped: later wins', o('skipped', 0, 9), o('done', 0, 1), 1],
+    ['identical versions tie', o('done', 0, 5), o('done', 0, 5), 0],
+  ])('%s', (_name, a, b, expected) => {
+    expect(sign(compareOccurrenceVersions(a, b))).toBe(expected);
+    expect(sign(compareOccurrenceVersions(b, a))).toBe(-expected || 0);
   });
 });
