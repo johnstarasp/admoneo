@@ -13,8 +13,8 @@ const pluginOptions = (name: string) => {
   if (!Array.isArray(entry)) throw new Error(`${name} has no options in app.json`);
   return entry[1] as Record<string, unknown>;
 };
-const lightBg = getColors('light', { platform: 'ios', highContrast: false, palette: 'periwinkle' }).background;
-const darkBg = getColors('dark', { platform: 'ios', highContrast: false, palette: 'periwinkle' }).background;
+const lightBg = getColors('light', { platform: 'ios', highContrast: false }).background;
+const darkBg = getColors('dark', { platform: 'ios', highContrast: false }).background;
 
 describe('app.json brand config', () => {
   it('sets the Android notification small icon and accent colour', () => {

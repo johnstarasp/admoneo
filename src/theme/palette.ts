@@ -1,13 +1,9 @@
 /** Raw colour values. The only place hex literals live. */
 
-export type PaletteName = 'periwinkle' | 'orange';
-
-export const PALETTE_NAMES: readonly PaletteName[] = ['periwinkle', 'orange'];
-
 type Pair = { readonly light: string; readonly dark: string };
 type Surface = { readonly light: string; readonly iosDark: string; readonly androidDark: string };
 
-/** The colours that differ between palettes; neutrals (text, muted, separators) are shared. */
+/** The accent and surface colours; neutrals (text, muted, separators) live in `neutrals`. */
 export type PaletteValues = {
   readonly tint: Pair;
   /** Text and icons on a tint (or done / alarm) fill. */
@@ -56,29 +52,8 @@ export const neutrals = {
 const ink = '#1C1C1E';
 const inkSoft = '#3A3A3C';
 
-const orange: PaletteValues = {
-  tint: { light: '#FF9500', dark: '#FF9F0A' },
-  onTint: { light: ink, dark: ink },
-  heroBackground: { light: '#FF9500', dark: '#FF9F0A' },
-  onHero: { light: ink, dark: ink },
-  onHeroMuted: { light: inkSoft, dark: inkSoft },
-  /** The tint blended ~38% toward white. */
-  heroAction: { light: '#FFBD61', dark: '#FFC467' },
-  alarm: { light: '#FF3B30', dark: '#FF453A' },
-  /** systemRed fails 4.5:1 on white. */
-  overdue: { light: '#D70015', dark: '#FF453A' },
-  notification: { light: '#007AFF', dark: '#0A84FF' },
-  repeat: { light: '#AF52DE', dark: '#BF5AF2' },
-  done: { light: '#34C759', dark: '#30D158' },
-  background: { light: '#F2F2F7', iosDark: '#000000', androidDark: '#121212' },
-  card: { light: '#FFFFFF', iosDark: '#1C1C1E', androidDark: '#1E1E1E' },
-  cardPressed: { light: '#E5E5EA', iosDark: '#2C2C2E', androidDark: '#2A2A2A' },
-  chipAlarmBg: { light: '#FFE5E3', dark: '#3D1B19' },
-  chipNotificationBg: { light: '#DCEBFF', dark: '#13283F' },
-  chipRepeatBg: { light: '#F1E3FA', dark: '#2D1B3A' },
-};
-
-const periwinkle: PaletteValues = {
+/** The app's one palette (periwinkle). */
+export const palette: PaletteValues = {
   tint: { light: '#8E5BB8', dark: '#B4AEF5' },
   onTint: { light: '#FFFFFF', dark: ink },
   heroBackground: { light: '#CCCCFF', dark: '#34306A' },
@@ -98,8 +73,6 @@ const periwinkle: PaletteValues = {
   chipNotificationBg: { light: '#E6E6FF', dark: '#2A2750' },
   chipRepeatBg: { light: '#EFE3F7', dark: '#36264A' },
 };
-
-export const palettes: Readonly<Record<PaletteName, PaletteValues>> = { orange, periwinkle };
 
 /**
  * Brand mark colours, sampled from the Stitch concept A reference (logo, app icon, launch animation).

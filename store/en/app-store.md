@@ -30,7 +30,7 @@ description: |
   Look back over the last 90 days: what you did, what you missed, and what you skipped. Search and filter to find a reminder fast.
 
   MADE TO FEEL CALM
-  Light and dark themes, two colours (Periwinkle and Orange), and full English and Greek.
+  Light and dark themes, and full English and Greek.
 
   WORKS WITHOUT AN ACCOUNT
   Your reminders live on your phone and work offline. If you want, sign in with Apple or Google to back them up and keep them in sync on your devices. You can delete your account and backup at any time from Settings.

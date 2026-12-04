@@ -23,7 +23,7 @@ import { registerNotificationCategory } from '@/services/notification-scheduler'
 import { useSyncState } from '@/services/sync/sync-status';
 import { getAppVersion, openNotificationSettings } from '@/services/system';
 import { telemetry } from '@/services/telemetry';
-import type { PaletteName, ThemePreference } from '@/theme';
+import type { ThemePreference } from '@/theme';
 
 const ALL_ALERT_MODES: AlertMode[] = ['alarm', 'notification', 'both'];
 
@@ -71,7 +71,6 @@ export type SettingsViewModel = {
   /** defaultAlertMode is already coerced to a mode this device supports. */
   settings: Settings;
   setTheme: (t: ThemePreference) => void;
-  setPalette: (p: PaletteName) => void;
   setLanguage: (l: LanguagePreference) => void;
   setDefaultAlertMode: (m: AlertMode) => void;
   setDefaultSnooze: (m: SnoozeMinutes) => void;
@@ -266,14 +265,6 @@ export function useSettingsViewModel(): SettingsViewModel {
       replanColours();
     }
   }, [replanColours]);
-  const setPalette = useCallback((palette: PaletteName) => {
-    const changed = getSettings().palette !== palette;
-    updateSettings({ palette });
-    if (changed) {
-      analytics.event('setting_changed', { setting: 'palette', value: palette });
-      replanColours();
-    }
-  }, [replanColours]);
   const setLanguage = useCallback((language: LanguagePreference) => {
     const changed = getSettings().language !== language;
     updateSettings({ language });
@@ -308,7 +299,6 @@ export function useSettingsViewModel(): SettingsViewModel {
   return {
     settings,
     setTheme,
-    setPalette,
     setLanguage,
     setDefaultAlertMode,
     setDefaultSnooze,
