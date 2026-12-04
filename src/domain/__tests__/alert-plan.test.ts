@@ -30,6 +30,7 @@ const pendingItem = (r: Reminder, scheduledAt: number, fireAt = scheduledAt): Ho
     completedAt: null,
     updatedAt: 0,
     deletedAt: null,
+    plannedTz: 'Europe/Athens',
   },
 });
 const daily = (hour: number): Schedule => ({
