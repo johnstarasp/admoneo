@@ -122,6 +122,14 @@ describe('site pages', () => {
     expect(count(read(page), CONTACT_EMAIL)).toBe(1);
   });
 
+  it('the index (the store support URL) links to the contact section in both languages', () => {
+    const index = read('index.html');
+    for (const href of ['privacy/#contact', 'el/privacy/#contact']) expect(index).toContain(`href="${href}"`);
+    expect(sectionIds(read('privacy/index.html'))).toContain('contact');
+    expect(sectionIds(read('el/privacy/index.html'))).toContain('contact');
+    expect(count(index, CONTACT_EMAIL)).toBe(0);
+  });
+
   it('no page links to a placeholder or links to a missing stylesheet', () => {
     for (const page of pages()) {
       const html = read(page);
