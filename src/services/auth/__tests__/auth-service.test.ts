@@ -46,6 +46,7 @@ function remoteStore(calls: string[] = []): RemoteStore & { deleteAll: jest.Mock
   return {
     pull: jest.fn(),
     push: jest.fn(),
+    pruneHistory: jest.fn(),
     deleteAll: jest.fn(async () => void calls.push('deleteAll')),
   };
 }

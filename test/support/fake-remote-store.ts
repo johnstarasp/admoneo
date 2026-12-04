@@ -1,11 +1,18 @@
 import { fromOccurrenceDoc, fromReminderDoc, toOccurrenceDoc, toReminderDoc } from '@/domain/sync-docs';
 import type { Occurrence, Reminder } from '@/domain/types';
-import { PULL_OVERLAP_MS, type PullResult, type RemoteChanges, type RemoteStore } from '@/services/sync/remote-store';
+import {
+  PULL_OVERLAP_MS,
+  PUSH_BATCH_SIZE,
+  type PullResult,
+  type PushResult,
+  type RemoteChanges,
+  type RemoteStore,
+} from '@/services/sync/remote-store';
 
 type Coll = 'reminders' | 'occurrences';
 type StoredDoc = { data: unknown; syncedAt: number };
 type UserDocs = Record<Coll, Map<string, StoredDoc>>;
-export type RemoteCall = { op: 'pull' | 'push' | 'deleteAll'; uid: string };
+export type RemoteCall = { op: 'pull' | 'push' | 'deleteAll' | 'pruneHistory'; uid: string };
 
 /** Each commit's server time is this far after the previous one: further apart than the pull overlap. */
 const COMMIT_SPACING_MS = 10 * PULL_OVERLAP_MS;
@@ -22,6 +29,8 @@ export class FakeRemoteStore implements RemoteStore {
   private failPush = false;
   /** Called after a push's rows are read but before it is acknowledged (simulates the request in flight). */
   onPush: (() => Promise<void>) | null = null;
+  /** Doc ids the security rules deny: push skips them and counts them as rejected. */
+  readonly deniedIds = new Set<string>();
 
   failNextPush(): void {
     this.failPush = true;
@@ -51,7 +60,7 @@ export class FakeRemoteStore implements RemoteStore {
     return result;
   }
 
-  async push(uid: string, changes: RemoteChanges): Promise<void> {
+  async push(uid: string, changes: RemoteChanges): Promise<PushResult> {
     this.calls.push({ op: 'push', uid });
     // Copies taken now: what was read before the request went out.
     const reminders = changes.reminders.map((r) => ({ ...r }));
@@ -63,8 +72,27 @@ export class FakeRemoteStore implements RemoteStore {
     }
     const syncedAt = this.tick();
     const docs = this.docsOf(uid);
-    for (const r of reminders) docs.reminders.set(r.id, { data: toReminderDoc(r), syncedAt });
-    for (const o of occurrences) docs.occurrences.set(o.id, { data: toOccurrenceDoc(o), syncedAt });
+    let rejected = 0;
+    for (const r of reminders) {
+      if (this.deniedIds.has(r.id)) rejected += 1;
+      else docs.reminders.set(r.id, { data: toReminderDoc(r), syncedAt });
+    }
+    for (const o of occurrences) {
+      if (this.deniedIds.has(o.id)) rejected += 1;
+      else docs.occurrences.set(o.id, { data: toOccurrenceDoc(o), syncedAt });
+    }
+    return { rejected };
+  }
+
+  async pruneHistory(uid: string, before: number): Promise<number> {
+    this.calls.push({ op: 'pruneHistory', uid });
+    const docs = this.docsOf(uid).occurrences;
+    const prunable = [...docs]
+      .map(([id, d]) => ({ id, o: fromOccurrenceDoc(id, d.data) }))
+      .filter(({ o }) => o !== null && o.fireAt < before && o.status !== 'pending')
+      .slice(0, PUSH_BATCH_SIZE);
+    for (const { id } of prunable) docs.delete(id);
+    return prunable.length;
   }
 
   async deleteAll(uid: string): Promise<void> {
