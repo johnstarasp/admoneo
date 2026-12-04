@@ -1,6 +1,6 @@
 import type { HomeItem } from './home';
 import { occurrenceId } from './ids';
-import { nextTimes } from './recurrence';
+import { currentTimeZone, localSlotOf, nextTimes } from './recurrence';
 import type { AlertMode, Reminder, SnoozeMinutes } from './types';
 
 export type PlannedAlert = {
@@ -45,13 +45,17 @@ export function buildAlertPlan(
   const plan: PlannedAlert[] = [];
   const taken = new Set<string>();
   const latestPending = new Map<string, number>();
+  const zone = currentTimeZone();
 
   for (const { reminder: r, occurrence: o } of items) {
     if (!isLive(r) || o.deletedAt !== null || o.reminderId !== r.id) continue;
     // Any live row claims its slot, so lookahead never re-plans an occurrence already done/skipped.
+    // A row planned in another time zone claims the local slot it stands for, too.
+    const slot = localSlotOf(r.schedule, o.scheduledAt, o.plannedTz, zone) ?? o.scheduledAt;
     taken.add(o.id);
+    taken.add(occurrenceId(r.id, slot));
     if (o.status !== 'pending') continue;
-    latestPending.set(r.id, Math.max(latestPending.get(r.id) ?? -Infinity, o.scheduledAt));
+    latestPending.set(r.id, Math.max(latestPending.get(r.id) ?? -Infinity, o.scheduledAt, slot));
     if (o.fireAt > now) plan.push(alert(r, o.scheduledAt, o.fireAt, o.id, o.snoozeCount));
   }
 

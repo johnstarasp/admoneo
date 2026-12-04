@@ -1,5 +1,6 @@
 import { createNodeDb } from '@test/support/node-db';
 import { makeOccurrence } from '@test/support/fixtures';
+import { resetTimeZone, setTimeZone } from '@test/support/time-zone';
 
 import { subscribe } from '@/data/changes';
 import { migrate } from '@/data/db/migrations';
@@ -188,8 +189,9 @@ describe('markDone', () => {
     const plans = scheduler.plans.length;
     await service.markDone(occurrenceId('nope', at(1, 9)));
     await service.markDone('garbage');
-    await service.markDone(occurrenceId(r.id, at(1, 10)));
-    expect(await occurrences.get(occurrenceId(r.id, at(1, 10)))).toBeNull();
+    // 10:07 is 09:00 in no time zone (offsets are whole quarter hours), so it is no slot at all.
+    await service.markDone(occurrenceId(r.id, at(1, 10, 7)));
+    expect(await occurrences.get(occurrenceId(r.id, at(1, 10, 7)))).toBeNull();
     expect(scheduler.plans.length).toBe(plans);
   });
 });
@@ -445,6 +447,25 @@ describe('stopRepeating / deleteReminder', () => {
 });
 
 describe('refresh', () => {
+  it('stamps rows from before zones were recorded (pending or future) with the current zone', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const pending = (await pendingFor(r.id))[0];
+    const history = makeOccurrence({
+      id: occurrenceId(r.id, T0 - DAY), reminderId: r.id, scheduledAt: T0 - DAY, fireAt: T0 - DAY,
+      status: 'done', completedAt: T0 - DAY, plannedTz: null,
+    });
+    const ahead = makeOccurrence({
+      id: occurrenceId(r.id, at(2, 9)), reminderId: r.id, scheduledAt: at(2, 9), fireAt: at(2, 9),
+      status: 'done', completedAt: T0, plannedTz: null,
+    });
+    await occurrences.upsertMany([{ ...pending, plannedTz: null }, history, ahead]);
+
+    await service.refresh();
+    expect((await occurrences.get(pending.id))?.plannedTz).toBe('Europe/Athens');
+    expect((await occurrences.get(ahead.id))?.plannedTz).toBe('Europe/Athens');
+    expect((await occurrences.get(history.id))?.plannedTz).toBeNull();
+  });
+
   it('prunes history older than 90 days and keeps newer', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     const old = makeOccurrence({
@@ -467,6 +488,124 @@ describe('refresh', () => {
     await service.refresh();
     expect((await occurrences.get(occurrenceId(r.id, at(0, 9))))?.status).toBe('missed');
     expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 9)]);
+  });
+});
+
+describe('rule edits in the same time zone never remap', () => {
+  const dailyAt = (hour: number, startsAt = 0): Schedule => ({
+    type: 'repeat',
+    rule: { kind: 'daily', time: { hour, minute: 0 } },
+    startsAt,
+  });
+  const on = (month: number, day: number, hour: number) => new Date(2026, month - 1, day, hour).getTime();
+
+  it.each([
+    ['21:00 → 09:00 (winter)', 21, 9, 12],
+    ['23:00 → 01:00 (winter)', 23, 1, 12],
+    ['08:00 → 20:00 (winter)', 8, 20, 12],
+    ['08:00 → 20:00 (summer)', 8, 20, 7],
+  ])('%s with two days done ahead: the new times follow one after another', async (_, from, to, month) => {
+    now = on(month, 3, 7);
+    const r = await createOk(draft({ schedule: dailyAt(from, now) }));
+    for (let i = 0; i < 2; i++) await service.markDone((await pendingFor(r.id))[0].id); // done ahead
+
+    now = on(month, 3, 12);
+    const res = await service.update(r.id, draft({ schedule: dailyAt(to) }));
+    if (!res.ok) throw new Error(res.error);
+    const first = on(month, to > 12 ? 3 : 4, to);
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([first]);
+
+    // Done on the first new time: the next one is the following day, not suppressed by a done-ahead row.
+    await service.markDone(occurrenceId(r.id, first));
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([first + DAY]);
+  });
+
+  it("a Done for the old 10:00 after an edit to 11:00 is ignored; today's 11:00 stays pending", async () => {
+    const r = await createOk(draft({ schedule: dailyAt(10, T0) }));
+    now = at(0, 8, 30);
+    const res = await service.update(r.id, draft({ schedule: dailyAt(11) }));
+    if (!res.ok) throw new Error(res.error);
+
+    now = at(0, 10, 1); // the old 10:00 alarm rang before the edit reached native; its Done drains now
+    await service.markDone(occurrenceId(r.id, at(0, 10)));
+    expect(await occurrences.get(occurrenceId(r.id, at(0, 10)))).toMatchObject({ deletedAt: expect.any(Number) });
+    expect((await pendingFor(r.id)).map((o) => [o.scheduledAt, o.status])).toEqual([[at(0, 11), 'pending']]);
+    expect((await service.loadReminderOccurrences(r.id)).filter((o) => o.status === 'done')).toEqual([]);
+  });
+});
+
+describe('stale ids never borrow a historical zone', () => {
+  afterEach(() => resetTimeZone());
+
+  it('London row in history, edit 10:00 → 08:00 in Athens: a stale 10:00 Done is ignored', async () => {
+    const daily10: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 10, minute: 0 } }, startsAt: 0 };
+    // Planned while in London: Dec 2 10:00 London = 12:00 Athens, done there.
+    setTimeZone('Europe/London');
+    now = Date.UTC(2026, 11, 2, 7);
+    const r = await createOk(draft({ schedule: daily10 }));
+    await service.markDone(occurrenceId(r.id, Date.UTC(2026, 11, 2, 10)));
+    resetTimeZone();
+
+    // Back in Athens: the series moves to 10:00 Athens; at 09:05 it is edited to 08:00.
+    now = at(0, 9);
+    await service.refresh();
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 10)]);
+    now = at(0, 9, 5);
+    const res = await service.update(r.id, draft({ schedule: { ...daily10, rule: { kind: 'daily', time: { hour: 8, minute: 0 } } } }));
+    if (!res.ok) throw new Error(res.error);
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 8)]);
+
+    // Tomorrow's old 10:00 alarm (a lookahead planned in Athens) still rang; its Done drains now. In
+    // London that time reads 08:00 — it must not borrow the history row's zone and complete 08:00.
+    now = at(1, 10, 1);
+    await service.markDone(occurrenceId(r.id, at(1, 10)));
+    expect((await pendingFor(r.id)).map((o) => [o.scheduledAt, o.status])).toEqual([[at(1, 8), 'pending']]);
+    const done = (await service.loadReminderOccurrences(r.id)).filter((o) => o.status === 'done');
+    expect(done.map((o) => o.scheduledAt)).toEqual([Date.UTC(2026, 11, 2, 10)]);
+  });
+});
+
+describe('time-zone change (Athens → London)', () => {
+  // Daily 10:00 created in Athens: 10:00 Athens = 08:00 UTC; in London it is 10:00 UTC.
+  const Z = (d: number, h: number, min = 0) => Date.UTC(2026, 11, d, h, min);
+  const daily10: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 10, minute: 0 } }, startsAt: T0 };
+
+  afterEach(() => resetTimeZone());
+
+  async function rows(id: string) {
+    return (await service.loadReminderOccurrences(id)).map((o) => [o.scheduledAt, o.status]);
+  }
+
+  it('a Done drained for a slot planned in Athens (no row) completes its London slot', async () => {
+    const r = await createOk(draft({ schedule: daily10 }));
+    const planned = occurrenceId(r.id, Z(4, 8)); // tomorrow's lookahead alarm, planned in Athens
+    expect(scheduler.last.map((a) => a.id)).toContain(planned);
+
+    setTimeZone('Europe/London');
+    now = Z(4, 8, 5); // the old alarm rang at 08:00 London; Done is drained before any refresh
+    await service.markDone(planned);
+
+    // Yesterday's row stands for yesterday's London slot: overdue until today's 10:00 London.
+    expect(await rows(r.id)).toEqual([
+      [Z(3, 8), 'pending'],
+      [Z(4, 10), 'done'],
+    ]);
+  });
+
+  it('a Done for a row that moved to its London slot completes the moved row', async () => {
+    const r = await createOk(draft({ schedule: daily10 }));
+    const old = occurrenceId(r.id, Z(3, 8));
+
+    setTimeZone('Europe/London');
+    now = Z(3, 7);
+    await service.refresh();
+    expect(await rows(r.id)).toEqual([[Z(3, 10), 'pending']]);
+
+    await service.markDone(old);
+    expect(await rows(r.id)).toEqual([
+      [Z(3, 10), 'done'],
+      [Z(4, 10), 'pending'],
+    ]);
   });
 });
 
