@@ -40,6 +40,11 @@ describe('alarm-kit on iOS (native mock)', () => {
     expect(native.sync).toHaveBeenCalledWith([alarm]);
   });
 
+  it('never passes the Android-only sync options to iOS (its sync takes one argument)', async () => {
+    await api.sync([alarm], { channelName: 'Alarms' });
+    expect(native.sync).toHaveBeenCalledWith([alarm]);
+  });
+
   it('passes occurrence ids to stop, skipping the native call for an empty list', async () => {
     await api.stop([alarm.occurrenceId, 'r2@1']);
     expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId, 'r2@1']);
@@ -144,6 +149,7 @@ describe('toAlarmAction (native drain payload → AlarmAction)', () => {
   it('keeps exactly the AlarmAction keys', () => {
     expect(toAlarmAction({ ...valid, extra: 'x' })).toEqual(valid);
     expect(toAlarmAction({ ...valid, action: 'stop' })).toEqual({ ...valid, action: 'stop' });
+    expect(toAlarmAction({ ...valid, action: 'done' })).toEqual({ ...valid, action: 'done' });
   });
 
   it.each([
@@ -160,14 +166,124 @@ describe('toAlarmAction (native drain payload → AlarmAction)', () => {
   });
 });
 
-describe.each(['android', 'web'] as const)('alarm-kit on %s', (os) => {
+describe('openAlarmSettings on iOS', () => {
+  it('is Android only: never calls native and returns false', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    let api!: AlarmKitApi;
+    let native!: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
+    jest.isolateModules(() => {
+      api = require('../src');
+      native = require('../src/AlarmKitModule').getAlarmKitModule()!;
+    });
+    await expect(api.openAlarmSettings()).resolves.toBe(false);
+    expect(native.openAlarmSettings).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+});
+
+describe('alarm-kit on android (native mock)', () => {
+  let api: AlarmKitApi;
+  let native: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.isolateModules(() => {
+      api = require('../src');
+      native = require('../src/AlarmKitModule').getAlarmKitModule()!;
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('uses the native module for support, authorization and scheduling', async () => {
+    expect(api.isSupported()).toBe(true);
+    expect(api.getAuthorization()).toBe('notDetermined');
+    await expect(api.requestAuthorization()).resolves.toBe('authorized');
+    const full: NativeAlarm = {
+      ...alarm,
+      note: 'With water',
+      snoozeCount: 2,
+      colors: { background: '#F5F5FF', onBackground: '#0F0E17', tint: '#9572CC', onTint: '#FFFFFF' },
+      colorsDark: { background: '#0F0E17', onBackground: '#FFFFFF', tint: '#B4AEF5', onTint: '#1C1C1E' },
+      labels: {
+        ...alarm.labels,
+        reminder: 'Reminder',
+        done: 'Done',
+        snoozeFor: 'Snooze %d min',
+        snoozedCount: 'snoozed %d×',
+      },
+    };
+    await api.sync([full]);
+    expect(native.sync).toHaveBeenCalledWith([full]);
+    await api.stop([alarm.occurrenceId]);
+    expect(native.stop).toHaveBeenCalledWith([alarm.occurrenceId]);
+  });
+
+  it('passes the alarm channel strings to sync only when given', async () => {
+    const options = { channelName: 'Alarms', channelDescription: 'Ringing reminders' };
+    await api.sync([alarm], options);
+    expect(native.sync).toHaveBeenLastCalledWith([alarm], options);
+    await api.sync([alarm]);
+    expect(native.sync).toHaveBeenLastCalledWith([alarm]);
+  });
+
+  it('openAlarmSettings opens the most relevant system screen natively', async () => {
+    await expect(api.openAlarmSettings()).resolves.toBe(true);
+    expect(native.openAlarmSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('drains and emits the Android-only done action', async () => {
+    const done: AlarmAction = { key: `${alarm.occurrenceId}:done:9`, occurrenceId: alarm.occurrenceId, action: 'done', at: 9 };
+    jest.mocked(native.drainActions).mockResolvedValueOnce([done]);
+    await expect(api.drainActions()).resolves.toEqual([done]);
+    const cb = jest.fn();
+    const sub = api.addActionListener(cb);
+    native.emit('onAlarmAction', done);
+    expect(cb).toHaveBeenCalledWith(done);
+    sub.remove();
+  });
+});
+
+describe('alarm-kit on android without the native module (Expo Go / build before Plan 2b)', () => {
+  let api: AlarmKitApi;
+
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.isolateModules(() => {
+      jest.doMock('expo', () => ({
+        ...jest.requireActual('expo'),
+        requireOptionalNativeModule: jest.fn(() => null),
+      }));
+      api = require('../src');
+    });
+  });
+
+  afterEach(() => {
+    jest.dontMock('expo');
+    jest.restoreAllMocks();
+  });
+
+  it('reports unsupported and no-ops instead of crashing', async () => {
+    expect(api.isSupported()).toBe(false);
+    expect(api.getAuthorization()).toBe('unsupported');
+    await expect(api.requestAuthorization()).resolves.toBe('unsupported');
+    await expect(api.sync([alarm])).resolves.toBeUndefined();
+    await expect(api.stop([alarm.occurrenceId])).resolves.toBeUndefined();
+    await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
+    await expect(api.drainActions()).resolves.toEqual([]);
+    await expect(api.openAlarmSettings()).resolves.toBe(false);
+    api.addActionListener(jest.fn()).remove();
+  });
+});
+
+describe('alarm-kit on web', () => {
   let api: AlarmKitApi;
   const getAlarmKitModule = jest.fn(() => {
     throw new Error('native module must not be loaded');
   });
 
   beforeEach(() => {
-    jest.replaceProperty(Platform, 'OS', os);
+    jest.replaceProperty(Platform, 'OS', 'web');
     jest.isolateModules(() => {
       jest.doMock('../src/AlarmKitModule', () => ({ getAlarmKitModule }));
       api = require('../src');

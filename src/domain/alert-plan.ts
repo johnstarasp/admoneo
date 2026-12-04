@@ -13,6 +13,8 @@ export type PlannedAlert = {
   mode: AlertMode;
   /** The reminder's snooze length: a native alarm re-rings by it without JS. */
   snoozeMinutes: SnoozeMinutes;
+  /** Times this occurrence was snoozed (0 for a lookahead slot); the Android alarm shows it. */
+  snoozeCount: number;
 };
 
 /** iOS caps pending notifications at 64; keep headroom. */
@@ -28,7 +30,7 @@ export function buildAlertPlan(
   alarmSupported: boolean,
 ): PlannedAlert[] {
   const modeOf = (r: Reminder): AlertMode => (alarmSupported ? r.alertMode : 'notification');
-  const alert = (r: Reminder, scheduledAt: number, fireAt: number, id: string): PlannedAlert => ({
+  const alert = (r: Reminder, scheduledAt: number, fireAt: number, id: string, snoozeCount = 0): PlannedAlert => ({
     id,
     reminderId: r.id,
     occurrenceScheduledAt: scheduledAt,
@@ -37,6 +39,7 @@ export function buildAlertPlan(
     body: r.note,
     mode: modeOf(r),
     snoozeMinutes: r.snoozeMinutes,
+    snoozeCount,
   });
 
   const plan: PlannedAlert[] = [];
@@ -49,7 +52,7 @@ export function buildAlertPlan(
     taken.add(o.id);
     if (o.status !== 'pending') continue;
     latestPending.set(r.id, Math.max(latestPending.get(r.id) ?? -Infinity, o.scheduledAt));
-    if (o.fireAt > now) plan.push(alert(r, o.scheduledAt, o.fireAt, o.id));
+    if (o.fireAt > now) plan.push(alert(r, o.scheduledAt, o.fireAt, o.id, o.snoozeCount));
   }
 
   for (const r of reminders) {
