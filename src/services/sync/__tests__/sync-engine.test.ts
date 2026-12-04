@@ -1,3 +1,4 @@
+import { recordError, setAttribute } from '@react-native-firebase/crashlytics';
 import Storage from 'expo-sqlite/kv-store';
 import { FakeRemoteStore } from '@test/support/fake-remote-store';
 import { createNodeDb } from '@test/support/node-db';
@@ -5,6 +6,7 @@ import { createNodeDb } from '@test/support/node-db';
 import { migrate } from '@/data/db/migrations';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
+import { updateSettings } from '@/data/settings';
 import { SyncRepository } from '@/data/sync-repository';
 import type { PlannedAlert } from '@/domain/alert-plan';
 import { occurrenceId } from '@/domain/ids';
@@ -121,6 +123,7 @@ let remote: FakeRemoteStore;
 beforeEach(() => {
   remote = new FakeRemoteStore();
   Storage.clear();
+  updateSettings({ diagnosticsConsent: 'unknown' }); // the settings cache outlives Storage.clear()
   setSyncState({ phase: 'off', lastSyncAt: null });
 });
 
@@ -362,26 +365,36 @@ describe('SyncEngine.syncNow', () => {
     expect(await a.service.get(r.id)).toEqual(before);
   });
 
-  it('reports the count of malformed remote docs, never their ids', async () => {
-    const capture = jest.spyOn(telemetry, 'captureException');
+  it('reports the count of malformed remote docs to Crashlytics, never their ids', async () => {
+    updateSettings({ diagnosticsConsent: 'granted' });
+    jest.mocked(recordError).mockClear();
     const a = await makeDevice(remote);
     remote.putRaw(UID, 'reminders', 'secret-id', { v: 1 });
     remote.putRaw(UID, 'occurrences', 'secret-occ', null);
     expect(await a.engine.syncNow()).toBe('ok');
-    expect(capture).toHaveBeenCalledTimes(1);
-    const [err, ctx] = capture.mock.calls[0];
-    expect(ctx).toEqual({ op: 'sync.pull' });
-    expect((err as Error).message).toBe('sync: skipped 2 malformed remote docs');
+    expect(recordError).toHaveBeenCalledTimes(1);
+    const recorded = jest.mocked(recordError).mock.calls[0][1];
+    expect(recorded.message).toBe('sync.pull: 2 malformed remote docs skipped');
+    expect(JSON.stringify([recorded.message, recorded.stack])).not.toMatch(/secret/);
+    expect(setAttribute).toHaveBeenCalledWith(expect.anything(), 'op', 'sync.pull');
 
-    capture.mockClear();
+    jest.mocked(recordError).mockClear();
     a.now = T0 + MIN;
     remote.putRaw(UID, 'reminders', 'other', { v: 1 });
     await a.engine.syncNow();
-    expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'sync.pull' });
+    expect(recordError).toHaveBeenCalledTimes(1);
     const clean = await makeDevice(new FakeRemoteStore());
-    capture.mockClear();
+    jest.mocked(recordError).mockClear();
     await clean.engine.syncNow();
-    expect(capture).not.toHaveBeenCalled();
+    expect(recordError).not.toHaveBeenCalled();
+  });
+
+  it('sends no malformed-docs report without diagnostics consent', async () => {
+    jest.mocked(recordError).mockClear();
+    const a = await makeDevice(remote);
+    remote.putRaw(UID, 'reminders', 'secret-id', { v: 1 });
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(recordError).not.toHaveBeenCalled();
   });
 
   it('reads the outbox only after an in-flight service write finishes, without holding back the network', async () => {
