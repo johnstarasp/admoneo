@@ -312,6 +312,8 @@ export class ReminderService {
           return applied;
         },
         [...affected],
+        // A pull that changes nothing (the overlap re-reads known docs) must not wake sync listeners.
+        (applied) => applied > 0,
       );
     });
   }
@@ -447,11 +449,16 @@ export class ReminderService {
 
   /**
    * Runs `write` in one transaction, then always re-plans alerts — even when the write fails, so
-   * native alerts never drift from the database. Listeners are notified only on success.
+   * native alerts never drift from the database. Listeners are notified only on success (and only when `changed(out)`).
    * `touched`: occurrences this write may settle; the settled ones are dismissed (banner and a
    * scheduled or ringing alarm) even when no banner is presented.
    */
-  private async mutate<T>(now: number, write: () => Promise<T>, touched: readonly string[] = []): Promise<T> {
+  private async mutate<T>(
+    now: number,
+    write: () => Promise<T>,
+    touched: readonly string[] = [],
+    changed: (out: T) => boolean = () => true,
+  ): Promise<T> {
     let out!: T;
     try {
       await this.deps.db.withTransactionAsync(async () => {
@@ -460,7 +467,7 @@ export class ReminderService {
     } finally {
       await this.reschedule(now, touched);
     }
-    notifyChanged();
+    if (changed(out)) notifyChanged();
     return out;
   }
 
