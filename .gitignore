@@ -45,3 +45,5 @@ example
 
 # brainstorm mockups
 .superpowers/
+firestore-debug.log
+ui-debug.log

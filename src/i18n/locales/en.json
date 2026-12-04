@@ -148,7 +148,8 @@
     "shareDiagnostics": "Share anonymous usage and crash reports",
     "shareDiagnosticsHint": "Helps fix bugs and improve the app. Your reminders and notes are never sent.",
     "smokeError": "Send test error report",
-    "smokeCrash": "Test crash"
+    "smokeCrash": "Test crash",
+    "account": "Account"
   },
   "notification": {
     "channelName": "Reminders",
@@ -224,5 +225,40 @@
     "snoozedCount": "snoozed {{count}}×",
     "channelName": "Alarms",
     "channelDescription": "Rings for reminders that alert with an alarm"
+  },
+  "account": {
+    "notBackedUp": "Not backed up",
+    "backedUp": "Backed up · last sync {{when}}",
+    "syncing": "Syncing…",
+    "syncError": "Couldn’t sync — will retry",
+    "signedOutHint": "Your reminders stay on this phone. Sign in to back them up.",
+    "signInWithGoogle": "Sign in with Google",
+    "syncNow": "Sync now",
+    "signOut": "Sign out",
+    "signOutTitle": "Sign out?",
+    "signOutMessage": "Your reminders stay on this phone. They won’t be backed up until you sign in again.",
+    "signOutConfirm": "Sign out",
+    "deleteAccount": "Delete account",
+    "deleteTitle": "Delete account?",
+    "deleteMessage": "Deletes your backup and account. Reminders on this phone stay.",
+    "deleteConfirm": "Delete",
+    "signInFailed": "Sign-in didn’t work. Try again.",
+    "signOutFailed": "Couldn’t sign out. Try again.",
+    "deleteFailed": "Couldn’t delete your account. Check your connection and try again.",
+    "working": "Working…"
+  },
+  "signInCard": {
+    "title": "Back up your reminders",
+    "body": "Sign in to keep them safe if you lose or change your phone.",
+    "signIn": "Sign in",
+    "dismiss": "Not now"
+  },
+  "relative": {
+    "justNow": "just now",
+    "minutesAgo_one": "{{count}} min ago",
+    "minutesAgo_other": "{{count}} min ago",
+    "today": "today",
+    "yesterday": "yesterday",
+    "dayAt": "{{day}} at {{time}}"
   }
 }

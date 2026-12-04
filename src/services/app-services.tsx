@@ -13,6 +13,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
+import { SyncRepository } from '@/data/sync-repository';
 import { DB_NAME, migrate } from '@/data/db/migrations';
 
 import { drainAlarmActions, registerAlarmActions } from './alarm-actions';
@@ -23,15 +24,27 @@ import {
   recentlyOpenedFromAlarm,
   type AlarmOpenTarget,
 } from './alarm-open';
+import { analytics } from './analytics';
 import type { AlertScheduler } from './alert-scheduler';
+import { createAuthService, type AuthService, type DeleteResult } from './auth/auth-service';
 import { createCompositeScheduler } from './composite-scheduler';
 import { registerNotificationResponses } from './notification-responses';
 import { createNotificationScheduler } from './notification-scheduler';
 import { ReminderService } from './reminder-service';
 import { setAppService } from './service-registry';
+import { createFirestoreRemoteStore } from './sync/firestore-remote-store';
+import { SyncEngine } from './sync/sync-engine';
+import { deleteAccountSafely, startSyncLifecycle } from './sync/sync-lifecycle';
 import { telemetry } from './telemetry';
 
-export type Services = { service: ReminderService; scheduler: AlertScheduler };
+export type Services = {
+  service: ReminderService;
+  scheduler: AlertScheduler;
+  auth: AuthService;
+  sync: SyncEngine;
+  /** Deletes the account and its backup; local reminders stay on the device. */
+  deleteAccount: () => Promise<DeleteResult>;
+};
 
 const ServicesContext = createContext<Services | null>(null);
 
@@ -65,11 +78,21 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       scheduler,
       clock: Date.now,
     });
-    return { service, scheduler };
+    const auth = createAuthService();
+    const remote = createFirestoreRemoteStore();
+    const sync = new SyncEngine({
+      service,
+      repo: new SyncRepository(db),
+      remote,
+      clock: Date.now,
+      currentUid: auth.uid,
+      onFailed: () => analytics.event('sync_failed'),
+    });
+    return { service, scheduler, auth, sync, deleteAccount: () => deleteAccountSafely({ auth, engine: sync, remote }) };
   }, [db]);
 
   useEffect(() => {
-    const { service } = services;
+    const { service, auth, sync } = services;
     setAppService(service); // a background task in this runtime reuses it instead of a second connection
     // Native alarm actions (Snooze/Stop tapped while the app was killed) are counted before the
     // first plan is applied, and again before each foreground refresh. drainAlarmActions never throws.
@@ -80,18 +103,36 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     const navigate = (target: AlarmOpenTarget) => openAlarmReminder(pathnameRef.current, target);
     const isPending = (target: AlarmOpenTarget) => occurrenceStillPending(service, target);
     const drainThenOpen = (open: boolean) => drain().then(() => (open ? openFromAlarm(navigate, isPending) : null));
+    // Every background -> active, after its drain: the sync lifecycle's resume signal.
+    const resumeListeners = new Set<() => void>();
+    const appState = {
+      onResume(listener: () => void) {
+        resumeListeners.add(listener);
+        return () => void resumeListeners.delete(listener);
+      },
+    };
+    let disposed = false;
+    let stopSync: (() => void) | null = null;
     drainThenOpen(true)
       .then(() => service.refresh())
-      .catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }));
+      .catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }))
+      // Sync starts after the first drain + refresh and never blocks them (or anything else).
+      .then(() => {
+        if (!disposed) stopSync = startSyncLifecycle({ engine: sync, auth, appState });
+      });
     const openFromNotification = (id: string) => {
       // Racing an alarm open that just showed this reminder (a "Both" follow-up): don't stack it twice.
       if (!recentlyOpenedFromAlarm(id, Date.now())) router.push(`/reminder/${id}`);
     };
     const unsubscribe = registerNotificationResponses(service, openFromNotification, ({ resumed }) =>
-      drainThenOpen(resumed),
+      drainThenOpen(resumed).then(() => {
+        if (resumed) for (const l of [...resumeListeners]) l();
+      }),
     );
     const unsubscribeAlarms = registerAlarmActions(service);
     return () => {
+      disposed = true;
+      stopSync?.();
       unsubscribe();
       unsubscribeAlarms();
       setAppService(null);

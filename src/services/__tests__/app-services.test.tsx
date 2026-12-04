@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { migrate } from '@/data/db/migrations';
@@ -9,7 +10,11 @@ import { ThemeProvider } from '@/theme';
 import { AppServicesProvider, useServices } from '../app-services';
 import { drainAlarmActions, registerAlarmActions } from '../alarm-actions';
 import { occurrenceStillPending, openFromAlarm, recentlyOpenedFromAlarm, type AlarmOpenTarget } from '../alarm-open';
+import { analytics } from '../analytics';
+import { createAuthService } from '../auth/auth-service';
 import { registerNotificationResponses } from '../notification-responses';
+import { SyncEngine } from '../sync/sync-engine';
+import { deleteAccountSafely, startSyncLifecycle } from '../sync/sync-lifecycle';
 import { ReminderService } from '../reminder-service';
 import { getAppService } from '../service-registry';
 import { telemetry } from '../telemetry';
@@ -87,6 +92,15 @@ jest.mock('../alarm-open', () => ({
 jest.mock('../reminder-service', () => ({
   ReminderService: jest.fn().mockImplementation(() => ({ refresh: jest.fn(() => Promise.resolve()) })),
 }));
+jest.mock('../auth/auth-service', () => ({
+  createAuthService: jest.fn(() => ({ uid: () => null, subscribe: jest.fn(), current: () => null })),
+}));
+jest.mock('../sync/firestore-remote-store', () => ({ createFirestoreRemoteStore: jest.fn(() => ({ remote: true })) }));
+jest.mock('../sync/sync-engine', () => ({ SyncEngine: jest.fn().mockImplementation(() => ({ engine: true })) }));
+jest.mock('../sync/sync-lifecycle', () => ({
+  startSyncLifecycle: jest.fn(() => jest.fn()),
+  deleteAccountSafely: jest.fn(() => Promise.resolve('deleted')),
+}));
 jest.mock('../telemetry', () => ({ telemetry: { captureException: jest.fn() } }));
 
 const mockRegister = jest.mocked(registerNotificationResponses);
@@ -95,8 +109,12 @@ const mockDrain = jest.mocked(drainAlarmActions);
 const mockRegisterAlarms = jest.mocked(registerAlarmActions);
 const mockOpenFromAlarm = jest.mocked(openFromAlarm);
 
+let mockServices: ReturnType<typeof useServices> | null = null;
 function Probe() {
-  useServices();
+  const services = useServices();
+  useEffect(() => {
+    mockServices = services;
+  }, [services]);
   return <Text>child</Text>;
 }
 
@@ -122,6 +140,60 @@ describe('AppServicesProvider', () => {
     mockDrain.mockResolvedValue(0);
     mockPathname = '/';
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  it('exposes auth, sync and a safe deleteAccount', async () => {
+    await render(tree());
+    const engine = jest.mocked(SyncEngine).mock.results[0].value;
+    expect(mockServices?.auth).toBe(jest.mocked(createAuthService).mock.results[0].value);
+    expect(mockServices?.sync).toBe(engine);
+    await expect(mockServices?.deleteAccount()).resolves.toBe('deleted');
+    expect(deleteAccountSafely).toHaveBeenCalledWith({
+      auth: mockServices?.auth,
+      engine,
+      remote: { remote: true },
+    });
+  });
+
+  it('reports a failed sync run as the sync_failed analytics event', async () => {
+    const event = jest.spyOn(analytics, 'event').mockImplementation(() => undefined);
+    await render(tree());
+    jest.mocked(SyncEngine).mock.calls[0][0].onFailed?.();
+    expect(event).toHaveBeenCalledWith('sync_failed');
+  });
+
+  it('starts the sync lifecycle only after the first drain and refresh, and stops it on unmount', async () => {
+    let finish: (n: number) => void = () => {};
+    mockDrain.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    const view = await render(tree());
+    expect(startSyncLifecycle).not.toHaveBeenCalled();
+    await act(async () => finish(0));
+    expect(startSyncLifecycle).toHaveBeenCalledTimes(1);
+    const stop = jest.mocked(startSyncLifecycle).mock.results[0].value as jest.Mock;
+    await view.unmount();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start sync when unmounted before the first refresh finishes', async () => {
+    let finish: (n: number) => void = () => {};
+    mockDrain.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    const view = await render(tree());
+    await view.unmount();
+    await act(async () => finish(0));
+    expect(startSyncLifecycle).not.toHaveBeenCalled();
+  });
+
+  it('signals sync on a resume from the background (after the drain), not on other activations', async () => {
+    await render(tree());
+    await act(async () => undefined);
+    const appState = jest.mocked(startSyncLifecycle).mock.calls[0][0].appState;
+    const onResume = jest.fn();
+    appState.onResume(onResume);
+    const beforeRefresh = mockRegister.mock.calls[0][2];
+    await act(async () => void (await beforeRefresh?.({ resumed: false })));
+    expect(onResume).not.toHaveBeenCalled();
+    await act(async () => void (await beforeRefresh?.({ resumed: true })));
+    expect(onResume).toHaveBeenCalledTimes(1);
   });
 
   it('constructs the service once across re-renders', async () => {

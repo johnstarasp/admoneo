@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Alert, Platform, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_SETTINGS } from '@/data/settings';
@@ -8,7 +8,20 @@ import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 
 import { SettingsScreen } from '../SettingsScreen';
-import type { SettingsViewModel } from '../use-settings-view-model';
+import type { AccountViewModel, SettingsViewModel } from '../use-settings-view-model';
+
+const signedOut = (): AccountViewModel => ({
+  signedIn: false,
+  status: en.account.notBackedUp,
+  appleAvailable: true,
+  busy: false,
+  syncing: false,
+  error: null,
+  signIn: jest.fn(),
+  syncNow: jest.fn(),
+  signOut: jest.fn(),
+  deleteAccount: jest.fn(),
+});
 
 let mockVm: SettingsViewModel = {
   settings: DEFAULT_SETTINGS,
@@ -27,6 +40,7 @@ let mockVm: SettingsViewModel = {
   smokeTest: null,
   privacyPolicyUrl: 'https://example.invalid/privacy',
   version: '1.0.0',
+  account: signedOut(),
 };
 jest.mock('../use-settings-view-model', () => ({ useSettingsViewModel: () => mockVm }));
 
@@ -159,6 +173,97 @@ describe('SettingsScreen', () => {
       mockVm = { ...mockVm, alarmStatus: 'unavailable' };
       await render(ui);
       expect(screen.getByText(Platform.OS === 'ios' ? en.settings.alarmsUnavailableIos : en.settings.alarmsUnavailable)).toBeTruthy();
+    });
+  });
+
+  describe('Account section', () => {
+    const ui = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+    /** Presses the button labelled `label` in the last native alert. */
+    const pressAlertButton = (spy: jest.SpyInstance, label: string) => {
+      const buttons = spy.mock.calls.at(-1)?.[2] as AlertButton[];
+      buttons.find((b) => b.text === label)?.onPress?.();
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it('signed out: Not backed up, why to sign in, and the Apple and Google buttons', async () => {
+      const account = signedOut();
+      mockVm = { ...mockVm, account };
+      await render(ui);
+      expect(screen.getByText(en.settings.account)).toBeTruthy();
+      expect(screen.getByText(en.account.notBackedUp)).toBeTruthy();
+      expect(screen.getByText(en.account.signedOutHint)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: en.account.signInWithGoogle }));
+      expect(account.signIn).toHaveBeenCalledWith('google');
+      await fireEvent.press(screen.getByTestId('apple-sign-in'));
+      expect(account.signIn).toHaveBeenCalledWith('apple');
+      expect(screen.queryByRole('button', { name: en.account.signOut })).toBeNull();
+    });
+
+    it('hides the Apple button when Sign in with Apple is not available', async () => {
+      mockVm = { ...mockVm, account: { ...signedOut(), appleAvailable: false } };
+      await render(ui);
+      expect(screen.queryByTestId('apple-sign-in')).toBeNull();
+      expect(screen.getByRole('button', { name: en.account.signInWithGoogle })).toBeTruthy();
+    });
+
+    it('shows a sign-in error as an alert', async () => {
+      mockVm = { ...mockVm, account: { ...signedOut(), error: en.account.signInFailed } };
+      await render(ui);
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByText(en.account.signInFailed)).toBeTruthy();
+    });
+
+    it('signed in: status, Sync now, and Sign out after a confirm that says reminders stay', async () => {
+      const account = { ...signedOut(), signedIn: true, status: 'Backed up · last sync just now' };
+      mockVm = { ...mockVm, account };
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await render(ui);
+      expect(screen.getByText('Backed up · last sync just now')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: en.account.signInWithGoogle })).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: en.account.syncNow }));
+      expect(account.syncNow).toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByRole('button', { name: en.account.signOut }));
+      expect(alert).toHaveBeenCalledWith(en.account.signOutTitle, en.account.signOutMessage, expect.any(Array));
+      expect(account.signOut).not.toHaveBeenCalled();
+      pressAlertButton(alert, en.account.signOutConfirm);
+      expect(account.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('Delete account asks a destructive confirm first', async () => {
+      const account = { ...signedOut(), signedIn: true, status: en.account.syncing };
+      mockVm = { ...mockVm, account };
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await render(ui);
+      await fireEvent.press(screen.getByRole('button', { name: en.account.deleteAccount }));
+      expect(alert).toHaveBeenCalledWith(en.account.deleteTitle, en.account.deleteMessage, expect.any(Array));
+      const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[];
+      expect(buttons.find((b) => b.text === en.account.deleteConfirm)?.style).toBe('destructive');
+      pressAlertButton(alert, en.actions.cancel);
+      expect(account.deleteAccount).not.toHaveBeenCalled();
+      pressAlertButton(alert, en.account.deleteConfirm);
+      expect(account.deleteAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('while an account action runs: shows progress and disables every account button', async () => {
+      const account = { ...signedOut(), signedIn: true, busy: true, status: en.account.syncing };
+      mockVm = { ...mockVm, account };
+      await render(ui);
+      expect(screen.getByLabelText(en.account.working)).toBeTruthy();
+      for (const name of [en.account.syncNow, en.account.signOut, en.account.deleteAccount]) {
+        expect(screen.getByRole('button', { name, disabled: true })).toBeTruthy();
+      }
+      mockVm = { ...mockVm, account: { ...signedOut(), busy: true } };
+      await render(ui);
+      expect(screen.getByRole('button', { name: en.account.signInWithGoogle, disabled: true })).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('apple-sign-in'));
+      expect(mockVm.account.signIn).not.toHaveBeenCalled();
     });
   });
 });
