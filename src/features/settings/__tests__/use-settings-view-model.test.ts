@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, Platform } from 'react-native';
 import i18next from 'i18next';
 
+import { PRIVACY_POLICY_URL, SITE_BASE_URL } from '@/config';
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
 import { initI18n } from '@/i18n';
 import el from '@/i18n/locales/el.json';
@@ -102,6 +103,15 @@ describe('useSettingsViewModel', () => {
     expect(mockRegister).toHaveBeenCalled();
     await act(async () => result.current.setLanguage('en'));
     expect(i18next.language).toBe('en');
+  });
+
+  it('links the privacy policy in the app language', async () => {
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(async () => result.current.setLanguage('en'));
+    expect(result.current.privacyPolicyUrl).toBe(PRIVACY_POLICY_URL);
+    await act(async () => result.current.setLanguage('el'));
+    expect(result.current.privacyPolicyUrl).toBe(`${SITE_BASE_URL}el/privacy/`);
+    await act(async () => result.current.setLanguage('en'));
   });
 
   it('re-plans alerts on Android when the language, theme or palette changes (alarm labels and colours), not on a re-select', async () => {
