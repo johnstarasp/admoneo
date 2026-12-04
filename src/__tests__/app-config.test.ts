@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import appJson from '../../app.json';
@@ -53,5 +53,19 @@ describe('app.json brand config', () => {
     ]) {
       expect(existsSync(join(root, file))).toBe(true);
     }
+  });
+});
+
+describe('app.json sign-in config', () => {
+  it('enables Sign in with Apple on iOS', () => {
+    expect((appJson.expo.ios as { usesAppleSignIn?: boolean }).usesAppleSignIn).toBe(true);
+    expect(plugins).toContain('expo-apple-authentication');
+  });
+
+  it('registers the Google sign-in URL scheme from GoogleService-Info.plist', () => {
+    const plist = readFileSync(join(root, 'GoogleService-Info.plist'), 'utf8');
+    const reversed = /<key>REVERSED_CLIENT_ID<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1];
+    expect(reversed).toMatch(/^com\.googleusercontent\.apps\./);
+    expect(pluginOptions('@react-native-google-signin/google-signin')).toEqual({ iosUrlScheme: reversed });
   });
 });
