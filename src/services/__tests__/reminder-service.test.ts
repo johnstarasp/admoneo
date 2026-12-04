@@ -1,5 +1,5 @@
 import { createNodeDb } from '@test/support/node-db';
-import { makeOccurrence } from '@test/support/fixtures';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 import { resetTimeZone, setTimeZone } from '@test/support/time-zone';
 
 import { subscribe } from '@/data/changes';
@@ -7,6 +7,7 @@ import { migrate } from '@/data/db/migrations';
 import type { Db } from '@/data/db/types';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
+import { SyncRepository } from '@/data/sync-repository';
 import type { PlannedAlert } from '@/domain/alert-plan';
 import { occurrenceId } from '@/domain/ids';
 import type { Schedule } from '@/domain/types';
@@ -19,6 +20,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockSeq}` }));
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+const MIN = 60_000;
 // Thu 3 Dec 2026, 08:00 Europe/Athens
 const T0 = new Date(2026, 11, 3, 8, 0).getTime();
 const at = (dayOffset: number, hour: number, minute = 0) =>
@@ -609,6 +611,16 @@ describe('time-zone change (Athens → London)', () => {
   });
 });
 
+describe('countCreated', () => {
+  it('counts reminders ever created, so deleting one does not lower it', async () => {
+    expect(await service.countCreated()).toBe(0);
+    const a = await createOk(draft({ title: 'A' }));
+    await createOk(draft({ title: 'B', schedule: daily9 }));
+    await service.deleteReminder(a.id);
+    expect(await service.countCreated()).toBe(2);
+  });
+});
+
 describe('loaders', () => {
   it('home has pending and done-today; history has non-pending incl. completed reminders', async () => {
     const once = await createOk(draft({ title: 'Once' }));
@@ -718,5 +730,96 @@ describe('I/O boundaries and serialization', () => {
     expect(maxInFlight).toBe(1);
     // snooze → done → refresh → snooze on done is a no-op
     expect(await occurrences.get(id)).toMatchObject({ status: 'done', snoozeCount: 1 });
+  });
+});
+
+describe('exclusive', () => {
+  it('runs after an in-flight mutation without rescheduling or notifying', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((res) => (release = res));
+    const order: string[] = [];
+    const orig = scheduler.apply.bind(scheduler);
+    scheduler.apply = async (plan, dismiss) => {
+      await held;
+      await orig(plan, dismiss);
+      order.push('create rescheduled');
+    };
+    const create = createOk(draft());
+    const read = service.exclusive(async () => {
+      order.push('exclusive');
+      return 42;
+    });
+    await new Promise((res) => setImmediate(res));
+    expect(order).toEqual([]);
+    release();
+    await create;
+    scheduler.apply = orig;
+    const plans = scheduler.plans.length;
+    const changed = jest.fn();
+    const unsubscribe = subscribe(changed);
+    expect(await read).toBe(42);
+    unsubscribe();
+    expect(order).toEqual(['create rescheduled', 'exclusive']);
+    expect(scheduler.plans.length).toBe(plans);
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyRemote', () => {
+  const outbox = () => new SyncRepository(db).pendingOutbox(100);
+
+  it('applies newer remote rows without queuing them, reconciles active reminders and queues that output', async () => {
+    const remote = makeReminder({ id: 'rr', title: 'From the cloud', schedule: daily9, createdAt: T0 - DAY, updatedAt: T0 - DAY });
+    const changed = jest.fn();
+    const unsubscribe = subscribe(changed);
+
+    expect(await service.applyRemote({ reminders: [remote], occurrences: [] })).toBe(1);
+    unsubscribe();
+
+    expect(await reminders.get('rr')).toEqual(remote);
+    const pending = await occurrences.listPending();
+    expect(pending.map((o) => o.id)).toEqual([occurrenceId('rr', at(0, 9))]);
+    // The remote reminder is not echoed; the occurrence reconcile created is a local change.
+    expect(await outbox()).toEqual([expect.objectContaining({ kind: 'occurrence', id: occurrenceId('rr', at(0, 9)) })]);
+    expect(scheduler.last.map((a) => a.id)).toContain(occurrenceId('rr', at(0, 9)));
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('keeps a newer local row and counts only applied rows', async () => {
+    const r = await createOk(draft({ title: 'Local' }));
+    const stale = { ...r, title: 'Older remote', updatedAt: r.updatedAt - 1 };
+    expect(await service.applyRemote({ reminders: [stale], occurrences: [] })).toBe(0);
+    expect((await reminders.get(r.id))?.title).toBe('Local');
+  });
+
+  it('does not reconcile a remote reminder that is not active', async () => {
+    const stopped = makeReminder({ id: 'rs', schedule: daily9, status: 'stopped', updatedAt: T0 });
+    const deleted = makeReminder({ id: 'rd', schedule: daily9, deletedAt: T0, updatedAt: T0 });
+    expect(await service.applyRemote({ reminders: [stopped, deleted], occurrences: [] })).toBe(2);
+    expect(await occurrences.listForReminder('rs')).toEqual([]);
+    expect(await occurrences.listForReminder('rd')).toEqual([]);
+    expect(await outbox()).toEqual([]);
+  });
+
+  it('dismisses the alert of an occurrence the remote settled', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const done = { ...(await occurrences.get(id))!, status: 'done' as const, completedAt: T0 + MIN, updatedAt: T0 + MIN };
+    now = T0 + 2 * MIN;
+    await service.applyRemote({ reminders: [], occurrences: [done] });
+    expect(scheduler.last.map((a) => a.id)).not.toContain(id);
+    expect(scheduler.lastDismissed).toContain(id);
+    // Reconcile completed the one-time reminder: a local change, queued.
+    expect((await reminders.getIncludingDeleted(r.id))?.status).toBe('completed');
+    expect(await outbox()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'reminder', id: r.id })]));
+  });
+
+  it('rolls back the whole apply when reconcile fails', async () => {
+    const remote = makeReminder({ id: 'rr', schedule: daily9, updatedAt: T0 });
+    const spy = jest.spyOn(OccurrenceRepository.prototype, 'upsertMany').mockRejectedValueOnce(new Error('disk'));
+    await expect(service.applyRemote({ reminders: [remote], occurrences: [] })).rejects.toThrow('disk');
+    spy.mockRestore();
+    expect(await reminders.getIncludingDeleted('rr')).toBeNull();
+    expect(await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags')).toEqual({ applying_remote: 0 });
   });
 });

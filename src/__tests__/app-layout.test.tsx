@@ -15,7 +15,11 @@ jest.mock('expo-splash-screen', () => ({
   setOptions: jest.fn(),
 }));
 jest.mock('@/theme/useAppFonts', () => ({ useAppFonts: () => true }));
-const mockServices = { service: { loadHomeItems: () => Promise.resolve([]) }, scheduler: {} };
+const mockServices = {
+  service: { loadHomeItems: () => Promise.resolve([]), countCreated: () => Promise.resolve(0) },
+  scheduler: {},
+  auth: { current: () => null, subscribe: () => () => undefined },
+};
 jest.mock('@/services/app-services', () => {
   const { Fragment, useEffect } = jest.requireActual<typeof import('react')>('react');
   return {

@@ -21,6 +21,7 @@ export const ICONS = {
   search: { ios: 'magnifyingglass', android: 'search' },
   calendar: { ios: 'calendar', android: 'calendar_today' },
   minus: { ios: 'minus', android: 'remove' },
+  close: { ios: 'xmark', android: 'close' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

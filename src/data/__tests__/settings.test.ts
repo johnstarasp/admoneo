@@ -10,6 +10,7 @@ const DEFAULTS = {
   defaultSnoozeMinutes: 10,
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',
+  signInNudge: { dismissCount: 0, lastDismissedAt: null },
 };
 
 beforeEach(() => {
@@ -61,6 +62,34 @@ describe('settings', () => {
     expect(getSettings().palette).toBe('orange');
     for (const bad of ['pink', 1, null, true]) {
       Storage.setItemSync('settings.v1', JSON.stringify({ palette: bad, theme: 'dark' }));
+      updateSettings({});
+      expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
+    }
+  });
+
+  it('keeps a valid signInNudge', () => {
+    updateSettings({ signInNudge: { dismissCount: 2, lastDismissedAt: 1_700_000_000_000 } });
+    expect(getSettings().signInNudge).toEqual({ dismissCount: 2, lastDismissedAt: 1_700_000_000_000 });
+    Storage.setItemSync('settings.v1', JSON.stringify({ signInNudge: { dismissCount: 1, lastDismissedAt: null } }));
+    updateSettings({});
+    expect(getSettings().signInNudge).toEqual({ dismissCount: 1, lastDismissedAt: null });
+  });
+
+  it('defaults a malformed signInNudge', () => {
+    const bad = [
+      null,
+      'x',
+      3,
+      {},
+      { dismissCount: -1, lastDismissedAt: null },
+      { dismissCount: 1.5, lastDismissedAt: null },
+      { dismissCount: '2', lastDismissedAt: null },
+      { dismissCount: 1, lastDismissedAt: 'yesterday' },
+      { dismissCount: 1, lastDismissedAt: true },
+      { dismissCount: 1 },
+    ];
+    for (const signInNudge of bad) {
+      Storage.setItemSync('settings.v1', JSON.stringify({ signInNudge, theme: 'dark' }));
       updateSettings({});
       expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
     }

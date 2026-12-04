@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Owner-only backup: users/{uid}/reminders/{id} and users/{uid}/occurrences/{id}.
+    match /users/{uid}/{coll}/{id} {
+      allow read: if request.auth != null && request.auth.uid == uid && coll in ['reminders', 'occurrences'];
+      allow delete: if request.auth != null && request.auth.uid == uid && coll in ['reminders', 'occurrences'];
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && coll in ['reminders', 'occurrences']
+        && request.resource.data.updatedAt is int
+        && request.resource.data.v is int
+        && request.resource.data.syncedAt == request.time
+        && (coll == 'reminders' ? validReminder(request.resource.data) : validOccurrence(request.resource.data));
+    }
+
+    function validReminder(d) {
+      return d.title is string && d.title.size() <= 200
+        && (d.note == null || (d.note is string && d.note.size() <= 1000))
+        && d.alertMode in ['alarm', 'notification', 'both']
+        && d.schedule is map;
+    }
+
+    function validOccurrence(d) {
+      return d.status in ['pending', 'done', 'missed', 'skipped'];
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

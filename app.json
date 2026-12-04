@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "com.johnstarasp.reminderapp",
       "googleServicesFile": "./GoogleService-Info.plist",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
@@ -85,10 +86,21 @@
         {
           "ios": {
             "useFrameworks": "dynamic"
+          },
+          "android": {
+            "kotlinVersion": "2.3.21"
           }
         }
       ],
-      "./modules/alarm-kit/app.plugin.js"
+      "./modules/alarm-kit/app.plugin.js",
+      "@react-native-firebase/auth",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.131807257690-b1ed53me64tiah2tdn86pb3ck3rinrot"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

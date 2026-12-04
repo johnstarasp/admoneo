@@ -20,10 +20,21 @@ const mockService = {
   snooze: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
   skip: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
   deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  countCreated: jest.fn<Promise<number>, []>(() => Promise.resolve(0)),
+};
+
+let mockAccount: { provider: 'apple' | 'google' } | null = null;
+const mockAuthListeners = new Set<() => void>();
+const mockAuth = {
+  current: () => mockAccount,
+  subscribe: (l: () => void) => {
+    mockAuthListeners.add(l);
+    return () => void mockAuthListeners.delete(l);
+  },
 };
 
 jest.mock('@/services/app-services', () => ({
-  useServices: () => ({ service: mockService, scheduler: {} }),
+  useServices: () => ({ service: mockService, scheduler: {}, auth: mockAuth }),
 }));
 
 function item(id: string, fireAt: number, partial: Partial<HomeItem['reminder']> = {}): HomeItem {
@@ -39,6 +50,8 @@ describe('useHomeViewModel', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     jest.clearAllMocks();
+    mockService.countCreated.mockResolvedValue(0);
+    mockAccount = null;
     Storage.clear();
     updateSettings({});
   });
@@ -218,6 +231,94 @@ describe('useHomeViewModel', () => {
       await act(async () => result.current.answerConsent(false));
       expect(getSettings().diagnosticsConsent).toBe('denied');
       expect(result.current.showConsentCard).toBe(false);
+    });
+  });
+
+  describe('sign-in card', () => {
+    const DAY = 86_400_000;
+    // The consent card wins while consent was never answered: answer it for these tests.
+    const answered = () => updateSettings({ diagnosticsConsent: 'denied' });
+
+    it('shows once 3 reminders were ever created, while signed out', async () => {
+      answered();
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.countCreated.mockResolvedValue(2);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await waitFor(() => expect(mockService.countCreated).toHaveBeenCalled());
+      expect(result.current.showSignInCard).toBe(false);
+      mockService.countCreated.mockResolvedValue(3);
+      await act(async () => notifyChanged());
+      await waitFor(() => expect(result.current.showSignInCard).toBe(true));
+    });
+
+    it('never shows while signed in', async () => {
+      answered();
+      mockAccount = { provider: 'google' };
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.countCreated.mockResolvedValue(5);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await waitFor(() => expect(mockService.countCreated).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(result.current.showSignInCard).toBe(false);
+    });
+
+    it('hides when the user signs in', async () => {
+      answered();
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.countCreated.mockResolvedValue(3);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await waitFor(() => expect(result.current.showSignInCard).toBe(true));
+      mockAccount = { provider: 'apple' };
+      await act(async () => mockAuthListeners.forEach((l) => l()));
+      expect(result.current.showSignInCard).toBe(false);
+    });
+
+    it('stays hidden while the consent card shows', async () => {
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.countCreated.mockResolvedValue(3);
+      const { result } = await renderHook(() => useHomeViewModel());
+      await waitFor(() => expect(mockService.countCreated).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(result.current.showConsentCard).toBe(true);
+      expect(result.current.showSignInCard).toBe(false);
+      await act(async () => result.current.answerConsent(false));
+      expect(result.current.showSignInCard).toBe(true);
+    });
+
+    it('dismissing hides it for 7 days, and after the third dismissal for good', async () => {
+      answered();
+      mockService.loadHomeItems.mockResolvedValue([]);
+      mockService.countCreated.mockResolvedValue(3);
+      const { result, unmount } = await renderHook(() => useHomeViewModel());
+      await waitFor(() => expect(result.current.showSignInCard).toBe(true));
+
+      await act(async () => result.current.dismissSignInCard());
+      expect(getSettings().signInNudge).toEqual({ dismissCount: 1, lastDismissedAt: NOW });
+      expect(result.current.showSignInCard).toBe(false);
+      await unmount();
+
+      for (const [count, at] of [
+        [2, NOW + 7 * DAY],
+        [3, NOW + 14 * DAY],
+      ] as const) {
+        jest.setSystemTime(at - DAY); // six days after the last dismissal: still hidden
+        const early = await renderHook(() => useHomeViewModel());
+        await act(async () => undefined);
+        expect(early.result.current.showSignInCard).toBe(false);
+        await early.unmount();
+
+        jest.setSystemTime(at);
+        const due = await renderHook(() => useHomeViewModel());
+        await waitFor(() => expect(due.result.current.showSignInCard).toBe(true));
+        await act(async () => due.result.current.dismissSignInCard());
+        expect(getSettings().signInNudge).toEqual({ dismissCount: count, lastDismissedAt: at });
+        await due.unmount();
+      }
+
+      jest.setSystemTime(NOW + 60 * DAY);
+      const never = await renderHook(() => useHomeViewModel());
+      await act(async () => undefined);
+      expect(never.result.current.showSignInCard).toBe(false);
     });
   });
 });

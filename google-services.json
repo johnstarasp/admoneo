@@ -12,7 +12,20 @@
           "package_name": "com.johnstarasp.reminderapp"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "131807257690-61jo76vgj71ifb56bmosqs4qtm6ohv1p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.johnstarasp.reminderapp",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "131807257690-h1qrvb0u5aqmd83ha9jiobsej04684nu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBCIYGF8SqVR5fcCVGdEgPWnU48jTdxzzg"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "131807257690-h1qrvb0u5aqmd83ha9jiobsej04684nu.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "131807257690-b1ed53me64tiah2tdn86pb3ck3rinrot.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.johnstarasp.reminderapp"
+              }
+            }
+          ]
         }
       }
     }

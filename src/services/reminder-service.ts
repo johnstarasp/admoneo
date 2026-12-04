@@ -3,6 +3,7 @@ import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
+import { SyncRepository } from '@/data/sync-repository';
 import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
@@ -12,6 +13,7 @@ import { currentTimeZone, isOnSchedule, localSlotOf, startOfMinute } from '@/dom
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
 
 import type { AlertScheduler } from './alert-scheduler';
+import type { RemoteChanges } from './sync/remote-store';
 import { telemetry } from './telemetry';
 
 export type ReminderDraft = {
@@ -95,9 +97,11 @@ export class ReminderService {
   /** The last plan handed to the scheduler (includes lookahead slots that have no row yet). */
   private lastPlan: PlannedAlert[] = [];
   private readonly appliedActions: AppliedActionRepository;
+  private readonly sync: SyncRepository;
 
   constructor(private readonly deps: ReminderServiceDeps) {
     this.appliedActions = new AppliedActionRepository(deps.db);
+    this.sync = new SyncRepository(deps.db);
   }
 
   create(d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle'>> {
@@ -285,6 +289,36 @@ export class ReminderService {
     });
   }
 
+  /**
+   * Merges rows pulled from the cloud (last write wins; applied rows are not queued for push), then
+   * reconciles each touched active reminder — that output is a local change and is queued. Returns
+   * the number of remote rows applied.
+   */
+  applyRemote(changes: RemoteChanges): Promise<number> {
+    return this.serial(async () => {
+      if (changes.reminders.length === 0 && changes.occurrences.length === 0) return 0;
+      const now = this.deps.clock();
+      const touched = new Set([...changes.reminders.map((r) => r.id), ...changes.occurrences.map((o) => o.reminderId)]);
+      const affected = new Set(changes.occurrences.map((o) => o.id));
+      for (const id of touched) for (const a of await this.alertedIdsOf(id, now)) affected.add(a);
+      return this.mutate(
+        now,
+        async () => {
+          const { applied } = await this.sync.applyRemote(changes);
+          if (applied === 0) return 0; // nothing changed here: no reconcile, re-plan or notify
+          for (const id of touched) {
+            const reminder = await this.deps.reminders.get(id);
+            if (reminder && reminder.status === 'active') await this.persistReconciled(reminder, [], now, false);
+          }
+          return applied;
+        },
+        [...affected],
+        // A pull that changes nothing (the overlap re-reads known docs) must not re-plan or wake sync listeners.
+        (applied) => applied > 0,
+      );
+    });
+  }
+
   /** Pending occurrences plus done ones (buildHome picks today's), for non-deleted reminders. */
   loadHomeItems(): Promise<HomeItem[]> {
     return this.serial(async () => {
@@ -320,6 +354,19 @@ export class ReminderService {
 
   get(id: string): Promise<Reminder | null> {
     return this.serial(() => this.deps.reminders.get(id));
+  }
+
+  /** Reminders ever created here (deleted ones included, so deleting never lowers it). */
+  countCreated(): Promise<number> {
+    return this.serial(() => this.deps.reminders.countAll());
+  }
+
+  /**
+   * Runs `op` in turn with the service's operations (no transaction, reschedule or notify), so a
+   * caller's reads never see a write still in progress. Never put network calls in `op`.
+   */
+  exclusive<T>(op: () => Promise<T>): Promise<T> {
+    return this.serial(op);
   }
 
   /** Runs `op` after every previously queued op settles; a failure never blocks the queue. */
@@ -407,21 +454,29 @@ export class ReminderService {
   }
 
   /**
-   * Runs `write` in one transaction, then always re-plans alerts — even when the write fails, so
-   * native alerts never drift from the database. Listeners are notified only on success.
+   * Runs `write` in one transaction, then re-plans alerts — always when the write fails, so native
+   * alerts never drift from the database, and on success only when `changed(out)`. Listeners are
+   * notified only on success when `changed(out)`.
    * `touched`: occurrences this write may settle; the settled ones are dismissed (banner and a
    * scheduled or ringing alarm) even when no banner is presented.
    */
-  private async mutate<T>(now: number, write: () => Promise<T>, touched: readonly string[] = []): Promise<T> {
+  private async mutate<T>(
+    now: number,
+    write: () => Promise<T>,
+    touched: readonly string[] = [],
+    changed: (out: T) => boolean = () => true,
+  ): Promise<T> {
     let out!: T;
+    let committed = false;
     try {
       await this.deps.db.withTransactionAsync(async () => {
         out = await write();
       });
+      committed = true;
     } finally {
-      await this.reschedule(now, touched);
+      if (!committed || changed(out)) await this.reschedule(now, touched);
     }
-    notifyChanged();
+    if (changed(out)) notifyChanged();
     return out;
   }
 
