@@ -1,12 +1,15 @@
 import * as AlarmKit from '@modules/alarm-kit';
-import type { NativeAlarm } from '@modules/alarm-kit';
+import type { AlarmColors, AlarmSyncOptions, NativeAlarm } from '@modules/alarm-kit';
 import { t } from 'i18next';
+import { Platform } from 'react-native';
 
+import { getSettings } from '@/data/settings';
 import type { PlannedAlert } from '@/domain/alert-plan';
+import { getColors, type Scheme } from '@/theme';
 
 import { telemetry } from './telemetry';
 
-/** Native alarm side of the alert layer (iOS 26+ AlarmKit). Never throws: failures are reported. */
+/** Native alarm side of the alert layer (iOS 26+ AlarmKit, Android 8+). Never throws: failures are reported. */
 export interface AlarmScheduler {
   /**
    * Makes the scheduled alarms equal the alarm/both alerts of `alarmAlerts` (matched by occurrence
@@ -17,15 +20,51 @@ export interface AlarmScheduler {
   stop(occurrenceIds: string[]): Promise<void>;
 }
 
-function toNativeAlarm(a: PlannedAlert & { mode: 'alarm' | 'both' }): NativeAlarm {
+/** The Android alarm screen's colours from the app's theme tokens (chosen palette) for `scheme`. */
+function alarmColors(scheme: Scheme): AlarmColors {
+  const c = getColors(scheme, { platform: 'android', highContrast: false, palette: getSettings().palette });
+  return { background: c.background, onBackground: c.text, tint: c.tint, onTint: c.onTint };
+}
+
+/**
+ * Android-only fields: the full-screen alarm shows the note, "snoozed N×" and the app's colours,
+ * all in the current language. `colors` is the app's light set, `colorsDark` the dark one (used in
+ * system night mode); a forced app theme sends that scheme for both. Native fills `%d`.
+ */
+function androidExtras(a: PlannedAlert): Pick<NativeAlarm, 'note' | 'snoozeCount' | 'colors' | 'colorsDark'> & {
+  labels: Pick<NativeAlarm['labels'], 'reminder' | 'done' | 'snoozeFor' | 'snoozedCount'>;
+} {
+  const theme = getSettings().theme;
+  const light = alarmColors(theme === 'dark' ? 'dark' : 'light');
+  const dark = alarmColors(theme === 'light' ? 'light' : 'dark');
   return {
+    note: a.body,
+    snoozeCount: a.snoozeCount,
+    colors: light,
+    colorsDark: dark,
+    labels: {
+      reminder: t('alarm.reminder'),
+      done: t('alarm.done'),
+      snoozeFor: t('alarm.snoozeFor', { minutes: '%d' }),
+      snoozedCount: t('alarm.snoozedCount', { count: '%d' }),
+    },
+  };
+}
+
+/** Android: the alarm notification channel's name and description in the current language. */
+function channelStrings(): AlarmSyncOptions {
+  return { channelName: t('alarm.channelName'), channelDescription: t('alarm.channelDescription') };
+}
+
+function toNativeAlarm(a: PlannedAlert & { mode: 'alarm' | 'both' }): NativeAlarm {
+  const base: NativeAlarm = {
     occurrenceId: a.id,
     reminderId: a.reminderId,
     fireAt: a.fireAt,
     title: a.title,
     mode: a.mode,
     snoozeMinutes: a.snoozeMinutes,
-    // Labels in the current language; native shows them verbatim (no English in Swift).
+    // Labels in the current language; native shows them verbatim (no English in Swift/Kotlin).
     labels: {
       stop: t('alarm.stop'),
       snooze: t('alarm.snooze'),
@@ -33,6 +72,9 @@ function toNativeAlarm(a: PlannedAlert & { mode: 'alarm' | 'both' }): NativeAlar
       bothSnooze: t('notification.snooze'),
     },
   };
+  if (Platform.OS !== 'android') return base; // iOS AlarmKit has no use for them
+  const extras = androidExtras(a);
+  return { ...base, ...extras, labels: { ...base.labels, ...extras.labels } };
 }
 
 const isAlarm = (a: PlannedAlert): a is PlannedAlert & { mode: 'alarm' | 'both' } => a.mode !== 'notification';
@@ -52,7 +94,9 @@ export function createAlarmScheduler(clock: () => number = Date.now): AlarmSched
     async apply(alarmAlerts) {
       const wanted = alarmAlerts.filter(isAlarm);
       try {
-        await AlarmKit.sync(wanted.map(toNativeAlarm));
+        const alarms = wanted.map(toNativeAlarm);
+        if (Platform.OS === 'android') await AlarmKit.sync(alarms, channelStrings());
+        else await AlarmKit.sync(alarms);
         return [];
       } catch (e) {
         // Native sync tries every alarm and rejects if any failed: find which ones are missing.

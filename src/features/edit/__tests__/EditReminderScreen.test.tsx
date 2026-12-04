@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Keyboard, TextInput } from 'react-native';
+import { Keyboard, Linking, Platform, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -30,6 +30,7 @@ jest.mock('@/services/alarm-permissions', () => ({
   isAlarmKitSupported: jest.fn(() => true),
   getAlarmAvailability: jest.fn(() => 'notDetermined'),
   ensureAlarmPermission: jest.fn(() => Promise.resolve('authorized')),
+  openAlarmSettings: jest.fn(),
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 jest.mock('expo-router', () => ({
@@ -53,7 +54,11 @@ function spyOnFocus(): string[] {
   });
   return focused;
 }
-const alarms = jest.requireMock<{ ensureAlarmPermission: jest.Mock }>('@/services/alarm-permissions');
+const alarms = jest.requireMock<{
+  ensureAlarmPermission: jest.Mock;
+  getAlarmAvailability: jest.Mock;
+  openAlarmSettings: jest.Mock;
+}>('@/services/alarm-permissions');
 const router = jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router;
 
 async function renderSheet(reminderId?: string) {
@@ -114,6 +119,37 @@ describe('EditReminderScreen', () => {
     await fireEvent.press(screen.getByText(en.actions.done));
     expect(router.back).toHaveBeenCalled();
   });
+
+  it.each(['android', 'ios'] as const)(
+    '%s: Open Settings on the alarms-off hints goes to the targeted alarm settings',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      try {
+        // Saved just now with alarms denied.
+        alarms.ensureAlarmPermission.mockResolvedValueOnce('denied');
+        await renderSheet();
+        await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Wake up');
+        await fireEvent.press(screen.getByText('In 1 h'));
+        await fireEvent.press(screen.getByLabelText(en.home.alertKind.alarm));
+        await fireEvent.press(await screen.findByText('Add · 13:00 today'));
+        await screen.findByText(en.edit.hint.savedAlarmsOff);
+        await fireEvent.press(screen.getByRole('link', { name: `${en.edit.openSettings} ›` }));
+        expect(alarms.openAlarmSettings).toHaveBeenCalledTimes(1);
+
+        // Already denied while choosing Alarm (the alarmsOff hint).
+        alarms.getAlarmAvailability.mockReturnValueOnce('denied');
+        await renderSheet();
+        await fireEvent.press(screen.getByLabelText(en.home.alertKind.alarm));
+        await screen.findByText(en.edit.hint.alarmsOff);
+        await fireEvent.press(screen.getByRole('link', { name: `${en.edit.openSettings} ›` }));
+        expect(alarms.openAlarmSettings).toHaveBeenCalledTimes(2);
+        expect(openSettings).not.toHaveBeenCalled(); // iOS gets app settings through openAlarmSettings
+      } finally {
+        jest.restoreAllMocks();
+      }
+    },
+  );
 
   it('shows a not-found state with a close button in edit mode', async () => {
     mockService.get.mockResolvedValue(null);

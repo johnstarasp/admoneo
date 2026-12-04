@@ -24,6 +24,8 @@ export type ReminderDraft = {
 
 /** `duplicate`: an action key already applied; `ignored`: nothing to snooze (settled, unknown). */
 export type SnoozeOutcome = 'snoozed' | 'ignored' | 'duplicate';
+/** `duplicate`: an action key already applied; `ignored`: nothing to complete (settled, unknown). */
+export type DoneOutcome = 'done' | 'ignored' | 'duplicate';
 
 export type ReminderServiceDeps = {
   db: Db;
@@ -154,15 +156,32 @@ export class ReminderService {
     });
   }
 
-  /** Done: completes a one-time reminder, or just this occurrence of a repeat. Idempotent. */
-  markDone(occId: string): Promise<void> {
+  /**
+   * Done: completes a one-time reminder, or just this occurrence of a repeat. Idempotent.
+   * `actionKey` (a native alarm's Done, Android) makes it exactly-once like `snooze`: the key is
+   * recorded in the same transaction, and a key already recorded is a `duplicate` no-op.
+   */
+  markDone(occId: string, opts: { actionKey?: string } = {}): Promise<DoneOutcome> {
     return this.serial(async () => {
       const now = this.deps.clock();
+      const key = opts.actionKey;
+      if (key !== undefined && (await this.appliedActions.has(key))) return 'duplicate';
       const target = await this.resolve(occId);
-      if (!target) return;
+      if (!target || (target.occurrence.status !== 'pending' && target.occurrence.status !== 'missed')) {
+        // Already settled (or unknown): record the key and reschedule so anything left is dismissed.
+        if (key !== undefined) await this.mutate(now, () => this.appliedActions.record(key, now), [occId]);
+        return 'ignored';
+      }
       const { reminder, occurrence } = target;
-      if (occurrence.status !== 'pending' && occurrence.status !== 'missed') return;
-      await this.mutate(now, () => this.persistReconciled(reminder, [complete(occurrence, now)], now, false), [occId]);
+      await this.mutate(
+        now,
+        async () => {
+          await this.persistReconciled(reminder, [complete(occurrence, now)], now, false);
+          if (key !== undefined) await this.appliedActions.record(key, now);
+        },
+        [occId],
+      );
+      return 'done';
     });
   }
 

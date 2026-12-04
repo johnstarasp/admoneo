@@ -11,8 +11,8 @@ import { telemetry } from './telemetry';
  * Actions taken from the native queue but not yet known to be applied. The native drain is
  * destructive, so an action stays here until its effect has committed and is retried by the next
  * drain otherwise (a lost snooze would let the next sync cancel the alarm's native re-ring).
- * Exactly-once is the service's: a snooze records its action key in the same transaction, so a
- * retry of one that did commit (crash before it was removed here) is a duplicate no-op.
+ * Exactly-once is the service's: a snooze or done records its action key in the same transaction,
+ * so a retry of one that did commit (crash before it was removed here) is a duplicate no-op.
  */
 const PENDING_KEY = 'alarm.pendingActions.v1';
 const MAX_PENDING = 50;
@@ -32,10 +32,18 @@ function writePending(actions: AlarmAction[]): void {
   Storage.setItemSync(PENDING_KEY, JSON.stringify(actions.slice(-MAX_PENDING)));
 }
 
-/** Returns whether the action took effect now (false: a stop, or a snooze already applied). */
+/** Returns whether the action counts as applied now (false: a snooze/done already applied). */
 async function apply(a: AlarmAction, service: ReminderService): Promise<boolean> {
   // stop: no data change — the occurrence stays pending/overdue (spec); "Both" leaves a notification.
-  if (a.action !== 'snooze') return true;
+  if (a.action === 'stop') return true;
+  if (a.action === 'done') {
+    // Android alarm screen / notification Done: native already silenced it; this settles the data
+    // (and dismisses any banner for the occurrence) exactly once per action key.
+    const outcome = await service.markDone(a.occurrenceId, { actionKey: actionKeyOf(a) });
+    if (outcome === 'duplicate') return false;
+    if (outcome === 'done') analytics.event('reminder_done', { source: 'alarm' });
+    return true;
+  }
   // From the tap time: native already re-rings at `at + N`, so a late drain must not add a ring.
   const outcome = await service.snooze(a.occurrenceId, { at: a.at, actionKey: actionKeyOf(a) });
   if (outcome === 'duplicate') return false;
@@ -74,7 +82,7 @@ async function drainOnce(service: ReminderService): Promise<number> {
 let tail: Promise<unknown> = Promise.resolve();
 
 /**
- * Applies the native alarm actions (Snooze/Stop tapped on an alarm, possibly while the app was
+ * Applies the native alarm actions (Snooze/Stop, and Done on Android, tapped on an alarm, possibly while the app was
  * killed) exactly once. Runs one drain at a time; every path (start, foreground, live event) goes
  * through here. Never throws. Returns how many actions were applied.
  */

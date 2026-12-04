@@ -78,7 +78,7 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     [reminder, lang, uses24h, t],
   );
 
-  const run = useCallback((op: string, action: () => Promise<void>, track: () => void) => {
+  const run = useCallback((op: string, action: () => Promise<unknown>, track: () => void) => {
     // UI → service boundary: failures are reported; the screen keeps its last good state. Only a
     // completed action is counted.
     action().then(track, (e: unknown) => telemetry.captureException(e, { op }));

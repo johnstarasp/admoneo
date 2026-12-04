@@ -1,13 +1,31 @@
 import { Platform } from 'react-native';
 
-import type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
+import type {
+  AlarmAction,
+  AlarmAuthorization,
+  AlarmSyncOptions,
+  AlertingAlarm,
+  NativeAlarm,
+} from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
 
-export type { AlarmAction, AlarmAuthorization, AlertingAlarm, NativeAlarm } from './AlarmKit.types';
+export type {
+  AlarmAction,
+  AlarmAuthorization,
+  AlarmColors,
+  AlarmLabels,
+  AlarmSyncOptions,
+  AlertingAlarm,
+  NativeAlarm,
+} from './AlarmKit.types';
 
-/** Native module on iOS when present in the binary; null elsewhere (Android ships in Plan 2b, web never). */
+/**
+ * The native module on iOS and Android when present in the binary; null on web (never looked up)
+ * and in binaries without it (Expo Go, a build from before the module), which then fall back to
+ * notifications.
+ */
 function native(): AlarmKitModule | null {
-  return Platform.OS === 'ios' ? getAlarmKitModule() : null;
+  return Platform.OS === 'ios' || Platform.OS === 'android' ? getAlarmKitModule() : null;
 }
 
 /** Narrows one native queue entry to `AlarmAction`; anything malformed is dropped. */
@@ -16,7 +34,7 @@ export function toAlarmAction(raw: unknown): AlarmAction | null {
   const { key, occurrenceId, action, at } = raw as Record<string, unknown>;
   if (typeof key !== 'string' || key.length === 0) return null;
   if (typeof occurrenceId !== 'string' || occurrenceId.length === 0) return null;
-  if (action !== 'snooze' && action !== 'stop') return null;
+  if (action !== 'snooze' && action !== 'stop' && action !== 'done') return null;
   if (typeof at !== 'number' || !Number.isFinite(at)) return null;
   return { key, occurrenceId, action, at };
 }
@@ -31,7 +49,7 @@ export function toAlertingAlarm(raw: unknown): AlertingAlarm | null {
   return { occurrenceId, reminderId, fireAt };
 }
 
-/** True only on iOS 26+ where AlarmKit exists. */
+/** True on iOS 26+ (AlarmKit) and Android 8+ (API 26, exact alarms + full-screen alarm). */
 export function isSupported(): boolean {
   return native()?.isSupported() ?? false;
 }
@@ -40,14 +58,26 @@ export function getAuthorization(): AlarmAuthorization {
   return native()?.getAuthorization() ?? 'unsupported';
 }
 
+/**
+ * iOS: the AlarmKit prompt. Android: asks POST_NOTIFICATIONS (API 33+) through Expo's permission
+ * service, the same one expo-notifications uses, when it was never asked; then returns the current
+ * state, which is 'denied' while exact alarms or full-screen intents are off (no prompt exists for
+ * those: the app deep-links to their Settings screens).
+ */
 export async function requestAuthorization(): Promise<AlarmAuthorization> {
   const mod = native();
   return mod ? mod.requestAuthorization() : 'unsupported';
 }
 
-/** Makes the scheduled alarm set equal `alarms` (matched by occurrenceId). */
-export async function sync(alarms: NativeAlarm[]): Promise<void> {
-  await native()?.sync(alarms);
+/**
+ * Makes the scheduled alarm set equal `alarms` (matched by occurrenceId). `options` localizes the
+ * Android alarm notification channel; it is never sent to iOS, whose `sync` takes one argument.
+ */
+export async function sync(alarms: NativeAlarm[], options?: AlarmSyncOptions): Promise<void> {
+  const mod = native();
+  if (!mod) return;
+  if (Platform.OS === 'android' && options) await mod.sync(alarms, options);
+  else await mod.sync(alarms);
 }
 
 /**
@@ -65,8 +95,19 @@ export async function scheduledOccurrenceIds(): Promise<string[]> {
 
 /** The alarm ringing right now, or null (none ringing, not iOS 26+, or the module is missing). */
 export async function currentAlerting(): Promise<AlertingAlarm | null> {
-  const mod = native();
+  // iOS only: the Android module has no `currentAlerting` (its alarm screen offers Done itself).
+  const mod = Platform.OS === 'ios' ? native() : null;
   return mod ? toAlertingAlarm(await mod.currentAlerting()) : null;
+}
+
+/**
+ * Android only: opens the system screen for whatever keeps alarms off (exact alarms, full-screen
+ * alarms, notifications or the alarm channel). Resolves false when nothing was opened (not
+ * Android, no module), so the caller can open the app's settings instead.
+ */
+export async function openAlarmSettings(): Promise<boolean> {
+  const mod = Platform.OS === 'android' ? native() : null;
+  return mod ? mod.openAlarmSettings() : false;
 }
 
 /** Returns and clears the actions queued natively (e.g. Snooze tapped while the app was killed). */
