@@ -253,12 +253,34 @@ describe('startSyncLifecycle', () => {
     expect(t.remote.calls).toEqual([]);
   });
 
-  it('startup after an interrupted deletion: resets, re-uploads, clears the flag', async () => {
+  it('startup after an interrupted deletion: resets, re-uploads the acked rows, clears the flag', async () => {
     const t = await setup('u1');
     const r = await createReminder(t.service);
-    t.meta.value = { uid: 'u1', cursor: 5, lastSyncAt: 1 };
+    await t.engine.syncNow(); // acked: only a reset re-queues it
+    await t.remote.deleteAll('u1'); // the interrupted deletion's wipe
+    t.remote.calls.length = 0;
     Storage.setItemSync(FLAG, '1');
     const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
+    await settle();
+    expect(t.remote.calls).toEqual([]); // waits for the first auth callback
+    expect(Storage.getItemSync(FLAG)).toBe('1');
+    t.auth.setUser('u1');
+    await settle();
+    expect(t.remote.reminder('u1', r.id)?.title).toBe('Pill');
+    expect(Storage.getItemSync(FLAG)).toBeNull();
+    stop();
+  });
+
+  it('startup recovery waits for auth: currentUser null at first, the first callback delivers the user', async () => {
+    const t = await setup(null);
+    const r = await createReminder(t.service);
+    t.meta.value = { uid: 'u1', cursor: 0, lastSyncAt: 1 };
+    await t.engine.syncNow(); // skipped, signed out
+    Storage.setItemSync(FLAG, '1');
+    const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
+    await settle();
+    expect(Storage.getItemSync(FLAG)).toBe('1');
+    t.auth.setUser('u1');
     await settle();
     expect(t.remote.reminder('u1', r.id)?.title).toBe('Pill');
     expect(Storage.getItemSync(FLAG)).toBeNull();
@@ -269,6 +291,7 @@ describe('startSyncLifecycle', () => {
     const t = await setup(null);
     Storage.setItemSync(FLAG, '1');
     const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
+    t.auth.setUser(null); // the first auth callback: no user
     await settle();
     expect(t.remote.calls).toEqual([]);
     expect(Storage.getItemSync(FLAG)).toBeNull();
@@ -292,6 +315,8 @@ describe('deleteAccountSafely', () => {
   it('failed: resets then re-syncs (re-uploading the wiped backup), flag cleared', async () => {
     const t = await setup('u1');
     const r = await createReminder(t.service);
+    await t.engine.syncNow(); // acked: only a reset re-queues it
+    await t.remote.deleteAll('u1');
     t.auth.deleteResult = 'failed';
     const result = await deleteAccountSafely({ auth: t.authService, engine: t.engine, remote: t.remote });
     expect(result).toBe('failed');
@@ -309,5 +334,51 @@ describe('deleteAccountSafely', () => {
     expect(t.meta.value).toEqual({ uid: 'u1', cursor: 5, lastSyncAt: 1 });
     expect(t.remote.calls).toEqual([]);
     expect(Storage.getItemSync(FLAG)).toBeNull();
+  });
+
+  it('holds sync off during deletion: resume and local changes call no remote; a run in flight finishes before deleteAll', async () => {
+    const t = await setup('u1');
+    const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
+    await settle();
+    await createReminder(t.service); // schedules a debounced push
+    let releasePull: () => void = () => {};
+    const realPull = t.remote.pull.bind(t.remote);
+    t.remote.pull = async (uid, since) => {
+      await new Promise<void>((r) => (releasePull = r));
+      return realPull(uid, since);
+    };
+    t.remote.calls.length = 0;
+    const inFlight = t.engine.syncNow();
+    await settle();
+    let done = false;
+    t.auth.onDelete = () => {
+      expect(done).toBe(true); // the run finished before auth.deleteAccount (hence deleteAll)
+      t.resume.fire();
+      notifyChanged();
+    };
+    const deleting = deleteAccountSafely({ auth: t.authService, engine: t.engine, remote: t.remote });
+    await settle(5000);
+    expect(done).toBe(false);
+    releasePull();
+    await inFlight;
+    done = true;
+    const during = t.remote.calls.length;
+    await deleting;
+    await settle(10_000);
+    expect(t.remote.calls).toHaveLength(during); // nothing after the in-flight run: no resume/change/debounce sync
+    stop();
+  });
+
+  it('a cancelled deletion resumes normal syncing', async () => {
+    const t = await setup('u1');
+    const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
+    await settle();
+    t.auth.deleteResult = 'cancelled';
+    await deleteAccountSafely({ auth: t.authService, engine: t.engine, remote: t.remote });
+    t.remote.calls.length = 0;
+    t.resume.fire();
+    await settle();
+    expect(t.remote.calls.filter((c) => c.op === 'pull')).toHaveLength(1);
+    stop();
   });
 });

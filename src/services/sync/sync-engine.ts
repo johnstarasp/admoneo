@@ -37,6 +37,8 @@ export class SyncEngine {
   private failures = 0;
   /** Bumped by reset(): a run started before it must not write its account or status back. */
   private generation = 0;
+  /** While true (account deletion) nothing runs or schedules. */
+  private suspended = false;
   private readonly meta: SyncMetaStore;
 
   constructor(private readonly deps: SyncEngineDeps) {
@@ -61,12 +63,27 @@ export class SyncEngine {
 
   /** Debounced sync after a local change; waits longer after consecutive failures. */
   schedulePush(): void {
+    if (this.suspended) return;
     this.cancelTimer();
     const delay = Math.min(PUSH_DEBOUNCE_MS * 2 ** this.failures, MAX_BACKOFF_MS);
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.syncNow();
     }, delay);
+  }
+
+  /**
+   * Holds sync off (account deletion): cancels the pending push and waits for any run in progress.
+   * syncNow() and schedulePush() do nothing until resume().
+   */
+  async suspend(): Promise<void> {
+    this.suspended = true;
+    this.cancelTimer();
+    while (this.current || this.followUp) await Promise.allSettled([this.current, this.followUp]);
+  }
+
+  resume(): void {
+    this.suspended = false;
   }
 
   /** Forgets the account (sign-out, deletion). Local rows and the outbox are kept. */
@@ -88,7 +105,7 @@ export class SyncEngine {
 
   private async run(): Promise<SyncOutcome> {
     const uid = this.deps.currentUid();
-    if (uid === null) return 'skipped';
+    if (uid === null || this.suspended) return 'skipped';
     const generation = this.generation;
     const live = () => generation === this.generation;
     const { repo, remote, service } = this.deps;
