@@ -3,7 +3,7 @@ import { telemetry } from '@/services/telemetry';
 import type { Db } from './types';
 
 export const DB_NAME = 'reminders.db';
-const LATEST_VERSION = 3;
+const LATEST_VERSION = 4;
 
 const V1 = `
 CREATE TABLE IF NOT EXISTS reminders (
@@ -46,6 +46,50 @@ const V3 = `
 ALTER TABLE occurrences ADD COLUMN planned_tz TEXT;
 `;
 
+/**
+ * Sync outbox: ids of rows changed locally and not yet pushed. A re-edited row is re-queued with a
+ * new seq (delete + insert: an INSERT OR REPLACE inside a trigger takes the outer statement's
+ * conflict mode, which aborts under the repositories' ON CONFLICT upserts). While `applying_remote` is 1, writes from the remote are not queued.
+ * No DELETE trigger: local pruning of old history is never pushed.
+ */
+const V4 = `
+CREATE TABLE IF NOT EXISTS sync_outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK(kind IN ('reminder','occurrence')),
+  id TEXT NOT NULL,
+  UNIQUE(kind, id)
+);
+CREATE TABLE IF NOT EXISTS sync_flags (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  applying_remote INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO sync_flags (id, applying_remote) VALUES (1, 0);
+CREATE TRIGGER IF NOT EXISTS reminders_outbox_ins AFTER INSERT ON reminders
+WHEN (SELECT applying_remote FROM sync_flags WHERE id = 1) = 0
+BEGIN
+  DELETE FROM sync_outbox WHERE kind = 'reminder' AND id = NEW.id;
+  INSERT INTO sync_outbox (kind, id) VALUES ('reminder', NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS reminders_outbox_upd AFTER UPDATE ON reminders
+WHEN (SELECT applying_remote FROM sync_flags WHERE id = 1) = 0
+BEGIN
+  DELETE FROM sync_outbox WHERE kind = 'reminder' AND id = NEW.id;
+  INSERT INTO sync_outbox (kind, id) VALUES ('reminder', NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS occurrences_outbox_ins AFTER INSERT ON occurrences
+WHEN (SELECT applying_remote FROM sync_flags WHERE id = 1) = 0
+BEGIN
+  DELETE FROM sync_outbox WHERE kind = 'occurrence' AND id = NEW.id;
+  INSERT INTO sync_outbox (kind, id) VALUES ('occurrence', NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS occurrences_outbox_upd AFTER UPDATE ON occurrences
+WHEN (SELECT applying_remote FROM sync_flags WHERE id = 1) = 0
+BEGIN
+  DELETE FROM sync_outbox WHERE kind = 'occurrence' AND id = NEW.id;
+  INSERT INTO sync_outbox (kind, id) VALUES ('occurrence', NEW.id);
+END;
+`;
+
 /** Brings the database to the latest schema using PRAGMA user_version. Usable as SQLiteProvider's onInit. */
 export async function migrate(db: Db): Promise<void> {
   try {
@@ -57,6 +101,7 @@ export async function migrate(db: Db): Promise<void> {
       if (current < 1) await db.execAsync(V1);
       if (current < 2) await db.execAsync(V2);
       if (current < 3) await db.execAsync(V3);
+      if (current < 4) await db.execAsync(V4);
       await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION}`);
     });
   } catch (e) {
