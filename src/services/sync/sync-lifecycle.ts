@@ -33,9 +33,17 @@ async function recoverInterruptedDeletion(engine: SyncEngine, auth: AuthService)
  */
 export function startSyncLifecycle({ engine, auth, appState }: LifecycleDeps): () => void {
   let uid = auth.uid();
+  // currentUser may still be null at launch: choose repair vs clear only once auth has reported.
+  let recoveryPending = Storage.getItemSync(DELETING_KEY) !== null;
 
   const unsubscribeAuth = auth.subscribe(() => {
     const next = auth.uid();
+    if (recoveryPending) {
+      recoveryPending = false;
+      uid = next;
+      void recoverInterruptedDeletion(engine, auth);
+      return;
+    }
     if (next === uid) return;
     const previous = uid;
     uid = next;
@@ -49,8 +57,7 @@ export function startSyncLifecycle({ engine, auth, appState }: LifecycleDeps): (
     if (auth.uid() !== null) engine.schedulePush();
   });
 
-  if (Storage.getItemSync(DELETING_KEY) !== null) void recoverInterruptedDeletion(engine, auth);
-  else if (uid !== null) void engine.syncNow();
+  if (!recoveryPending && uid !== null) void engine.syncNow();
 
   return () => {
     unsubscribeAuth();
@@ -73,16 +80,23 @@ export async function deleteAccountSafely({
   remote: RemoteStore;
 }): Promise<DeleteResult> {
   Storage.setItemSync(DELETING_KEY, '1');
+  // No push or pull may race the backup wipe (a resume after the re-auth sheet, a pending debounce).
+  await engine.suspend();
   try {
     const result = await auth.deleteAccount(remote);
     if (result === 'deleted') {
       engine.reset();
+      engine.resume();
     } else if (result === 'failed') {
       engine.reset();
+      engine.resume();
       await engine.syncNow();
+    } else {
+      engine.resume();
     }
     return result;
   } finally {
+    engine.resume(); // also when deleteAccount threw
     Storage.removeItemSync(DELETING_KEY);
   }
 }
