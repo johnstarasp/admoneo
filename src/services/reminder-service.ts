@@ -305,6 +305,7 @@ export class ReminderService {
         now,
         async () => {
           const { applied } = await this.sync.applyRemote(changes);
+          if (applied === 0) return 0; // nothing changed here: no reconcile, re-plan or notify
           for (const id of touched) {
             const reminder = await this.deps.reminders.get(id);
             if (reminder && reminder.status === 'active') await this.persistReconciled(reminder, [], now, false);
@@ -312,7 +313,7 @@ export class ReminderService {
           return applied;
         },
         [...affected],
-        // A pull that changes nothing (the overlap re-reads known docs) must not wake sync listeners.
+        // A pull that changes nothing (the overlap re-reads known docs) must not re-plan or wake sync listeners.
         (applied) => applied > 0,
       );
     });
@@ -453,8 +454,9 @@ export class ReminderService {
   }
 
   /**
-   * Runs `write` in one transaction, then always re-plans alerts — even when the write fails, so
-   * native alerts never drift from the database. Listeners are notified only on success (and only when `changed(out)`).
+   * Runs `write` in one transaction, then re-plans alerts — always when the write fails, so native
+   * alerts never drift from the database, and on success only when `changed(out)`. Listeners are
+   * notified only on success when `changed(out)`.
    * `touched`: occurrences this write may settle; the settled ones are dismissed (banner and a
    * scheduled or ringing alarm) even when no banner is presented.
    */
@@ -465,12 +467,14 @@ export class ReminderService {
     changed: (out: T) => boolean = () => true,
   ): Promise<T> {
     let out!: T;
+    let committed = false;
     try {
       await this.deps.db.withTransactionAsync(async () => {
         out = await write();
       });
+      committed = true;
     } finally {
-      await this.reschedule(now, touched);
+      if (!committed || changed(out)) await this.reschedule(now, touched);
     }
     if (changed(out)) notifyChanged();
     return out;
