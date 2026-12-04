@@ -96,12 +96,17 @@ export class OccurrenceRepository {
     else await this.db.withTransactionAsync(write);
   }
 
-  /** Hard-deletes non-pending rows with fire_at older than ts. Returns the count. */
+  /**
+   * Hard-deletes non-pending rows with fire_at older than ts, and their sync outbox entries (there is
+   * nothing left to push). Call inside a transaction so both go together. Returns the count.
+   */
   async pruneBefore(ts: number): Promise<number> {
-    const res = await this.db.runAsync(
-      `DELETE FROM occurrences WHERE status <> 'pending' AND fire_at < ?`,
+    const prunable = `status <> 'pending' AND fire_at < ?`;
+    await this.db.runAsync(
+      `DELETE FROM sync_outbox WHERE kind = 'occurrence' AND id IN (SELECT id FROM occurrences WHERE ${prunable})`,
       ts,
     );
+    const res = await this.db.runAsync(`DELETE FROM occurrences WHERE ${prunable}`, ts);
     return res.changes;
   }
 
