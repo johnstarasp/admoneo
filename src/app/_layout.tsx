@@ -1,4 +1,4 @@
-import { Stack, usePathname } from 'expo-router';
+import { Stack, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -8,6 +8,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { LaunchAnimation } from '@/components/LaunchAnimation';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
+import { backTitle, screenTitle } from '@/navigation/stack-titles';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyConsentAndTrack } from '@/services/diagnostics';
 import { useScreenTracking } from '@/services/screen-tracking';
@@ -26,34 +27,38 @@ let launchPlayed = false;
 function AppStack() {
   const t = useT();
   const { colors } = useTheme();
+  // Read during render (navigation.getState() would be stale there) so a push re-renders with the new stack.
+  const navState = useRootNavigationState();
   return (
     <Stack
-      screenOptions={{
+      // A function so it re-runs on every render: titles and back titles follow a language change at once.
+      // The back title is explicit because iOS otherwise shows the stale title stored on the hidden screen below.
+      screenOptions={({ route }) => ({
+        title: screenTitle(route.name, t),
+        headerBackTitle: backTitle(navState, route.key, t),
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         contentStyle: { backgroundColor: colors.background },
-      }}
+      })}
     >
-      {/* Home draws its own large title, subtitle and header buttons; the title backs the back button. */}
-      <Stack.Screen name="index" options={{ title: t('home.title'), headerShown: false }} />
-      <Stack.Screen name="history" options={{ title: t('screens.history') }} />
-      <Stack.Screen name="settings" options={{ title: t('screens.settings') }} />
+      {/* Home draws its own large title, subtitle and header buttons; its title backs the back button. */}
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="history" />
+      <Stack.Screen name="settings" />
       <Stack.Screen
         name="reminder/new"
         options={{
-          title: t('screens.newReminder'),
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75, 1],
           sheetGrabberVisible: true,
           headerShown: false, // the sheet draws its own Cancel / title row
         }}
       />
-      <Stack.Screen name="reminder/[id]/index" options={{ title: t('screens.reminder') }} />
+      <Stack.Screen name="reminder/[id]/index" />
       <Stack.Screen
         name="reminder/[id]/edit"
         options={{
-          title: t('screens.editReminder'),
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75, 1],
           sheetGrabberVisible: true,
