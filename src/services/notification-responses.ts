@@ -17,6 +17,12 @@ export type ResponseOutcome = 'done' | 'snoozed' | 'opened' | 'ignored';
 
 const PROCESSED_KEY = 'notifications.processedResponses.v1';
 const MAX_KEYS = 50;
+const QUEUED_KEY = 'notifications.queuedResponses.v1';
+const MAX_QUEUED = 20;
+/** A queued response older than this is stale (the user has moved on); it is dropped, not replayed. */
+const QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
+/** Launch attempts per queued response before it is dropped (a response that always fails). */
+const MAX_ATTEMPTS = 3;
 
 function occurrenceIdOf(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -33,9 +39,42 @@ function reminderIdOf(data: unknown): string | null {
   return at > 0 ? occ.slice(0, at) : null;
 }
 
+/**
+ * A response as JS listeners see it. The Android background task gets the raw native bundle instead,
+ * where a local notification's data is a JSON string (`content.dataString`) that only expo-notifications'
+ * listener path parses; this parses it the same way. Returns null for anything that isn't a response.
+ */
+export function toResponseLike(raw: unknown): ResponseLike | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as { actionIdentifier?: unknown; notification?: { date?: unknown; request?: unknown } | null };
+  const request = r.notification?.request as
+    | { identifier?: unknown; content?: { data?: unknown; dataString?: unknown } | null }
+    | undefined;
+  if (typeof r.actionIdentifier !== 'string' || typeof request?.identifier !== 'string') return null;
+  let data = request.content?.data;
+  const dataString = request.content?.dataString;
+  if (occurrenceIdOf(data) === null && typeof dataString === 'string') {
+    try {
+      data = JSON.parse(dataString);
+    } catch {
+      // keep `data` as it was
+    }
+  }
+  const date = r.notification?.date;
+  return {
+    actionIdentifier: r.actionIdentifier,
+    notification: {
+      date: typeof date === 'number' ? date : null,
+      request: { identifier: request.identifier, content: { data } },
+    },
+  };
+}
+
+/** `at`: when the user tapped, if applied later (a queued replay), so a snooze re-rings from the tap. */
 export async function handleNotificationResponse(
   r: ResponseLike,
   service: ReminderService,
+  opts: { at?: number } = {},
 ): Promise<ResponseOutcome> {
   const occurrenceId = occurrenceIdOf(r.notification.request.content.data);
   if (occurrenceId === null) return 'ignored';
@@ -45,7 +84,8 @@ export async function handleNotificationResponse(
       analytics.event('reminder_done', { source: 'notification' });
       return 'done';
     case ACTION_SNOOZE:
-      await service.snooze(occurrenceId);
+      if (opts.at === undefined) await service.snooze(occurrenceId);
+      else await service.snooze(occurrenceId, { at: opts.at });
       analytics.event('reminder_snoozed', { source: 'notification' });
       return 'snoozed';
     case Notifications.DEFAULT_ACTION_IDENTIFIER:
@@ -82,6 +122,82 @@ function releaseKey(key: string): void {
   Storage.setItemSync(PROCESSED_KEY, JSON.stringify(readKeys().filter((k) => k !== key)));
 }
 
+/** Only what applying needs: ids and the action, never the notification's (user-written) text. */
+function minimal(r: ResponseLike): ResponseLike {
+  const data = r.notification.request.content.data;
+  return {
+    actionIdentifier: r.actionIdentifier,
+    notification: {
+      date: r.notification.date ?? null,
+      request: {
+        identifier: r.notification.request.identifier,
+        content: { data: { occurrenceId: occurrenceIdOf(data), reminderId: reminderIdOf(data) } },
+      },
+    },
+  };
+}
+
+type QueuedResponse = { response: ResponseLike; at: number; attempts: number };
+
+function readQueue(): QueuedResponse[] {
+  try {
+    const parsed: unknown = JSON.parse(Storage.getItemSync(QUEUED_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    const queue: QueuedResponse[] = [];
+    for (const item of parsed as unknown[]) {
+      if (typeof item !== 'object' || item === null) continue;
+      const q = item as { response?: unknown; at?: unknown; attempts?: unknown };
+      const response = toResponseLike(q.response);
+      if (response === null || typeof q.at !== 'number' || typeof q.attempts !== 'number') continue;
+      queue.push({ response, at: q.at, attempts: q.attempts });
+    }
+    return queue;
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(queue: QueuedResponse[]): void {
+  Storage.setItemSync(QUEUED_KEY, JSON.stringify(queue.slice(-MAX_QUEUED)));
+}
+
+/** Replaces (or, with null, removes) the queued entry for this response's key. */
+function updateQueued(key: string, entry: QueuedResponse | null): void {
+  const rest = readQueue().filter((q) => keyOf(q.response) !== key);
+  writeQueue(entry === null ? rest : [...rest, entry]);
+}
+
+/**
+ * Persists a response a background path could not apply (e.g. the headless task failed), so the next
+ * launch applies it even when the OS no longer has it as the last response. `at` is the tap time.
+ */
+export function queueResponse(r: ResponseLike, at: number = Date.now()): void {
+  updateQueued(keyOf(r), { response: minimal(r), at, attempts: 0 });
+}
+
+/**
+ * Applies queued responses exactly once (shared claim keys), each removed only once it is settled:
+ * applied, a duplicate, older than 24 h, or failed on its last allowed attempt. A failure otherwise
+ * stays queued for the next launch. A Snooze re-rings from the original tap, not from now.
+ */
+export async function applyQueuedResponses(service: ReminderService, now: number = Date.now()): Promise<void> {
+  for (const entry of readQueue()) {
+    const key = keyOf(entry.response);
+    if (now - entry.at > QUEUE_TTL_MS) {
+      updateQueued(key, null);
+      continue;
+    }
+    try {
+      await applyResponseOnce(entry.response, service, { at: entry.at });
+      updateQueued(key, null);
+    } catch (e) {
+      const attempts = entry.attempts + 1;
+      updateQueued(key, attempts >= MAX_ATTEMPTS ? null : { ...entry, attempts });
+      telemetry.captureException(e, { op: 'notification.queuedResponse' });
+    }
+  }
+}
+
 const claim = (r: ResponseLike): boolean => claimKey(keyOf(r));
 const isClaimed = (r: ResponseLike): boolean => readKeys().includes(keyOf(r));
 const release = (r: ResponseLike): void => releaseKey(keyOf(r));
@@ -94,10 +210,14 @@ const release = (r: ResponseLike): void => releaseKey(keyOf(r));
 export async function applyResponseOnce(
   r: ResponseLike,
   service: ReminderService,
+  opts: { at?: number } = {},
 ): Promise<ResponseOutcome | 'duplicate'> {
   if (!claim(r)) return 'duplicate';
   try {
-    return await handleNotificationResponse(r, service);
+    const outcome = await handleNotificationResponse(r, service, opts);
+    // Nothing was applied (no occurrence in it): leave it to a path that may see it whole.
+    if (outcome === 'ignored') release(r);
+    return outcome;
   } catch (e) {
     release(r);
     throw e;
@@ -134,6 +254,8 @@ export function registerNotificationResponses(
   const subscription = Notifications.addNotificationResponseReceivedListener((r) => void process(r));
   const last = Notifications.getLastNotificationResponse();
   if (last) void process(last);
+  // Responses a background path persisted because it could not apply them (see queueResponse).
+  applyQueuedResponses(service).catch((e: unknown) => telemetry.captureException(e, { op: 'notification.queued' }));
 
   const refreshOnForeground = async (resumed: boolean): Promise<void> => {
     if (beforeRefresh) await beforeRefresh({ resumed });
