@@ -51,10 +51,28 @@ jest.mock('@react-native-firebase/auth', () => {
     signInWithCredential: jest.fn(() => Promise.resolve({ user: null })),
     signOut: jest.fn(() => Promise.resolve()),
     deleteUser: jest.fn(() => Promise.resolve()),
+    reauthenticateWithCredential: jest.fn(() => Promise.resolve({ user: null })),
+    revokeToken: jest.fn(() => Promise.resolve()),
     GoogleAuthProvider: { credential: jest.fn(() => ({ providerId: 'google.com' })) },
     AppleAuthProvider: { credential: jest.fn(() => ({ providerId: 'apple.com' })) },
   };
 });
+// Native sign-in modules: each test scripts the responses through these jest.fn()s.
+jest.mock('expo-apple-authentication', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  signInAsync: jest.fn(() => Promise.reject(Object.assign(new Error('canceled'), { code: 'ERR_REQUEST_CANCELED' }))),
+  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+}));
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {
+    configure: jest.fn(),
+    hasPlayServices: jest.fn(() => Promise.resolve(true)),
+    signIn: jest.fn(() => Promise.resolve({ type: 'cancelled', data: null })),
+    signOut: jest.fn(() => Promise.resolve(null)),
+  },
+  isCancelledResponse: (r: { type: string }) => r.type === 'cancelled',
+  isSuccessResponse: (r: { type: string }) => r.type === 'success',
+}));
 // Firestore stand-in: refs are plain `{ path }` objects, queries record their constraints, and each test
 // scripts `getDocs` / inspects `writeBatch` through the exported jest.fn()s (modular API only).
 jest.mock('@react-native-firebase/firestore', () => {
