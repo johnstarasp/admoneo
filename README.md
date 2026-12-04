@@ -106,9 +106,11 @@ flowchart LR
 
 - Reminders are stored on the phone. When you sign in, they are also backed up to Firestore (`eur3`, Europe) under
   your account: title, note, schedule, status, and snooze counts.
-- Firebase Auth keeps your account email and sign-in provider. Google and Apple share your name, email, and photo with
-  the app during sign-in, and the app doesn't store them.
-- Crashlytics and Analytics run only after you opt in, and send counts and enums only, never titles, notes, or ids.
+- Firebase Auth keeps a user ID and the sign-in provider. With Google it also keeps the email, name, and profile photo
+  link that Google shares. Sign in with Apple asks for no scopes, so Apple shares neither your name nor your email, and
+  Firebase Auth keeps only the Apple user ID. The app itself stores none of these.
+- Crashlytics and Analytics run only after you opt in, and send counts, enums, and basic device info only, never titles,
+  notes, or ids.
 - No ads, no tracking, no data sold. Deleting your account in the app removes the backup and the account. Your local
   reminders stay on the phone.
 
