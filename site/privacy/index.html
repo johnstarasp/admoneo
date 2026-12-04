@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · Admoneo</title>
+  <meta name="description" content="What Admoneo keeps on your phone, what it backs up when you sign in, and how to delete it.">
+  <link rel="alternate" hreflang="el" href="../el/privacy/">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <nav aria-label="Site">
+        <a href="../">Admoneo</a>
+        <a hreflang="el" href="../el/privacy/" lang="el">Ελληνικά</a>
+      </nav>
+      <h1>Privacy policy</h1>
+      <p class="meta">Effective <time datetime="2026-12-04">4 December 2026</time></p>
+    </div>
+  </header>
+
+  <main>
+    <p>Admoneo is a reminder app. Your reminders live on your phone. Nothing leaves it unless you sign in to back up, or turn on anonymous diagnostics. This page explains both in plain words.</p>
+
+    <section id="who">
+      <h2>Who is responsible</h2>
+      <p>Admoneo is made and run by Ioannis Staras, an individual developer in Greece. I am the controller of the personal data described here under the EU General Data Protection Regulation (GDPR). You can reach me at the address under <a href="#contact">Contact</a>.</p>
+    </section>
+
+    <section id="data-on-device">
+      <h2>What stays on your phone</h2>
+      <p>The app stores in a database on your phone:</p>
+      <ul>
+        <li>your reminders: title, note, date and time, repeat rule, how they alert you and the snooze length;</li>
+        <li>their history: each time a reminder came due and whether it was done, missed or skipped, and how often you snoozed it;</li>
+        <li>your settings: theme, colours, language, default alert and snooze, and your diagnostics choice.</li>
+      </ul>
+      <p>I cannot see any of this. Your phone's own backup (iCloud or Android backup), if you use it, may include the app's data under your Apple or Google account.</p>
+      <p>The app asks for these permissions, only to remind you on time:</p>
+      <ul>
+        <li><strong>Notifications</strong>, to show your reminders.</li>
+        <li><strong>Alarms</strong>: on iPhone, permission to ring a reminder like an alarm clock (AlarmKit); on Android, permission to schedule exact alarms so a reminder rings on the minute, and to show the alarm full screen when the phone is locked.</li>
+      </ul>
+      <p>These permissions do not give the app access to any other data on your phone.</p>
+    </section>
+
+    <section id="data-in-cloud">
+      <h2>What is backed up when you sign in</h2>
+      <p>Signing in is optional. Only while you are signed in, the app backs up your reminders to Google Cloud Firestore (part of Google Firebase), in the <strong>eur3</strong> multi-region in Europe. The backup holds:</p>
+      <ul>
+        <li>for each reminder: title, note, schedule (date and time, repeat rule), alert type (alarm, notification or both), snooze length, status (active, completed or stopped), and when it was created, changed or deleted;</li>
+        <li>for each time it came due: which reminder, when it was due and when it rang, status (pending, done, missed or skipped), how many times you snoozed it, when you completed it, the time zone it was planned in, and when it was last synced.</li>
+      </ul>
+      <p>It is stored under your account's user ID. The database rules let only you, signed in to your account, read or change it. Google encrypts it in transit and at rest and processes it on my behalf under the Firebase data processing terms; Google may access it from outside the EU under the EU standard contractual clauses.</p>
+      <p>The legal basis is your request: the backup is a service you choose to use. Signing out stops the backup and keeps it as it is; deleting your account removes it (see <a href="#deletion">Deleting your data</a>).</p>
+    </section>
+
+    <section id="sign-in">
+      <h2>Signing in</h2>
+      <p>You can sign in with <strong>Sign in with Apple</strong> or with Google. Firebase Authentication (Google) keeps your account: a user ID, the sign-in provider, when the account was created and last used, and, with Google, the email address, name and profile photo link that Google shares. With Sign in with Apple the app asks for neither your name nor your email.</p>
+      <p>The app itself keeps nothing personal: it does not store or show your name, email or photo, and uses the account only to keep your backup.</p>
+    </section>
+
+    <section id="diagnostics">
+      <h2>Anonymous diagnostics</h2>
+      <p>The setting “Share anonymous usage and crash reports” (Settings → Privacy) is off until you turn it on. Your consent is the legal basis, and you can turn it off at any time; turning it off stops collection and deletes crash reports not yet sent.</p>
+      <p>While it is on, the app sends to Google Firebase:</p>
+      <ul>
+        <li><strong>Firebase Crashlytics</strong>: crash and error reports, with the error type and where in the code it happened, the app version, device model and system version. The text of each error message is removed before sending.</li>
+        <li><strong>Google Analytics for Firebase</strong>: which screens you open and events such as “reminder created” or “reminder snoozed”, with categories and counts only (for example, the alert type or whether a note was added), plus a random app-instance ID, device model, system version, app version and a rough region that Google derives from the connection.</li>
+      </ul>
+      <p>Your reminder titles, notes, search text and reminder IDs are <strong>never</strong> sent. The app does not use an advertising ID.</p>
+    </section>
+
+    <section id="not-collected">
+      <h2>What Admoneo does not do</h2>
+      <ul>
+        <li>There are no ads, and no tracking across other apps or websites.</li>
+        <li>Your data is not sold or shared for advertising.</li>
+        <li>The app does not use your location, contacts, calendar, photos, camera or microphone.</li>
+      </ul>
+    </section>
+
+    <section id="retention">
+      <h2>How long data is kept</h2>
+      <ul>
+        <li>History (each time a reminder came due) is kept for <strong>90 days</strong>, on your phone and in the backup; older entries are deleted automatically.</li>
+        <li>Reminders are kept until you delete them. A deleted reminder disappears from the app, but its record, marked as deleted, stays on your phone and in the backup so the deletion reaches all your devices. It is removed with your account (backup) or when you uninstall the app (phone).</li>
+        <li>The backup and your sign-in account are kept until you delete your account.</li>
+        <li>Diagnostics are kept by Google under Firebase's retention periods: crash reports for 90 days, and Analytics data for 2 months.</li>
+      </ul>
+    </section>
+
+    <section id="deletion">
+      <h2>Deleting your data</h2>
+      <ul>
+        <li><strong>In the app</strong>: Settings → Account → <strong>Delete account</strong>. This deletes your backup and your sign-in account (with Apple, it also revokes the app's access to your Apple ID). The reminders on your phone stay; delete them in the app, or uninstall it.</li>
+        <li><strong>On the web</strong>: see <a href="../delete-account/">Delete your account</a>, including how to ask by email if you no longer have the app.</li>
+        <li><strong>Data on your phone</strong> is deleted when you uninstall the app.</li>
+      </ul>
+    </section>
+
+    <section id="children">
+      <h2>Children</h2>
+      <p>Admoneo is a general-audience app and is not aimed at children. Children under 15 should use the backup only with a parent's or guardian's consent. If you believe a child's account should be removed, write to me and I will delete it.</p>
+    </section>
+
+    <section id="changes">
+      <h2>Changes to this policy</h2>
+      <p>If this policy changes, the new version is posted on this page with a new effective date. If a change affects what is collected, it is also mentioned in the app's release notes.</p>
+    </section>
+
+    <section id="contact">
+      <h2>Contact and your rights</h2>
+      <p>Write to <span class="email">johnstarasp@gmail.com</span> with any question or request.</p>
+      <p>Under the GDPR you can ask to access, correct, delete or export your data, and to restrict or object to its use. You can also complain to the Hellenic Data Protection Authority (<a href="https://www.dpa.gr/">dpa.gr</a>) or to the authority in your country.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Admoneo · <a href="../delete-account/">Delete your account</a></p>
+  </footer>
+</body>
+</html>
