@@ -1,0 +1,141 @@
+import type { SyncRepository } from '@/data/sync-repository';
+
+import type { ReminderService } from '../reminder-service';
+import { telemetry } from '../telemetry';
+import { PUSH_BATCH_SIZE, type RemoteStore } from './remote-store';
+import { loadSyncMeta, saveSyncMeta, setSyncState, type SyncMeta } from './sync-status';
+
+export type SyncOutcome = 'ok' | 'skipped' | 'failed';
+export type SyncMetaStore = { load(): SyncMeta; save(meta: SyncMeta): void };
+
+export type SyncEngineDeps = {
+  service: ReminderService;
+  repo: SyncRepository;
+  remote: RemoteStore;
+  clock: () => number;
+  /** The signed-in account, or null when signed out. */
+  currentUid: () => string | null;
+  /** Called once per failed run (analytics `sync_failed`). */
+  onFailed?: () => void;
+  /** Where uid/cursor/lastSyncAt live; the kv-store `sync.v1` key by default. */
+  meta?: SyncMetaStore;
+};
+
+export const PUSH_DEBOUNCE_MS = 2000;
+export const MAX_BACKOFF_MS = 300_000;
+
+const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null };
+
+/**
+ * Backup and eventual sync with the remote store: pull (last write wins through ReminderService),
+ * then push the outbox. One run at a time; never throws.
+ */
+export class SyncEngine {
+  private current: Promise<SyncOutcome> | null = null;
+  private followUp: Promise<SyncOutcome> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private failures = 0;
+  /** Bumped by reset(): a run started before it must not write its account or status back. */
+  private generation = 0;
+  private readonly meta: SyncMetaStore;
+
+  constructor(private readonly deps: SyncEngineDeps) {
+    this.meta = deps.meta ?? { load: loadSyncMeta, save: saveSyncMeta };
+  }
+
+  /**
+   * Runs the pipeline now. A call while a run is in progress coalesces with any others into one
+   * follow-up run, and resolves with that run's outcome.
+   */
+  syncNow(): Promise<SyncOutcome> {
+    if (this.followUp) return this.followUp;
+    if (this.current) {
+      this.followUp = this.current.then(() => {
+        this.followUp = null;
+        return this.start();
+      });
+      return this.followUp;
+    }
+    return this.start();
+  }
+
+  /** Debounced sync after a local change; waits longer after consecutive failures. */
+  schedulePush(): void {
+    this.cancelTimer();
+    const delay = Math.min(PUSH_DEBOUNCE_MS * 2 ** this.failures, MAX_BACKOFF_MS);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.syncNow();
+    }, delay);
+  }
+
+  /** Forgets the account (sign-out, deletion). Local rows and the outbox are kept. */
+  reset(): void {
+    this.cancelTimer();
+    this.generation += 1;
+    this.failures = 0;
+    this.meta.save(EMPTY_META);
+    setSyncState({ phase: 'off', lastSyncAt: null });
+  }
+
+  private start(): Promise<SyncOutcome> {
+    const run = this.run().finally(() => {
+      if (this.current === run) this.current = null;
+    });
+    this.current = run;
+    return run;
+  }
+
+  private async run(): Promise<SyncOutcome> {
+    const uid = this.deps.currentUid();
+    if (uid === null) return 'skipped';
+    const generation = this.generation;
+    const live = () => generation === this.generation;
+    const { repo, remote, service } = this.deps;
+
+    setSyncState({ phase: 'syncing' });
+    try {
+      let meta = this.meta.load();
+      if (meta.uid !== uid) {
+        // Another account (or none) synced last: this account gets every local row, pulled from scratch.
+        await repo.enqueueAll();
+        meta = { uid, cursor: 0, lastSyncAt: null };
+        if (live()) this.meta.save(meta);
+      }
+
+      const pulled = await remote.pull(uid, meta.cursor);
+      await service.applyRemote({ reminders: pulled.reminders, occurrences: pulled.occurrences });
+      meta = { ...meta, cursor: pulled.cursor };
+      if (live()) this.meta.save(meta);
+
+      // A reset (sign-out) stops pushing this account's rows.
+      while (live()) {
+        const entries = await repo.pendingOutbox(PUSH_BATCH_SIZE);
+        if (entries.length === 0) break;
+        const rows = await repo.loadForPush(entries);
+        if (rows.reminders.length + rows.occurrences.length > 0) await remote.push(uid, rows);
+        await repo.ack(entries); // an entry re-queued meanwhile has a higher seq and is pushed next
+      }
+
+      if (!live()) return 'skipped';
+      const lastSyncAt = this.deps.clock();
+      this.meta.save({ ...meta, lastSyncAt });
+      this.failures = 0;
+      setSyncState({ phase: 'idle', lastSyncAt });
+      return 'ok';
+    } catch (e) {
+      telemetry.captureException(e, { op: 'sync' });
+      this.deps.onFailed?.();
+      if (live()) {
+        this.failures += 1;
+        setSyncState({ phase: 'error' });
+      }
+      return 'failed';
+    }
+  }
+
+  private cancelTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}

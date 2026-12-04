@@ -3,6 +3,7 @@ import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
+import { SyncRepository } from '@/data/sync-repository';
 import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
@@ -12,6 +13,7 @@ import { currentTimeZone, isOnSchedule, localSlotOf, startOfMinute } from '@/dom
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
 
 import type { AlertScheduler } from './alert-scheduler';
+import type { RemoteChanges } from './sync/remote-store';
 import { telemetry } from './telemetry';
 
 export type ReminderDraft = {
@@ -95,9 +97,11 @@ export class ReminderService {
   /** The last plan handed to the scheduler (includes lookahead slots that have no row yet). */
   private lastPlan: PlannedAlert[] = [];
   private readonly appliedActions: AppliedActionRepository;
+  private readonly sync: SyncRepository;
 
   constructor(private readonly deps: ReminderServiceDeps) {
     this.appliedActions = new AppliedActionRepository(deps.db);
+    this.sync = new SyncRepository(deps.db);
   }
 
   create(d: ReminderDraft): Promise<Result<Reminder, 'emptyTitle'>> {
@@ -282,6 +286,33 @@ export class ReminderService {
         await this.deps.occurrences.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
         await this.appliedActions.pruneBefore(now - HISTORY_RETENTION_DAYS * DAY_MS);
       });
+    });
+  }
+
+  /**
+   * Merges rows pulled from the cloud (last write wins; applied rows are not queued for push), then
+   * reconciles each touched active reminder — that output is a local change and is queued. Returns
+   * the number of remote rows applied.
+   */
+  applyRemote(changes: RemoteChanges): Promise<number> {
+    return this.serial(async () => {
+      if (changes.reminders.length === 0 && changes.occurrences.length === 0) return 0;
+      const now = this.deps.clock();
+      const touched = new Set([...changes.reminders.map((r) => r.id), ...changes.occurrences.map((o) => o.reminderId)]);
+      const affected = new Set(changes.occurrences.map((o) => o.id));
+      for (const id of touched) for (const a of await this.alertedIdsOf(id, now)) affected.add(a);
+      return this.mutate(
+        now,
+        async () => {
+          const { applied } = await this.sync.applyRemote(changes);
+          for (const id of touched) {
+            const reminder = await this.deps.reminders.get(id);
+            if (reminder && reminder.status === 'active') await this.persistReconciled(reminder, [], now, false);
+          }
+          return applied;
+        },
+        [...affected],
+      );
     });
   }
 
