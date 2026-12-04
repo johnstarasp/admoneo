@@ -2,6 +2,12 @@ import type { Recurrence, Schedule, TimeOfDay } from './types';
 
 const MAX_DAYS = 366 * 8; // loop guard (monthly/yearly gaps are far smaller)
 const MS_DAY_APPROX = 86_400_000;
+const MINUTE = 60_000;
+
+/** `ts` floored to its whole minute. Occurrence times are minute-granular, so starts are too. */
+export function startOfMinute(ts: number): number {
+  return Math.floor(ts / MINUTE) * MINUTE;
+}
 
 function at(day: Date, time: TimeOfDay): number {
   const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hour, time.minute, 0, 0);
@@ -39,7 +45,9 @@ export function nextTimes(schedule: Schedule, after: number, count: number): num
   if (schedule.type === 'once') {
     return schedule.dueAt > after ? [schedule.dueAt] : [];
   }
-  const { rule, startsAt } = schedule;
+  const { rule } = schedule;
+  // A start with seconds (e.g. "in 30 min" taken at hh:mm:42) still counts its own minute's slot.
+  const startsAt = startOfMinute(schedule.startsAt);
   if (rule.kind === 'weekly' && rule.days.length === 0) return [];
   if (rule.kind === 'everyNDays' && !(rule.interval >= 1)) return [];
   if (rule.kind === 'monthly' && !(rule.dayOfMonth >= 1)) return [];

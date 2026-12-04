@@ -3,6 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
 import { getSettings, updateSettings } from '@/data/settings';
+import { nextTimes } from '@/domain/recurrence';
 import type { Reminder, Result } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import type { ReminderDraft } from '@/services/reminder-service';
@@ -95,6 +96,28 @@ describe('useEditReminderViewModel', () => {
     expect(result.current.when).toBe(NOW + 60 * MIN);
     expect(result.current.timeOptions.find((o) => o.key === 'in1h')?.selected).toBe(true);
     expect(result.current.saveLabel).toBe('Add · 13:00 today');
+  });
+
+  it.each([
+    ['in30', 10, 47],
+    ['in1h', 11, 17],
+  ] as const)('a daily repeat started "%s" at 10:17:42 first occurs today at the previewed time', async (key, h, m) => {
+    jest.setSystemTime(new Date(2026, 11, 3, 10, 17, 42).getTime());
+    const { result } = await renderVm();
+    const slot = new Date(2026, 11, 3, h, m).getTime();
+    await act(async () => {
+      result.current.setTitle('Stretch');
+      result.current.selectQuickTime(key);
+      result.current.setRepeat({ kind: 'daily' });
+    });
+    const label = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    expect(result.current.saveLabel).toBe(`Add · ${label}, every day`);
+    await act(async () => {
+      await result.current.save();
+    });
+    const schedule = mockService.create.mock.calls[0]?.[0].schedule;
+    expect(schedule).toEqual({ type: 'repeat', rule: { kind: 'daily', time: { hour: h, minute: m } }, startsAt: slot });
+    expect(nextTimes(schedule!, Date.now(), 1)).toEqual([slot]);
   });
 
   it('offers only notifications when alarms are unsupported', async () => {
