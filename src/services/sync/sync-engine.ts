@@ -108,6 +108,13 @@ export class SyncEngine {
     if (uid === null || this.suspended) return 'skipped';
     const generation = this.generation;
     const live = () => generation === this.generation;
+    // Sign-out (reset) or account deletion (suspend) cancels the run: it stops pushing, and an error it
+    // then hits is not a sync failure.
+    const cancelled = () => !live() || this.suspended;
+    const endCancelled = (): SyncOutcome => {
+      if (live()) setSyncState({ phase: 'idle' }); // suspended only; a reset already turned the status off
+      return 'skipped';
+    };
     const { repo, remote, service } = this.deps;
     // Outbox reads/writes take turns with service writes (never a half-done transaction); network calls do not.
     const local = <T>(op: () => Promise<T>) => service.exclusive(op);
@@ -130,8 +137,7 @@ export class SyncEngine {
       meta = { ...meta, cursor: pulled.cursor };
       if (live()) this.meta.save(meta);
 
-      // A reset (sign-out) stops pushing this account's rows.
-      while (live()) {
+      while (!cancelled()) {
         const entries = await local(() => repo.pendingOutbox(PUSH_BATCH_SIZE));
         if (entries.length === 0) break;
         const rows = await local(() => repo.loadForPush(entries));
@@ -139,19 +145,18 @@ export class SyncEngine {
         await local(() => repo.ack(entries)); // an entry re-queued meanwhile has a higher seq and is pushed next
       }
 
-      if (!live()) return 'skipped';
+      if (cancelled()) return endCancelled();
       const lastSyncAt = this.deps.clock();
       this.meta.save({ ...meta, lastSyncAt });
       this.failures = 0;
       setSyncState({ phase: 'idle', lastSyncAt });
       return 'ok';
     } catch (e) {
+      if (cancelled()) return endCancelled();
       telemetry.captureException(e, { op: 'sync' });
       this.deps.onFailed?.();
-      if (live()) {
-        this.failures += 1;
-        setSyncState({ phase: 'error' });
-      }
+      this.failures += 1;
+      setSyncState({ phase: 'error' });
       return 'failed';
     }
   }
