@@ -10,13 +10,45 @@ export type NativeAlarm = {
   title: string;
   mode: 'alarm' | 'both';
   snoozeMinutes: number;
-  labels: { stop: string; snooze: string; bothDone: string; bothSnooze: string };
+  labels: AlarmLabels;
+  /** Reminder note shown on the Android full-screen alarm (stays on device). iOS ignores it. */
+  note?: string | null;
+  /** Times this occurrence was already snoozed ("snoozed N×" on Android). iOS ignores it. */
+  snoozeCount?: number;
+  /** Theme colours (hex) for the Android full-screen alarm. iOS ignores them. */
+  colors?: AlarmColors;
+  /**
+   * Dark-mode colours for the Android full-screen alarm, used while the system is in night mode
+   * (send both when the app follows the system theme). Falls back to `colors`. iOS ignores them.
+   */
+  colorsDark?: AlarmColors;
 };
+
+export type AlarmLabels = {
+  stop: string;
+  snooze: string;
+  bothDone: string;
+  bothSnooze: string;
+  /** Android full-screen alarm: heading above the title ("Reminder"). English fallback if absent. */
+  reminder?: string;
+  /** Android full-screen alarm: Done button. Falls back to `bothDone`. */
+  done?: string;
+  /** Android full-screen alarm: Snooze button, `%d` = minutes ("Snooze %d min"). Falls back to `snooze`. */
+  snoozeFor?: string;
+  /** Android full-screen alarm: `%d` = times snoozed ("snoozed %d×"); shown when > 0. English fallback. */
+  snoozedCount?: string;
+};
+
+/** Android only: the alarm notification channel's name/description in the user's language. */
+export type AlarmSyncOptions = { channelName?: string; channelDescription?: string };
+
+export type AlarmColors = { background: string; onBackground: string; tint: string; onTint: string };
 
 export type AlarmAction = {
   key: string;
   occurrenceId: string;
-  action: 'snooze' | 'stop';
+  /** 'done' is Android only (the full-screen alarm and its notification have a Done button). */
+  action: 'snooze' | 'stop' | 'done';
   at: number;
 };
 

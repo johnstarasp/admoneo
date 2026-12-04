@@ -1,4 +1,5 @@
 import * as AlarmKit from '@modules/alarm-kit';
+import { Platform } from 'react-native';
 
 import type { PlannedAlert } from '@/domain/alert-plan';
 
@@ -22,6 +23,7 @@ const alert = (id: string, mode: PlannedAlert['mode']): PlannedAlert => ({
   body: null,
   mode,
   snoozeMinutes: 10,
+  snoozeCount: 0,
 });
 
 function setup() {
@@ -70,6 +72,16 @@ describe('createCompositeScheduler', () => {
     // Supported but unusable: clear any alarm left from before (e.g. permission revoked).
     if (supported) expect(alarms.apply).toHaveBeenCalledWith([]);
     else expect(alarms.apply).not.toHaveBeenCalled();
+  });
+
+  it('on Android, exact alarms / full-screen / channel off (denied) send Alarm and Both as notifications', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    K.getAuthorization.mockReturnValue('denied');
+    const { notifications, alarms, composite } = setup();
+    await composite.apply(plan, new Set());
+    expect(notifications.apply).toHaveBeenCalledWith(plan, new Set());
+    expect(alarms.apply).toHaveBeenCalledWith([]);
+    jest.restoreAllMocks();
   });
 
   it('isAlarmSupported is true when supported and not denied', () => {

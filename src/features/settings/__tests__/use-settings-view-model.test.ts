@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import i18next from 'i18next';
 
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
@@ -10,14 +10,17 @@ import { loggedEvents } from '@test/support/analytics-guard';
 import { useSettingsViewModel } from '../use-settings-view-model';
 
 const mockAlarmSupported = jest.fn(() => true);
-const mockServices = { service: {}, scheduler: { isAlarmSupported: mockAlarmSupported } };
+const mockRefresh = jest.fn(() => Promise.resolve());
+const mockServices = { service: { refresh: mockRefresh }, scheduler: { isAlarmSupported: mockAlarmSupported } };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 
 const mockAlarmKitSupported = jest.fn(() => true);
 const mockAlarmAvailability = jest.fn<string, []>(() => 'authorized');
+const mockOpenAlarmSettings = jest.fn();
 jest.mock('@/services/alarm-permissions', () => ({
   isAlarmKitSupported: () => mockAlarmKitSupported(),
   getAlarmAvailability: () => mockAlarmAvailability(),
+  openAlarmSettings: () => mockOpenAlarmSettings(),
 }));
 
 const mockGetPermission = jest.fn<Promise<string>, []>();
@@ -58,6 +61,30 @@ describe('useSettingsViewModel', () => {
     expect(mockRegister).toHaveBeenCalled();
     await act(async () => result.current.setLanguage('en'));
     expect(i18next.language).toBe('en');
+  });
+
+  it('re-plans alerts on Android when the language, theme or palette changes (alarm labels and colours), not on a re-select', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(async () => result.current.setLanguage('el'));
+    await act(async () => result.current.setTheme('dark'));
+    await act(async () => result.current.setPalette('orange'));
+    expect(mockRefresh).toHaveBeenCalledTimes(3);
+    await act(async () => result.current.setPalette('orange'));
+    await act(async () => result.current.setDefaultSnooze(30));
+    expect(mockRefresh).toHaveBeenCalledTimes(3);
+    await act(async () => result.current.setLanguage('en'));
+  });
+
+  it('re-plans on iOS only for a language change (AlarmKit alarms carry no colours)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(async () => result.current.setTheme('dark'));
+    await act(async () => result.current.setPalette('orange'));
+    expect(mockRefresh).not.toHaveBeenCalled();
+    await act(async () => result.current.setLanguage('el'));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => result.current.setLanguage('en'));
   });
 
   it('persists theme, default alert mode and snooze', async () => {
@@ -212,6 +239,8 @@ describe('useSettingsViewModel', () => {
     expect(result.current.privacyPolicyUrl).toMatch(/^https:/);
     result.current.openSystemSettings();
     expect(mockOpenSettings).toHaveBeenCalled();
+    result.current.openAlarmSettings();
+    expect(mockOpenAlarmSettings).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
 });

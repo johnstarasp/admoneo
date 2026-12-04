@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { isDiagnosticsSmokeBuild, PRIVACY_POLICY_URL } from '@/config';
 import { getSettings, updateSettings, useSettings, type Settings } from '@/data/settings';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import { setLanguage as applyLanguage, type LanguagePreference } from '@/i18n';
-import { getAlarmAvailability, isAlarmKitSupported, type AlarmAuthorization } from '@/services/alarm-permissions';
+import {
+  getAlarmAvailability,
+  isAlarmKitSupported,
+  openAlarmSettings,
+  type AlarmAuthorization,
+} from '@/services/alarm-permissions';
 import { analytics } from '@/services/analytics';
+import { useServices } from '@/services/app-services';
 import { crashForSmokeTest } from '@/services/diagnostics';
 import { getNotificationPermission, type NotificationPermission } from '@/services/notification-permissions';
 import { registerNotificationCategory } from '@/services/notification-scheduler';
@@ -24,7 +30,7 @@ export type SmokeTest = {
   crash: () => void;
 };
 
-/** The Alarms row: `off` links to system Settings; `notAsked` until the first alarm is saved. */
+/** The Alarms row: `off` links to the alarm settings; `notAsked` until the first alarm is saved. */
 export type AlarmStatus = 'on' | 'off' | 'notAsked' | 'unavailable';
 
 const ALARM_STATUS: Record<AlarmAuthorization, AlarmStatus> = {
@@ -52,6 +58,8 @@ export type SettingsViewModel = {
   /** Refreshed whenever the app returns to the foreground (the user may have changed it in Settings). */
   alarmStatus: AlarmStatus;
   openSystemSettings: () => void;
+  /** The Alarms row's "Off — Open Settings": the screen for what is off (Android), else app settings. */
+  openAlarmSettings: () => void;
   privacyPolicyUrl: string;
   version: string;
   smokeTest: SmokeTest | null;
@@ -59,10 +67,18 @@ export type SettingsViewModel = {
 
 export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
+  const { service } = useServices();
+  // Scheduled alarms carry their labels (both platforms) and colours (Android only): re-plan so they follow a change.
+  const replan = useCallback(() => {
+    service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'settings.replan' }));
+  }, [service]);
+  const replanColours = useCallback(() => {
+    if (Platform.OS === 'android') replan();
+  }, [replan]);
   const [notificationPermission, setPermission] = useState<NotificationPermission>('undetermined');
   const [alarmStatus, setAlarmStatus] = useState<AlarmStatus>(() => ALARM_STATUS[getAlarmAvailability()]);
 
-  // AlarmKit itself (iOS 26+), not the permission: the default may be Alarm even while alarms are off.
+  // Alarms themselves (iOS 26+ AlarmKit, Android 8+), not the permission: the default may be Alarm even while alarms are off.
   const alertModeOptions = useMemo<AlertMode[]>(
     () => (isAlarmKitSupported() ? ALL_ALERT_MODES : ['notification']),
     [],
@@ -101,13 +117,19 @@ export function useSettingsViewModel(): SettingsViewModel {
   const setTheme = useCallback((theme: ThemePreference) => {
     const changed = getSettings().theme !== theme;
     updateSettings({ theme });
-    if (changed) analytics.event('setting_changed', { setting: 'theme', value: theme });
-  }, []);
+    if (changed) {
+      analytics.event('setting_changed', { setting: 'theme', value: theme });
+      replanColours();
+    }
+  }, [replanColours]);
   const setPalette = useCallback((palette: PaletteName) => {
     const changed = getSettings().palette !== palette;
     updateSettings({ palette });
-    if (changed) analytics.event('setting_changed', { setting: 'palette', value: palette });
-  }, []);
+    if (changed) {
+      analytics.event('setting_changed', { setting: 'palette', value: palette });
+      replanColours();
+    }
+  }, [replanColours]);
   const setLanguage = useCallback((language: LanguagePreference) => {
     const changed = getSettings().language !== language;
     updateSettings({ language });
@@ -116,7 +138,8 @@ export function useSettingsViewModel(): SettingsViewModel {
     // notification action titles / channel name be re-registered in the new language.
     applyLanguage(language);
     void registerNotificationCategory();
-  }, []);
+    if (changed) replan();
+  }, [replan]);
   const setDefaultAlertMode = useCallback((defaultAlertMode: AlertMode) => {
     const changed = getSettings().defaultAlertMode !== defaultAlertMode;
     updateSettings({ defaultAlertMode });
@@ -151,6 +174,7 @@ export function useSettingsViewModel(): SettingsViewModel {
     notificationPermission,
     alarmStatus,
     openSystemSettings,
+    openAlarmSettings,
     privacyPolicyUrl: PRIVACY_POLICY_URL,
     version: getAppVersion(),
     smokeTest,
