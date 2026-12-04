@@ -96,6 +96,11 @@ describe('toResponseLike', () => {
       actionIdentifier: 'done',
       notification: { date: 5, request: { identifier: 'n1', content: { data: { occurrenceId: 'r1@100' } } } },
     });
+    // data present but without an occurrence (e.g. an empty object): dataString still wins
+    expect(
+      toResponseLike({ ...raw, notification: { ...raw.notification, request: { ...raw.notification.request, content: { data: {}, dataString: '{"occurrenceId":"r1@100"}' } } } })
+        ?.notification.request.content.data,
+    ).toEqual({ occurrenceId: 'r1@100' });
     expect(toResponseLike({ notification: null, data: {} })).toBeNull();
     expect(toResponseLike(undefined)).toBeNull();
   });
