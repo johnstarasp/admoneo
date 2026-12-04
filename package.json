@@ -1,6 +1,7 @@
 {
   "name": "reminderapp",
   "version": "0.0.1",
+  "license": "MIT",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
