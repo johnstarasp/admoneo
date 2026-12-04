@@ -106,6 +106,76 @@ describe('setUpNotificationTask', () => {
 });
 
 describe('handleBackgroundNotification (killed app, Android)', () => {
+  // What expo-notifications' Android TaskService actually hands the task: the raw native bundle, in
+  // which a local notification's data is a JSON string (`content.dataString`), not `content.data`.
+  const nativeResponse = (action: string, id: string) => ({
+    actionIdentifier: action,
+    notification: {
+      date: DUE,
+      request: {
+        identifier: id,
+        trigger: { type: 'date', channelId: 'reminders', value: DUE, repeats: false },
+        content: {
+          title: 'Pills',
+          body: null,
+          categoryIdentifier: 'reminder',
+          dataString: JSON.stringify({ occurrenceId: id, reminderId, fireAt: DUE }),
+        },
+      },
+    },
+  });
+
+  it('Done in the raw native task payload (data as dataString) completes the occurrence once', async () => {
+    expect(await handleBackgroundNotification(nativeResponse('done', occId))).toBe(0);
+    expect(await stored()).toMatchObject({ status: 'done', completedAt: NOW });
+    expect(mockApply.mock.calls[0][1]).toEqual(new Set([occId])); // its banner is dismissed
+    expect(await handleBackgroundNotification(nativeResponse('done', occId))).toBe(1);
+    expect(loggedEvents()).toEqual([['reminder_done', { source: 'notification' }]]);
+  });
+
+  it('Snooze in the raw native task payload snoozes in the background', async () => {
+    expect(await handleBackgroundNotification(nativeResponse('snooze', occId))).toBe(0);
+    expect(await stored()).toMatchObject({ status: 'pending', snoozeCount: 1, fireAt: NOW + 10 * 60_000 });
+  });
+
+  it('the launch response after a native-payload task run is not re-applied', async () => {
+    await handleBackgroundNotification(nativeResponse('done', occId));
+    const app = new ReminderService({
+      db: mockDb,
+      reminders: new ReminderRepository(mockDb),
+      occurrences: new OccurrenceRepository(mockDb),
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
+      clock: Date.now,
+    });
+    const markDone = jest.spyOn(app, 'markDone');
+    // The app's listener sees the mapped response (data parsed) for the same tap.
+    N.getLastNotificationResponse.mockReturnValue(response('done', occId) as unknown as Notifications.NotificationResponse);
+    registerNotificationResponses(app, jest.fn())();
+    await new Promise((res) => setImmediate(res));
+    expect(markDone).not.toHaveBeenCalled();
+  });
+
+  it('a task failure queues the response, and the next launch applies it exactly once', async () => {
+    const spy = jest.spyOn(mockDb, 'withTransactionAsync').mockRejectedValue(new Error('busy'));
+    expect(await handleBackgroundNotification(nativeResponse('done', occId))).toBe(2);
+    spy.mockRestore();
+    expect((await stored())?.status).not.toBe('done');
+    const app = new ReminderService({
+      db: mockDb,
+      reminders: new ReminderRepository(mockDb),
+      occurrences: new OccurrenceRepository(mockDb),
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
+      clock: Date.now,
+    });
+    const markDone = jest.spyOn(app, 'markDone');
+    registerNotificationResponses(app, jest.fn())(); // the process died: no last response
+    await new Promise((res) => setImmediate(res));
+    expect((await stored())?.status).toBe('done');
+    registerNotificationResponses(app, jest.fn())(); // a later launch
+    await new Promise((res) => setImmediate(res));
+    expect(markDone).toHaveBeenCalledTimes(1);
+  });
+
   it('Done opens the database itself and completes the occurrence once', async () => {
     expect(await handleBackgroundNotification(response('done', occId))).toBe(0);
     expect(await stored()).toMatchObject({ status: 'done', completedAt: NOW });
