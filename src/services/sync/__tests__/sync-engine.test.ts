@@ -57,7 +57,7 @@ class RecordingScheduler implements AlertScheduler {
 /** Per-device sync meta, so two engines in one test do not share the kv-store key. */
 function memoryMeta(): SyncMetaStore & { value: SyncMeta } {
   return {
-    value: { uid: null, cursor: 0, lastSyncAt: null },
+    value: { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null },
     load() {
       return this.value;
     },
@@ -158,7 +158,7 @@ describe('SyncEngine.syncNow', () => {
     expect(remote.occurrenceIdsOf(UID, r2.id)).toEqual([occurrenceId(r2.id, T0 + 2 * HOUR)]);
     expect(await a.repo.outboxSize()).toBe(0);
     expect(getSyncState()).toEqual({ phase: 'idle', lastSyncAt: T0 });
-    expect(a.meta.value).toEqual({ uid: UID, cursor: 0, lastSyncAt: T0 });
+    expect(a.meta.value).toEqual({ uid: UID, cursor: 0, lastSyncAt: T0, lastPruneAt: T0 });
   });
 
   it('queues every local row again when the signed-in user changes', async () => {
@@ -496,22 +496,61 @@ describe('SyncEngine rejected docs and remote history', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
+  it('a batch whose docs are all rejected one by one is an auth failure: the run fails and the outbox is kept', async () => {
+    const capture = jest.spyOn(telemetry, 'captureCount');
+    const a = await makeDevice(remote);
+    const r = await createOn(a);
+    remote.deniedIds.add(r.id);
+    remote.deniedIds.add(occurrenceId(r.id, T0 + HOUR));
+    const queued = await a.repo.outboxSize();
+
+    expect(await a.engine.syncNow()).toBe('failed');
+    expect(await a.repo.outboxSize()).toBe(queued);
+    expect(a.onFailed).toHaveBeenCalledTimes(1);
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('prunes remote history at most once per 24 h per account', async () => {
+    const a = await makeDevice(remote);
+    await a.engine.syncNow();
+    expect(remote.count('pruneHistory')).toBe(1);
+    a.now = T0 + 23 * HOUR;
+    await a.engine.syncNow();
+    expect(remote.count('pruneHistory')).toBe(1);
+    a.now = T0 + DAY;
+    await a.engine.syncNow();
+    expect(remote.count('pruneHistory')).toBe(2);
+    expect(a.meta.value.lastPruneAt).toBe(T0 + DAY);
+
+    a.engine.reset(); // a new sign-in prunes again at once
+    a.now = T0 + DAY + MIN;
+    await a.engine.syncNow();
+    expect(remote.count('pruneHistory')).toBe(3);
+  });
+
   it('after a successful push, deletes remote settled occurrences older than the retention window', async () => {
     const a = await makeDevice(remote);
     await createOn(a);
     const cutoff = T0 - HISTORY_RETENTION_DAYS * DAY;
-    const put = (id: string, fireAt: number, status: 'done' | 'missed' | 'pending') =>
-      remote.putRaw(UID, 'occurrences', id, toOccurrenceDoc(makeOccurrence({ id, reminderId: 'gone', fireAt, scheduledAt: fireAt, status })));
+    const put = (id: string, fireAt: number, status: 'done' | 'missed' | 'pending', deletedAt: number | null = null) =>
+      remote.putRaw(
+        UID,
+        'occurrences',
+        id,
+        toOccurrenceDoc(makeOccurrence({ id, reminderId: 'gone', fireAt, scheduledAt: fireAt, status, deletedAt })),
+      );
     put('old-done', cutoff - 1, 'done');
     put('old-missed', cutoff - DAY, 'missed');
     put('old-pending', cutoff - DAY, 'pending');
     put('recent-done', cutoff + 1, 'done');
+    put('old-pending-tombstone', cutoff - DAY, 'pending', cutoff - 2 * DAY);
 
     expect(await a.engine.syncNow()).toBe('ok');
     expect(remote.occurrence(UID, 'old-done')).toBeNull();
     expect(remote.occurrence(UID, 'old-missed')).toBeNull();
     expect(remote.occurrence(UID, 'old-pending')).not.toBeNull();
     expect(remote.occurrence(UID, 'recent-done')).not.toBeNull();
+    expect(remote.occurrence(UID, 'old-pending-tombstone')).toBeNull();
   });
 
   it('does not prune remote history when the push failed', async () => {
@@ -591,7 +630,7 @@ describe('SyncEngine.schedulePush and reset', () => {
     await jest.advanceTimersByTimeAsync(10_000);
 
     expect(remote.count('pull')).toBe(1);
-    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null });
+    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
     expect(getSyncState()).toEqual({ phase: 'off', lastSyncAt: null });
     expect(await a.repo.outboxSize()).toBe(queued);
   });
@@ -639,7 +678,7 @@ describe('SyncEngine.schedulePush and reset', () => {
       a.engine.reset();
     };
     await a.engine.syncNow();
-    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null });
+    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
     expect(getSyncState().phase).toBe('off');
   });
 });
