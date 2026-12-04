@@ -67,6 +67,7 @@ function asActionResponse(data: unknown): ResponseLike | null {
 export async function handleBackgroundNotification(
   data: unknown,
 ): Promise<Notifications.BackgroundNotificationTaskResult> {
+  const tappedAt = Date.now();
   const response = asActionResponse(data);
   if (response === null) return Result.NoData;
   try {
@@ -74,7 +75,7 @@ export async function handleBackgroundNotification(
     return outcome === 'duplicate' ? Result.NoData : Result.NewData;
   } catch (e) {
     // The claim was released; persist it so the next launch applies it even if the OS dropped it.
-    queueResponse(response);
+    queueResponse(response, tappedAt);
     telemetry.captureException(e, { op: 'notification.backgroundResponse' });
     return Result.Failed;
   }
