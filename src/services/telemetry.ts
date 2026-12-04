@@ -35,20 +35,40 @@ export function redactError(e: unknown): Error {
   return out;
 }
 
+/**
+ * Count-only reports. The text is fixed here (never built from user data), so unlike an error's
+ * message it is sent as is, with the count.
+ */
+const COUNT_REPORTS = {
+  'sync.malformedDocsSkipped': 'malformed remote docs skipped',
+  'sync.docsRejected': 'docs rejected by the security rules',
+} as const;
+export type CountReport = keyof typeof COUNT_REPORTS;
+
+/** `error` is built only once consent is known, inside the guard (redacting may hit a throwing getter). */
+function record(error: () => Error, op: string | undefined): void {
+  try {
+    if (getSettings().diagnosticsConsent !== 'granted') return; // sync kv-store read: inside the guard
+    const crashlytics = getCrashlytics();
+    if (op !== undefined) setAttribute(crashlytics, 'op', op).catch(() => undefined);
+    recordError(crashlytics, error());
+  } catch {
+    // Reporting must never break the app (settings store or native module unavailable).
+  }
+}
+
 export const telemetry = {
   /**
    * Reports a handled error to Crashlytics, only with the user's consent. The message is redacted and
    * only the static `op` tag of `context` is sent; any other context key is dropped.
    */
   captureException(e: unknown, context?: Record<string, string>): void {
-    try {
-      if (getSettings().diagnosticsConsent !== 'granted') return; // sync kv-store read: inside the guard
-      const crashlytics = getCrashlytics();
-      const op = context?.op;
-      if (op !== undefined) setAttribute(crashlytics, 'op', op).catch(() => undefined);
-      recordError(crashlytics, redactError(e));
-    } catch {
-      // Reporting must never break the app (settings store or native module unavailable).
-    }
+    record(() => redactError(e), context?.op);
+  },
+
+  /** Reports how many times something happened (a count, never ids or contents), only with consent. */
+  captureCount(report: CountReport, count: number, op: string): void {
+    const n = Number.isFinite(count) ? Math.trunc(count) : 0;
+    record(() => new Error(`${op}: ${n} ${COUNT_REPORTS[report]}`), op);
   },
 };

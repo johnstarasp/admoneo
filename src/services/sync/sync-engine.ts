@@ -124,8 +124,7 @@ export class SyncEngine {
 
       const pulled = await remote.pull(uid, meta.cursor);
       if (pulled.skipped > 0) {
-        // A count only: never ids or contents.
-        telemetry.captureException(new Error(`sync: skipped ${pulled.skipped} malformed remote docs`), { op: 'sync.pull' });
+        telemetry.captureCount('sync.malformedDocsSkipped', pulled.skipped, 'sync.pull');
       }
       await service.applyRemote({ reminders: pulled.reminders, occurrences: pulled.occurrences });
       meta = { ...meta, cursor: pulled.cursor };
