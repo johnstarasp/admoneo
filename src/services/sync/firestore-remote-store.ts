@@ -23,6 +23,7 @@ import {
   PUSH_BATCH_SIZE,
   REMOTE_TIMEOUT_MS,
   type PullResult,
+  type PushResult,
   type RemoteChanges,
   type RemoteStore,
 } from './remote-store';
@@ -49,18 +50,41 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
 
 const collectionPath = (uid: string, coll: Collection) => collection(firestore(), 'users', uid, coll);
 
-async function pushAll(uid: string, changes: RemoteChanges): Promise<void> {
+const isPermissionDenied = (e: unknown): boolean =>
+  typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'firestore/permission-denied';
+
+function commitWrites(uid: string, items: WriteItem[]): Promise<void> {
+  const batch = writeBatch(firestore());
+  for (const { coll, id, data } of items) {
+    batch.set(doc(collectionPath(uid, coll), id), { ...data, syncedAt: serverTimestamp() });
+  }
+  return withTimeout(batch.commit());
+}
+
+async function pushAll(uid: string, changes: RemoteChanges): Promise<PushResult> {
   const items: WriteItem[] = [
     ...changes.reminders.map((r) => ({ coll: 'reminders' as const, id: r.id, data: toReminderDoc(r) })),
     ...changes.occurrences.map((o) => ({ coll: 'occurrences' as const, id: o.id, data: toOccurrenceDoc(o) })),
   ];
+  let rejected = 0;
   for (let i = 0; i < items.length; i += PUSH_BATCH_SIZE) {
-    const batch = writeBatch(firestore());
-    for (const { coll, id, data } of items.slice(i, i + PUSH_BATCH_SIZE)) {
-      batch.set(doc(collectionPath(uid, coll), id), { ...data, syncedAt: serverTimestamp() });
+    const chunk = items.slice(i, i + PUSH_BATCH_SIZE);
+    try {
+      await commitWrites(uid, chunk);
+    } catch (e) {
+      if (!isPermissionDenied(e)) throw e;
+      // One doc the rules refuse fails its whole batch: write them one by one and skip the refused ones.
+      for (const item of chunk) {
+        try {
+          await commitWrites(uid, [item]);
+        } catch (single) {
+          if (!isPermissionDenied(single)) throw single;
+          rejected += 1;
+        }
+      }
     }
-    await withTimeout(batch.commit());
   }
+  return { rejected };
 }
 
 type Decoded<T> = { rows: T[]; skipped: number; maxSyncedAt: number | null };
@@ -114,10 +138,23 @@ async function deleteCollection(uid: string, coll: Collection): Promise<void> {
   }
 }
 
+/** One query on fireAt alone (no composite index); the status is checked here. */
+async function pruneHistory(uid: string, before: number): Promise<number> {
+  const q = query(collectionPath(uid, 'occurrences'), where('fireAt', '<', before), orderBy('fireAt'), limit(PUSH_BATCH_SIZE));
+  const snap = await withTimeout(getDocs(q));
+  const settled = snap.docs.filter((d) => (d.data() as Record<string, unknown>).status !== 'pending');
+  if (settled.length === 0) return 0;
+  const batch = writeBatch(firestore());
+  for (const d of settled) batch.delete(doc(collectionPath(uid, 'occurrences'), d.id));
+  await withTimeout(batch.commit());
+  return settled.length;
+}
+
 export function createFirestoreRemoteStore(): RemoteStore {
   return {
     pull: pullAll,
     push: pushAll,
+    pruneHistory,
     deleteAll: async (uid) => {
       await deleteCollection(uid, 'reminders');
       await deleteCollection(uid, 'occurrences');

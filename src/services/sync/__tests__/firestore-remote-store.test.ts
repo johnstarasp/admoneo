@@ -74,6 +74,96 @@ describe('push', () => {
   });
 });
 
+describe('push denied by the security rules', () => {
+  const denied = Object.assign(new Error('denied'), { code: 'firestore/permission-denied' });
+
+  it('retries a denied batch doc by doc, skipping the docs denied on their own', async () => {
+    const batches: Batch[] = [];
+    m.writeBatch.mockImplementation(() => {
+      const b: Batch = {
+        set: jest.fn(),
+        delete: jest.fn(),
+        commit: jest.fn(() => {
+          const paths = b.set.mock.calls.map(([ref]) => ref.path as string);
+          return paths.includes('users/u1/reminders/bad') ? Promise.reject(denied) : Promise.resolve();
+        }),
+      };
+      batches.push(b);
+      return b;
+    });
+    const reminders = ['a', 'bad', 'c'].map((id) => makeReminder({ id }));
+
+    const result = await createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] });
+
+    expect(result).toEqual({ rejected: 1 });
+    const committedSingles = batches.slice(1).filter((b) => b.set.mock.calls.length === 1);
+    expect(committedSingles.map((b) => b.set.mock.calls[0][0].path)).toEqual([
+      'users/u1/reminders/a',
+      'users/u1/reminders/bad',
+      'users/u1/reminders/c',
+    ]);
+  });
+
+  it('a successful push reports nothing rejected', async () => {
+    recordBatches();
+    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] })).resolves.toEqual({
+      rejected: 0,
+    });
+  });
+
+  it('any other commit error still fails the push', async () => {
+    m.writeBatch.mockImplementation(() => ({
+      set: jest.fn(),
+      delete: jest.fn(),
+      commit: jest.fn(() => Promise.reject(Object.assign(new Error('offline'), { code: 'firestore/unavailable' }))),
+    }));
+    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] })).rejects.toThrow(
+      'offline',
+    );
+  });
+});
+
+describe('pruneHistory', () => {
+  it('deletes settled occurrence docs with fireAt < before, at most one batch, from a single-field query', async () => {
+    const batches = recordBatches();
+    m.orderBy.mockClear();
+    m.getDocs.mockResolvedValue(
+      page(snap('done', { status: 'done', fireAt: 1 }), snap('pending', { status: 'pending', fireAt: 2 }), snap('missed', { status: 'missed', fireAt: 3 })),
+    );
+
+    expect(await createFirestoreRemoteStore().pruneHistory('u1', 1_000)).toBe(2);
+
+    const [q] = m.getDocs.mock.calls[0] as [{ source: { path: string } }];
+    expect(q.source.path).toBe('users/u1/occurrences');
+    expect(m.where).toHaveBeenCalledWith('fireAt', '<', 1_000);
+    expect(m.where).toHaveBeenCalledTimes(1);
+    expect(m.orderBy).toHaveBeenCalledWith('fireAt');
+    expect(m.limit).toHaveBeenCalledWith(PUSH_BATCH_SIZE);
+    expect(batches).toHaveLength(1);
+    expect(batches[0].delete.mock.calls.map(([ref]) => ref.path)).toEqual(['users/u1/occurrences/done', 'users/u1/occurrences/missed']);
+  });
+
+  it('commits nothing when nothing is prunable', async () => {
+    const batches = recordBatches();
+    m.getDocs.mockResolvedValue(page(snap('pending', { status: 'pending', fireAt: 2 })));
+    expect(await createFirestoreRemoteStore().pruneHistory('u1', 1_000)).toBe(0);
+    expect(batches).toHaveLength(0);
+  });
+
+  it('rejects when the query hangs past the timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      m.getDocs.mockImplementation(() => new Promise(() => undefined));
+      const p = createFirestoreRemoteStore().pruneHistory('u1', 1_000);
+      const assertion = expect(p).rejects.toThrow(/timed out/i);
+      await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS);
+      await assertion;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe('pull', () => {
   it('maps docs through the codecs, counts malformed docs as skipped and returns the max syncedAt', async () => {
     const r = makeReminder({ id: 'r1' });
@@ -183,7 +273,7 @@ describe('timeouts are per request', () => {
       const reminders = Array.from({ length: 450 }, (_, i) => makeReminder({ id: `r${i}` }));
       const p = createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] });
       await jest.advanceTimersByTimeAsync(2 * 15_000);
-      await expect(p).resolves.toBeUndefined();
+      await expect(p).resolves.toEqual({ rejected: 0 });
     } finally {
       jest.useRealTimers();
     }
