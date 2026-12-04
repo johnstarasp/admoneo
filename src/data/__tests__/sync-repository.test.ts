@@ -127,6 +127,63 @@ describe('applyRemote', () => {
   });
 });
 
+describe('applyRemote convergence', () => {
+  const entries = async () => (await sync.pendingOutbox(10)).map((e) => `${e.kind}:${e.id}`);
+  const clearOutbox = async () => sync.ack(await sync.pendingOutbox(100));
+
+  it('re-queues a strictly newer local reminder whose entry was already pushed', async () => {
+    await reminders.upsert(makeReminder({ title: 'Local', updatedAt: 9 }));
+    await clearOutbox();
+    await apply({ reminders: [makeReminder({ title: 'Stale remote', updatedAt: 5 })], occurrences: [] });
+    expect((await reminders.get('r1'))?.title).toBe('Local');
+    expect(await entries()).toEqual(['reminder:r1']);
+  });
+
+  it('a tie neither applies nor queues', async () => {
+    await reminders.upsert(makeReminder({ title: 'Local', updatedAt: 5 }));
+    await occurrences.upsertMany([makeOccurrence({ updatedAt: 5 })]);
+    await clearOutbox();
+    await apply({ reminders: [makeReminder({ title: 'Remote', updatedAt: 5 })], occurrences: [makeOccurrence({ updatedAt: 5 })] });
+    expect(await entries()).toEqual([]);
+  });
+
+  it('a local done keeps winning over a later pristine pending and is re-queued', async () => {
+    await occurrences.upsertMany([makeOccurrence({ status: 'done', completedAt: 3, updatedAt: 3 })]);
+    await clearOutbox();
+    await apply({ reminders: [], occurrences: [makeOccurrence({ status: 'pending', updatedAt: 9 })] });
+    expect(await occurrences.get('o1')).toMatchObject({ status: 'done', updatedAt: 3 });
+    expect(await entries()).toEqual(['occurrence:o1']);
+  });
+
+  it('a remote done replaces a later local missed and drops its entry', async () => {
+    await occurrences.upsertMany([makeOccurrence({ status: 'missed', updatedAt: 9 })]);
+    await apply({ reminders: [], occurrences: [makeOccurrence({ status: 'done', completedAt: 3, updatedAt: 3 })] });
+    expect(await occurrences.get('o1')).toMatchObject({ status: 'done', updatedAt: 3 });
+    expect(await entries()).toEqual([]);
+  });
+
+  it('a local done beats a later remote missed', async () => {
+    await occurrences.upsertMany([makeOccurrence({ status: 'done', completedAt: 3, updatedAt: 3 })]);
+    await clearOutbox();
+    await apply({ reminders: [], occurrences: [makeOccurrence({ status: 'missed', updatedAt: 9 })] });
+    expect((await occurrences.get('o1'))?.status).toBe('done');
+    expect(await entries()).toEqual(['occurrence:o1']);
+  });
+
+  it('a snoozed pending beats a later pristine pending, either side', async () => {
+    await occurrences.upsertMany([makeOccurrence({ snoozeCount: 1, fireAt: 1_600_000, updatedAt: 3 })]);
+    await clearOutbox();
+    await apply({ reminders: [], occurrences: [makeOccurrence({ updatedAt: 9 })] });
+    expect(await occurrences.get('o1')).toMatchObject({ snoozeCount: 1, fireAt: 1_600_000 });
+    expect(await entries()).toEqual(['occurrence:o1']);
+
+    await occurrences.upsertMany([makeOccurrence({ id: 'o2', updatedAt: 9 })]);
+    await apply({ reminders: [], occurrences: [makeOccurrence({ id: 'o2', snoozeCount: 1, updatedAt: 3 })] });
+    expect((await occurrences.get('o2'))?.snoozeCount).toBe(1);
+    expect(await entries()).toEqual(['occurrence:o1']);
+  });
+});
+
 describe('migrate v3 → v4', () => {
   it('keeps data, creates the outbox and sets user_version 4', async () => {
     const old = createNodeDb();

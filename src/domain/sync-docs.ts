@@ -182,3 +182,17 @@ export function fromOccurrenceDoc(id: string, d: unknown): Occurrence | null {
 export function remoteWins(localUpdatedAt: number | null, remoteUpdatedAt: number): boolean {
   return localUpdatedAt === null || remoteUpdatedAt > localUpdatedAt;
 }
+
+const STATUS_RANK: Record<OccurrenceStatus, number> = { pending: 0, missed: 1, done: 2, skipped: 2 };
+
+/**
+ * Total order of two versions of one occurrence (> 0: `a` wins). Progress beats recency: a settled
+ * (done/skipped) row beats a missed one, which beats a pending one, and a more-snoozed pending row
+ * beats a less-snoozed one, whatever their updatedAt — so a pristine row another device planned
+ * later never undoes what the user did. Only then does the later updatedAt win. 0 is a tie.
+ */
+export function compareOccurrenceVersions(a: Occurrence, b: Occurrence): number {
+  return (
+    STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.snoozeCount - b.snoozeCount || a.updatedAt - b.updatedAt
+  );
+}
