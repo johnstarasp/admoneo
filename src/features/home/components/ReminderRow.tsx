@@ -137,7 +137,7 @@ export const ReminderRow = memo(function ReminderRow({
     <Text
       variant="callout"
       color="textMuted"
-      numberOfLines={isLarge ? undefined : isEnlarged ? 2 : 1}
+      numberOfLines={isEnlarged ? undefined : 1}
       style={isLarge && styles.metaLarge}>
       <Text variant="callout" color={isOverdue ? 'overdue' : 'textMuted'} style={styles.tabular}>
         {when}

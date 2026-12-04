@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Keyboard, Linking, Platform, TextInput } from 'react-native';
+import { Keyboard, Linking, Platform, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -239,6 +239,20 @@ describe('EditReminderScreen', () => {
       await fireEvent.press(add);
       await waitFor(() => expect(router.back).toHaveBeenCalled());
       expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Pick up package' }));
+    });
+
+    it('on Android at 2× keeps two lines of room for a wrapped placeholder while a field is empty', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        mockFontScale = 2;
+        await renderSheet();
+        const minHeight = () => StyleSheet.flatten(screen.getByLabelText(en.edit.what).props.style).minHeight;
+        expect(minHeight()).toBe(2 * 22 * 2 + 8);
+        await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
+        expect(minHeight()).toBeUndefined();
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
 
     it('at 2× disables the header Add until it can save', async () => {

@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { act, renderRouter } from 'expo-router/testing-library';
 
+import { Platform } from 'react-native';
+
 import RootLayout from '@/app/_layout';
 
 let mockFontScale = 1;
@@ -71,6 +73,22 @@ describe('stack and sheets with large text', () => {
   it('grows the iOS header title with the text, capped at 1.6×', async () => {
     const screen = await open('/settings', 3.1);
     expect(find(screen.toJSON(), 'RNSScreenStackHeaderConfig').at(-1)).toMatchObject({ titleFontSize: 27 });
+  });
+
+  describe('on Android', () => {
+    beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
+    afterEach(() => jest.restoreAllMocks());
+
+    it('leaves the header title alone at the default size', async () => {
+      const screen = await open('/settings', 1);
+      expect(find(screen.toJSON(), 'RNSScreenStackHeaderConfig').at(-1)?.titleFontSize).toBeUndefined();
+    });
+
+    it('grows the header title with the text, given in sp', async () => {
+      // 20 dp x min(2, 1.6) = 32 dp, passed as 16 sp because Android multiplies by the font scale itself.
+      const screen = await open('/settings', 2);
+      expect(find(screen.toJSON(), 'RNSScreenStackHeaderConfig').at(-1)).toMatchObject({ titleFontSize: 16 });
+    });
   });
 
   it('opens the Add sheet at 3/4 (pull to full) at the default text size', async () => {

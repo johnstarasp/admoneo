@@ -165,7 +165,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const { uses24h } = useLocale();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const { isEnlarged, isLarge } = useTextScale();
+  const { fontScale, isEnlarged, isLarge } = useTextScale();
   const [expanded, setExpanded] = useState<Expanded>(null);
   const [showInlinePicker, setShowInlinePicker] = useState(false);
   /** Saved while a permission was just denied: the sheet stays open on this hint until Done. */
@@ -231,6 +231,12 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
           onPress: onSave,
         }
       : undefined;
+  // Android sizes a multiline input by its text, not by a placeholder that wraps at larger text sizes: while
+  // empty, keep room for two lines so the placeholder is not cut off.
+  const placeholderRoom = (variant: 'headline' | 'body', value: string) =>
+    Platform.OS === 'android' && isEnlarged && value === ''
+      ? { minHeight: 2 * (typography[variant].lineHeight ?? 0) * Math.min(fontScale, TEXT_SCALE_CAPS[variant]) + 2 * space.xs }
+      : null;
   const footerHint = blockHint && !savedHint ? blockHint : undefined;
   const footerEmpty = headerSave !== undefined && !footerHint && !vm.saveFailed;
 
@@ -259,7 +265,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
             onSubmitEditing={focusNote}
             maxLength={200}
             maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
-            style={[typography.headline, styles.input, { color: colors.text }]}
+            style={[typography.headline, styles.input, { color: colors.text }, placeholderRoom('headline', vm.title)]}
           />
           <TextInput
             ref={noteRef}
@@ -274,7 +280,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
             onSubmitEditing={Keyboard.dismiss}
             maxLength={1000}
             maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
-            style={[typography.body, styles.input, { color: colors.text }]}
+            style={[typography.body, styles.input, { color: colors.text }, placeholderRoom('body', vm.note)]}
           />
         </Card>
 
