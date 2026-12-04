@@ -7,7 +7,7 @@ import Foundation
 //
 // Registration: these types live in the ExpoAlarmKit static-library pod, not the app target.
 // Xcode (verified with 27.2) runs ExtractAppIntentsMetadata on the pod target, producing
-// ExpoAlarmKit.appintents, and merges it into reminderApp.app/Metadata.appintents via the app
+// ExpoAlarmKit.appintents, and merges it into <App>.app/Metadata.appintents via the app
 // target's static metadata file list; the system resolves the intents from that file even when it
 // launches the app in the background. If a future Xcode stops merging static-library metadata,
 // the fallback is an app-target file (added by this module's config plugin, never by editing ios/)
