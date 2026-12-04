@@ -1,3 +1,5 @@
+import { inTimeZone } from '@test/support/time-zone';
+
 import { buildAlertPlan } from '../alert-plan';
 import { occurrenceId } from '../ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '../occurrence-rules';
@@ -29,6 +31,7 @@ const occ = (reminderId: string, scheduledAt: number, over: Partial<Occurrence> 
   completedAt: null,
   updatedAt: 0,
   deletedAt: null,
+  plannedTz: 'Europe/Athens',
   ...over,
 });
 const daily9 = (startsAt: number): Schedule => ({
@@ -111,6 +114,7 @@ describe('reconcileReminder — repeat', () => {
       completedAt: null,
       updatedAt: now,
       deletedAt: null,
+      plannedTz: 'Europe/Athens',
     });
     expect(res.reminder).toBe(r);
 
@@ -214,7 +218,8 @@ describe('reconcileReminder — repeat', () => {
   it('schedule edit: soft-deleted future rows do not advance the cursor', () => {
     // daily 09:00 edited to 18:00 at Dec 3 12:00; today's 09:00 done; tomorrow's 09:00 tombstoned by the edit
     const now = t(2026, 12, 3, 12);
-    const edited = reminder({ type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 0 } }, startsAt: day0 });
+    // The service starts an edited series no earlier than the edit (rows before it are history).
+    const edited = reminder({ type: 'repeat', rule: { kind: 'daily', time: { hour: 18, minute: 0 } }, startsAt: now });
     const existing = [
       occ('r1', day0, { status: 'done', completedAt: t(2026, 12, 3, 9, 5) }),
       occ('r1', t(2026, 12, 4, 9), { deletedAt: now }),
@@ -317,5 +322,190 @@ describe('reconcileReminder — once', () => {
   it('stopped → no upserts', () => {
     const stopped = { ...r, status: 'stopped' as const };
     expect(reconcileReminder(stopped, [], t(2026, 12, 3)).upserts).toEqual([]);
+  });
+});
+
+describe('reconcileReminder — time-zone change (repeats follow local wall-clock time)', () => {
+  // Instants in UTC; in December Athens is UTC+2 and London UTC+0.
+  const Z = (d: number, h: number, min = 0) => Date.UTC(2026, 11, d, h, min);
+  const daily10: Schedule = {
+    type: 'repeat',
+    rule: { kind: 'daily', time: { hour: 10, minute: 0 } },
+    startsAt: Z(1, 6), // Dec 1, 08:00 Athens / 06:00 London
+  };
+  const r = reminder(daily10);
+  const live = (all: Occurrence[]) => all.filter((o) => o.deletedAt === null);
+  const byStatus = (all: Occurrence[], s: Occurrence['status']) =>
+    live(all)
+      .filter((o) => o.status === s)
+      .map((o) => o.scheduledAt);
+
+  /** Reconciles in `tz`, checks idempotence and returns every row after the upserts. */
+  const reconcileIn = (tz: string, existing: Occurrence[], now: number) =>
+    inTimeZone(tz, () => {
+      const all = merge(existing, reconcileReminder(r, existing, now).upserts);
+      expect(reconcileReminder(r, all, now).upserts).toEqual([]);
+      return all;
+    });
+
+  describe('Athens → London (west)', () => {
+    // Planned in Athens: 10:00 Athens = 08:00 UTC.
+    const planned = () => [occ('r1', Z(2, 8), { status: 'done', completedAt: Z(2, 8, 5) }), occ('r1', Z(3, 8))];
+
+    it("before the slot: today's row moves to 10:00 London; nothing is backfilled", () => {
+      const all = reconcileIn('Europe/London', planned(), Z(3, 7)); // 07:00 London
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 10)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+      expect(all.find((o) => o.scheduledAt === Z(3, 8))?.deletedAt).toBe(Z(3, 7));
+      expect(all.find((o) => o.scheduledAt === Z(3, 10))?.plannedTz).toBe('Europe/London');
+      inTimeZone('Europe/London', () => {
+        const items = live(all).map((occurrence) => ({ reminder: r, occurrence }));
+        const plan = buildAlertPlan(items, [r], Z(3, 7), false);
+        expect(plan.slice(0, 2).map((a) => a.fireAt)).toEqual([Z(3, 10), Z(4, 10)]);
+      });
+    });
+
+    it('between the old and the new instant: the row that rang early moves to 10:00 London', () => {
+      const all = reconcileIn('Europe/London', planned(), Z(3, 9)); // 09:00 London
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 10)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+    });
+
+    it("after the slot: the overdue row is today's slot — no second row, nothing missed", () => {
+      const all = reconcileIn('Europe/London', planned(), Z(3, 10, 30));
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 8)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+      expect(live(all)).toHaveLength(2);
+
+      // Tomorrow's slot closes it as missed for real, and tomorrow follows London time.
+      const next = reconcileIn('Europe/London', all, Z(4, 10, 30));
+      expect(byStatus(next, 'missed')).toEqual([Z(3, 8)]);
+      expect(byStatus(next, 'pending')).toEqual([Z(4, 10)]);
+    });
+
+    it("a snoozed row stays and still stands for today's slot", () => {
+      const existing = [
+        occ('r1', Z(2, 8), { status: 'done', completedAt: Z(2, 8, 5) }),
+        occ('r1', Z(3, 8), { snoozeCount: 1, fireAt: Z(3, 8, 10) }),
+      ];
+      const all = reconcileIn('Europe/London', existing, Z(3, 10, 30));
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 8)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+    });
+
+    it("alerts: a snoozed row's slot is not planned a second time", () => {
+      const existing = [occ('r1', Z(3, 8), { snoozeCount: 1, fireAt: Z(3, 9, 30) })];
+      const all = reconcileIn('Europe/London', existing, Z(3, 9));
+      inTimeZone('Europe/London', () => {
+        const items = live(all).map((occurrence) => ({ reminder: r, occurrence }));
+        const plan = buildAlertPlan(items, [r], Z(3, 9), false);
+        expect(plan.slice(0, 2).map((a) => a.fireAt)).toEqual([Z(3, 9, 30), Z(4, 10)]);
+      });
+    });
+
+    it("done in Athens today: today's London slot is not re-created", () => {
+      const existing = [occ('r1', Z(3, 8), { status: 'done', completedAt: Z(3, 8, 5) })];
+      const all = reconcileIn('Europe/London', existing, Z(3, 9));
+      expect(byStatus(all, 'pending')).toEqual([Z(4, 10)]);
+    });
+  });
+
+  describe('London → Athens (east)', () => {
+    // Planned in London: 10:00 London = 10:00 UTC = 12:00 Athens.
+    const london = { plannedTz: 'Europe/London' };
+    const planned = () => [
+      occ('r1', Z(2, 10), { status: 'done', completedAt: Z(2, 10, 5), ...london }),
+      occ('r1', Z(3, 10), london),
+    ];
+
+    it("before the slot: today's row moves to 10:00 Athens", () => {
+      const all = reconcileIn('Europe/Athens', planned(), Z(3, 7)); // 09:00 Athens
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 8)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+    });
+
+    it('after 10:00 Athens but before the old instant: one overdue row for today, nothing missed', () => {
+      const all = reconcileIn('Europe/Athens', planned(), Z(3, 9)); // 11:00 Athens
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 8)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+    });
+
+    it("after both: the overdue row is today's slot", () => {
+      const all = reconcileIn('Europe/Athens', planned(), Z(3, 11)); // 13:00 Athens
+      expect(byStatus(all, 'pending')).toEqual([Z(3, 10)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+      const next = reconcileIn('Europe/Athens', all, Z(4, 9));
+      expect(byStatus(next, 'missed')).toEqual([Z(3, 10)]);
+      expect(byStatus(next, 'pending')).toEqual([Z(4, 8)]);
+    });
+  });
+
+  it('far west (Tokyo → Los Angeles): a row keeps its calendar day', () => {
+    // Dec 4 10:00 Tokyo = Dec 4 01:00 UTC = Dec 3 17:00 LA; LA's Dec 4 10:00 is 18:00 UTC.
+    const tokyo = { plannedTz: 'Asia/Tokyo' };
+    const existing = [occ('r1', Z(3, 1), { status: 'done', completedAt: Z(3, 1), ...tokyo }), occ('r1', Z(4, 1), tokyo)];
+    const all = reconcileIn('America/Los_Angeles', existing, Z(3, 20)); // Dec 3 12:00 LA
+    expect(byStatus(all, 'pending')).toEqual([Z(4, 18)]);
+    expect(byStatus(all, 'missed')).toEqual([]);
+  });
+
+  it('across midnight (00:30 daily, Athens → London): no phantom for the previous day', () => {
+    const s: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 0, minute: 30 } }, startsAt: Z(1, 0) };
+    const mid = reminder(s);
+    // Athens Dec 3 00:30 = Dec 2 22:30 UTC; Athens Dec 4 00:30 = Dec 3 22:30 UTC.
+    const existing = [occ('r1', Z(2, 22, 30), { status: 'done', completedAt: Z(2, 22, 35) }), occ('r1', Z(3, 22, 30))];
+    inTimeZone('Europe/London', () => {
+      const now = Z(3, 22); // Dec 3 22:00 London
+      const all = merge(existing, reconcileReminder(mid, existing, now).upserts);
+      expect(reconcileReminder(mid, all, now).upserts).toEqual([]);
+      expect(byStatus(all, 'pending')).toEqual([Z(4, 0, 30)]);
+      expect(byStatus(all, 'missed')).toEqual([]);
+    });
+  });
+
+  it('half-hour zone (Kolkata → Athens): the row moves to 10:00 Athens', () => {
+    // 10:00 Kolkata (UTC+5:30) = 04:30 UTC; 10:00 Athens = 08:00 UTC.
+    const kolkata = { plannedTz: 'Asia/Kolkata' };
+    const existing = [
+      occ('r1', Z(2, 4, 30), { status: 'done', completedAt: Z(2, 4, 35), ...kolkata }),
+      occ('r1', Z(3, 4, 30), kolkata),
+    ];
+    const all = reconcileIn('Europe/Athens', existing, Z(3, 6)); // 08:00 Athens
+    expect(byStatus(all, 'pending')).toEqual([Z(3, 8)]);
+    expect(byStatus(all, 'missed')).toEqual([]);
+  });
+
+  it('rows with no recorded zone are treated as planned here (never remapped)', () => {
+    // Rows written before zones were recorded keep the old behaviour; only their slot is their own time.
+    const existing = [occ('r1', Z(3, 8), { snoozeCount: 1, fireAt: Z(3, 8, 10), plannedTz: null })];
+    inTimeZone('Europe/London', () => {
+      const res = reconcileReminder(r, existing, Z(3, 10, 30));
+      expect(res.upserts.map((o) => [o.scheduledAt, o.status])).toEqual([
+        [Z(3, 8), 'missed'],
+        [Z(3, 10), 'pending'],
+      ]);
+    });
+  });
+
+  it('a DST change in the same zone creates nothing extra', () => {
+    const s: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 10, minute: 0 } }, startsAt: t(2027, 3, 20) };
+    const dst = reminder(s);
+    // Mar 28 2027: Athens springs forward; both rows were planned before the change.
+    const existing = [occ('r1', t(2027, 3, 27, 10), { status: 'done', completedAt: 1 }), occ('r1', t(2027, 3, 28, 10))];
+    expect(reconcileReminder(dst, existing, t(2027, 3, 28, 9)).upserts).toEqual([]);
+    const after = reconcileReminder(dst, existing, t(2027, 3, 29, 10, 30));
+    expect(after.upserts.map((o) => [o.scheduledAt, o.status])).toEqual([
+      [t(2027, 3, 28, 10), 'missed'],
+      [t(2027, 3, 29, 10), 'pending'],
+    ]);
+  });
+
+  it('one-time reminders keep their absolute instant', () => {
+    const once = reminder({ type: 'once', dueAt: Z(5, 8) }); // planned as 10:00 Athens
+    const existing = [occ('r1', Z(5, 8))];
+    inTimeZone('Europe/London', () => {
+      expect(reconcileReminder(once, existing, Z(3, 12)).upserts).toEqual([]);
+      expect(reconcileReminder(once, existing, Z(5, 9)).upserts).toEqual([]);
+    });
   });
 });
