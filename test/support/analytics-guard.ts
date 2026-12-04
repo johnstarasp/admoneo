@@ -35,6 +35,10 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   },
   notification_permission: { result: ['granted', 'denied'] },
   alarm_permission: { result: ['authorized', 'denied'] },
+  sign_in: { provider: ['apple', 'google'], result: ['signedIn', 'cancelled', 'failed'] },
+  sign_out: {},
+  account_deleted: { result: ['deleted', 'cancelled', 'failed'] },
+  sync_failed: {},
 };
 
 export const SCREEN_NAMES: readonly string[] = [
