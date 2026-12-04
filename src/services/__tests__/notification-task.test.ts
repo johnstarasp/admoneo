@@ -155,6 +155,93 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
     expect(markDone).not.toHaveBeenCalled();
   });
 
+  describe('launch queue', () => {
+    const QUEUE = 'notifications.queuedResponses.v1';
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) await new Promise((res) => setImmediate(res));
+    };
+    const appService = () =>
+      new ReminderService({
+        db: mockDb,
+        reminders: new ReminderRepository(mockDb),
+        occurrences: new OccurrenceRepository(mockDb),
+        scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
+        clock: Date.now,
+      });
+    const launch = async (app: ReminderService) => {
+      registerNotificationResponses(app, jest.fn())();
+      await flush();
+    };
+    const queued = (): unknown[] => JSON.parse(Storage.getItemSync(QUEUE) ?? '[]') as unknown[];
+    const failTaskOnce = async (action: string) => {
+      const spy = jest.spyOn(mockDb, 'withTransactionAsync').mockRejectedValueOnce(new Error('busy'));
+      expect(await handleBackgroundNotification(nativeResponse(action, occId))).toBe(2);
+      spy.mockRestore();
+    };
+
+    it('a queued Snooze and the launch response for the same tap snooze once, re-ringing from the tap', async () => {
+      await failTaskOnce('snooze');
+      jest.setSystemTime(NOW + 5 * 60_000); // the app is opened 5 min after the tap
+      N.getLastNotificationResponse.mockReturnValue(response('snooze', occId) as unknown as Notifications.NotificationResponse);
+      await launch(appService());
+      expect(await stored()).toMatchObject({ snoozeCount: 1 });
+      N.getLastNotificationResponse.mockReturnValue(null);
+      Storage.setItemSync('notifications.processedResponses.v1', '[]'); // even with the claim gone,
+      await launch(appService()); // the queue entry was removed, so nothing replays
+      expect(await stored()).toMatchObject({ snoozeCount: 1 });
+      expect(queued()).toEqual([]);
+    });
+
+    it('a queued Snooze replayed late re-rings from the original tap, not from launch', async () => {
+      await failTaskOnce('snooze');
+      jest.setSystemTime(NOW + 5 * 60_000);
+      await launch(appService());
+      expect(await stored()).toMatchObject({ snoozeCount: 1, fireAt: NOW + 10 * 60_000 });
+    });
+
+    it('the stored queue holds ids only, never the notification text', async () => {
+      await failTaskOnce('done');
+      const raw = Storage.getItemSync(QUEUE) ?? '';
+      expect(raw).toContain(occId);
+      expect(raw).not.toContain('Pills');
+    });
+
+    it('tolerates a corrupt or non-array queue', async () => {
+      const app = appService();
+      const markDone = jest.spyOn(app, 'markDone');
+      for (const bad of ['not json', '{"a":1}', '[1,null,{"response":{}}]']) {
+        Storage.setItemSync(QUEUE, bad);
+        await launch(app);
+      }
+      expect(markDone).not.toHaveBeenCalled();
+      expect((await stored())?.status).toBe('pending');
+    });
+
+    it('a queued entry that keeps failing is retried on each launch, then dropped after 3 attempts', async () => {
+      await failTaskOnce('done');
+      const app = appService();
+      const markDone = jest.spyOn(app, 'markDone').mockRejectedValue(new Error('busy'));
+      await launch(app);
+      expect(queued()).toHaveLength(1);
+      await launch(app);
+      await launch(app);
+      expect(markDone).toHaveBeenCalledTimes(3);
+      expect(queued()).toEqual([]);
+      await launch(app);
+      expect(markDone).toHaveBeenCalledTimes(3);
+    });
+
+    it('drops an entry older than 24 h without applying it', async () => {
+      await failTaskOnce('done');
+      jest.setSystemTime(NOW + 25 * 3_600_000);
+      const app = appService();
+      const markDone = jest.spyOn(app, 'markDone');
+      await launch(app);
+      expect(markDone).not.toHaveBeenCalled();
+      expect(queued()).toEqual([]);
+    });
+  });
+
   it('a task failure queues the response, and the next launch applies it exactly once', async () => {
     const spy = jest.spyOn(mockDb, 'withTransactionAsync').mockRejectedValue(new Error('busy'));
     expect(await handleBackgroundNotification(nativeResponse('done', occId))).toBe(2);
