@@ -20,6 +20,12 @@ jest.mock('@/theme/icon-font', () => ({
   },
 }));
 
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
+}));
+
 const wrap = (children: ReactNode) => <ThemeProvider preference="light">{children}</ThemeProvider>;
 /** The theme's colour for a role, read the way the app reads it. */
 async function themeColor(role: ColorRole): Promise<string> {
@@ -72,6 +78,32 @@ describe('Icon', () => {
     } finally {
       mockIconFont = null;
     }
+  });
+
+  describe('with large text', () => {
+    afterEach(() => {
+      mockFontScale = 1;
+    });
+
+    it('keeps its size at the default text size', async () => {
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(22);
+    });
+
+    it('grows with the text, up to twice its size', async () => {
+      mockFontScale = 1.5;
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(33);
+      mockFontScale = 3;
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(44);
+    });
+
+    it('keeps a fixed size when asked to', async () => {
+      mockFontScale = 3;
+      await render(wrap(<Icon name="plus" size={22} fixedSize />));
+      expect(lastProps().size).toBe(22);
+    });
   });
 
   it('only names real Material Symbols, never emoji or text glyphs', () => {

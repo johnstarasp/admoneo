@@ -1,7 +1,7 @@
 import { Stack, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
@@ -14,6 +14,7 @@ import { applyConsentAndTrack } from '@/services/diagnostics';
 import { useScreenTracking } from '@/services/screen-tracking';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
+import { scaledSize, TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
 void SplashScreen.preventAutoHideAsync();
 // The launch animation's first frame is identical to the splash, so drop it instantly: Android otherwise
@@ -21,6 +22,12 @@ void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 0, fade: false });
 // Must run before the notification scheduler is created so action titles are localized.
 initI18n(getSettings().language);
+/** iOS draws stack header titles at a fixed 17 pt (bold system font) whatever the text size. */
+const IOS_HEADER_TITLE_SIZE = 17;
+/** Add / Edit sheet heights: 3/4 with a pull to full, or full height only when the text is large. */
+const SHEET_DETENTS = [0.75, 1];
+const SHEET_DETENTS_LARGE = [1];
+
 /** The launch animation plays once per cold start (module state survives a RootLayout remount). */
 let launchPlayed = false;
 
@@ -29,6 +36,15 @@ function AppStack() {
   const { colors } = useTheme();
   // Read during render (navigation.getState() would be stale there) so a push re-renders with the new stack.
   const navState = useRootNavigationState();
+  const { fontScale, isLarge } = useTextScale();
+  // Large text: the sheet opens at full height, the 3/4 detent leaves too little room for the form.
+  const sheetDetents = isLarge ? SHEET_DETENTS_LARGE : SHEET_DETENTS;
+  // iOS: the back button grows with Dynamic Type but the title does not; grow it too, capped like a title.
+  // Android's toolbar title already follows the font scale (sp), so it keeps its native size.
+  const headerTitleStyle =
+    Platform.OS === 'ios'
+      ? { fontSize: scaledSize(IOS_HEADER_TITLE_SIZE, fontScale, TEXT_SCALE_CAPS.title) }
+      : undefined;
   return (
     <Stack
       // A function so it re-runs on every render: titles and back titles follow a language change at once.
@@ -39,6 +55,7 @@ function AppStack() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
+        headerTitleStyle,
         contentStyle: { backgroundColor: colors.background },
       })}
     >
@@ -50,7 +67,7 @@ function AppStack() {
         name="reminder/new"
         options={{
           presentation: 'formSheet',
-          sheetAllowedDetents: [0.75, 1],
+          sheetAllowedDetents: sheetDetents,
           sheetGrabberVisible: true,
           headerShown: false, // the sheet draws its own Cancel / title row
         }}
@@ -60,7 +77,7 @@ function AppStack() {
         name="reminder/[id]/edit"
         options={{
           presentation: 'formSheet',
-          sheetAllowedDetents: [0.75, 1],
+          sheetAllowedDetents: sheetDetents,
           sheetGrabberVisible: true,
           headerShown: false, // the sheet draws its own Cancel / title row
         }}

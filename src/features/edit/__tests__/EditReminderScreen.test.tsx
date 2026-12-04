@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Keyboard, Linking, Platform, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
@@ -14,6 +14,12 @@ import { makeReminder } from '@test/support/fixtures';
 import { EditReminderScreen } from '../EditReminderScreen';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
+}));
 
 const mockService = {
   create: jest.fn<Promise<Result<Reminder, 'emptyTitle'>>, [ReminderDraft]>(),
@@ -193,5 +199,53 @@ describe('EditReminderScreen', () => {
     expect(note.props.submitBehavior).toBe('blurAndSubmit');
     await fireEvent(note, 'submitEditing');
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  describe('large text', () => {
+    afterEach(() => {
+      mockFontScale = 1;
+    });
+
+    it('at the default size keeps Cancel · title in one row and Add in the footer', async () => {
+      await renderSheet();
+      const bar = screen.getByTestId('edit-top-bar');
+      expect(within(bar).getByText(en.actions.cancel)).toBeTruthy();
+      expect(within(bar).getByText(en.edit.titleNew)).toBeTruthy();
+      expect(screen.queryByTestId('edit-top-actions')).toBeNull();
+      expect(screen.queryByTestId('edit-top-save')).toBeNull();
+      expect(screen.getByLabelText(en.edit.what).props.multiline).toBeFalsy();
+      await fireEvent.press(screen.getByText('In 1 h'));
+      expect(await screen.findByText('Add · 13:00 today')).toBeTruthy();
+    });
+
+    it('at 2× puts Cancel and Add on their own row, the title on its own line, and Add works', async () => {
+      mockFontScale = 2;
+      await renderSheet();
+      const actions = screen.getByTestId('edit-top-actions');
+      expect(within(actions).getByText(en.actions.cancel)).toBeTruthy();
+      expect(within(actions).queryByText(en.edit.titleNew)).toBeNull();
+      // Capped like a title so Cancel and Add / Save share one row in Greek too.
+      expect(within(actions).getByText(en.actions.cancel).props.maxFontSizeMultiplier).toBe(1.6);
+      expect(within(screen.getByTestId('edit-top-bar')).getByText(en.edit.titleNew)).toBeTruthy();
+      // A long title wraps instead of scrolling sideways out of sight.
+      expect(screen.getByLabelText(en.edit.what).props.multiline).toBe(true);
+
+      await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
+      await fireEvent.press(screen.getByText('In 1 h'));
+      // The short verb is shown; VoiceOver / TalkBack still hear the full label. No second Add in the footer.
+      const add = within(actions).getByLabelText('Add · 13:00 today');
+      expect(within(add).getByText(en.actions.add)).toBeTruthy();
+      expect(screen.getAllByLabelText('Add · 13:00 today')).toHaveLength(1);
+      await fireEvent.press(add);
+      await waitFor(() => expect(router.back).toHaveBeenCalled());
+      expect(mockService.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Pick up package' }));
+    });
+
+    it('at 2× disables the header Add until it can save', async () => {
+      mockFontScale = 2;
+      await renderSheet();
+      const add = screen.getByTestId('edit-top-save');
+      expect(add.props.accessibilityState).toMatchObject({ disabled: true });
+    });
   });
 });

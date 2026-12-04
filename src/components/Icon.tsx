@@ -3,6 +3,7 @@ import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { useTheme, type ColorRole } from '@/theme';
 
 import { iconFont } from '@/theme/icon-font';
+import { ICON_SCALE_CAP, scaledSize, useTextScale } from '@/theme/useTextScale';
 
 /** SF Symbol on iOS; Material Symbol on Android (Rounded: theme/icon-font.android.ts) and web. */
 type IconSpec = { ios: SFSymbol; android: AndroidSymbol };
@@ -26,9 +27,24 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-/** A decorative, theme-tinted symbol. Always hidden from assistive tech: label the control instead. */
-export function Icon({ name, size = 22, color = 'text' }: { name: IconName; size?: number; color?: ColorRole }) {
+/**
+ * A decorative, theme-tinted symbol. Always hidden from assistive tech: label the control instead.
+ * Grows with the system text size (up to ICON_SCALE_CAP) to keep pace with the text beside it; `fixedSize` opts out.
+ */
+export function Icon({
+  name,
+  size: baseSize = 22,
+  color = 'text',
+  fixedSize = false,
+}: {
+  name: IconName;
+  size?: number;
+  color?: ColorRole;
+  fixedSize?: boolean;
+}) {
   const { colors } = useTheme();
+  const { fontScale } = useTextScale();
+  const size = fixedSize ? baseSize : scaledSize(baseSize, fontScale, ICON_SCALE_CAP);
   const spec: IconSpec = ICONS[name];
   return (
     <SymbolView

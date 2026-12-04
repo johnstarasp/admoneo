@@ -25,7 +25,8 @@ export const AddButton = memo(function AddButton({
   const { colors, shadows } = useTheme();
   const [glass] = useState(canUseGlass);
 
-  const glyph = <Icon name="plus" size={28} color="onTint" />;
+  // Fixed: the floating button keeps its size so it covers as little of the list as possible.
+  const glyph = <Icon name="plus" size={28} color="onTint" fixedSize />;
   return (
     <Pressable
       onPress={onPress}

@@ -33,7 +33,8 @@ export const Chip = memo(function Chip({
       hitSlop={4}
       style={[styles.chip, { backgroundColor: selected ? colors.tint : colors.card }, selected ? null : shadows.card]}>
       {icon ? <Icon name={icon} size={15} color={selected ? 'onTint' : 'text'} /> : null}
-      <Text variant="callout" color={selected ? 'onTint' : 'text'}>
+      {/* Wraps inside the pill rather than running past the screen edge at large text sizes. */}
+      <Text variant="callout" color={selected ? 'onTint' : 'text'} style={styles.label}>
         {label}
       </Text>
     </Pressable>
@@ -49,5 +50,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md + 2,
     paddingVertical: space.sm,
     borderRadius: radii.pill,
+    maxWidth: '100%',
   },
+  label: { flexShrink: 1 },
 });
