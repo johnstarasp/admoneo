@@ -80,23 +80,19 @@ export async function deleteAccountSafely({
   remote: RemoteStore;
 }): Promise<DeleteResult> {
   Storage.setItemSync(DELETING_KEY, '1');
-  // No push or pull may race the backup wipe (a resume after the re-auth sheet, a pending debounce).
-  await engine.suspend();
   try {
-    const result = await auth.deleteAccount(remote);
-    if (result === 'deleted') {
-      engine.reset();
-      engine.resume();
-    } else if (result === 'failed') {
-      engine.reset();
-      engine.resume();
-      await engine.syncNow();
-    } else {
-      engine.resume();
+    let result: DeleteResult;
+    // No push or pull may race the backup wipe (a resume after the re-auth sheet, a pending debounce).
+    await engine.suspend();
+    try {
+      result = await auth.deleteAccount(remote);
+      if (result !== 'cancelled') engine.reset();
+    } finally {
+      engine.resume(); // also when deleteAccount threw
     }
+    if (result === 'failed') await engine.syncNow();
     return result;
   } finally {
-    engine.resume(); // also when deleteAccount threw
     Storage.removeItemSync(DELETING_KEY);
   }
 }
