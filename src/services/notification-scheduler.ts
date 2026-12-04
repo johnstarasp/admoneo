@@ -14,10 +14,12 @@ export const ACTION_SNOOZE = 'snooze';
 export const CHANNEL_ID = 'reminders';
 
 /**
- * Done/Snooze buttons. With `opensAppToForeground: false` and the app killed, no JS listener runs.
- * iOS: Snooze opens the app so the service can schedule the re-ring; Done stays in the background
- * (best effort, recovered from the last response on next launch). Android: both stay in the
- * background; the headless task in notification-task.ts applies them.
+ * Done/Snooze buttons. With `opensAppToForeground: false` and the app killed:
+ * iOS launches the app in the background and the response reaches the app's listener / last
+ * response (best effort: if iOS ends that launch before JS applies it, the response is lost, since
+ * expo-notifications keeps it only in memory). Snooze opens the app so the re-ring is scheduled.
+ * Android: both stay in the background; the headless task in notification-task.ts applies them, and
+ * queues any it fails to apply for the next launch.
  */
 export function notificationActions(os: string): Notifications.NotificationAction[] {
   return [
