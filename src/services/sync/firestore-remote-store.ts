@@ -38,6 +38,7 @@ function firestore(): Firestore {
   return db;
 }
 
+/** Rejects when one Firestore request (a page read or a batch commit) is not answered within REMOTE_TIMEOUT_MS. */
 function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
@@ -58,7 +59,7 @@ async function pushAll(uid: string, changes: RemoteChanges): Promise<void> {
     for (const { coll, id, data } of items.slice(i, i + PUSH_BATCH_SIZE)) {
       batch.set(doc(collectionPath(uid, coll), id), { ...data, syncedAt: serverTimestamp() });
     }
-    await batch.commit();
+    await withTimeout(batch.commit());
   }
 }
 
@@ -76,7 +77,7 @@ async function pullCollection<T>(
   for (;;) {
     const constraints = [where('syncedAt', '>', after), orderBy('syncedAt'), limit(PULL_PAGE_SIZE)];
     const q = query(collectionPath(uid, coll), ...constraints, ...(last ? [startAfter(last)] : []));
-    const snap = await getDocs(q);
+    const snap = await withTimeout(getDocs(q));
     for (const d of snap.docs) {
       const { syncedAt, ...data } = d.data() as Record<string, unknown>;
       if (syncedAt instanceof Timestamp) out.maxSyncedAt = Math.max(out.maxSyncedAt ?? 0, syncedAt.toMillis());
@@ -97,25 +98,29 @@ async function pullAll(uid: string, since: number): Promise<PullResult> {
     reminders: reminders.rows,
     occurrences: occurrences.rows,
     skipped: reminders.skipped + occurrences.skipped,
-    cursor: seen.length > 0 ? Math.max(...seen) : since,
+    // Reminders are read before occurrences, so a doc committed in between can sit below this cursor;
+    // the PULL_OVERLAP_MS re-read window covers it as long as a whole pull stays well under a minute.
+    cursor: Math.max(since, ...seen),
   };
 }
 
 async function deleteCollection(uid: string, coll: Collection): Promise<void> {
   for (;;) {
-    const snap = await getDocs(query(collectionPath(uid, coll), limit(PUSH_BATCH_SIZE)));
+    const snap = await withTimeout(getDocs(query(collectionPath(uid, coll), limit(PUSH_BATCH_SIZE))));
     if (snap.docs.length === 0) return;
     const batch = writeBatch(firestore());
     for (const d of snap.docs) batch.delete(doc(collectionPath(uid, coll), d.id));
-    await batch.commit();
+    await withTimeout(batch.commit());
   }
 }
 
 export function createFirestoreRemoteStore(): RemoteStore {
   return {
-    pull: (uid, since) => withTimeout(pullAll(uid, since)),
-    push: (uid, changes) => withTimeout(pushAll(uid, changes)),
-    deleteAll: (uid) =>
-      withTimeout(deleteCollection(uid, 'reminders').then(() => deleteCollection(uid, 'occurrences'))),
+    pull: pullAll,
+    push: pushAll,
+    deleteAll: async (uid) => {
+      await deleteCollection(uid, 'reminders');
+      await deleteCollection(uid, 'occurrences');
+    },
   };
 }
