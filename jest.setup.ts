@@ -43,6 +43,58 @@ jest.mock('@react-native-firebase/analytics', () => {
   };
 });
 
+jest.mock('@react-native-firebase/auth', () => {
+  const instance = { currentUser: null };
+  return {
+    getAuth: jest.fn(() => instance),
+    onAuthStateChanged: jest.fn(() => () => undefined),
+    signInWithCredential: jest.fn(() => Promise.resolve({ user: null })),
+    signOut: jest.fn(() => Promise.resolve()),
+    deleteUser: jest.fn(() => Promise.resolve()),
+    GoogleAuthProvider: { credential: jest.fn(() => ({ providerId: 'google.com' })) },
+    AppleAuthProvider: { credential: jest.fn(() => ({ providerId: 'apple.com' })) },
+  };
+});
+// Firestore stand-in: refs are plain `{ path }` objects, queries record their constraints, and each test
+// scripts `getDocs` / inspects `writeBatch` through the exported jest.fn()s (modular API only).
+jest.mock('@react-native-firebase/firestore', () => {
+  const SERVER_TIMESTAMP = { __sentinel: 'serverTimestamp' };
+  class Timestamp {
+    ms: number;
+    constructor(millis: number) {
+      this.ms = millis;
+    }
+    static fromMillis(millis: number) {
+      return new Timestamp(millis);
+    }
+    toMillis() {
+      return this.ms;
+    }
+  }
+  const db = { __db: true };
+  return {
+    Timestamp,
+    getFirestore: jest.fn(() => db),
+    initializeFirestore: jest.fn(() => db),
+    collection: jest.fn((_db: unknown, ...path: string[]) => ({ path: path.join('/') })),
+    doc: jest.fn((parent: { path?: string }, ...path: string[]) => ({
+      path: [parent.path, ...path].filter(Boolean).join('/'),
+    })),
+    query: jest.fn((source: unknown, ...constraints: unknown[]) => ({ source, constraints })),
+    where: jest.fn((field: string, op: string, value: unknown) => ({ type: 'where', field, op, value })),
+    orderBy: jest.fn((field: string) => ({ type: 'orderBy', field })),
+    limit: jest.fn((n: number) => ({ type: 'limit', n })),
+    startAfter: jest.fn((snap: unknown) => ({ type: 'startAfter', snap })),
+    getDocs: jest.fn(() => Promise.resolve({ docs: [], empty: true, size: 0 })),
+    serverTimestamp: jest.fn(() => SERVER_TIMESTAMP),
+    writeBatch: jest.fn(() => ({
+      set: jest.fn(),
+      delete: jest.fn(),
+      commit: jest.fn(() => Promise.resolve()),
+    })),
+  };
+});
+
 // Privacy guard across every test: any analytics call whose event, params or screen name falls outside
 // the allowlist in test/support/analytics-guard.ts (enums/numbers only, never user text) fails the test.
 // Calls are recorded by a pass-through spy installed per test, so a test's own restoreAllMocks keeps them.
