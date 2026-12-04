@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import type { ComponentProps, ReactNode } from 'react';
@@ -97,6 +98,23 @@ describe('Icon', () => {
       mockFontScale = 3;
       await render(wrap(<Icon name="bell" size={22} />));
       expect(lastProps().size).toBe(44);
+    });
+
+    it('on Android draws the glyph at the target size in a box of that size', async () => {
+      // The Material Symbol is a font glyph that Android already scales by fontScale (sp): pass a size that
+      // cancels it, and size the box explicitly, or the glyph outgrows its box and is clipped.
+      jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        mockFontScale = 2;
+        await render(wrap(<Icon name="bell" size={22} />));
+        expect(lastProps().size).toBe(22);
+        expect(lastProps().style).toEqual({ width: 44, height: 44 });
+        await render(wrap(<Icon name="plus" size={28} fixedSize />));
+        expect(lastProps().size).toBe(14);
+        expect(lastProps().style).toEqual({ width: 28, height: 28 });
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
 
     it('keeps a fixed size when asked to', async () => {

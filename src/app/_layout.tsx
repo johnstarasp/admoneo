@@ -24,6 +24,8 @@ SplashScreen.setOptions({ duration: 0, fade: false });
 initI18n(getSettings().language);
 /** iOS draws stack header titles at a fixed 17 pt (bold system font) whatever the text size. */
 const IOS_HEADER_TITLE_SIZE = 17;
+/** Android's toolbar title is 20 dp and does not follow the font scale either. */
+const ANDROID_HEADER_TITLE_SIZE = 20;
 /** Add / Edit sheet heights: 3/4 with a pull to full, or full height only when the text is large. */
 const SHEET_DETENTS = [0.75, 1];
 const SHEET_DETENTS_LARGE = [1];
@@ -39,12 +41,15 @@ function AppStack() {
   const { fontScale, isLarge } = useTextScale();
   // Large text: the sheet opens at full height, the 3/4 detent leaves too little room for the form.
   const sheetDetents = isLarge ? SHEET_DETENTS_LARGE : SHEET_DETENTS;
-  // iOS: the back button grows with Dynamic Type but the title does not; grow it too, capped like a title.
-  // Android's toolbar title already follows the font scale (sp), so it keeps its native size.
+  // Native header titles stay at their default size whatever the text size; grow them like a title (capped).
+  // Untouched at the default size. iOS takes points; Android applies the size in sp (it multiplies by the
+  // font scale itself), so it gets the target divided by the scale.
   const headerTitleStyle =
     Platform.OS === 'ios'
       ? { fontSize: scaledSize(IOS_HEADER_TITLE_SIZE, fontScale, TEXT_SCALE_CAPS.title) }
-      : undefined;
+      : Platform.OS === 'android' && fontScale > 1
+        ? { fontSize: Math.round(scaledSize(ANDROID_HEADER_TITLE_SIZE, fontScale, TEXT_SCALE_CAPS.title) / fontScale) }
+        : undefined;
   return (
     <Stack
       // A function so it re-runs on every render: titles and back titles follow a language change at once.
