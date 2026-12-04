@@ -5,7 +5,7 @@ Date: 2026-12-04 · Branch `feat/plan-3-sign-in-sync`
 ## Setup done
 - Firebase project `reminder-app-is26`: Google and Apple providers enabled (owner). Firestore `(default)` created in `eur3`; `firestore.rules` deployed (owner-only `users/{uid}/{reminders|occurrences}`).
 - Android debug SHA-1 (React Native template debug keystore) registered on the Firebase Android app; `google-services.json` / `GoogleService-Info.plist` refreshed. **A release/upload keystore SHA-1 (and Play App Signing SHA-1) must be added before Play release (Plan 4).**
-- Rules tests: `npm run test:rules` needs the global `firebase` CLI and **JDK 21+** on PATH (e.g. `JAVA_HOME=/opt/homebrew/opt/openjdk`).
+- Rules tests: `npm run test:rules` needs the global `firebase` CLI. The emulator needs **JDK 21+**, but builds stay on JDK 17: `scripts/test-rules.sh` uses the current `java` if it is 21+, else `$FIREBASE_JAVA_HOME`, `/opt/homebrew/opt/openjdk`, then `/usr/libexec/java_home -v 21+`, for that run only (fails with a message if none is found).
 
 ## Android emulator (API 37, debug build) — passed
 | Check | Result |
