@@ -181,6 +181,47 @@ describe('openAlarmSettings on iOS', () => {
   });
 });
 
+describe('openAppNotificationSettings', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const load = (os: 'ios' | 'android') => {
+    jest.replaceProperty(Platform, 'OS', os);
+    let api!: AlarmKitApi;
+    let native!: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
+    jest.isolateModules(() => {
+      api = require('../src');
+      native = require('../src/AlarmKitModule').getAlarmKitModule()!;
+    });
+    return { api, native };
+  };
+
+  it("on iOS opens the app's notification settings natively and returns whether it opened", async () => {
+    const { api, native } = load('ios');
+    await expect(api.openAppNotificationSettings()).resolves.toBe(true);
+    expect(native.openAppNotificationSettings).toHaveBeenCalledTimes(1);
+    jest.mocked(native.openAppNotificationSettings!).mockResolvedValueOnce(false);
+    await expect(api.openAppNotificationSettings()).resolves.toBe(false);
+  });
+
+  it('on iOS returns false when the binary predates the function', async () => {
+    const { api, native } = load('ios');
+    const mod = native as { openAppNotificationSettings?: () => Promise<boolean> };
+    const original = mod.openAppNotificationSettings;
+    mod.openAppNotificationSettings = undefined;
+    try {
+      await expect(api.openAppNotificationSettings()).resolves.toBe(false);
+    } finally {
+      mod.openAppNotificationSettings = original;
+    }
+  });
+
+  it('is iOS only: never calls native on Android and returns false', async () => {
+    const { api, native } = load('android');
+    await expect(api.openAppNotificationSettings()).resolves.toBe(false);
+    expect(native.openAppNotificationSettings).not.toHaveBeenCalled();
+  });
+});
+
 describe('alarm-kit on android (native mock)', () => {
   let api: AlarmKitApi;
   let native: NonNullable<ReturnType<typeof import('../src/AlarmKitModule').getAlarmKitModule>>;
@@ -272,6 +313,7 @@ describe('alarm-kit on android without the native module (Expo Go / build before
     await expect(api.scheduledOccurrenceIds()).resolves.toEqual([]);
     await expect(api.drainActions()).resolves.toEqual([]);
     await expect(api.openAlarmSettings()).resolves.toBe(false);
+    await expect(api.openAppNotificationSettings()).resolves.toBe(false);
     api.addActionListener(jest.fn()).remove();
   });
 });
