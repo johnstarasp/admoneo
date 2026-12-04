@@ -110,6 +110,16 @@ export async function openAlarmSettings(): Promise<boolean> {
   return mod ? mod.openAlarmSettings() : false;
 }
 
+/**
+ * iOS only: opens this app's page in Settings → Notifications (`openNotificationSettingsURLString`;
+ * `Linking.openSettings` lands on the Settings root on iOS 26). Resolves false when nothing was
+ * opened (not iOS, no module, or a binary built before this function), so the caller can fall back.
+ */
+export async function openAppNotificationSettings(): Promise<boolean> {
+  const mod = Platform.OS === 'ios' ? native() : null;
+  return typeof mod?.openAppNotificationSettings === 'function' ? mod.openAppNotificationSettings() : false;
+}
+
 /** Returns and clears the actions queued natively (e.g. Snooze tapped while the app was killed). */
 export async function drainActions(): Promise<AlarmAction[]> {
   const raw = (await native()?.drainActions()) ?? [];
