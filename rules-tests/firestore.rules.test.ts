@@ -75,6 +75,13 @@ describe('owner', () => {
     await assertSucceeds(setDoc(doc(owner(), 'users/u1/occurrences/o1'), occurrence({ deletedAt: 5, status: 'skipped' })));
   });
 
+  it('queries own occurrences by fireAt alone and deletes them (remote history pruning)', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/occurrences/o1'), occurrence({ status: 'done', fireAt: 1 })));
+    const snap = await assertSucceeds(owner().collection('users/u1/occurrences').where('fireAt', '<', 10).orderBy('fireAt').limit(400).get());
+    expect(snap.docs.map((d) => d.id)).toEqual(['o1']);
+    await assertSucceeds(doc(owner(), 'users/u1/occurrences/o1').delete());
+  });
+
   it('accepts a 200-char title', async () => {
     await assertSucceeds(setDoc(doc(owner(), 'users/u1/reminders/r1'), reminder({ title: 't'.repeat(200) })));
   });

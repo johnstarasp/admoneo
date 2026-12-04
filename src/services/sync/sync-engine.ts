@@ -1,4 +1,5 @@
 import type { SyncRepository } from '@/data/sync-repository';
+import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 
 import type { ReminderService } from '../reminder-service';
 import { telemetry } from '../telemetry';
@@ -23,6 +24,8 @@ export type SyncEngineDeps = {
 
 export const PUSH_DEBOUNCE_MS = 2000;
 export const MAX_BACKOFF_MS = 300_000;
+
+const DAY_MS = 86_400_000;
 
 const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null };
 
@@ -120,6 +123,7 @@ export class SyncEngine {
     const local = <T>(op: () => Promise<T>) => service.exclusive(op);
 
     setSyncState({ phase: 'syncing' });
+    let rejected = 0;
     try {
       let meta = this.meta.load();
       if (meta.uid !== uid) {
@@ -130,9 +134,7 @@ export class SyncEngine {
       }
 
       const pulled = await remote.pull(uid, meta.cursor);
-      if (pulled.skipped > 0) {
-        telemetry.captureCount('sync.malformedDocsSkipped', pulled.skipped, 'sync.pull');
-      }
+      if (pulled.skipped > 0) telemetry.captureCount('sync.malformedDocsSkipped', pulled.skipped, 'sync.pull');
       await service.applyRemote({ reminders: pulled.reminders, occurrences: pulled.occurrences });
       meta = { ...meta, cursor: pulled.cursor };
       if (live()) this.meta.save(meta);
@@ -141,10 +143,15 @@ export class SyncEngine {
         const entries = await local(() => repo.pendingOutbox(PUSH_BATCH_SIZE));
         if (entries.length === 0) break;
         const rows = await local(() => repo.loadForPush(entries));
-        if (rows.reminders.length + rows.occurrences.length > 0) await remote.push(uid, rows);
-        await local(() => repo.ack(entries)); // an entry re-queued meanwhile has a higher seq and is pushed next
+        if (rows.reminders.length + rows.occurrences.length > 0) rejected += (await remote.push(uid, rows)).rejected;
+        // Rejected docs are dropped too (they would stall the outbox); an entry re-queued meanwhile has a
+        // higher seq and is pushed next.
+        await local(() => repo.ack(entries));
       }
+      if (cancelled()) return endCancelled();
 
+      // Pushed: the backup drops settled history past retention, as refresh does locally (a batch per run).
+      await remote.pruneHistory(uid, this.deps.clock() - HISTORY_RETENTION_DAYS * DAY_MS);
       if (cancelled()) return endCancelled();
       const lastSyncAt = this.deps.clock();
       this.meta.save({ ...meta, lastSyncAt });
@@ -158,6 +165,8 @@ export class SyncEngine {
       this.failures += 1;
       setSyncState({ phase: 'error' });
       return 'failed';
+    } finally {
+      if (rejected > 0) telemetry.captureCount('sync.docsRejected', rejected, 'sync.push');
     }
   }
 
