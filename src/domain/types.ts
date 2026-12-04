@@ -35,5 +35,10 @@ export type Occurrence = {
   completedAt: number | null;
   updatedAt: number;
   deletedAt: number | null;
+  /**
+   * IANA time zone the row was planned in (null: planned before zones were recorded, treated as
+   * planned in the current zone). A repeat row from another zone stands for its local slot there.
+   */
+  plannedTz: string | null;
 };
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
