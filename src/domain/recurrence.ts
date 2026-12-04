@@ -76,9 +76,16 @@ export function isOnSchedule(s: Schedule, scheduledAt: number): boolean {
   return nextTimes(s, scheduledAt - 1, 1)[0] === scheduledAt;
 }
 
-/** The device's current IANA time zone (e.g. "Europe/Athens"): the zone occurrences are planned in. */
-export function currentTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+/**
+ * The device's current IANA time zone (e.g. "Europe/Athens"): the zone occurrences are planned in.
+ * Null when the runtime cannot name it; rows then record no zone and nothing is remapped.
+ */
+export function currentTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+  } catch {
+    return null;
+  }
 }
 
 type WallClock = { year: number; month: number; day: number; hour: number; minute: number };
@@ -118,9 +125,9 @@ export function localSlotOf(
   s: Schedule,
   scheduledAt: number,
   plannedTz: string | null,
-  zone: string = currentTimeZone(),
+  zone: string | null = currentTimeZone(),
 ): number | undefined {
-  if (s.type === 'once' || plannedTz === null || plannedTz === zone) return undefined;
+  if (s.type === 'once' || plannedTz === null || zone === null || plannedTz === zone) return undefined;
   const { hour, minute } = s.rule.time;
   let w: WallClock;
   try {

@@ -105,6 +105,20 @@ export class OccurrenceRepository {
     return res.changes;
   }
 
+  /**
+   * Records `zone` on rows written before zones were recorded (planned_tz NULL) that are still
+   * pending or scheduled after `now`. Settled history keeps NULL. Returns the count.
+   */
+  async stampPlannedZone(zone: string, now: number): Promise<number> {
+    const res = await this.db.runAsync(
+      `UPDATE occurrences SET planned_tz = ?
+       WHERE planned_tz IS NULL AND (status = 'pending' OR scheduled_at > ?)`,
+      zone,
+      now,
+    );
+    return res.changes;
+  }
+
   /** Tombstones the reminder's pending rows scheduled after `after`. Returns the count. */
   async softDeleteFuturePending(reminderId: string, after: number, now: number): Promise<number> {
     const res = await this.db.runAsync(
