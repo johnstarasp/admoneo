@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { isDiagnosticsSmokeBuild, PRIVACY_POLICY_URL } from '@/config';
+import { isDiagnosticsSmokeBuild, privacyPolicyUrl } from '@/config';
 import { getSettings, updateSettings, useSettings, type Settings } from '@/data/settings';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import { useNow } from '@/hooks/use-now';
@@ -85,6 +85,7 @@ export type SettingsViewModel = {
   openSystemSettings: () => void;
   /** The Alarms row's "Off — Open Settings": the screen for what is off (Android), else app settings. */
   openAlarmSettings: () => void;
+  /** The privacy policy in the current app language. */
   privacyPolicyUrl: string;
   version: string;
   smokeTest: SmokeTest | null;
@@ -209,6 +210,7 @@ export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
   const { service } = useServices();
   const account = useAccountViewModel();
+  const { lang } = useLocale();
   // Scheduled alarms carry their labels (both platforms) and colours (Android only): re-plan so they follow a change.
   const replan = useCallback(() => {
     service.refresh().catch((e: unknown) => telemetry.captureException(e, { op: 'settings.replan' }));
@@ -316,7 +318,7 @@ export function useSettingsViewModel(): SettingsViewModel {
     alarmStatus,
     openSystemSettings,
     openAlarmSettings,
-    privacyPolicyUrl: PRIVACY_POLICY_URL,
+    privacyPolicyUrl: privacyPolicyUrl(lang),
     version: getAppVersion(),
     smokeTest,
     account,
