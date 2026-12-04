@@ -15,10 +15,10 @@ beforeEach(async () => {
 });
 
 describe('migrate', () => {
-  it('is idempotent and sets user_version 3', async () => {
+  it('is idempotent and sets user_version 4', async () => {
     await migrate(db);
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(3);
+    expect(row?.user_version).toBe(4);
   });
 
   it('upgrades a v1 database, keeping its data', async () => {
@@ -51,7 +51,7 @@ describe('migrate v2 → v3', () => {
 
     await migrate(old);
     const row = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(3);
+    expect(row?.user_version).toBe(4);
     const occurrences = new OccurrenceRepository(old);
     expect(await occurrences.get('o1')).toEqual(
       makeOccurrence({ fireAt: 1_600_000, status: 'done', snoozeCount: 2, completedAt: 1_700_000, updatedAt: 5, plannedTz: null }),
