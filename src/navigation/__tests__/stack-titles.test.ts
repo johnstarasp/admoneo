@@ -1,0 +1,53 @@
+import { createInstance, type TFunction } from 'i18next';
+
+import el from '@/i18n/locales/el.json';
+import en from '@/i18n/locales/en.json';
+import { backTitle, screenTitle } from '@/navigation/stack-titles';
+
+async function translator(lng: 'en' | 'el'): Promise<TFunction> {
+  const i18n = createInstance();
+  await i18n.init({ lng, resources: { en: { translation: en }, el: { translation: el } } });
+  return i18n.t;
+}
+
+const state = {
+  routes: [
+    { key: 'a', name: 'index' },
+    { key: 'b', name: 'history' },
+    { key: 'c', name: 'reminder/[id]/index' },
+    { key: 'd', name: 'reminder/[id]/edit' },
+  ],
+};
+
+describe('stack titles', () => {
+  it('names every route in the current language', async () => {
+    const tEn = await translator('en');
+    const tEl = await translator('el');
+    expect(screenTitle('index', tEn)).toBe(en.home.title);
+    expect(screenTitle('index', tEl)).toBe(el.home.title);
+    expect(screenTitle('history', tEl)).toBe(el.screens.history);
+    expect(screenTitle('settings', tEl)).toBe(el.screens.settings);
+    expect(screenTitle('reminder/new', tEl)).toBe(el.screens.newReminder);
+    expect(screenTitle('reminder/[id]/index', tEl)).toBe(el.screens.reminder);
+    expect(screenTitle('reminder/[id]/edit', tEl)).toBe(el.screens.editReminder);
+    expect(screenTitle('unknown', tEl)).toBeUndefined();
+  });
+
+  it('gives each route the title of the route below it as back title', async () => {
+    const tEl = await translator('el');
+    expect(backTitle(state, 'a', tEl)).toBeUndefined();
+    expect(backTitle(state, 'b', tEl)).toBe(el.home.title);
+    expect(backTitle(state, 'c', tEl)).toBe(el.screens.history);
+    expect(backTitle(state, 'd', tEl)).toBe(el.screens.reminder);
+    expect(backTitle(state, 'missing', tEl)).toBeUndefined();
+    expect(backTitle(state, 'b', await translator('en'))).toBe(en.home.title);
+  });
+
+  it('finds the stack inside the root navigation state', async () => {
+    const tEl = await translator('el');
+    const root = { routes: [{ key: '__root:0', name: '__root', state }] };
+    expect(backTitle(root, 'c', tEl)).toBe(el.screens.history);
+    expect(backTitle(root, '__root:0', tEl)).toBeUndefined();
+    expect(backTitle(undefined, 'c', tEl)).toBeUndefined();
+  });
+});
