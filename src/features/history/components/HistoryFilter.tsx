@@ -24,7 +24,7 @@ export const HistoryFilter = memo(function HistoryFilter({
 }) {
   const t = useT();
   const { colors, shadows } = useTheme();
-  const { isLarge } = useTextScale();
+  const { isEnlarged, isLarge } = useTextScale();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -41,9 +41,9 @@ export const HistoryFilter = memo(function HistoryFilter({
             accessibilityState={{ selected, checked: selected }}
             hitSlop={2}
             style={[styles.segment, isLarge && styles.segmentLarge, selected ? [{ backgroundColor: colors.card }, shadows.card] : null]}>
-            {/* Shrinks to fit rather than truncating ("Mis…") when the text size is very large. Large text: each
-                segment is as wide as its label, so a long one (Ολοκληρωμένα) shrinks only a little. */}
-            <Text variant="callout" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {/* Enlarged text: shrinks to fit rather than truncating ("Mis…"); the default size is left as it was.
+                Large text: each segment is as wide as its label, so a long one (Ολοκληρωμένα) shrinks only a little. */}
+            <Text variant="callout" numberOfLines={1} adjustsFontSizeToFit={isEnlarged} minimumFontScale={0.5}>
               {t(f.labelKey)}
             </Text>
           </Pressable>

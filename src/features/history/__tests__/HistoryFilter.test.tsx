@@ -30,6 +30,8 @@ describe('HistoryFilter', () => {
     await renderFilter();
     expect(segment('Missed')).toMatchObject({ flex: 1 });
     expect(segment('Missed').flexBasis).toBeUndefined();
+    // Labels keep their old behaviour (ellipsis, no shrinking) at the default size.
+    expect(screen.getByText('Missed').props.adjustsFontSizeToFit).toBe(false);
   });
 
   it('at 2× sizes each segment by its label, and labels shrink to fit instead of truncating', async () => {
