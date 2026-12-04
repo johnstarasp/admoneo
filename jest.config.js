@@ -14,7 +14,7 @@ module.exports = {
     '/node_modules/react-native-reanimated/plugin/',
   ],
   // Agent worktrees under .claude/ hold full copies of the repo; never collect or resolve them.
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/', '/rules-tests/'],
   modulePathIgnorePatterns: ['<rootDir>/.claude/'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
