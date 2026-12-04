@@ -1,6 +1,7 @@
 import { recordError, setAttribute } from '@react-native-firebase/crashlytics';
 import Storage from 'expo-sqlite/kv-store';
 import { FakeRemoteStore } from '@test/support/fake-remote-store';
+import { makeOccurrence } from '@test/support/fixtures';
 import { createNodeDb } from '@test/support/node-db';
 
 import { migrate } from '@/data/db/migrations';
@@ -9,7 +10,9 @@ import { ReminderRepository } from '@/data/reminder-repository';
 import { updateSettings } from '@/data/settings';
 import { SyncRepository } from '@/data/sync-repository';
 import type { PlannedAlert } from '@/domain/alert-plan';
+import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 import { occurrenceId } from '@/domain/ids';
+import { toOccurrenceDoc } from '@/domain/sync-docs';
 import type { AlertScheduler } from '@/services/alert-scheduler';
 import { type ReminderDraft, ReminderService } from '@/services/reminder-service';
 import { SyncEngine, type SyncMetaStore } from '@/services/sync/sync-engine';
@@ -21,6 +24,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockSeq}` }));
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 // Thu 3 Dec 2026, 08:00 Europe/Athens
 const T0 = new Date(2026, 11, 3, 8, 0).getTime();
 const UID = 'user-1';
@@ -466,6 +470,58 @@ describe('SyncEngine.syncNow', () => {
     expect(meta.cursor).toBeGreaterThan(0);
     expect(meta.lastSyncAt).toBe(T0 + MIN);
     expect(JSON.parse(Storage.getItemSync('sync.v1') ?? 'null')).toEqual(meta);
+  });
+});
+
+describe('SyncEngine rejected docs and remote history', () => {
+  it('drops a doc the security rules reject, reports the count once and keeps pushing the rest', async () => {
+    const capture = jest.spyOn(telemetry, 'captureCount');
+    const a = await makeDevice(remote);
+    const bad = await createOn(a, { title: 'Rejected' });
+    const good = await createOn(a, { title: 'Accepted' });
+    remote.deniedIds.add(bad.id);
+
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(remote.reminder(UID, bad.id)).toBeNull();
+    expect(remote.reminder(UID, good.id)?.title).toBe('Accepted');
+    expect(remote.occurrenceIdsOf(UID, bad.id)).toHaveLength(1);
+    expect(await a.repo.outboxSize()).toBe(0);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith('sync.docsRejected', 1, 'sync.push');
+    expect(a.onFailed).not.toHaveBeenCalled();
+
+    capture.mockClear();
+    a.now = T0 + MIN;
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('after a successful push, deletes remote settled occurrences older than the retention window', async () => {
+    const a = await makeDevice(remote);
+    await createOn(a);
+    const cutoff = T0 - HISTORY_RETENTION_DAYS * DAY;
+    const put = (id: string, fireAt: number, status: 'done' | 'missed' | 'pending') =>
+      remote.putRaw(UID, 'occurrences', id, toOccurrenceDoc(makeOccurrence({ id, reminderId: 'gone', fireAt, scheduledAt: fireAt, status })));
+    put('old-done', cutoff - 1, 'done');
+    put('old-missed', cutoff - DAY, 'missed');
+    put('old-pending', cutoff - DAY, 'pending');
+    put('recent-done', cutoff + 1, 'done');
+
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(remote.occurrence(UID, 'old-done')).toBeNull();
+    expect(remote.occurrence(UID, 'old-missed')).toBeNull();
+    expect(remote.occurrence(UID, 'old-pending')).not.toBeNull();
+    expect(remote.occurrence(UID, 'recent-done')).not.toBeNull();
+  });
+
+  it('does not prune remote history when the push failed', async () => {
+    const a = await makeDevice(remote);
+    await createOn(a);
+    remote.failNextPush();
+    expect(await a.engine.syncNow()).toBe('failed');
+    expect(remote.count('pruneHistory')).toBe(0);
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(remote.count('pruneHistory')).toBe(1);
   });
 });
 

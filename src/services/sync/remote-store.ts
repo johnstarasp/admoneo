@@ -2,12 +2,22 @@ import type { Occurrence, Reminder } from '@/domain/types';
 
 export type RemoteChanges = { reminders: Reminder[]; occurrences: Occurrence[] };
 export type PullResult = RemoteChanges & { cursor: number; skipped: number };
+/** `rejected`: docs the security rules refused, dropped (written one by one after their batch was denied). */
+export type PushResult = { rejected: number };
 
 export interface RemoteStore {
   /** Docs with syncedAt > since - PULL_OVERLAP_MS, all pages; cursor = max syncedAt seen (ms), never below `since`. */
   pull(uid: string, since: number): Promise<PullResult>;
-  /** Writes the rows (≤ PUSH_BATCH_SIZE docs per batch) with syncedAt = serverTimestamp(); resolves when acknowledged. */
-  push(uid: string, changes: RemoteChanges): Promise<void>;
+  /**
+   * Writes the rows (≤ PUSH_BATCH_SIZE docs per batch) with syncedAt = serverTimestamp(); resolves when
+   * acknowledged. A batch denied by the rules is retried doc by doc, skipping the docs denied on their own.
+   */
+  push(uid: string, changes: RemoteChanges): Promise<PushResult>;
+  /**
+   * Deletes up to PUSH_BATCH_SIZE settled (non-pending) occurrence docs with fireAt < before (history
+   * past retention); reminder docs are kept. Returns the number deleted.
+   */
+  pruneHistory(uid: string, before: number): Promise<number>;
   /** Deletes every doc under users/{uid}. */
   deleteAll(uid: string): Promise<void>;
 }
