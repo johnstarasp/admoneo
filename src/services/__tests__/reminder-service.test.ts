@@ -102,6 +102,15 @@ describe('create', () => {
     expect(scheduler.last[0]).toMatchObject({ reminderId: r.id, fireAt: T0 + HOUR, title: 'Pills', mode: 'alarm' });
   });
 
+  it('a repeat saved during the minute of its first slot keeps today\'s slot', async () => {
+    // The editor sends 10:47:00; the save lands at 10:47:10.
+    now = at(0, 10, 47) + 10_000;
+    const r = await createOk(
+      draft({ schedule: { type: 'repeat', rule: { kind: 'daily', time: { hour: 10, minute: 47 } }, startsAt: at(0, 10, 47) } }),
+    );
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 10, 47)]);
+  });
+
   it('whitespace-only title → emptyTitle, nothing persisted', async () => {
     expect(await service.create(draft({ title: '   ' }))).toEqual({ ok: false, error: 'emptyTitle' });
     expect(await reminders.listAll()).toEqual([]);
