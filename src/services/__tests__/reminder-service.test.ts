@@ -447,6 +447,25 @@ describe('stopRepeating / deleteReminder', () => {
 });
 
 describe('refresh', () => {
+  it('stamps rows from before zones were recorded (pending or future) with the current zone', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const pending = (await pendingFor(r.id))[0];
+    const history = makeOccurrence({
+      id: occurrenceId(r.id, T0 - DAY), reminderId: r.id, scheduledAt: T0 - DAY, fireAt: T0 - DAY,
+      status: 'done', completedAt: T0 - DAY, plannedTz: null,
+    });
+    const ahead = makeOccurrence({
+      id: occurrenceId(r.id, at(2, 9)), reminderId: r.id, scheduledAt: at(2, 9), fireAt: at(2, 9),
+      status: 'done', completedAt: T0, plannedTz: null,
+    });
+    await occurrences.upsertMany([{ ...pending, plannedTz: null }, history, ahead]);
+
+    await service.refresh();
+    expect((await occurrences.get(pending.id))?.plannedTz).toBe('Europe/Athens');
+    expect((await occurrences.get(ahead.id))?.plannedTz).toBe('Europe/Athens');
+    expect((await occurrences.get(history.id))?.plannedTz).toBeNull();
+  });
+
   it('prunes history older than 90 days and keeps newer', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     const old = makeOccurrence({
@@ -512,6 +531,37 @@ describe('rule edits in the same time zone never remap', () => {
     expect(await occurrences.get(occurrenceId(r.id, at(0, 10)))).toMatchObject({ deletedAt: expect.any(Number) });
     expect((await pendingFor(r.id)).map((o) => [o.scheduledAt, o.status])).toEqual([[at(0, 11), 'pending']]);
     expect((await service.loadReminderOccurrences(r.id)).filter((o) => o.status === 'done')).toEqual([]);
+  });
+});
+
+describe('stale ids never borrow a historical zone', () => {
+  afterEach(() => resetTimeZone());
+
+  it('London row in history, edit 10:00 → 08:00 in Athens: a stale 10:00 Done is ignored', async () => {
+    const daily10: Schedule = { type: 'repeat', rule: { kind: 'daily', time: { hour: 10, minute: 0 } }, startsAt: 0 };
+    // Planned while in London: Dec 2 10:00 London = 12:00 Athens, done there.
+    setTimeZone('Europe/London');
+    now = Date.UTC(2026, 11, 2, 7);
+    const r = await createOk(draft({ schedule: daily10 }));
+    await service.markDone(occurrenceId(r.id, Date.UTC(2026, 11, 2, 10)));
+    resetTimeZone();
+
+    // Back in Athens: the series moves to 10:00 Athens; at 09:05 it is edited to 08:00.
+    now = at(0, 9);
+    await service.refresh();
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(0, 10)]);
+    now = at(0, 9, 5);
+    const res = await service.update(r.id, draft({ schedule: { ...daily10, rule: { kind: 'daily', time: { hour: 8, minute: 0 } } } }));
+    if (!res.ok) throw new Error(res.error);
+    expect((await pendingFor(r.id)).map((o) => o.scheduledAt)).toEqual([at(1, 8)]);
+
+    // Tomorrow's old 10:00 alarm (a lookahead planned in Athens) still rang; its Done drains now. In
+    // London that time reads 08:00 — it must not borrow the history row's zone and complete 08:00.
+    now = at(1, 10, 1);
+    await service.markDone(occurrenceId(r.id, at(1, 10)));
+    expect((await pendingFor(r.id)).map((o) => [o.scheduledAt, o.status])).toEqual([[at(1, 8), 'pending']]);
+    const done = (await service.loadReminderOccurrences(r.id)).filter((o) => o.status === 'done');
+    expect(done.map((o) => o.scheduledAt)).toEqual([Date.UTC(2026, 11, 2, 10)]);
   });
 });
 
