@@ -352,6 +352,17 @@ describe('SyncEngine.syncNow', () => {
     expect(remote.count('pull')).toBe(2);
   });
 
+  it('a pull that applies nothing (the overlap re-reads known docs) does not re-plan alerts', async () => {
+    const a = await makeDevice(remote);
+    await createOn(a);
+    await a.engine.syncNow();
+    const plans = a.scheduler.plans.length;
+    a.now = T0 + MIN;
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(remote.pulls[remote.pulls.length - 1].reminders).toHaveLength(1); // re-read, already known
+    expect(a.scheduler.plans).toHaveLength(plans);
+  });
+
   it('skips a malformed remote doc, leaves the local row and still succeeds', async () => {
     const a = await makeDevice(remote);
     const r = await createOn(a);
