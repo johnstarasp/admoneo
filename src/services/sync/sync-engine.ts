@@ -92,29 +92,35 @@ export class SyncEngine {
     const generation = this.generation;
     const live = () => generation === this.generation;
     const { repo, remote, service } = this.deps;
+    // Outbox reads/writes take turns with service writes (never a half-done transaction); network calls do not.
+    const local = <T>(op: () => Promise<T>) => service.exclusive(op);
 
     setSyncState({ phase: 'syncing' });
     try {
       let meta = this.meta.load();
       if (meta.uid !== uid) {
         // Another account (or none) synced last: this account gets every local row, pulled from scratch.
-        await repo.enqueueAll();
+        await local(() => repo.enqueueAll());
         meta = { uid, cursor: 0, lastSyncAt: null };
         if (live()) this.meta.save(meta);
       }
 
       const pulled = await remote.pull(uid, meta.cursor);
+      if (pulled.skipped > 0) {
+        // A count only: never ids or contents.
+        telemetry.captureException(new Error(`sync: skipped ${pulled.skipped} malformed remote docs`), { op: 'sync.pull' });
+      }
       await service.applyRemote({ reminders: pulled.reminders, occurrences: pulled.occurrences });
       meta = { ...meta, cursor: pulled.cursor };
       if (live()) this.meta.save(meta);
 
       // A reset (sign-out) stops pushing this account's rows.
       while (live()) {
-        const entries = await repo.pendingOutbox(PUSH_BATCH_SIZE);
+        const entries = await local(() => repo.pendingOutbox(PUSH_BATCH_SIZE));
         if (entries.length === 0) break;
-        const rows = await repo.loadForPush(entries);
+        const rows = await local(() => repo.loadForPush(entries));
         if (rows.reminders.length + rows.occurrences.length > 0) await remote.push(uid, rows);
-        await repo.ack(entries); // an entry re-queued meanwhile has a higher seq and is pushed next
+        await local(() => repo.ack(entries)); // an entry re-queued meanwhile has a higher seq and is pushed next
       }
 
       if (!live()) return 'skipped';
