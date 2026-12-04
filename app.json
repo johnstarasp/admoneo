@@ -88,7 +88,8 @@
           }
         }
       ],
-      "./modules/alarm-kit/app.plugin.js"
+      "./modules/alarm-kit/app.plugin.js",
+      "@react-native-firebase/auth"
     ],
     "experiments": {
       "typedRoutes": true,
