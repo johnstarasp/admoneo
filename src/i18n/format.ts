@@ -54,3 +54,13 @@ export function formatWeekday(day: number, lang: Language, width: 'short' | 'lon
     new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + day),
   );
 }
+
+/** When something happened, for "last sync …": "just now", "5 min ago", "today at 13:00", "Sat, Nov 28 at 09:30". */
+export function formatAgo(ts: number, now: number, lang: Language, uses24h: boolean, t: TFunction): string {
+  const minutes = Math.floor((now - ts) / MINUTE);
+  if (minutes < 1) return t('relative.justNow');
+  if (minutes < 60) return t('relative.minutesAgo', { count: minutes });
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / 86_400_000);
+  const day = days === 0 ? t('relative.today') : days === 1 ? t('relative.yesterday') : formatDayHeader(ts, lang);
+  return t('relative.dayAt', { day, time: formatTime(ts, lang, uses24h) });
+}

@@ -1,14 +1,16 @@
 import { useCallback, useMemo } from 'react';
 
-import { updateSettings, useSettings } from '@/data/settings';
+import { getSettings, updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
 import { addDays, buildHome, type HomeItem } from '@/domain/home';
+import { shouldShowSignInNudge } from '@/domain/sign-in-nudge';
 import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
 import { formatDayHeader } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { analytics, type ActionSource } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
+import { useAccount } from '@/services/auth/auth-service';
 import { telemetry } from '@/services/telemetry';
 
 export type HomeSectionKey = 'today' | 'tomorrow' | 'later';
@@ -35,12 +37,16 @@ export type HomeViewModel = {
   /** The one-time "help improve the app?" card: only while diagnostics consent was never answered. */
   showConsentCard: boolean;
   answerConsent: (granted: boolean) => void;
+  /** "Back up your reminders": after the 3rd reminder while signed out, never with the consent card (spec §7.3). */
+  showSignInCard: boolean;
+  /** ✕ on the sign-in card: it may come back after 7 days, at most twice. */
+  dismissSignInCard: () => void;
 };
 
 const SECTION_KEYS: readonly HomeSectionKey[] = ['today', 'tomorrow', 'later'];
 
 export function useHomeViewModel(): HomeViewModel {
-  const { service } = useServices();
+  const { service, auth } = useServices();
   const t = useT();
   const { lang } = useLocale();
   const now = useNow(60_000);
@@ -93,7 +99,19 @@ export function useHomeViewModel(): HomeViewModel {
     [run, service],
   );
 
-  const showConsentCard = useSettings().diagnosticsConsent === 'unknown';
+  const settings = useSettings();
+  const showConsentCard = settings.diagnosticsConsent === 'unknown';
+  const account = useAccount(auth);
+  const loadCreated = useCallback(() => service.countCreated(), [service]);
+  const { data: remindersCreated } = useLiveQuery(loadCreated);
+  const showSignInCard =
+    !showConsentCard &&
+    remindersCreated !== undefined &&
+    shouldShowSignInNudge({ signedIn: account !== null, remindersCreated, ...settings.signInNudge, now });
+  const dismissSignInCard = useCallback(() => {
+    const { dismissCount } = getSettings().signInNudge;
+    updateSettings({ signInNudge: { dismissCount: dismissCount + 1, lastDismissedAt: Date.now() } });
+  }, []);
   const answerConsent = useCallback((granted: boolean) => {
     // The root layout applies it to Crashlytics + Analytics and, on a grant, logs it once collection is on.
     updateSettings({ diagnosticsConsent: granted ? 'granted' : 'denied' });
@@ -121,5 +139,7 @@ export function useHomeViewModel(): HomeViewModel {
     onDeleteReminder,
     showConsentCard,
     answerConsent,
+    showSignInCard,
+    dismissSignInCard,
   };
 }

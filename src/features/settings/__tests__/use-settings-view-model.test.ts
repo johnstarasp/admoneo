@@ -4,6 +4,9 @@ import i18next from 'i18next';
 
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from '@/data/settings';
 import { initI18n } from '@/i18n';
+import el from '@/i18n/locales/el.json';
+import en from '@/i18n/locales/en.json';
+import { setSyncState } from '@/services/sync/sync-status';
 import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 
@@ -11,7 +14,31 @@ import { useSettingsViewModel } from '../use-settings-view-model';
 
 const mockAlarmSupported = jest.fn(() => true);
 const mockRefresh = jest.fn(() => Promise.resolve());
-const mockServices = { service: { refresh: mockRefresh }, scheduler: { isAlarmSupported: mockAlarmSupported } };
+let mockAccount: { provider: 'apple' | 'google' } | null = null;
+const mockAuthListeners = new Set<() => void>();
+const setMockAccount = (a: typeof mockAccount) => {
+  mockAccount = a;
+  mockAuthListeners.forEach((l) => l());
+};
+const mockAuth = {
+  current: jest.fn(() => mockAccount),
+  subscribe: (l: () => void) => {
+    mockAuthListeners.add(l);
+    return () => void mockAuthListeners.delete(l);
+  },
+  isAppleAvailable: jest.fn(() => Promise.resolve(true)),
+  signIn: jest.fn<Promise<string>, [string]>(),
+  signOut: jest.fn<Promise<void>, []>(),
+};
+const mockSync = { syncNow: jest.fn(() => Promise.resolve('synced')) };
+const mockDeleteAccount = jest.fn<Promise<string>, []>();
+const mockServices = {
+  service: { refresh: mockRefresh },
+  scheduler: { isAlarmSupported: mockAlarmSupported },
+  auth: mockAuth,
+  sync: mockSync,
+  deleteAccount: () => mockDeleteAccount(),
+};
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 
 const mockAlarmKitSupported = jest.fn(() => true);
@@ -42,15 +69,27 @@ jest.mock('@/services/system', () => ({
   getAppVersion: () => '1.2.3 (45)',
 }));
 
+// Every AppState listener (the permission refresh and the account's clock), to fire 'active' by hand.
+// Installed once and never restored: AppState.addEventListener is already a jest mock, which restoring would blank.
+const appStateListeners: ((s: string) => void)[] = [];
+jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
+  appStateListeners.push(cb as (s: string) => void);
+  return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+});
+
 describe('useSettingsViewModel', () => {
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     jest.clearAllMocks();
+    appStateListeners.length = 0;
     mockAlarmSupported.mockReturnValue(true);
     mockAlarmKitSupported.mockReturnValue(true);
     mockAlarmAvailability.mockReturnValue('authorized');
     mockGetPermission.mockResolvedValue('granted');
     updateSettings(DEFAULT_SETTINGS);
+    mockAccount = null;
+    mockAuth.isAppleAvailable.mockResolvedValue(true);
+    setSyncState({ phase: 'off', lastSyncAt: null });
   });
 
   it('setLanguage persists, switches i18n and re-registers notification text', async () => {
@@ -141,17 +180,11 @@ describe('useSettingsViewModel', () => {
   });
 
   it('refreshes the alarm status when the app returns to the foreground', async () => {
-    const listeners: ((s: string) => void)[] = [];
-    // Once only: AppState.addEventListener is already a jest mock, which restoring would blank.
-    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, cb) => {
-      listeners.push(cb as (s: string) => void);
-      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
-    });
     mockAlarmAvailability.mockReturnValue('denied');
     const { result } = await renderHook(() => useSettingsViewModel());
     expect(result.current.alarmStatus).toBe('off');
     mockAlarmAvailability.mockReturnValue('authorized');
-    await act(async () => listeners.forEach((l) => l('active')));
+    await act(async () => appStateListeners.forEach((l) => l('active')));
     await waitFor(() => expect(result.current.alarmStatus).toBe('on'));
   });
 
@@ -225,11 +258,7 @@ describe('useSettingsViewModel', () => {
 
   it('exposes permission, refreshes on foreground, version and policy url', async () => {
     mockGetPermission.mockResolvedValue('denied');
-    let onChange: (s: string) => void = () => undefined;
-    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, cb) => {
-      onChange = cb as (s: string) => void;
-      return { remove: jest.fn() };
-    });
+    const onChange = (s: string) => appStateListeners.forEach((l) => l(s));
     const { result } = await renderHook(() => useSettingsViewModel());
     await waitFor(() => expect(result.current.notificationPermission).toBe('denied'));
     mockGetPermission.mockResolvedValue('granted');
@@ -241,6 +270,187 @@ describe('useSettingsViewModel', () => {
     expect(mockOpenSettings).toHaveBeenCalled();
     result.current.openAlarmSettings();
     expect(mockOpenAlarmSettings).toHaveBeenCalledTimes(1);
-    spy.mockRestore();
+  });
+
+  describe('account', () => {
+    /** A promise the test settles by hand, to look at the view model mid-action. */
+    function deferred<T>() {
+      let resolve: (v: T) => void = () => undefined;
+      const promise = new Promise<T>((r) => (resolve = r));
+      return { promise, resolve };
+    }
+
+    it('signed out: Not backed up, Apple offered when available', async () => {
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await waitFor(() => expect(result.current.account.appleAvailable).toBe(true));
+      expect(result.current.account.signedIn).toBe(false);
+      expect(result.current.account.status).toBe(en.account.notBackedUp);
+      expect(result.current.account.error).toBeNull();
+    });
+
+    it('hides Apple when it is not available', async () => {
+      mockAuth.isAppleAvailable.mockResolvedValue(false);
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await waitFor(() => expect(mockAuth.isAppleAvailable).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(result.current.account.appleAvailable).toBe(false);
+    });
+
+    it('signed in: the status follows the sync state', async () => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 4, 12, 0).getTime(), doNotFake: ['nextTick', 'setImmediate'] });
+      mockAccount = { provider: 'google' };
+      const { result } = await renderHook(() => useSettingsViewModel());
+      expect(result.current.account.signedIn).toBe(true);
+      await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 5 * 60_000 }));
+      expect(result.current.account.status).toBe('Backed up · last sync 5 min ago');
+      await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 10_000 }));
+      expect(result.current.account.status).toBe('Backed up · last sync just now');
+      await act(async () => setSyncState({ phase: 'syncing' }));
+      expect(result.current.account.status).toBe(en.account.syncing);
+      expect(result.current.account.syncing).toBe(true);
+      await act(async () => setSyncState({ phase: 'error' }));
+      expect(result.current.account.status).toBe(en.account.syncError);
+      expect(result.current.account.syncing).toBe(false);
+      await act(async () => setSyncState({ phase: 'off', lastSyncAt: null }));
+      expect(result.current.account.status).toBe(en.account.notBackedUp); // nothing synced yet
+      jest.useRealTimers();
+    });
+
+    it('follows sign-in and sign-out from auth', async () => {
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => setMockAccount({ provider: 'apple' }));
+      expect(result.current.account.signedIn).toBe(true);
+      await act(async () => setMockAccount(null));
+      expect(result.current.account.signedIn).toBe(false);
+    });
+
+    it('Sync now syncs', async () => {
+      mockAccount = { provider: 'google' };
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.syncNow());
+      expect(mockSync.syncNow).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed sign-in shows an error; a cancelled one shows nothing', async () => {
+      const { result } = await renderHook(() => useSettingsViewModel());
+      mockAuth.signIn.mockResolvedValueOnce('failed');
+      await act(async () => result.current.account.signIn('google'));
+      expect(mockAuth.signIn).toHaveBeenCalledWith('google');
+      expect(result.current.account.error).toBe(en.account.signInFailed);
+      mockAuth.signIn.mockResolvedValueOnce('cancelled');
+      await act(async () => result.current.account.signIn('apple'));
+      expect(result.current.account.error).toBeNull();
+    });
+
+    it('is busy during sign-in and ignores other account actions meanwhile', async () => {
+      const pending = deferred<string>();
+      mockAuth.signIn.mockReturnValueOnce(pending.promise);
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.signIn('apple'));
+      expect(result.current.account.busy).toBe(true);
+      await act(async () => {
+        result.current.account.signIn('google');
+        result.current.account.deleteAccount();
+        result.current.account.signOut();
+      });
+      expect(mockAuth.signIn).toHaveBeenCalledTimes(1);
+      expect(mockDeleteAccount).not.toHaveBeenCalled();
+      expect(mockAuth.signOut).not.toHaveBeenCalled();
+      await act(async () => {
+        setMockAccount({ provider: 'apple' });
+        pending.resolve('signedIn');
+      });
+      expect(result.current.account.busy).toBe(false);
+      expect(result.current.account.error).toBeNull();
+    });
+
+    it('sign-out that did not happen (still signed in) shows an error', async () => {
+      mockAccount = { provider: 'google' };
+      mockAuth.signOut.mockResolvedValueOnce(undefined); // silent failure: still signed in
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.signOut());
+      expect(result.current.account.error).toBe(en.account.signOutFailed);
+      expect(result.current.account.signedIn).toBe(true);
+
+      mockAuth.signOut.mockImplementationOnce(async () => setMockAccount(null));
+      await act(async () => result.current.account.signOut());
+      expect(result.current.account.error).toBeNull();
+      expect(result.current.account.signedIn).toBe(false);
+    });
+
+    it('deleting runs once at a time, shows progress, and reports a failure', async () => {
+      mockAccount = { provider: 'apple' };
+      const pending = deferred<string>();
+      mockDeleteAccount.mockReturnValueOnce(pending.promise);
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.deleteAccount());
+      expect(result.current.account.busy).toBe(true);
+      await act(async () => {
+        result.current.account.deleteAccount();
+        result.current.account.signOut();
+      });
+      expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
+      expect(mockAuth.signOut).not.toHaveBeenCalled();
+      await act(async () => pending.resolve('failed'));
+      expect(result.current.account.busy).toBe(false);
+      expect(result.current.account.error).toBe(en.account.deleteFailed);
+
+      mockDeleteAccount.mockResolvedValueOnce('cancelled');
+      await act(async () => result.current.account.deleteAccount());
+      expect(result.current.account.error).toBeNull();
+
+      mockDeleteAccount.mockImplementationOnce(async () => {
+        setMockAccount(null);
+        return 'deleted';
+      });
+      await act(async () => result.current.account.deleteAccount());
+      expect(result.current.account.error).toBeNull();
+      expect(result.current.account.signedIn).toBe(false);
+    });
+
+    it('a deletion still running when Settings is reopened keeps every account action disabled', async () => {
+      mockAccount = { provider: 'apple' };
+      const pending = deferred<string>();
+      mockDeleteAccount.mockReturnValueOnce(pending.promise);
+      const first = await renderHook(() => useSettingsViewModel());
+      await act(async () => first.result.current.account.deleteAccount());
+      await first.unmount();
+      const again = await renderHook(() => useSettingsViewModel());
+      expect(again.result.current.account.busy).toBe(true);
+      await act(async () => again.result.current.account.deleteAccount());
+      expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
+      await act(async () => pending.resolve('deleted'));
+      expect(again.result.current.account.busy).toBe(false);
+    });
+
+    it('re-translates a shown error when the language changes', async () => {
+      mockAuth.signIn.mockResolvedValueOnce('failed');
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.signIn('google'));
+      await act(async () => result.current.setLanguage('el'));
+      expect(result.current.account.error).toBe(el.account.signInFailed);
+      await act(async () => result.current.setLanguage('en'));
+      expect(result.current.account.error).toBe(en.account.signInFailed);
+    });
+
+    it('an unexpected rejection is reported, shown as a failure, and frees the buttons', async () => {
+      mockAccount = { provider: 'google' };
+      const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockDeleteAccount.mockRejectedValueOnce(new Error('kv store'));
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.deleteAccount());
+      expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'settings.account' });
+      expect(result.current.account.busy).toBe(false);
+      expect(result.current.account.error).toBe(en.account.deleteFailed);
+      capture.mockRestore();
+    });
+
+    it('logs no analytics of its own (auth already counts sign-in, sign-out and deletion)', async () => {
+      updateSettings({ diagnosticsConsent: 'granted' });
+      mockAuth.signIn.mockResolvedValueOnce('failed');
+      const { result } = await renderHook(() => useSettingsViewModel());
+      await act(async () => result.current.account.signIn('google'));
+      expect(loggedEvents()).toEqual([]);
+    });
   });
 });

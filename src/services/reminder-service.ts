@@ -355,6 +355,11 @@ export class ReminderService {
     return this.serial(() => this.deps.reminders.get(id));
   }
 
+  /** Reminders ever created here (deleted ones included, so deleting never lowers it). */
+  countCreated(): Promise<number> {
+    return this.serial(() => this.deps.reminders.countAll());
+  }
+
   /**
    * Runs `op` in turn with the service's operations (no transaction, reschedule or notify), so a
    * caller's reads never see a write still in progress. Never put network calls in `op`.

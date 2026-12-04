@@ -10,6 +10,9 @@ import { PALETTE_NAMES, type PaletteName } from '@/theme/palette';
 /** GDPR opt-in for anonymous crash reports + usage analytics; 'unknown' (never asked) means off. */
 export type DiagnosticsConsent = 'unknown' | 'granted' | 'denied';
 
+/** Home's sign-in card: how often it was dismissed, and when last (ms). */
+export type SignInNudgeState = { dismissCount: number; lastDismissedAt: number | null };
+
 export type Settings = {
   theme: ThemePreference;
   /** Accent colour palette; periwinkle is the default. */
@@ -19,6 +22,7 @@ export type Settings = {
   defaultSnoozeMinutes: SnoozeMinutes;
   lastAlertMode: AlertMode | null;
   diagnosticsConsent: DiagnosticsConsent;
+  signInNudge: SignInNudgeState;
 };
 
 const KEY = 'settings.v1';
@@ -31,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSnoozeMinutes: 10,
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',
+  signInNudge: { dismissCount: 0, lastDismissedAt: null },
 };
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
@@ -41,6 +46,14 @@ const CONSENTS: readonly DiagnosticsConsent[] = ['unknown', 'granted', 'denied']
 
 function pick<T>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((a) => a === value) ?? fallback;
+}
+
+function parseSignInNudge(value: unknown): SignInNudgeState {
+  if (typeof value !== 'object' || value === null) return DEFAULT_SETTINGS.signInNudge;
+  const { dismissCount, lastDismissedAt } = value as Record<string, unknown>;
+  const countOk = typeof dismissCount === 'number' && Number.isInteger(dismissCount) && dismissCount >= 0;
+  const atOk = lastDismissedAt === null || (typeof lastDismissedAt === 'number' && Number.isFinite(lastDismissedAt));
+  return countOk && atOk ? { dismissCount, lastDismissedAt } : DEFAULT_SETTINGS.signInNudge;
 }
 
 function parse(raw: string | null): Settings {
@@ -62,6 +75,7 @@ function parse(raw: string | null): Settings {
     defaultSnoozeMinutes: pick(SNOOZES, d.defaultSnoozeMinutes, d0.defaultSnoozeMinutes),
     lastAlertMode: d.lastAlertMode === null ? null : pick<AlertMode | null>(ALERT_MODES, d.lastAlertMode, null),
     diagnosticsConsent: pick(CONSENTS, d.diagnosticsConsent, d0.diagnosticsConsent),
+    signInNudge: parseSignInNudge(d.signInNudge),
   };
 }
 
