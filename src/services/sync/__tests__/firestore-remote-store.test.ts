@@ -81,18 +81,24 @@ describe('pull', () => {
     m.getDocs.mockImplementation(async (q: { source: { path: string } }) => {
       if (q.source.path === 'users/u1/reminders') {
         return page(
-          snap('r1', { ...toReminderDoc(r), syncedAt: ts(5_000) }),
-          snap('bad', { v: 1, title: 42, syncedAt: ts(9_000) }),
+          snap('r1', { ...toReminderDoc(r), syncedAt: ts(120_000) }),
+          snap('bad', { v: 1, title: 42, syncedAt: ts(150_000) }),
         );
       }
-      return page(snap('o1', { ...toOccurrenceDoc(o), syncedAt: ts(7_000) }));
+      return page(snap('o1', { ...toOccurrenceDoc(o), syncedAt: ts(130_000) }));
     });
 
     const result = await createFirestoreRemoteStore().pull('u1', 100_000);
 
-    expect(result).toEqual({ reminders: [r], occurrences: [o], cursor: 9_000, skipped: 1 });
+    expect(result).toEqual({ reminders: [r], occurrences: [o], cursor: 150_000, skipped: 1 });
     expect(m.where).toHaveBeenCalledWith('syncedAt', '>', ts(100_000 - PULL_OVERLAP_MS));
     expect(m.limit).toHaveBeenCalledWith(PULL_PAGE_SIZE);
+  });
+
+  it('never moves the cursor below `since`', async () => {
+    m.getDocs.mockResolvedValue(page(snap('r1', { ...toReminderDoc(makeReminder({ id: 'r1' })), syncedAt: ts(50) })));
+    const result = await createFirestoreRemoteStore().pull('u1', 100);
+    expect(result.cursor).toBe(100);
   });
 
   it('keeps `since` as the cursor when nothing is returned', async () => {
@@ -127,6 +133,57 @@ describe('pull', () => {
       const assertion = expect(p).rejects.toThrow(/timed out/i);
       await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS);
       await assertion;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('timeouts are per request', () => {
+  const slow = <T>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 15_000));
+
+  it('a 3-page pull with 15 s per page succeeds', async () => {
+    jest.useFakeTimers();
+    try {
+      const mk = (prefix: string) =>
+        Array.from({ length: PULL_PAGE_SIZE }, (_, i) =>
+          snap(`${prefix}${i}`, { ...toReminderDoc(makeReminder({ id: `${prefix}${i}` })), syncedAt: ts(1_000 + i) }),
+        );
+      const pages = [page(...mk('a')), page(...mk('b')), page(snap('c', { ...toReminderDoc(makeReminder({ id: 'c' })), syncedAt: ts(5_000) }))];
+      let n = 0;
+      m.getDocs.mockImplementation((q: { source: { path: string } }) =>
+        q.source.path === 'users/u1/reminders' ? slow(pages[n++]) : slow(page()),
+      );
+      const p = createFirestoreRemoteStore().pull('u1', 0);
+      await jest.advanceTimersByTimeAsync(4 * 15_000);
+      await expect(p).resolves.toMatchObject({ skipped: 0 });
+      expect((await p).reminders).toHaveLength(2 * PULL_PAGE_SIZE + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a single page hanging past the timeout rejects', async () => {
+    jest.useFakeTimers();
+    try {
+      m.getDocs.mockImplementation(() => new Promise(() => undefined));
+      const p = createFirestoreRemoteStore().pull('u1', 0);
+      const assertion = expect(p).rejects.toThrow(/timed out/i);
+      await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS + 1);
+      await assertion;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a 450-row push with 15 s per batch succeeds', async () => {
+    jest.useFakeTimers();
+    try {
+      m.writeBatch.mockImplementation(() => ({ set: jest.fn(), delete: jest.fn(), commit: jest.fn(() => slow(undefined)) }));
+      const reminders = Array.from({ length: 450 }, (_, i) => makeReminder({ id: `r${i}` }));
+      const p = createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] });
+      await jest.advanceTimersByTimeAsync(2 * 15_000);
+      await expect(p).resolves.toBeUndefined();
     } finally {
       jest.useRealTimers();
     }
