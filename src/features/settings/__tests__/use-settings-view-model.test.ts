@@ -298,22 +298,25 @@ describe('useSettingsViewModel', () => {
 
     it('signed in: the status follows the sync state', async () => {
       jest.useFakeTimers({ now: new Date(2026, 11, 4, 12, 0).getTime(), doNotFake: ['nextTick', 'setImmediate'] });
-      mockAccount = { provider: 'google' };
-      const { result } = await renderHook(() => useSettingsViewModel());
-      expect(result.current.account.signedIn).toBe(true);
-      await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 5 * 60_000 }));
-      expect(result.current.account.status).toBe('Backed up · last sync 5 min ago');
-      await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 10_000 }));
-      expect(result.current.account.status).toBe('Backed up · last sync just now');
-      await act(async () => setSyncState({ phase: 'syncing' }));
-      expect(result.current.account.status).toBe(en.account.syncing);
-      expect(result.current.account.syncing).toBe(true);
-      await act(async () => setSyncState({ phase: 'error' }));
-      expect(result.current.account.status).toBe(en.account.syncError);
-      expect(result.current.account.syncing).toBe(false);
-      await act(async () => setSyncState({ phase: 'off', lastSyncAt: null }));
-      expect(result.current.account.status).toBe(en.account.notBackedUp); // nothing synced yet
-      jest.useRealTimers();
+      try {
+        mockAccount = { provider: 'google' };
+        const { result } = await renderHook(() => useSettingsViewModel());
+        expect(result.current.account.signedIn).toBe(true);
+        await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 5 * 60_000 }));
+        expect(result.current.account.status).toBe('Backed up · last sync 5 min ago');
+        await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 10_000 }));
+        expect(result.current.account.status).toBe('Backed up · last sync just now');
+        await act(async () => setSyncState({ phase: 'syncing' }));
+        expect(result.current.account.status).toBe(en.account.syncing);
+        expect(result.current.account.syncing).toBe(true);
+        await act(async () => setSyncState({ phase: 'error' }));
+        expect(result.current.account.status).toBe(en.account.syncError);
+        expect(result.current.account.syncing).toBe(false);
+        await act(async () => setSyncState({ phase: 'off', lastSyncAt: null }));
+        expect(result.current.account.status).toBe(en.account.notBackedUp); // nothing synced yet
+      } finally {
+        jest.useRealTimers(); // also when an assertion fails
+      }
     });
 
     it('follows sign-in and sign-out from auth', async () => {
@@ -421,6 +424,22 @@ describe('useSettingsViewModel', () => {
       expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
       await act(async () => pending.resolve('deleted'));
       expect(again.result.current.account.busy).toBe(false);
+    });
+
+    it('a deletion that fails after Settings was closed shows its failure on the next visit, once', async () => {
+      mockAccount = { provider: 'apple' };
+      const pending = deferred<string>();
+      mockDeleteAccount.mockReturnValueOnce(pending.promise);
+      const first = await renderHook(() => useSettingsViewModel());
+      await act(async () => first.result.current.account.deleteAccount());
+      await first.unmount();
+      await act(async () => pending.resolve('failed'));
+      const again = await renderHook(() => useSettingsViewModel());
+      expect(again.result.current.account.busy).toBe(false);
+      expect(again.result.current.account.error).toBe(en.account.deleteFailed);
+      await again.unmount();
+      const later = await renderHook(() => useSettingsViewModel());
+      expect(later.result.current.account.error).toBeNull();
     });
 
     it('re-translates a shown error when the language changes', async () => {

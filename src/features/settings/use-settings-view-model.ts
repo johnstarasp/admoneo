@@ -91,20 +91,25 @@ export type SettingsViewModel = {
   account: AccountViewModel;
 };
 
-// One account action at a time, app-wide: leaving and reopening Settings mid-deletion must not start another.
-let accountActionRunning = false;
-const runningListeners = new Set<() => void>();
-function setAccountActionRunning(running: boolean): void {
-  accountActionRunning = running;
-  for (const l of [...runningListeners]) l();
+/**
+ * One account action at a time, app-wide: leaving and reopening Settings mid-deletion must not start
+ * another. Its outcome (an error message key) lives here too, so a Settings reopened before the action
+ * ends still shows a failure.
+ */
+type AccountActionState = { running: boolean; errorKey: string | null };
+let accountAction: AccountActionState = { running: false, errorKey: null };
+const accountActionListeners = new Set<() => void>();
+function setAccountAction(patch: Partial<AccountActionState>): void {
+  accountAction = { ...accountAction, ...patch };
+  for (const l of [...accountActionListeners]) l();
 }
 function subscribeAccountAction(l: () => void): () => void {
-  runningListeners.add(l);
+  accountActionListeners.add(l);
   return () => {
-    runningListeners.delete(l);
+    accountActionListeners.delete(l);
   };
 }
-const isAccountActionRunning = () => accountActionRunning;
+const getAccountAction = () => accountAction;
 
 function useAccountViewModel(): AccountViewModel {
   const { auth, sync, deleteAccount: removeAccount } = useServices();
@@ -114,9 +119,16 @@ function useAccountViewModel(): AccountViewModel {
   const account = useAccount(auth);
   const { phase, lastSyncAt } = useSyncState();
   const [appleAvailable, setAppleAvailable] = useState(false);
-  const busy = useSyncExternalStore(subscribeAccountAction, isAccountActionRunning, isAccountActionRunning);
-  /** A message key, so a language change re-translates it. */
-  const [errorKey, setErrorKey] = useState<string | null>(null);
+  // errorKey is a message key, so a language change re-translates it.
+  const { running: busy, errorKey } = useSyncExternalStore(subscribeAccountAction, getAccountAction, getAccountAction);
+
+  // A shown failure is cleared on leaving Settings; one still to come is kept for the next visit.
+  useEffect(
+    () => () => {
+      if (!accountAction.running) setAccountAction({ errorKey: null });
+    },
+    [],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -135,18 +147,14 @@ function useAccountViewModel(): AccountViewModel {
   const runExclusive = useCallback(
     (failKey: string, action: () => Promise<string | null>) => {
       // Checked synchronously: two taps in one frame must not start two actions (e.g. two deletions).
-      if (accountActionRunning) return;
-      setAccountActionRunning(true);
-      setErrorKey(null);
+      if (accountAction.running) return;
+      setAccountAction({ running: true, errorKey: null });
       void action()
         .catch((e: unknown) => {
           telemetry.captureException(e, { op: 'settings.account' });
           return failKey;
         })
-        .then((key) => {
-          setAccountActionRunning(false);
-          setErrorKey(key);
-        });
+        .then((key) => setAccountAction({ running: false, errorKey: key }));
     },
     [],
   );
