@@ -69,3 +69,27 @@ describe('app.json sign-in config', () => {
     expect(pluginOptions('@react-native-google-signin/google-signin')).toEqual({ iosUrlScheme: reversed });
   });
 });
+
+describe('eas.json build profiles', () => {
+  const eas = JSON.parse(readFileSync(join(root, 'eas.json'), 'utf8'));
+
+  it('uses remote app versions', () => {
+    expect(eas.cli.appVersionSource).toBe('remote');
+  });
+
+  it('defines development, simulator, preview and production profiles', () => {
+    expect(eas.build.development).toMatchObject({ developmentClient: true, distribution: 'internal' });
+    expect(eas.build['development-simulator'].ios.simulator).toBe(true);
+    expect(eas.build.preview).toMatchObject({ distribution: 'internal', android: { buildType: 'apk' } });
+  });
+
+  it('auto-increments production builds and ships an app bundle', () => {
+    expect(eas.build.production.autoIncrement).toBe(true);
+    expect(eas.build.production.android.buildType).toBe('app-bundle');
+  });
+
+  it('keeps submit config free of secrets and ids', () => {
+    const text = JSON.stringify(eas.submit);
+    expect(text).not.toMatch(/ascAppId|serviceAccountKeyPath|appleId|appleTeamId/);
+  });
+});
