@@ -6,9 +6,9 @@ import type { ReminderRepository } from '@/data/reminder-repository';
 import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
-import { newId, parseOccurrenceId } from '@/domain/ids';
+import { newId, occurrenceId, parseOccurrenceId } from '@/domain/ids';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
-import { isOnSchedule, startOfMinute } from '@/domain/recurrence';
+import { currentTimeZone, isOnSchedule, localSlotOf, startOfMinute } from '@/domain/recurrence';
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
 
 import type { AlertScheduler } from './alert-scheduler';
@@ -182,7 +182,7 @@ export class ReminderService {
           await this.persistReconciled(reminder, [complete(occurrence, now)], now, false);
           if (key !== undefined) await this.appliedActions.record(key, now);
         },
-        [occId],
+        [occId, occurrence.id],
       );
       return 'done';
     });
@@ -225,7 +225,7 @@ export class ReminderService {
       if (!target) return;
       const { reminder, occurrence } = target;
       if (reminder.schedule.type !== 'repeat' || occurrence.status !== 'pending') return;
-      await this.mutate(now, () => this.persistReconciled(reminder, [skipOccurrence(occurrence, now)], now, false), [occId]);
+      await this.mutate(now, () => this.persistReconciled(reminder, [skipOccurrence(occurrence, now)], now, false), [occId, occurrence.id]);
     });
   }
 
@@ -270,6 +270,9 @@ export class ReminderService {
     return this.serial(async () => {
       const now = this.deps.clock();
       await this.mutate(now, async () => {
+        // Rows from before zones were recorded (schema v3): assume the device has not moved since.
+        const zone = currentTimeZone();
+        if (zone !== null) await this.deps.occurrences.stampPlannedZone(zone, now);
         for (const r of await this.deps.reminders.listActive()) {
           const existing = await this.deps.occurrences.listForReminder(r.id);
           const { upserts, reminder } = reconcileReminder(r, existing, now);
@@ -331,7 +334,9 @@ export class ReminderService {
 
   /**
    * Finds the occurrence for `reminderId@scheduledAt`, materializing a fresh pending one when it
-   * does not exist yet (or only as a tombstone) and the time is on the reminder's schedule.
+   * does not exist yet (or only as a tombstone) and the time is on the reminder's schedule. An id
+   * planned in another time zone (a lookahead alarm, or a row reconcile has since moved) resolves to
+   * its local slot: the live row standing for that slot, or a fresh one at the slot.
    */
   private async resolve(occId: string): Promise<{ reminder: Reminder; occurrence: Occurrence } | null> {
     const parsed = parseOccurrenceId(occId);
@@ -342,19 +347,49 @@ export class ReminderService {
     if (!reminder) return null;
     const stored = await this.deps.occurrences.get(occId);
     if (stored && stored.deletedAt === null) return { reminder, occurrence: stored };
-    if (reminder.status !== 'active' || !isOnSchedule(reminder.schedule, scheduledAt)) return null;
+    if (reminder.status !== 'active') return null;
+
+    const { schedule } = reminder;
+    const zone = currentTimeZone();
+    const rows = await this.deps.occurrences.listForReminder(reminderId);
+    let slot: number | undefined = isOnSchedule(schedule, scheduledAt) ? scheduledAt : undefined;
+    if (slot === undefined) {
+      // Only an id planned in another time zone is remapped: its zone is the moved row's (tombstone),
+      // or another zone recorded on rows planned since the reminder's last change — on or after the
+      // schedule's start, and live or moved since (an edit's own tombstones have deletedAt equal to
+      // its updatedAt). An off-schedule id of an earlier rule stays ignored.
+      const startsAt = schedule.type === 'repeat' ? schedule.startsAt : schedule.dueAt;
+      const candidates = (stored ? [stored] : rows).filter(
+        (o) =>
+          o.scheduledAt >= startsAt &&
+          (o.deletedAt === null || o.deletedAt > reminder.updatedAt) &&
+          o.plannedTz !== null &&
+          o.plannedTz !== zone,
+      );
+      const zones = [...new Set(candidates.map((o) => o.plannedTz))];
+      for (const tz of zones) {
+        slot = localSlotOf(schedule, scheduledAt, tz, zone);
+        if (slot !== undefined) break;
+      }
+      if (slot === undefined) return null;
+    }
+    const standing = rows.find(
+      (o) => o.deletedAt === null && (localSlotOf(schedule, o.scheduledAt, o.plannedTz, zone) ?? o.scheduledAt) === slot,
+    );
+    if (standing) return { reminder, occurrence: standing };
     return {
       reminder,
       occurrence: {
-        id: occId,
+        id: occurrenceId(reminderId, slot),
         reminderId,
-        scheduledAt,
-        fireAt: scheduledAt,
+        scheduledAt: slot,
+        fireAt: slot,
         status: 'pending',
         snoozeCount: 0,
         completedAt: null,
         updatedAt: this.deps.clock(),
         deletedAt: null,
+        plannedTz: zone,
       },
     };
   }
