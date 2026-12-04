@@ -353,6 +353,14 @@ export class ReminderService {
     return this.serial(() => this.deps.reminders.get(id));
   }
 
+  /**
+   * Runs `op` in turn with the service's operations (no transaction, reschedule or notify), so a
+   * caller's reads never see a write still in progress. Never put network calls in `op`.
+   */
+  exclusive<T>(op: () => Promise<T>): Promise<T> {
+    return this.serial(op);
+  }
+
   /** Runs `op` after every previously queued op settles; a failure never blocks the queue. */
   private serial<T>(op: () => Promise<T>): Promise<T> {
     const run = this.tail.then(op);
