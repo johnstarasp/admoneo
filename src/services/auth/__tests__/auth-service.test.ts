@@ -83,6 +83,9 @@ describe('current / uid', () => {
     expect(service.uid()).toBe('uid-apple');
     auth.currentUser = googleUser;
     expect(service.current()).toEqual({ provider: 'google' });
+    auth.currentUser = { uid: 'uid-other', providerData: [{ providerId: 'password' }] };
+    expect(service.current()).toBeNull();
+    expect(service.uid()).toBeNull(); // never a uid without an account the app shows
   });
 });
 
@@ -124,6 +127,7 @@ describe('signIn with Apple', () => {
     appleSucceeds();
     (signInWithCredential as jest.Mock).mockRejectedValueOnce(new Error('network'));
     await expect(createAuthService().signIn('apple')).resolves.toBe('failed');
+    expect(GoogleSignin.signOut).not.toHaveBeenCalled();
   });
 });
 
@@ -164,6 +168,13 @@ describe('signIn with Google', () => {
     googleSignIn.mockRejectedValueOnce(new Error('native'));
     await expect(createAuthService().signIn('google')).resolves.toBe('failed');
     expect(signInWithCredential).not.toHaveBeenCalled();
+  });
+
+  it('signs out of the native Google session when Firebase rejects the credential', async () => {
+    googleSucceeds();
+    (signInWithCredential as jest.Mock).mockRejectedValueOnce(new Error('network'));
+    await expect(createAuthService().signIn('google')).resolves.toBe('failed');
+    expect(GoogleSignin.signOut).toHaveBeenCalled();
   });
 });
 
@@ -266,6 +277,32 @@ describe('deleteAccount', () => {
     expect(service.uid()).toBe('uid-apple');
     expect(signOut).not.toHaveBeenCalled();
     expect(loggedEvents()).toEqual([['account_deleted', { result: 'failed' }]]);
+  });
+
+  it('a missing Apple authorization code fails before anything is touched', async () => {
+    auth.currentUser = appleUser;
+    appleSignIn.mockResolvedValue({ identityToken: 'apple-id-token', authorizationCode: null });
+    const remote = remoteStore();
+    const service = createAuthService();
+    await expect(service.deleteAccount(remote)).resolves.toBe('failed');
+    expect(reauthenticateWithCredential).not.toHaveBeenCalled();
+    expect(remote.deleteAll).not.toHaveBeenCalled();
+    expect(revokeToken).not.toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(service.current()).toEqual({ provider: 'apple' });
+    expect(loggedEvents()).toEqual([['account_deleted', { result: 'failed' }]]);
+  });
+
+  it('a revoke failure stops before the user deletion and keeps the user signed in', async () => {
+    auth.currentUser = appleUser;
+    appleSucceeds();
+    (revokeToken as jest.Mock).mockRejectedValueOnce(new Error('network'));
+    const remote = remoteStore();
+    const service = createAuthService();
+    await expect(service.deleteAccount(remote)).resolves.toBe('failed');
+    expect(remote.deleteAll).toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(service.current()).toEqual({ provider: 'apple' });
   });
 
   it('a backup deletion failure stops before the revoke and the user deletion', async () => {

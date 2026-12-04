@@ -118,6 +118,8 @@ export function createAuthService(): AuthService {
       }
     } catch {
       result = 'failed';
+      // Keep the native Google session in step with Firebase.
+      if (provider === 'google') await GoogleSignin.signOut().catch(() => undefined);
     }
     analytics.event('sign_in', { provider, result });
     return result;
@@ -141,12 +143,11 @@ export function createAuthService(): AuthService {
     try {
       const fresh = await providerCredential(provider);
       if (fresh === 'cancelled') return 'cancelled';
+      // Apple's revoke needs this code: without it, fail before anything is touched.
+      if (provider === 'apple' && !fresh.authorizationCode) return 'failed';
       await reauthenticateWithCredential(user, fresh.credential);
       await remote.deleteAll(user.uid);
-      if (provider === 'apple') {
-        if (!fresh.authorizationCode) throw new Error('Apple sign-in returned no authorization code');
-        await revokeToken(getAuth(), fresh.authorizationCode);
-      }
+      if (provider === 'apple' && fresh.authorizationCode) await revokeToken(getAuth(), fresh.authorizationCode);
       await deleteUser(user);
     } catch {
       return 'failed';
@@ -157,7 +158,11 @@ export function createAuthService(): AuthService {
 
   return {
     current,
-    uid: () => getAuth().currentUser?.uid ?? null,
+    // Same gate as current(): a uid only for an account the app shows as signed in.
+    uid: () => {
+      const user = getAuth().currentUser;
+      return providerOf(user) ? (user?.uid ?? null) : null;
+    },
     subscribe: (listener) => onAuthStateChanged(getAuth(), () => listener()),
     async isAppleAvailable() {
       if (Platform.OS !== 'ios') return false;
