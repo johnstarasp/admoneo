@@ -56,6 +56,12 @@ export class ReminderRepository {
     return row ? fromRow(row) : null;
   }
 
+  /** Every reminder ever stored, tombstones included. */
+  async countAll(): Promise<number> {
+    const row = await this.db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM reminders');
+    return row?.n ?? 0;
+  }
+
   /** Like `get`, but also returns a tombstoned (deleted) reminder. */
   async getIncludingDeleted(id: string): Promise<Reminder | null> {
     const row = await this.db.getFirstAsync<Row>('SELECT * FROM reminders WHERE id = ?', id);

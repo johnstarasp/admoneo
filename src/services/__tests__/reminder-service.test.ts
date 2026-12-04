@@ -611,6 +611,16 @@ describe('time-zone change (Athens → London)', () => {
   });
 });
 
+describe('countCreated', () => {
+  it('counts reminders ever created, so deleting one does not lower it', async () => {
+    expect(await service.countCreated()).toBe(0);
+    const a = await createOk(draft({ title: 'A' }));
+    await createOk(draft({ title: 'B', schedule: daily9 }));
+    await service.deleteReminder(a.id);
+    expect(await service.countCreated()).toBe(2);
+  });
+});
+
 describe('loaders', () => {
   it('home has pending and done-today; history has non-pending incl. completed reminders', async () => {
     const once = await createOk(draft({ title: 'Once' }));
