@@ -74,14 +74,20 @@ async function pushAll(uid: string, changes: RemoteChanges): Promise<PushResult>
     } catch (e) {
       if (!isPermissionDenied(e)) throw e;
       // One doc the rules refuse fails its whole batch: write them one by one and skip the refused ones.
+      let accepted = 0;
+      let refused = 0;
       for (const item of chunk) {
         try {
           await commitWrites(uid, [item]);
+          accepted += 1;
         } catch (single) {
           if (!isPermissionDenied(single)) throw single;
-          rejected += 1;
+          refused += 1;
         }
       }
+      // Every doc refused: the account (auth) is denied, not the docs. Fail so the outbox is kept.
+      if (accepted === 0) throw e;
+      rejected += refused;
     }
   }
   return { rejected };
@@ -138,11 +144,14 @@ async function deleteCollection(uid: string, coll: Collection): Promise<void> {
   }
 }
 
-/** One query on fireAt alone (no composite index); the status is checked here. */
+/** One query on fireAt alone (no composite index); status and tombstone are checked here. */
 async function pruneHistory(uid: string, before: number): Promise<number> {
   const q = query(collectionPath(uid, 'occurrences'), where('fireAt', '<', before), orderBy('fireAt'), limit(PUSH_BATCH_SIZE));
   const snap = await withTimeout(getDocs(q));
-  const settled = snap.docs.filter((d) => (d.data() as Record<string, unknown>).status !== 'pending');
+  const settled = snap.docs.filter((d) => {
+    const { status, deletedAt } = d.data() as Record<string, unknown>;
+    return status !== 'pending' || (deletedAt !== null && deletedAt !== undefined);
+  });
   if (settled.length === 0) return 0;
   const batch = writeBatch(firestore());
   for (const d of settled) batch.delete(doc(collectionPath(uid, 'occurrences'), d.id));

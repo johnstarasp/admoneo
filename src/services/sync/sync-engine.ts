@@ -24,10 +24,12 @@ export type SyncEngineDeps = {
 
 export const PUSH_DEBOUNCE_MS = 2000;
 export const MAX_BACKOFF_MS = 300_000;
+/** Remote history is pruned at most this often per account (each prune costs a query). */
+export const PRUNE_INTERVAL_MS = 86_400_000;
 
 const DAY_MS = 86_400_000;
 
-const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null };
+const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null };
 
 /**
  * Backup and eventual sync with the remote store: pull (last write wins through ReminderService),
@@ -129,7 +131,7 @@ export class SyncEngine {
       if (meta.uid !== uid) {
         // Another account (or none) synced last: this account gets every local row, pulled from scratch.
         await local(() => repo.enqueueAll());
-        meta = { uid, cursor: 0, lastSyncAt: null };
+        meta = { uid, cursor: 0, lastSyncAt: null, lastPruneAt: null };
         if (live()) this.meta.save(meta);
       }
 
@@ -150,8 +152,12 @@ export class SyncEngine {
       }
       if (cancelled()) return endCancelled();
 
-      // Pushed: the backup drops settled history past retention, as refresh does locally (a batch per run).
-      await remote.pruneHistory(uid, this.deps.clock() - HISTORY_RETENTION_DAYS * DAY_MS);
+      // Pushed: the backup drops settled history past retention, as refresh does locally (a batch per day).
+      const now = this.deps.clock();
+      if (meta.lastPruneAt === null || now - meta.lastPruneAt >= PRUNE_INTERVAL_MS) {
+        await remote.pruneHistory(uid, now - HISTORY_RETENTION_DAYS * DAY_MS);
+        meta = { ...meta, lastPruneAt: now };
+      }
       if (cancelled()) return endCancelled();
       const lastSyncAt = this.deps.clock();
       this.meta.save({ ...meta, lastSyncAt });

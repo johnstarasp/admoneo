@@ -4,11 +4,14 @@ import { useSyncExternalStore } from 'react';
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'error';
 export type SyncState = { phase: SyncPhase; lastSyncAt: number | null };
 
-/** What sync remembers between launches: the account it last synced and its pull cursor (ms). */
-export type SyncMeta = { uid: string | null; cursor: number; lastSyncAt: number | null };
+/**
+ * What sync remembers between launches: the account it last synced, its pull cursor (ms), and when
+ * that account's remote history was last pruned.
+ */
+export type SyncMeta = { uid: string | null; cursor: number; lastSyncAt: number | null; lastPruneAt: number | null };
 
 const KEY = 'sync.v1';
-const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null };
+const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null };
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
@@ -26,6 +29,7 @@ function parseMeta(raw: string | null): SyncMeta {
     uid: typeof d.uid === 'string' ? d.uid : null,
     cursor: isNum(d.cursor) && d.cursor >= 0 ? d.cursor : 0,
     lastSyncAt: isNum(d.lastSyncAt) ? d.lastSyncAt : null,
+    lastPruneAt: isNum(d.lastPruneAt) ? d.lastPruneAt : null,
   };
 }
 

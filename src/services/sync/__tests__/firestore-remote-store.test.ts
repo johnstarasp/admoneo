@@ -104,6 +104,12 @@ describe('push denied by the security rules', () => {
     ]);
   });
 
+  it('a batch whose docs are all denied one by one is an auth failure: the push fails', async () => {
+    m.writeBatch.mockImplementation(() => ({ set: jest.fn(), delete: jest.fn(), commit: jest.fn(() => Promise.reject(denied)) }));
+    const reminders = ['a', 'b'].map((id) => makeReminder({ id }));
+    await expect(createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] })).rejects.toBe(denied);
+  });
+
   it('a successful push reports nothing rejected', async () => {
     recordBatches();
     await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] })).resolves.toEqual({
@@ -128,10 +134,15 @@ describe('pruneHistory', () => {
     const batches = recordBatches();
     m.orderBy.mockClear();
     m.getDocs.mockResolvedValue(
-      page(snap('done', { status: 'done', fireAt: 1 }), snap('pending', { status: 'pending', fireAt: 2 }), snap('missed', { status: 'missed', fireAt: 3 })),
+      page(
+        snap('done', { status: 'done', fireAt: 1, deletedAt: null }),
+        snap('pending', { status: 'pending', fireAt: 2, deletedAt: null }),
+        snap('missed', { status: 'missed', fireAt: 3, deletedAt: null }),
+        snap('tombstone', { status: 'pending', fireAt: 4, deletedAt: 5 }),
+      ),
     );
 
-    expect(await createFirestoreRemoteStore().pruneHistory('u1', 1_000)).toBe(2);
+    expect(await createFirestoreRemoteStore().pruneHistory('u1', 1_000)).toBe(3);
 
     const [q] = m.getDocs.mock.calls[0] as [{ source: { path: string } }];
     expect(q.source.path).toBe('users/u1/occurrences');
@@ -140,7 +151,11 @@ describe('pruneHistory', () => {
     expect(m.orderBy).toHaveBeenCalledWith('fireAt');
     expect(m.limit).toHaveBeenCalledWith(PUSH_BATCH_SIZE);
     expect(batches).toHaveLength(1);
-    expect(batches[0].delete.mock.calls.map(([ref]) => ref.path)).toEqual(['users/u1/occurrences/done', 'users/u1/occurrences/missed']);
+    expect(batches[0].delete.mock.calls.map(([ref]) => ref.path)).toEqual([
+      'users/u1/occurrences/done',
+      'users/u1/occurrences/missed',
+      'users/u1/occurrences/tombstone',
+    ]);
   });
 
   it('commits nothing when nothing is prunable', async () => {

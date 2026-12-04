@@ -29,7 +29,7 @@ export class FakeRemoteStore implements RemoteStore {
   private failPush = false;
   /** Called after a push's rows are read but before it is acknowledged (simulates the request in flight). */
   onPush: (() => Promise<void>) | null = null;
-  /** Doc ids the security rules deny: push skips them and counts them as rejected. */
+  /** Doc ids the security rules deny: push skips them and counts them as rejected (all denied: push fails). */
   readonly deniedIds = new Set<string>();
 
   failNextPush(): void {
@@ -70,6 +70,10 @@ export class FakeRemoteStore implements RemoteStore {
       this.failPush = false;
       throw new Error('push failed');
     }
+    const all = [...reminders, ...occurrences];
+    if (all.length > 0 && all.every((row) => this.deniedIds.has(row.id))) {
+      throw Object.assign(new Error('denied'), { code: 'firestore/permission-denied' });
+    }
     const syncedAt = this.tick();
     const docs = this.docsOf(uid);
     let rejected = 0;
@@ -89,7 +93,7 @@ export class FakeRemoteStore implements RemoteStore {
     const docs = this.docsOf(uid).occurrences;
     const prunable = [...docs]
       .map(([id, d]) => ({ id, o: fromOccurrenceDoc(id, d.data) }))
-      .filter(({ o }) => o !== null && o.fireAt < before && o.status !== 'pending')
+      .filter(({ o }) => o !== null && o.fireAt < before && (o.status !== 'pending' || o.deletedAt !== null))
       .slice(0, PUSH_BATCH_SIZE);
     for (const { id } of prunable) docs.delete(id);
     return prunable.length;
