@@ -28,7 +28,7 @@ export function skipOccurrence(o: Occurrence, now: number): Occurrence {
  * A fresh pending row. Ids are deterministic (`occurrenceId`), so if a soft-deleted row with
  * the same id exists, upserting this resurrects it (deletedAt null, counters reset).
  */
-function newOccurrence(reminderId: string, scheduledAt: number, now: number, zone: string): Occurrence {
+function newOccurrence(reminderId: string, scheduledAt: number, now: number, zone: string | null): Occurrence {
   return {
     id: occurrenceId(reminderId, scheduledAt),
     reminderId,
