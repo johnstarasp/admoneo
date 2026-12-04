@@ -42,9 +42,10 @@ Fill the `submit.production` placeholders (iOS App Store Connect app id / Apple 
 
 ## 5. Crash symbols and test crash
 
-- iOS: the `@react-native-firebase/crashlytics` config plugin adds the Crashlytics dSYM upload build phase, so EAS cloud builds upload dSYMs automatically. Check the EAS build log for the "Upload Crashlytics symbols" phase; if a dSYM is missing, upload it manually with the Firebase `upload-symbols` script.
-- Android: Crashlytics uploads a mapping file only when minification (R8/ProGuard) is on. In Expo it is off by default, so there is no mapping to upload; native and Hermes stack traces still symbolicate. If minification is ever enabled (`expo-build-properties` `enableMinifyInReleaseBuilds`), re-check that mapping uploads.
-- Verify: install a preview build, accept analytics/crash consent, trigger a test crash (`crashlytics().crash()` from a temporary debug action; do not commit it), relaunch the app, and confirm in Firebase Crashlytics (can take a few minutes) that the report appears with readable frames. Remove the debug action.
+- iOS: the `@react-native-firebase/crashlytics` config plugin adds the "[RNFB] Crashlytics Configuration" build phase (seen in the generated Xcode project), which runs the Crashlytics symbol upload during builds. Confirm it in the first EAS build log, and with the test crash below.
+- Android: the generated `android/app/build.gradle` applies `com.google.firebase.crashlytics`. Minification is off, so Java/Kotlin stack traces are readable as-is and no mapping file is needed. If minification is turned on later, verify mapping upload before shipping.
+- Android C/C++ native crashes (Hermes / React Native `.so` libraries) are NOT symbolicated unless NDK symbol upload is configured (`firebaseCrashlytics { nativeSymbolUploadEnabled true }` in Gradle, via a config plugin). This is an optional follow-up and is not set up.
+- Test crash: use a release build (preview or production profile) with no debugger attached, built with `EXPO_PUBLIC_DIAGNOSTICS_SMOKE` so the Settings smoke-test action is available. It calls `crashForSmokeTest()` in `src/services/diagnostics.ts`, which runs `crash(getCrashlytics())` only when diagnostics consent is granted. Grant consent, trigger the crash, relaunch the app so the report is sent, then confirm in Firebase Crashlytics (it can take a few minutes) that the report appears with readable frames.
 
 ## 6. Google Play
 
