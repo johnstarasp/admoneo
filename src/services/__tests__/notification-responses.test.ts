@@ -5,7 +5,13 @@ import { AppState } from 'react-native';
 import { loggedEvents } from '@test/support/analytics-guard';
 
 import { noteNotificationOpen } from '../alarm-open';
-import { handleNotificationResponse, registerNotificationResponses } from '../notification-responses';
+import {
+  applyResponseOnce,
+  handleNotificationResponse,
+  registerNotificationResponses,
+  toResponseLike,
+  type ResponseLike,
+} from '../notification-responses';
 import type { ReminderService } from '../reminder-service';
 
 jest.mock('expo-notifications', () => ({
@@ -68,6 +74,35 @@ describe('handleNotificationResponse', () => {
     expect(await handleNotificationResponse(response('done', { nope: 1 }), typed)).toBe('ignored');
     expect(await handleNotificationResponse(response('done', null), typed)).toBe('ignored');
     expect(service.markDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyResponseOnce', () => {
+  it('an action without an occurrence is not claimed, so a later path that sees it whole applies it', async () => {
+    const { service, typed } = makeService();
+    expect(await applyResponseOnce(response('done', { nope: 1 }) as ResponseLike, typed)).toBe('ignored');
+    expect(await applyResponseOnce(response('done') as ResponseLike, typed)).toBe('done');
+    expect(service.markDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('toResponseLike', () => {
+  it('parses the native dataString like the listener path, and rejects non-responses', () => {
+    const raw = {
+      actionIdentifier: 'done',
+      notification: { date: 5, request: { identifier: 'n1', content: { title: 'x', dataString: '{"occurrenceId":"r1@100"}' } } },
+    };
+    expect(toResponseLike(raw)).toEqual({
+      actionIdentifier: 'done',
+      notification: { date: 5, request: { identifier: 'n1', content: { data: { occurrenceId: 'r1@100' } } } },
+    });
+    // data present but without an occurrence (e.g. an empty object): dataString still wins
+    expect(
+      toResponseLike({ ...raw, notification: { ...raw.notification, request: { ...raw.notification.request, content: { data: {}, dataString: '{"occurrenceId":"r1@100"}' } } } })
+        ?.notification.request.content.data,
+    ).toEqual({ occurrenceId: 'r1@100' });
+    expect(toResponseLike({ notification: null, data: {} })).toBeNull();
+    expect(toResponseLike(undefined)).toBeNull();
   });
 });
 

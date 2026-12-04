@@ -9,7 +9,7 @@ import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { initI18n } from '@/i18n';
 
-import { applyResponseOnce, type ResponseLike } from './notification-responses';
+import { applyResponseOnce, queueResponse, toResponseLike, type ResponseLike } from './notification-responses';
 import { ACTION_DONE, ACTION_SNOOZE, createNotificationScheduler } from './notification-scheduler';
 import { ReminderService } from './reminder-service';
 import { getAppService } from './service-registry';
@@ -50,13 +50,14 @@ export function resetHeadlessServiceForTests(): void {
   headless = null;
 }
 
-/** A Done/Snooze action response; everything else (default taps, received pushes) is left to the app. */
+/**
+ * A Done/Snooze action response; everything else (default taps, received pushes) is left to the app.
+ * `data` is the raw native bundle (data as `content.dataString`), normalized like the listener path.
+ */
 function asActionResponse(data: unknown): ResponseLike | null {
-  if (typeof data !== 'object' || data === null) return null;
-  const r = data as Partial<ResponseLike>;
-  if (r.actionIdentifier !== ACTION_DONE && r.actionIdentifier !== ACTION_SNOOZE) return null;
-  if (typeof r.notification?.request?.identifier !== 'string') return null;
-  return r as ResponseLike;
+  const r = toResponseLike(data);
+  if (r?.actionIdentifier !== ACTION_DONE && r?.actionIdentifier !== ACTION_SNOOZE) return null;
+  return r;
 }
 
 /**
@@ -66,12 +67,15 @@ function asActionResponse(data: unknown): ResponseLike | null {
 export async function handleBackgroundNotification(
   data: unknown,
 ): Promise<Notifications.BackgroundNotificationTaskResult> {
+  const tappedAt = Date.now();
   const response = asActionResponse(data);
   if (response === null) return Result.NoData;
   try {
     const outcome = await applyResponseOnce(response, await serviceForTask());
     return outcome === 'duplicate' ? Result.NoData : Result.NewData;
   } catch (e) {
+    // The claim was released; persist it so the next launch applies it even if the OS dropped it.
+    queueResponse(response, tappedAt);
     telemetry.captureException(e, { op: 'notification.backgroundResponse' });
     return Result.Failed;
   }
