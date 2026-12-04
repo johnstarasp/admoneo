@@ -64,6 +64,22 @@ describe('outbox triggers', () => {
     await occurrences.pruneBefore(100);
     expect(await sync.outboxSize()).toBe(0);
   });
+
+  it('pruning history also drops the pruned rows\' outbox entries (never pushed: they would stay forever signed out)', async () => {
+    await reminders.upsert(makeReminder());
+    await occurrences.upsertMany([
+      makeOccurrence({ id: 'old', status: 'done', fireAt: 1 }),
+      makeOccurrence({ id: 'kept', status: 'done', fireAt: 500 }),
+      makeOccurrence({ id: 'pending', status: 'pending', fireAt: 1 }),
+    ]);
+    await occurrences.pruneBefore(100);
+    const entries = await sync.pendingOutbox(10);
+    expect(entries.map(({ kind, id }) => `${kind}:${id}`).sort()).toEqual([
+      'occurrence:kept',
+      'occurrence:pending',
+      'reminder:r1',
+    ]);
+  });
 });
 
 describe('loadForPush / enqueueAll', () => {
