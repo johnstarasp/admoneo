@@ -24,7 +24,7 @@ Target: published on the **App Store and Google Play**. **iPhone ships first** (
 
 ## 3. Non-goals (this version)
 
-- **No AI.** The reminder name is exactly what she typed; the app never rewrites it. (Any AI must be free-to-run and good; on-device Apple Intelligence doesn't run on iPhone SE, and cloud AI has per-request cost.)
+- **No AI.** The reminder name is exactly what the user typed; the app never rewrites it. (Any AI must be free-to-run and good; on-device Apple Intelligence doesn't run on iPhone SE, and cloud AI has per-request cost.)
 - No "smart quick-add" (parsing "tomorrow at 5" from text). Strong candidate for v2; free, offline, no AI.
 - No ads (may come later; don't paint the layout into a corner, but build nothing for it).
 - No sharing reminders between people, no lists/folders/tags, no location-based reminders, no widgets, no web app.
@@ -33,7 +33,7 @@ Target: published on the **App Store and Google Play**. **iPhone ships first** (
 ## 4. Anti-goals (it would be a failure even if it "works")
 
 - **An alarm that doesn't ring.** Reliability of firing beats every other feature.
-- Forcing sign-in, or nagging so much it annoys her.
+- Forcing sign-in, or nagging so much it annoys the user.
 - Slow or janky: visible loading on open, laggy list, slow sheet.
 - A cluttered or generic-looking UI.
 - Hard-coded colours/sizes scattered through screens, making restyling painful.
@@ -87,7 +87,7 @@ Regular notifications use **`expo-notifications`** (with Done/Snooze action butt
 **Add / Edit** (bottom sheet):
 - Title field autofocused; optional note.
 - **When** chips: In 30 min · In 1 h · Tonight 20:00 · Tomorrow 9:00 · Pick… (date/time picker). If "Tonight 20:00" is already past, it becomes "Tomorrow 20:00".
-- **Alert me with**: segmented Alarm / Notification / Both. Defaults to the Settings default; the sheet remembers her last choice. Alarm/Both hidden on iOS < 26.
+- **Alert me with**: segmented Alarm / Notification / Both. Defaults to the Settings default; the sheet remembers the last choice. Alarm/Both hidden on iOS < 26.
 - **Repeat**: Never · Daily · Weekdays · Weekly (pick days) · Monthly (same day-of-month) · Custom days.
 - **Snooze length**: default 10 min (5/10/15/30).
 - Primary button reads e.g. "Add · 18:00 today".
@@ -108,7 +108,7 @@ Regular notifications use **`expo-notifications`** (with Done/Snooze action butt
 
 **Settings**: account (backup status, Sign in with Apple/Google, sign out, **delete account**), default alert mode, default snooze length, theme (System/Light/Dark), language (System/English/Ελληνικά), notification/alarm permission status with a fix-it link, privacy policy, version.
 
-**Onboarding**: none beyond permission prompts, asked in context (first time she chooses Alarm/Notification), not at launch.
+**Onboarding**: none beyond permission prompts, asked in context (first time the user chooses Alarm/Notification), not at launch.
 
 ### 7.2 Behaviour rules
 

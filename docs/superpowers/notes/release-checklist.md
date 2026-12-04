@@ -13,6 +13,7 @@ Owner steps come first; nothing here talks to expo.dev, Apple, Google or Firebas
    - Privacy policy: https://johnstarasp.github.io/admoneo/privacy/
    - Account deletion: https://johnstarasp.github.io/admoneo/delete-account/
    Put both into App Store Connect and the Play Console.
+   On a free GitHub plan Pages cannot be enabled while the repo is private: make the repo public, enable Pages (Source: GitHub Actions), then run the Pages workflow by `workflow_dispatch` (the merge push may already have run it and failed while Pages was off).
 
 ## 2. Firebase and keys
 
@@ -50,7 +51,8 @@ Fill the `submit.production` placeholders (iOS App Store Connect app id / Apple 
 ## 6. Google Play
 
 - Declarations: `USE_EXACT_ALARM` (alarm clock style reminders are the app's core function), `USE_FULL_SCREEN_INTENT` (the ringing reminder screen over the lock screen).
-- Data safety form: reminders (title, note, schedule, status, snooze counts) stored in Firestore only when signed in; account email and provider via Firebase Auth; crash and analytics data only with opt-in consent; no ads, no data sold; data deletable in-app and via the account deletion URL.
+- Data safety form: fill it in from [`store/privacy-answers.md`](../../../store/privacy-answers.md) (the source of truth, derived from the published policy). Listing texts: `store/en|el/google-play.md`.
+- Partial deletion: users can delete individual reminders in the app; after account deletion, opt-in diagnostics remain with Google until they expire (Crashlytics 90 days, Analytics 2 months).
 - Ads: the app declares no advertising ID (the AD_ID permissions are blocked in `app.json`).
 - Add the privacy policy and account deletion URLs.
 
@@ -58,5 +60,5 @@ Fill the `submit.production` placeholders (iOS App Store Connect app id / Apple 
 
 - Review notes: explain the alarm permission (AlarmKit, iOS 26+) is used only to ring user-created reminders; Sign in with Apple is offered alongside Google; account deletion is in-app (Settings, delete account) and also described at the account deletion URL; the app works fully without an account.
 - Provide a demo path (no sign-in required) so reviewers can create a reminder.
-- App privacy labels must match the privacy policy; Analytics and Crashlytics collected only after consent.
+- App Privacy form: fill it in from [`store/privacy-answers.md`](../../../store/privacy-answers.md) (the source of truth, derived from the published policy). Listing texts: `store/en|el/app-store.md`.
 - Add the privacy policy URL and the Sign in with Apple capability (paid account).
