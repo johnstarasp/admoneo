@@ -65,8 +65,10 @@ const mockCrash = jest.fn();
 jest.mock('@/services/diagnostics', () => ({ crashForSmokeTest: () => mockCrash() }));
 
 const mockOpenSettings = jest.fn();
+const mockOpenNotificationSettings = jest.fn();
 jest.mock('@/services/system', () => ({
   openSystemSettings: () => mockOpenSettings(),
+  openNotificationSettings: () => mockOpenNotificationSettings(),
   getAppVersion: () => '1.2.3 (45)',
 }));
 
@@ -276,8 +278,10 @@ describe('useSettingsViewModel', () => {
     await waitFor(() => expect(result.current.notificationPermission).toBe('granted'));
     expect(result.current.version).toBe('1.2.3 (45)');
     expect(result.current.privacyPolicyUrl).toMatch(/^https:/);
-    result.current.openSystemSettings();
-    expect(mockOpenSettings).toHaveBeenCalled();
+    // The Notifications row opens the app's notification settings (iOS), not the plain openSettings.
+    result.current.openNotificationSettings();
+    expect(mockOpenNotificationSettings).toHaveBeenCalledTimes(1);
+    expect(mockOpenSettings).not.toHaveBeenCalled();
     result.current.openAlarmSettings();
     expect(mockOpenAlarmSettings).toHaveBeenCalledTimes(1);
   });

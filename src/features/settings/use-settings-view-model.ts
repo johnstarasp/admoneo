@@ -21,7 +21,7 @@ import { crashForSmokeTest } from '@/services/diagnostics';
 import { getNotificationPermission, type NotificationPermission } from '@/services/notification-permissions';
 import { registerNotificationCategory } from '@/services/notification-scheduler';
 import { useSyncState } from '@/services/sync/sync-status';
-import { getAppVersion, openSystemSettings } from '@/services/system';
+import { getAppVersion, openNotificationSettings } from '@/services/system';
 import { telemetry } from '@/services/telemetry';
 import type { PaletteName, ThemePreference } from '@/theme';
 
@@ -82,7 +82,8 @@ export type SettingsViewModel = {
   notificationPermission: NotificationPermission;
   /** Refreshed whenever the app returns to the foreground (the user may have changed it in Settings). */
   alarmStatus: AlarmStatus;
-  openSystemSettings: () => void;
+  /** The Notifications row: the app's notification settings (iOS), else the app's settings page. */
+  openNotificationSettings: () => void;
   /** The Alarms row's "Off — Open Settings": the screen for what is off (Android), else app settings. */
   openAlarmSettings: () => void;
   /** The privacy policy in the current app language. */
@@ -316,7 +317,7 @@ export function useSettingsViewModel(): SettingsViewModel {
     alertModeOptions,
     notificationPermission,
     alarmStatus,
-    openSystemSettings,
+    openNotificationSettings,
     openAlarmSettings,
     privacyPolicyUrl: privacyPolicyUrl(lang),
     version: getAppVersion(),
