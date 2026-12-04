@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { openUrl } from '@/services/system';
 import { space, useTheme } from '@/theme';
 
+import { AccountSection } from './components/AccountSection';
 import { useSettingsViewModel, type AlarmStatus } from './use-settings-view-model';
 
 const THEMES = [
@@ -104,7 +105,7 @@ function Choice<T extends string>({
   );
 }
 
-/** Appearance (theme + colour palette), language, reminder defaults, notification permission and About. */
+/** Account (backup), appearance (theme + colour palette), language, reminder defaults, notification permission and About. */
 export function SettingsScreen() {
   const vm = useSettingsViewModel();
   const t = useT();
@@ -122,6 +123,10 @@ export function SettingsScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
+      <Section title={t('settings.account')}>
+        <AccountSection account={vm.account} />
+      </Section>
+
       <Section title={t('settings.theme')}>
         <Choice options={THEMES} value={settings.theme} onChange={vm.setTheme} label={t} />
         <View style={styles.group}>

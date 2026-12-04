@@ -106,6 +106,16 @@ describe('ReminderRepository', () => {
     expect(await repo.getIncludingDeleted('r1')).toMatchObject({ id: 'r1', deletedAt: 99 });
     expect(await repo.getIncludingDeleted('missing')).toBeNull();
   });
+
+  it('countAll counts every reminder ever stored, tombstones included', async () => {
+    const repo = new ReminderRepository(db);
+    expect(await repo.countAll()).toBe(0);
+    await repo.upsert(makeReminder());
+    await repo.upsert(makeReminder({ id: 'r2', status: 'completed' }));
+    await repo.upsert(makeReminder({ id: 'r3' }));
+    await repo.softDelete('r1', 99);
+    expect(await repo.countAll()).toBe(3);
+  });
 });
 
 describe('OccurrenceRepository', () => {

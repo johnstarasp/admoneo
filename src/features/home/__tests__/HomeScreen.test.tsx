@@ -15,12 +15,19 @@ import { HomeScreen } from '../HomeScreen';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
+const mockCountCreated = jest.fn(() => Promise.resolve(0));
 const mockServices = {
-  service: { loadHomeItems: () => mockLoad(), markDone: (id: string) => mockMarkDone(id) },
+  service: {
+    loadHomeItems: () => mockLoad(),
+    markDone: (id: string) => mockMarkDone(id),
+    countCreated: () => mockCountCreated(),
+  },
   scheduler: {},
+  auth: { current: () => null, subscribe: () => () => undefined },
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (href: unknown) => mockPush(href) } }));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -69,6 +76,8 @@ describe('HomeScreen', () => {
   beforeEach(() => {
     Storage.clear();
     updateSettings({});
+    mockCountCreated.mockResolvedValue(0);
+    mockPush.mockClear();
   });
 
   it('shows the next-up card and the remaining items under their day', async () => {
@@ -168,6 +177,35 @@ describe('HomeScreen', () => {
       await renderHome();
       await screen.findByText(en.home.emptyTitle);
       expect(screen.queryByText(en.consent.title)).toBeNull();
+    });
+  });
+
+  describe('sign-in card', () => {
+    beforeEach(() => {
+      mockLoad.mockResolvedValue([]);
+      mockCountCreated.mockResolvedValue(3);
+      updateSettings({ diagnosticsConsent: 'denied' });
+    });
+
+    it('shows after the third reminder; Sign in opens Settings', async () => {
+      await renderHome();
+      expect(await screen.findByText(en.signInCard.title)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: en.signInCard.signIn }));
+      expect(mockPush).toHaveBeenCalledWith('/settings');
+    });
+
+    it('the close button dismisses it', async () => {
+      await renderHome();
+      await fireEvent.press(await screen.findByRole('button', { name: en.signInCard.dismiss }));
+      expect(screen.queryByText(en.signInCard.title)).toBeNull();
+      expect(getSettings().signInNudge.dismissCount).toBe(1);
+    });
+
+    it('is not shown while the consent card is', async () => {
+      updateSettings({ diagnosticsConsent: 'unknown' });
+      await renderHome();
+      expect(await screen.findByText(en.consent.title)).toBeTruthy();
+      expect(screen.queryByText(en.signInCard.title)).toBeNull();
     });
   });
 });
