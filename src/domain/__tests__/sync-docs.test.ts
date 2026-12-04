@@ -41,6 +41,8 @@ describe('reminder docs', () => {
     ['future version', { ...doc, v: SYNC_DOC_VERSION + 1 }],
     ['empty weekly days', { ...doc, schedule: weekly([]) }],
     ['weekday out of range', { ...doc, schedule: weekly([7]) }],
+    ['blank title', { ...doc, title: '  ' }],
+    ['version 0', { ...doc, v: 0 }],
     ['title too long', { ...doc, title: 'x'.repeat(201) }],
     ['note too long', { ...doc, note: 'x'.repeat(1001) }],
     ['bad monthly day', { ...doc, schedule: rule({ kind: 'monthly', dayOfMonth: 32, time }) }],

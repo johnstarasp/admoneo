@@ -118,9 +118,9 @@ describe('applyRemote', () => {
     expect(await sync.outboxSize()).toBe(0);
   });
 
-  it('resets applying_remote when it throws, so later writes are queued', async () => {
-    const bad = { ...makeOccurrence(), plannedTz: null, scheduledAt: null } as unknown as ReturnType<typeof makeOccurrence>;
-    await expect(apply({ reminders: [], occurrences: [bad] })).rejects.toThrow();
+  it('resets applying_remote in a finally when it throws (no transaction to roll back)', async () => {
+    const bad = { ...makeOccurrence(), scheduledAt: null } as unknown as ReturnType<typeof makeOccurrence>;
+    await expect(sync.applyRemote({ reminders: [], occurrences: [bad] })).rejects.toThrow();
     expect(await flag()).toBe(0);
     await reminders.upsert(makeReminder());
     expect(await sync.outboxSize()).toBe(1);

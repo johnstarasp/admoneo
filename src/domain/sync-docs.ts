@@ -125,14 +125,14 @@ function parseSchedule(x: unknown): Schedule | null {
 }
 
 function supportedVersion(v: unknown): boolean {
-  return isNum(v) && v <= SYNC_DOC_VERSION;
+  return isInt(v, 1, SYNC_DOC_VERSION);
 }
 
 /** Null for anything that is not a well-formed, supported reminder document. */
 export function fromReminderDoc(id: string, d: unknown): Reminder | null {
   if (!isObj(d) || !supportedVersion(d.v)) return null;
   const { title, note, alertMode, snoozeMinutes, status } = d;
-  if (typeof title !== 'string' || title.length > MAX_TITLE) return null;
+  if (typeof title !== 'string' || title.trim() === '' || title.length > MAX_TITLE) return null;
   if (note !== null && (typeof note !== 'string' || note.length > MAX_NOTE)) return null;
   if (typeof alertMode !== 'string' || !ALERT_MODES.includes(alertMode)) return null;
   if (typeof snoozeMinutes !== 'number' || !SNOOZES.includes(snoozeMinutes)) return null;
