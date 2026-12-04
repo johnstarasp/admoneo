@@ -270,6 +270,9 @@ export class ReminderService {
     return this.serial(async () => {
       const now = this.deps.clock();
       await this.mutate(now, async () => {
+        // Rows from before zones were recorded (schema v3): assume the device has not moved since.
+        const zone = currentTimeZone();
+        if (zone !== null) await this.deps.occurrences.stampPlannedZone(zone, now);
         for (const r of await this.deps.reminders.listActive()) {
           const existing = await this.deps.occurrences.listForReminder(r.id);
           const { upserts, reminder } = reconcileReminder(r, existing, now);
@@ -352,8 +355,18 @@ export class ReminderService {
     let slot: number | undefined = isOnSchedule(schedule, scheduledAt) ? scheduledAt : undefined;
     if (slot === undefined) {
       // Only an id planned in another time zone is remapped: its zone is the moved row's (tombstone),
-      // or one recorded on the reminder's rows. An off-schedule id of an earlier rule stays ignored.
-      const zones = stored ? [stored.plannedTz] : [...new Set(rows.map((o) => o.plannedTz))];
+      // or another zone recorded on rows planned since the reminder's last change — on or after the
+      // schedule's start, and live or moved since (an edit's own tombstones have deletedAt equal to
+      // its updatedAt). An off-schedule id of an earlier rule stays ignored.
+      const startsAt = schedule.type === 'repeat' ? schedule.startsAt : schedule.dueAt;
+      const candidates = (stored ? [stored] : rows).filter(
+        (o) =>
+          o.scheduledAt >= startsAt &&
+          (o.deletedAt === null || o.deletedAt > reminder.updatedAt) &&
+          o.plannedTz !== null &&
+          o.plannedTz !== zone,
+      );
+      const zones = [...new Set(candidates.map((o) => o.plannedTz))];
       for (const tz of zones) {
         slot = localSlotOf(schedule, scheduledAt, tz, zone);
         if (slot !== undefined) break;
