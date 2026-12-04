@@ -1,0 +1,134 @@
+/* Admoneo site: periwinkle palette from src/theme/palette.ts. System fonts only (no third-party requests). */
+:root {
+  color-scheme: light dark;
+  --bg: #f5f5ff;
+  --card: #ffffff;
+  --text: #1c1c1e;
+  --muted: #48484a;
+  --tint: #8e5bb8;
+  --hero: #ccccff;
+  --on-hero: #1c1c1e;
+  --separator: #c6c6c8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e17;
+    --card: #1d1b29;
+    --text: #e6e6ff;
+    --muted: #c9c6f2;
+    --tint: #b4aef5;
+    --hero: #34306a;
+    --on-hero: #e6e6ff;
+    --separator: #38383a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1.0625rem/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  overflow-wrap: break-word;
+}
+
+header {
+  background: var(--hero);
+  color: var(--on-hero);
+  padding: 1.25rem 1rem 1.5rem;
+}
+
+main,
+.header-inner,
+footer {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+main {
+  padding: 1rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.9375rem;
+}
+
+header a {
+  color: inherit;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  margin: 0 0 0.25rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 0 0 0.5rem;
+}
+
+section {
+  background: var(--card);
+  border-radius: 1rem;
+  padding: 1rem 1.125rem;
+  margin: 0 0 1rem;
+}
+
+section > :last-child {
+  margin-bottom: 0;
+}
+
+ul,
+ol {
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: 0.25rem;
+}
+
+a {
+  color: var(--tint);
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.meta {
+  color: var(--muted);
+  margin: 0;
+}
+
+.email {
+  font-weight: 600;
+  user-select: all;
+}
+
+footer {
+  padding: 1rem 1rem 2rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  border-top: 1px solid var(--separator);
+}
