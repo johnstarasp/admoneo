@@ -4,6 +4,8 @@ process.env.TZ = 'Europe/Athens';
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
+  // jest-expo's environment, plus a hook for tests that move the device to another time zone.
+  testEnvironment: '<rootDir>/test/support/time-zone-environment.js',
   setupFiles: ['@shopify/flash-list/jestSetup', 'react-native-gesture-handler/jestSetup'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   // jest-expo's defaults plus @shopify/flash-list, which ships ESM.

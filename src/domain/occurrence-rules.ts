@@ -1,5 +1,5 @@
 import { occurrenceId } from './ids';
-import { isOnSchedule, nextTimes, startOfMinute } from './recurrence';
+import { currentTimeZone, isOnSchedule, localSlotOf, nextTimes, startOfMinute } from './recurrence';
 import type { Occurrence, Reminder, SnoozeMinutes } from './types';
 
 /** Missed-occurrence backfill is capped to the most recent N periods. */
@@ -28,7 +28,7 @@ export function skipOccurrence(o: Occurrence, now: number): Occurrence {
  * A fresh pending row. Ids are deterministic (`occurrenceId`), so if a soft-deleted row with
  * the same id exists, upserting this resurrects it (deletedAt null, counters reset).
  */
-function newOccurrence(reminderId: string, scheduledAt: number, now: number): Occurrence {
+function newOccurrence(reminderId: string, scheduledAt: number, now: number, zone: string): Occurrence {
   return {
     id: occurrenceId(reminderId, scheduledAt),
     reminderId,
@@ -39,6 +39,7 @@ function newOccurrence(reminderId: string, scheduledAt: number, now: number): Oc
     completedAt: null,
     updatedAt: now,
     deletedAt: null,
+    plannedTz: zone,
   };
 }
 
@@ -58,13 +59,13 @@ function dueTimes(r: Reminder, after: number, now: number, keep: number): number
   }
 }
 
-/** First scheduled time after `after` that has no live row yet (skips slots settled ahead of time). */
-function firstUnsettledAfter(r: Reminder, after: number, liveIds: Set<string>): number | undefined {
+/** First scheduled time after `after` that no live row stands for yet (skips slots settled ahead of time). */
+function firstUnsettledAfter(r: Reminder, after: number, taken: Set<number>): number | undefined {
   let cursor = after;
   for (;;) {
     const chunk = nextTimes(r.schedule, cursor, WALK_CHUNK);
     for (const t of chunk) {
-      if (!liveIds.has(occurrenceId(r.id, t))) return t;
+      if (!taken.has(t)) return t;
     }
     if (chunk.length < WALK_CHUNK) return undefined;
     cursor = chunk[chunk.length - 1];
@@ -79,8 +80,15 @@ function firstUnsettledAfter(r: Reminder, after: number, liveIds: Set<string>): 
  * schedule edit that soft-deletes future rows re-plans from the last live row. When a time to
  * create matches a tombstone's id, that row is resurrected (same id, reset to pending).
  *
- * A future, never-snoozed pending repeat row that is no longer on the schedule (its absolute
- * instant was computed in another time zone) is tombstoned and replaced by the on-schedule slot.
+ * A never-snoozed pending repeat row that is off the schedule is tombstoned and replaced by the
+ * on-schedule slot when its own time is still ahead (an edit that left it behind), or — for a row
+ * planned in another time zone — when its own time or its local slot is still ahead.
+ *
+ * Time-zone changes (repeats follow local wall-clock time, spec 7.2): a row whose recorded zone
+ * differs from the current one stands for its local slot (`localSlotOf`), so each slot has at most
+ * one row and no slot that never existed is backfilled or closed as missed. Rows already alerted and
+ * overdue, and snoozed rows, stay as they are (keeping their zone) and keep standing for their slot;
+ * replacement rows are planned in the current zone.
  */
 export function reconcileReminder(
   r: Reminder,
@@ -90,11 +98,12 @@ export function reconcileReminder(
   if (r.deletedAt !== null || r.status !== 'active') return { upserts: [], reminder: r };
 
   const own = existing.filter((o) => o.reminderId === r.id && o.deletedAt === null);
+  const zone = currentTimeZone();
 
   if (r.schedule.type === 'once') {
     const id = occurrenceId(r.id, r.schedule.dueAt);
     const found = own.find((o) => o.id === id);
-    if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now)], reminder: r };
+    if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now, zone)], reminder: r };
     if (found.status === 'done') {
       return { upserts: [], reminder: { ...r, status: 'completed', updatedAt: now } };
     }
@@ -102,26 +111,40 @@ export function reconcileReminder(
   }
 
   const schedule = r.schedule;
+  // Only rows planned in another time zone are remapped (see localSlotOf); every other row is its own slot.
+  const remapped = new Map<string, number>();
+  for (const o of own) {
+    const t = localSlotOf(schedule, o.scheduledAt, o.plannedTz, zone);
+    if (t !== undefined) remapped.set(o.id, t);
+  }
+  const slot = (o: Occurrence) => remapped.get(o.id) ?? o.scheduledAt;
   const isStale = (o: Occurrence) =>
-    o.status === 'pending' && o.snoozeCount === 0 && o.scheduledAt > now && !isOnSchedule(schedule, o.scheduledAt);
+    o.status === 'pending' &&
+    o.snoozeCount === 0 &&
+    !isOnSchedule(schedule, o.scheduledAt) &&
+    (o.scheduledAt > now || (remapped.has(o.id) && slot(o) > now));
   const stale = own.filter(isStale).map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
   const live = own.filter((o) => !isStale(o));
 
   const startsAt = startOfMinute(schedule.startsAt);
   // Rows settled ahead of time (done/skipped for a future slot) must not advance the cursor,
   // or the slots between now and them would never be created.
+  // A row from another zone counts by its slot or its own time, whichever is later and due.
   const cursor = live
-    .filter((o) => o.scheduledAt <= now)
-    .reduce((max, o) => Math.max(max, o.scheduledAt), startsAt - 1);
-  const liveIds = new Set(live.map((o) => o.id));
+    .flatMap((o) => [o.scheduledAt, slot(o)])
+    .filter((t) => t <= now)
+    .reduce((max, t) => Math.max(max, t), startsAt - 1);
+  const taken = new Set(live.map(slot));
 
-  const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS).map((t) => newOccurrence(r.id, t, now));
+  const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS)
+    .filter((t) => !taken.has(t))
+    .map((t) => newOccurrence(r.id, t, now, zone));
   const upserts = new Map<string, Occurrence>(created.map((o) => [o.id, o]));
 
   // Close every pending row whose following scheduled time is already due.
   for (const o of [...live, ...created]) {
     if (o.status !== 'pending') continue;
-    const following = nextTimes(r.schedule, o.scheduledAt, 1)[0];
+    const following = nextTimes(schedule, slot(o), 1)[0];
     if (following !== undefined && following <= now) {
       upserts.set(o.id, { ...o, status: 'missed', updatedAt: now });
     }
@@ -133,9 +156,9 @@ export function reconcileReminder(
 
   if (!hasPending) {
     const latest = Math.max(cursor, ...created.map((o) => o.scheduledAt));
-    const next = firstUnsettledAfter(r, Math.max(latest, now), liveIds);
+    const next = firstUnsettledAfter(r, Math.max(latest, now), taken);
     if (next !== undefined) {
-      const o = newOccurrence(r.id, next, now);
+      const o = newOccurrence(r.id, next, now, zone);
       upserts.set(o.id, o);
     }
   }

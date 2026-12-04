@@ -27,6 +27,7 @@ export function makeOccurrence(partial: Partial<Occurrence> = {}): Occurrence {
     completedAt: null,
     updatedAt: 1,
     deletedAt: null,
+    plannedTz: 'Europe/Athens',
     ...partial,
   };
 }

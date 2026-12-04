@@ -3,7 +3,7 @@ import { telemetry } from '@/services/telemetry';
 import type { Db } from './types';
 
 export const DB_NAME = 'reminders.db';
-const LATEST_VERSION = 2;
+const LATEST_VERSION = 3;
 
 const V1 = `
 CREATE TABLE IF NOT EXISTS reminders (
@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS applied_actions (
 );
 `;
 
+/** The IANA time zone each occurrence was planned in (NULL for rows planned before v3). */
+const V3 = `
+ALTER TABLE occurrences ADD COLUMN planned_tz TEXT;
+`;
+
 /** Brings the database to the latest schema using PRAGMA user_version. Usable as SQLiteProvider's onInit. */
 export async function migrate(db: Db): Promise<void> {
   try {
@@ -51,6 +56,7 @@ export async function migrate(db: Db): Promise<void> {
     await db.withTransactionAsync(async () => {
       if (current < 1) await db.execAsync(V1);
       if (current < 2) await db.execAsync(V2);
+      if (current < 3) await db.execAsync(V3);
       await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION}`);
     });
   } catch (e) {

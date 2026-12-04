@@ -1,5 +1,7 @@
 import { occurrenceId, parseOccurrenceId } from '../ids';
-import { isOnSchedule, nextTimes } from '../recurrence';
+import { inTimeZone } from '@test/support/time-zone';
+
+import { isOnSchedule, localSlotOf, nextTimes } from '../recurrence';
 import type { Schedule } from '../types';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -102,5 +104,36 @@ describe('parseOccurrenceId', () => {
   it('inverts occurrenceId and rejects anything else', () => {
     expect(parseOccurrenceId(occurrenceId('a@b', 123))).toEqual({ reminderId: 'a@b', scheduledAt: 123 });
     for (const bad of ['garbage', '@123', 'r1@', 'r1@1.5', 'r1@0123', 'r1@abc']) expect(parseOccurrenceId(bad)).toBeNull();
+  });
+});
+
+describe('localSlotOf', () => {
+  const Z = (d: number, h: number, min = 0) => Date.UTC(2026, 11, d, h, min);
+  const daily10 = rep({ kind: 'daily', time: { hour: 10, minute: 0 } }, Z(1, 0));
+
+  it('maps a time planned in another zone to the same calendar day at the rule time here', () => {
+    inTimeZone('Europe/London', () => {
+      expect(localSlotOf(daily10, Z(3, 8), 'Europe/Athens')).toBe(Z(3, 10));
+      expect(localSlotOf(daily10, Z(3, 8), 'Asia/Tokyo')).toBeUndefined(); // 17:00 in Tokyo: not the rule time
+    });
+  });
+
+  it('never remaps a row with no recorded zone, a row planned here, or a one-time reminder', () => {
+    expect(localSlotOf(daily10, Z(3, 7), null)).toBeUndefined();
+    expect(localSlotOf(daily10, Z(3, 7), 'Europe/Athens')).toBeUndefined();
+    inTimeZone('Europe/London', () => {
+      expect(localSlotOf({ type: 'once', dueAt: Z(3, 8) }, Z(3, 8), 'Europe/Athens')).toBeUndefined();
+      expect(localSlotOf(daily10, Z(3, 8), 'Not/AZone')).toBeUndefined();
+    });
+  });
+
+  it('every-N days: the cycle phase is the start day in the current zone (known limitation)', () => {
+    // Started Dec 1 00:30 Athens = Nov 30 22:30 UTC. In Athens: Dec 1, 3, 5…; in London the start day
+    // reads Nov 30, so the cycle shifts by a day: Dec 2, 4…
+    const every2 = rep({ kind: 'everyNDays', interval: 2, time: { hour: 10, minute: 0 } }, Date.UTC(2026, 10, 30, 22, 30));
+    expect(nextTimes(every2, Z(1, 12), 1)).toEqual([Z(3, 8)]);
+    inTimeZone('Europe/London', () => {
+      expect(nextTimes(every2, Z(1, 12), 1)).toEqual([Z(2, 10)]);
+    });
   });
 });
