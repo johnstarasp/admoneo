@@ -1,5 +1,14 @@
-// TODO(Plan 4): replace with the published GitHub Pages privacy policy URL.
-export const PRIVACY_POLICY_URL = 'https://example.invalid/privacy';
+import type { Language } from '@/i18n';
+
+/** The public site (GitHub Pages, built from site/): English at the root, Greek under el/. */
+export const SITE_BASE_URL = 'https://johnstarasp.github.io/admoneo/';
+export const PRIVACY_POLICY_URL = `${SITE_BASE_URL}privacy/`;
+export const DELETE_ACCOUNT_URL = `${SITE_BASE_URL}delete-account/`;
+
+/** The privacy policy in the app's language. */
+export function privacyPolicyUrl(lang: Language): string {
+  return lang === 'el' ? `${SITE_BASE_URL}el/privacy/` : PRIVACY_POLICY_URL;
+}
 
 /**
  * Google sign-in's web OAuth client (`client_type: 3` in google-services.json): Firebase verifies Google
