@@ -723,6 +723,38 @@ describe('I/O boundaries and serialization', () => {
   });
 });
 
+describe('exclusive', () => {
+  it('runs after an in-flight mutation without rescheduling or notifying', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((res) => (release = res));
+    const order: string[] = [];
+    const orig = scheduler.apply.bind(scheduler);
+    scheduler.apply = async (plan, dismiss) => {
+      await held;
+      await orig(plan, dismiss);
+      order.push('create rescheduled');
+    };
+    const create = createOk(draft());
+    const read = service.exclusive(async () => {
+      order.push('exclusive');
+      return 42;
+    });
+    await new Promise((res) => setImmediate(res));
+    expect(order).toEqual([]);
+    release();
+    await create;
+    scheduler.apply = orig;
+    const plans = scheduler.plans.length;
+    const changed = jest.fn();
+    const unsubscribe = subscribe(changed);
+    expect(await read).toBe(42);
+    unsubscribe();
+    expect(order).toEqual(['create rescheduled', 'exclusive']);
+    expect(scheduler.plans.length).toBe(plans);
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
+
 describe('applyRemote', () => {
   const outbox = () => new SyncRepository(db).pendingOutbox(100);
 

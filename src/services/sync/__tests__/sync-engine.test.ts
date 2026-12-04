@@ -27,6 +27,8 @@ class RecordingScheduler implements AlertScheduler {
   plans: PlannedAlert[][] = [];
   dismissals: ReadonlySet<string>[] = [];
   presented: string[] = [];
+  /** While set, apply() waits for it (a service mutation held in flight). */
+  hold: Promise<void> | null = null;
   isAlarmSupported(): boolean {
     return true;
   }
@@ -34,6 +36,7 @@ class RecordingScheduler implements AlertScheduler {
     return this.presented;
   }
   async apply(plan: PlannedAlert[], dismissIds: ReadonlySet<string>): Promise<void> {
+    if (this.hold) await this.hold;
     this.plans.push(plan);
     this.dismissals.push(dismissIds);
   }
@@ -287,6 +290,75 @@ describe('SyncEngine.syncNow', () => {
     expect(await a.engine.syncNow()).toBe('ok');
     expect(remote.pulls[remote.pulls.length - 1].skipped).toBe(1);
     expect(await a.service.get(r.id)).toEqual(before);
+  });
+
+  it('reports the count of malformed remote docs, never their ids', async () => {
+    const capture = jest.spyOn(telemetry, 'captureException');
+    const a = await makeDevice(remote);
+    remote.putRaw(UID, 'reminders', 'secret-id', { v: 1 });
+    remote.putRaw(UID, 'occurrences', 'secret-occ', null);
+    expect(await a.engine.syncNow()).toBe('ok');
+    expect(capture).toHaveBeenCalledTimes(1);
+    const [err, ctx] = capture.mock.calls[0];
+    expect(ctx).toEqual({ op: 'sync.pull' });
+    expect((err as Error).message).toBe('sync: skipped 2 malformed remote docs');
+
+    capture.mockClear();
+    a.now = T0 + MIN;
+    remote.putRaw(UID, 'reminders', 'other', { v: 1 });
+    await a.engine.syncNow();
+    expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'sync.pull' });
+    const clean = await makeDevice(new FakeRemoteStore());
+    capture.mockClear();
+    await clean.engine.syncNow();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('reads the outbox only after an in-flight service write finishes, without holding back the network', async () => {
+    const a = await makeDevice(remote);
+    await a.engine.syncNow(); // account set: the next run starts with the pull
+    // applyRemote also queues behind the service; stub it so only the outbox read itself can wait.
+    jest.spyOn(a.service, 'applyRemote').mockResolvedValue(0);
+
+    let release!: () => void;
+    a.scheduler.hold = new Promise<void>((res) => (release = res));
+    const outboxRead = jest.spyOn(a.repo, 'pendingOutbox');
+    let created = false;
+    const create = a.service.create(draft({ title: 'In flight' })).then((r) => {
+      created = true;
+      return r;
+    });
+    const sync = a.engine.syncNow();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    await new Promise((res) => setImmediate(res));
+
+    expect(remote.count('pull')).toBe(2); // the network call did not wait for the service
+    expect(outboxRead).not.toHaveBeenCalled();
+    expect(created).toBe(false);
+
+    release();
+    a.scheduler.hold = null;
+    const res = await create;
+    expect(await sync).toBe('ok');
+    expect(outboxRead).toHaveBeenCalled();
+    if (!res.ok) throw new Error('create failed');
+    expect(remote.reminder(UID, res.value.id)?.title).toBe('In flight');
+  });
+
+  it('a uid change queues every row only after an in-flight service write finishes', async () => {
+    const a = await makeDevice(remote);
+    let release!: () => void;
+    a.scheduler.hold = new Promise<void>((res) => (release = res));
+    const enqueue = jest.spyOn(a.repo, 'enqueueAll');
+    const create = a.service.create(draft());
+    const sync = a.engine.syncNow();
+    await new Promise((res) => setImmediate(res));
+    expect(enqueue).not.toHaveBeenCalled();
+    release();
+    a.scheduler.hold = null;
+    await create;
+    expect(await sync).toBe('ok');
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 
   it('persists uid, cursor and lastSyncAt in the kv-store by default', async () => {
