@@ -16,6 +16,7 @@ It works fully offline and without an account. Signing in is optional and only b
   <img src="docs/screenshots/ios-home-light.png" height="360" alt="Home screen, light theme (iPhone)">
   <img src="docs/screenshots/ios-home-dark.png" height="360" alt="Home screen, dark theme (iPhone)">
   <img src="docs/screenshots/ios-add.png" height="360" alt="New reminder sheet (iPhone)">
+  <img src="docs/screenshots/android-add.png" height="360" alt="New reminder sheet (Android)">
   <img src="docs/screenshots/android-alarm.png" height="360" alt="Full-screen alarm (Android)">
 </p>
 <p>
@@ -41,7 +42,8 @@ Screenshots were taken on the iPhone SE (iOS 26.4) simulator and an Android API 
 - **History** of past occurrences (done, missed, skipped) with filters and search. History is kept for 90 days.
 - **Optional sign-in** with Google, or Apple on iOS. It backs up and syncs your reminders. Accounts can be deleted
   in the app.
-- English and Greek; light, dark, and high-contrast themes; two accent palettes; screen-reader labels.
+- English and Greek; light and dark themes; two accent palettes; colours follow the system's increased-contrast
+  setting; screen-reader labels.
 - Crash and usage reports only after you opt in. They carry counts and enums, never reminder text.
 
 ## Tech stack
@@ -84,9 +86,9 @@ flowchart LR
   pushes the outbox**. Runs are debounced, run one at a time, and back off after failures. Merge rules
   ([`src/domain/sync-docs.ts`](src/domain/sync-docs.ts)):
   - Reminders: last write wins by `updatedAt`. Deletes are tombstones.
-  - Occurrences: progress beats recency. Done/skipped beats missed, missed beats pending, and the more-snoozed pending
-    row wins. Only then does the later `updatedAt` win, so a row planned later on another device can't undo something
-    you already did.
+  - Occurrences: progress beats recency. Versions are compared by status (pending < missed < done = skipped), then
+    by snooze count, and only then by `updatedAt`. A row planned later on another device therefore can't undo
+    something you already did.
 - **Alarm module** ([`modules/alarm-kit`](modules/alarm-kit)): a local Expo module with a config plugin for
   permissions and usage strings.
   - **iOS:** AlarmKit alarms (iOS 26+, weak-linked) with Snooze/Stop App Intents.
@@ -118,9 +120,9 @@ listing texts are in [`store/`](store).
 
 | Suite | Command | Count |
 |---|---|---|
-| Unit and component tests (domain, repositories on SQLite, services, sync, ViewModels, screens, config plugin) | `npm test` | 62 suites, 946 tests |
-| Firestore security rules on the emulator | `npm run test:rules` | 19 tests |
-| Kotlin unit tests for the alarm module (planner, store, authorization, alarm screen) | `cd android && ./gradlew :alarm-kit:testDebugUnitTest` (after `npx expo prebuild`) | 37 tests |
+| Unit and component tests (domain, repositories on SQLite, services, sync, ViewModels, screens, config plugin) | `npm test` | 900+ tests |
+| Firestore security rules on the emulator | `npm run test:rules` | ~20 tests |
+| Kotlin unit tests for the alarm module (planner, store, authorization, alarm screen) | `cd android && ./gradlew :alarm-kit:testDebugUnitTest` (after `npx expo prebuild`) | ~40 tests |
 
 Smoke tests on simulators were driven with Maestro, adb, and `simctl`. The results are recorded in
 [`docs/superpowers/notes`](docs/superpowers/notes):
