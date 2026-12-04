@@ -87,6 +87,12 @@ describe('everyone else', () => {
     await assertFails(setDoc(doc(other(), 'users/u1/reminders/r1'), reminder()));
   });
 
+  it('denies another user delete and collection list', async () => {
+    await seed();
+    await assertFails(doc(other(), 'users/u1/reminders/r1').delete());
+    await assertFails(other().collection('users/u1/reminders').get());
+  });
+
   it('denies unauthenticated read and write', async () => {
     await seed();
     await assertFails(getDoc(doc(anon(), 'users/u1/reminders/r1')));
