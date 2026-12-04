@@ -52,7 +52,7 @@
         <li>for each reminder: title, note, schedule (date and time, repeat rule), alert type (alarm, notification or both), snooze length, status (active, completed or stopped), and when it was created, changed or deleted;</li>
         <li>for each time it came due: which reminder, when it was due and when it rang, status (pending, done, missed or skipped), how many times you snoozed it, when you completed it, the time zone it was planned in, and when it was last synced.</li>
       </ul>
-      <p>It is stored under your account's user ID. The database rules let only you, signed in to your account, read or change it. Google encrypts it in transit and at rest and processes it on my behalf under the Firebase data processing terms; Google may access it from outside the EU under the EU standard contractual clauses.</p>
+      <p>It is stored under your account's user ID. Like any internet service, Firebase sees your device's IP address when the app connects to it. The database rules let only you, signed in to your account, read or change it. Google encrypts it in transit and at rest and processes it on my behalf under the Firebase data processing terms; Google may access it from outside the EU under the EU standard contractual clauses.</p>
       <p>The legal basis is your request: the backup is a service you choose to use. Signing out stops the backup and keeps it as it is; deleting your account removes it (see <a href="#deletion">Deleting your data</a>).</p>
     </section>
 
@@ -67,8 +67,8 @@
       <p>The setting “Share anonymous usage and crash reports” (Settings → Privacy) is off until you turn it on. Your consent is the legal basis, and you can turn it off at any time; turning it off stops collection and deletes crash reports not yet sent.</p>
       <p>While it is on, the app sends to Google Firebase:</p>
       <ul>
-        <li><strong>Firebase Crashlytics</strong>: crash and error reports, with the error type and where in the code it happened, the app version, device model and system version. The text of each error message is removed before sending.</li>
-        <li><strong>Google Analytics for Firebase</strong>: which screens you open and events such as “reminder created” or “reminder snoozed”, with categories and counts only (for example, the alert type or whether a note was added), plus a random app-instance ID, device model, system version, app version and a rough region that Google derives from the connection.</li>
+        <li><strong>Firebase Crashlytics</strong>: crash and error reports, with the error type and where in the code it happened, a random installation ID, the app version, device model and system version. The text of each error message is removed before sending.</li>
+        <li><strong>Google Analytics for Firebase</strong>: app opens and how long you use the app, which screens you open, and events such as “reminder created” or “reminder snoozed”, with categories and counts only (for example, the alert type or whether a note was added), plus a random app-instance ID, device model, system version, app version and a rough region that Google derives from the connection.</li>
       </ul>
       <p>Your reminder titles, notes, search text and reminder IDs are <strong>never</strong> sent. The app does not use an advertising ID.</p>
     </section>
@@ -96,7 +96,8 @@
       <h2>Deleting your data</h2>
       <ul>
         <li><strong>In the app</strong>: Settings → Account → <strong>Delete account</strong>. This deletes your backup and your sign-in account (with Apple, it also revokes the app's access to your Apple ID). The reminders on your phone stay; delete them in the app, or uninstall it.</li>
-        <li><strong>On the web</strong>: see <a href="../delete-account/">Delete your account</a>, including how to ask by email if you no longer have the app.</li>
+        <li><strong>On the web</strong>: see <a href="../delete-account/">Delete your account</a>. If you signed in with Google and no longer have the app, you can ask by email from that Google address. If you signed in with Apple, the app has no email to match, so install the app again and delete the account from Settings.</li>
+        <li>Turning off “Sign in with Apple” for Admoneo in your Apple ID settings disconnects the app but does not delete your backup.</li>
         <li><strong>Data on your phone</strong> is deleted when you uninstall the app.</li>
       </ul>
     </section>

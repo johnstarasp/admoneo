@@ -106,6 +106,18 @@ describe('site pages', () => {
     expect(el).toContain('μένουν στο κινητό σου');
   });
 
+  it('offers the email route only for Google accounts and sends Apple accounts to the app', () => {
+    // Apple sign-in asks for no email, so an emailed request cannot be matched to an Apple account.
+    const pairs: [string, string[]][] = [
+      ['delete-account/index.html', ['If you signed in with Google', 'If you signed in with Apple', 'does not delete your backup']],
+      ['el/delete-account/index.html', ['Αν συνδέθηκες με Google', 'Αν συνδέθηκες με Apple', 'το αντίγραφο ασφαλείας σου δεν διαγράφεται']],
+      ['privacy/index.html', ['signed in with Google', 'signed in with Apple', 'does not delete your backup']],
+      ['el/privacy/index.html', ['συνδέθηκες με Google', 'συνδέθηκες με Apple', 'το αντίγραφο ασφαλείας σου δεν διαγράφεται']],
+    ];
+    for (const [page, phrases] of pairs) for (const phrase of phrases) expect(read(page)).toContain(phrase);
+    expect(read('delete-account/index.html')).not.toContain('Google or Apple account');
+  });
+
   it.each([...ENGLISH, ...ENGLISH.map(greekTwin)])('%s shows the contact email exactly once', (page) => {
     expect(count(read(page), CONTACT_EMAIL)).toBe(1);
   });
