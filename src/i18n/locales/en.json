@@ -162,7 +162,9 @@
     "now": "now",
     "inMinutes": "in {{m}}m",
     "inHours": "in {{h}}h",
-    "inHoursMinutes": "in {{h}}h {{m}}m"
+    "inHoursMinutes": "in {{h}}h {{m}}m",
+    "inDays_one": "in {{count}} day",
+    "inDays_other": "in {{count}} days"
   },
   "a11y": {
     "addReminder": "Add reminder",

@@ -7,7 +7,8 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { HomeItem } from '@/domain/home';
 import { useT } from '@/i18n';
-import { formatTime } from '@/i18n/format';
+import { formatCountdownTarget } from '@/i18n/format';
+import { useNow } from '@/hooks/use-now';
 import { useLocale } from '@/i18n/use-locale';
 import { motion, radii, space, useTheme, type ColorRole } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
@@ -61,7 +62,8 @@ export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSno
   const { colors, shadows } = useTheme();
   const { isEnlarged, isLarge } = useTextScale();
   const { reminder, occurrence } = item;
-  const time = formatTime(occurrence.fireAt, lang, uses24h);
+  const now = useNow(60_000);
+  const time = formatCountdownTarget(occurrence.fireAt, now, lang, uses24h);
 
   return (
     <Animated.View
