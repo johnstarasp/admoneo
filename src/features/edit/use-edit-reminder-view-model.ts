@@ -88,6 +88,11 @@ export type EditReminderViewModel = {
   /** Alarms are denied and Alarm / Both is chosen: the reminder will notify instead (mode kept). */
   alarmsOff: boolean;
   saveFailed: boolean;
+  /**
+   * The form differs from how it opened (a new reminder's defaults, or the loaded reminder), and it has not
+   * been saved: closing it should ask before discarding.
+   */
+  isDirty: boolean;
   save: () => Promise<SaveOutcome>;
 };
 
@@ -202,6 +207,21 @@ function trackSave(draft: ReminderDraft, quickKey: QuickTimeKey | null, original
 
 type Loaded = { when: number | null; rule: Recurrence | null; original: Reminder | null };
 
+type FormFields = {
+  title: string;
+  note: string;
+  when: number | null;
+  alertMode: AlertMode;
+  repeat: RepeatSetting | null;
+  snoozeMinutes: SnoozeMinutes;
+};
+
+/** Compares forms for "did anything change"; a weekly repeat's day order does not count. */
+function formKey(f: FormFields): string {
+  const repeat = f.repeat?.kind === 'weekly' ? { kind: 'weekly', days: [...f.repeat.days].sort((a, b) => a - b) } : f.repeat;
+  return JSON.stringify([f.title, f.note, f.when, f.alertMode, repeat, f.snoozeMinutes]);
+}
+
 export function useEditReminderViewModel(reminderId?: string): EditReminderViewModel {
   const { service } = useServices();
   const t = useT();
@@ -227,6 +247,10 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   const [alertMode, setAlertMode] = useState<AlertMode>(() => initialAlertMode(alertModeOptions, alarmsDenied));
   const [repeat, setRepeatState] = useState<RepeatSetting | null>(null);
   const [snoozeMinutes, setSnoozeMinutes] = useState<SnoozeMinutes>(() => getSettings().defaultSnoozeMinutes);
+  /** The form as it opened: a new reminder's defaults now, an edited reminder's values once loaded. */
+  const [baseline, setBaseline] = useState<string | null>(() =>
+    isEdit ? null : formKey({ title: '', note: '', when: null, alertMode, repeat: null, snoozeMinutes }),
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -251,12 +275,23 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
         const s = r.schedule;
         const first = s.type === 'once' ? s.dueAt : (nextTimes(s, Date.now(), 1)[0] ?? null);
         setLoaded({ when: first, rule: s.type === 'repeat' ? s.rule : null, original: r });
+        const repeatSetting = s.type === 'repeat' ? settingFromRule(s.rule) : null;
         setTitleRaw(r.title);
         setNote(r.note ?? '');
         setWhen(first);
         setAlertMode(r.alertMode);
         setSnoozeMinutes(r.snoozeMinutes);
-        setRepeatState(s.type === 'repeat' ? settingFromRule(s.rule) : null);
+        setRepeatState(repeatSetting);
+        setBaseline(
+          formKey({
+            title: r.title,
+            note: r.note ?? '',
+            when: first,
+            alertMode: r.alertMode,
+            repeat: repeatSetting,
+            snoozeMinutes: r.snoozeMinutes,
+          }),
+        );
         setStatus('ready');
       })
       .catch((e: unknown) => {
@@ -337,6 +372,11 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   }, [title, when, repeat, now, whenUnchanged]);
 
   const canSave = status === 'ready' && blockReason === null && !isSaving && !saved;
+  const isDirty =
+    status === 'ready' &&
+    !saved &&
+    baseline !== null &&
+    formKey({ title, note, when, alertMode, repeat, snoozeMinutes }) !== baseline;
 
   const timeOptions = useMemo<TimeOption[]>(
     () =>
@@ -467,6 +507,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     notificationsOff,
     alarmsOff: alarmsDenied && alertMode !== 'notification',
     saveFailed,
+    isDirty,
     save,
   };
 }

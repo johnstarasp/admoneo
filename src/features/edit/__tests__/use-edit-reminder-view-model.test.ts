@@ -14,6 +14,7 @@ import { useEditReminderViewModel } from '../use-edit-reminder-view-model';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime(); // Thu 3 Dec 2026, 12:00 local
 const MIN = 60_000;
+type VM = ReturnType<typeof useEditReminderViewModel>;
 
 const mockService = {
   create: jest.fn<Promise<Result<Reminder, 'emptyTitle'>>, [ReminderDraft]>(),
@@ -75,6 +76,69 @@ describe('useEditReminderViewModel', () => {
     const { result } = await renderVm();
     await act(async () => result.current.setTitle('Call\nmum\r\nnow'));
     expect(result.current.title).toBe('Call mum now');
+  });
+
+  describe('isDirty (asks before discarding)', () => {
+    it('a new reminder is clean at first', async () => {
+      const { result } = await renderVm();
+      expect(result.current.isDirty).toBe(false);
+    });
+
+    it.each([
+      ['typing a title', (vm: VM) => vm.setTitle('Call mum')],
+      ['typing a note', (vm: VM) => vm.setNote('the number is on the fridge')],
+      ['choosing a quick time', (vm: VM) => vm.selectQuickTime('in1h')],
+      ['picking a date', (vm: VM) => vm.pickDateTime(NOW + 90 * MIN)],
+      ['changing the mode', (vm: VM) => vm.setAlertMode('notification')],
+      ['choosing a repeat', (vm: VM) => vm.setRepeat({ kind: 'daily' })],
+      ['changing the snooze', (vm: VM) => vm.setSnoozeMinutes(30)],
+    ])('a new reminder becomes dirty after %s', async (_label, change) => {
+      updateSettings({ defaultAlertMode: 'alarm', lastAlertMode: null, defaultSnoozeMinutes: 10 });
+      const { result } = await renderVm();
+      await act(async () => change(result.current));
+      expect(result.current.isDirty).toBe(true);
+    });
+
+    it('clearing what was typed makes a new reminder clean again', async () => {
+      const { result } = await renderVm();
+      await act(async () => result.current.setTitle('C'));
+      await act(async () => result.current.setTitle(''));
+      expect(result.current.isDirty).toBe(false);
+    });
+
+    it('editing: clean right after load, dirty after any change', async () => {
+      mockService.get.mockResolvedValue(
+        makeReminder({
+          id: 'r5',
+          title: 'Pills',
+          note: 'blue box',
+          alertMode: 'both',
+          snoozeMinutes: 15,
+          schedule: { type: 'once', dueAt: NOW + 60 * MIN },
+        }),
+      );
+      const { result } = await renderVm('r5');
+      expect(result.current.isDirty).toBe(false);
+      await act(async () => result.current.setNote('blue box, top shelf'));
+      expect(result.current.isDirty).toBe(true);
+      await act(async () => result.current.setNote('blue box'));
+      expect(result.current.isDirty).toBe(false);
+      await act(async () => result.current.setAlertMode('alarm'));
+      expect(result.current.isDirty).toBe(true);
+    });
+
+    it('a saved sheet is clean, so closing it never asks', async () => {
+      const { result } = await renderVm();
+      await act(async () => {
+        result.current.setTitle('Call mum');
+        result.current.selectQuickTime('in1h');
+      });
+      expect(result.current.isDirty).toBe(true);
+      await act(async () => {
+        await result.current.save();
+      });
+      expect(result.current.isDirty).toBe(false);
+    });
   });
 
   it('cannot save with a whitespace title or without a time', async () => {

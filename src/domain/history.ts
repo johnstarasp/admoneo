@@ -7,12 +7,18 @@ export type HistoryGroup = { dayStart: number; items: HomeItem[] };
 export const HISTORY_RETENTION_DAYS = 90;
 const DAY_MS = 86_400_000;
 
-/** The moment an occurrence entered history (completion time for done, otherwise its slot). */
+/**
+ * The moment an occurrence entered history: completion time for done; for skipped, its slot or the
+ * moment it was skipped, whichever came first (a skip ahead of time counts at once); otherwise its slot.
+ */
 export function historyTime(o: Occurrence): number {
-  return o.status === 'done' && o.completedAt !== null ? o.completedAt : o.scheduledAt;
+  if (o.completedAt === null) return o.scheduledAt;
+  if (o.status === 'done') return o.completedAt;
+  if (o.status === 'skipped') return Math.min(o.scheduledAt, o.completedAt);
+  return o.scheduledAt;
 }
 
-/** History membership: the occurrence's history moment has arrived (done early counts at once). */
+/** History membership: the occurrence's history moment has arrived (done or skipped early counts at once). */
 export function isInHistoryWindow(o: Occurrence, now: number): boolean {
   return historyTime(o) <= now;
 }
@@ -45,7 +51,7 @@ export function buildHistory(
       ({ reminder, occurrence: o }) =>
         reminder.deletedAt === null &&
         o.deletedAt === null &&
-        isInHistoryWindow(o, now) && // done early counts now; skipped/missed future rows do not
+        isInHistoryWindow(o, now) && // done/skipped early count now; missed future rows do not
         matchesFilter(o, filter) &&
         !isPrunable(o, now) &&
         (q === '' || normalizeForSearch(reminder.title).includes(q)),

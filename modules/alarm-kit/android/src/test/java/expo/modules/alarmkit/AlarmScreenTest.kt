@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class AlarmScreenTest {
   private fun alarm(id: String, fireAt: Long = 1_000L) = StoredAlarm(
@@ -122,5 +123,34 @@ class AlarmScreenTest {
     // A button of the previous occurrence after the screen moved on.
     assertFalse(AlarmScreen.acceptsClick("a@1", "b@2", t + 5_000, t))
     assertFalse(AlarmScreen.acceptsClick(null, null, t + 5_000, t))
+  }
+
+  @Test
+  fun localeIsTheAppLanguageElseTheSystem() {
+    assertEquals(Locale.forLanguageTag("el-GR"), AlarmScreen.locale(alarm("a@1").copy(locale = "el-GR"), Locale.US))
+    assertEquals(Locale.US, AlarmScreen.locale(alarm("a@1"), Locale.US))
+    assertEquals(Locale.US, AlarmScreen.locale(alarm("a@1").copy(locale = " "), Locale.US))
+    // An unknown tag yields the empty "und" locale: use the system one instead.
+    assertEquals(Locale.US, AlarmScreen.locale(alarm("a@1").copy(locale = "!!"), Locale.US))
+  }
+
+  @Test
+  fun headingIsUppercaseInTheAppLanguageWithoutGreekAccents() {
+    assertEquals("REMINDER", AlarmScreen.heading("Reminder", Locale.US))
+    // As the app's overline: no tonos, the dialytika stays.
+    assertEquals("ΥΠΕΝΘΥΜΙΣΗ", AlarmScreen.heading("Υπενθύμιση", Locale.forLanguageTag("el-GR")))
+    assertEquals("ΠΡΟΪΟΝ ΔΙΪΣΤΟ", AlarmScreen.heading("προϊόν διΐστο", Locale.forLanguageTag("el")))
+    // Turkish dotted i only in Turkish; English keeps the plain I.
+    assertEquals("TIME", AlarmScreen.heading("time", Locale.US))
+  }
+
+  @Test
+  fun timeTextSplitsDigitsAndMarker() {
+    // h:mm a → digits big, marker small; 24 h patterns have no marker.
+    assertEquals(AlarmScreen.TimePatterns("h:mm", "a"), AlarmScreen.timePatterns("h:mm a"))
+    assertEquals(AlarmScreen.TimePatterns("h:mm", "a"), AlarmScreen.timePatterns("a h:mm"))
+    assertEquals(AlarmScreen.TimePatterns("HH:mm", null), AlarmScreen.timePatterns("HH:mm"))
+    // A quoted literal containing "a" is not the marker.
+    assertEquals(AlarmScreen.TimePatterns("H 'h' mm", null), AlarmScreen.timePatterns("H 'h' mm"))
   }
 }

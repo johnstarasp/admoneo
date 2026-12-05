@@ -124,6 +124,7 @@ describe('createAlarmScheduler', () => {
           snoozeCount: 2,
           colors: pick('light'),
           colorsDark: pick('dark'),
+          locale: 'en-US',
           labels: {
             stop: en.alarm.stop,
             snooze: en.alarm.snooze,
@@ -152,6 +153,8 @@ describe('createAlarmScheduler', () => {
       initI18n('el');
       await createAlarmScheduler().apply([alert('r1@1', 1000)]);
       const [[native], options] = K.sync.mock.calls[0];
+      // The screen's clock in the app's language (the same locale as formatTime), not the system's.
+      expect(native.locale).toBe('el-GR');
       expect(native.labels).toMatchObject({
         reminder: el.alarm.reminder,
         done: el.alarm.done,

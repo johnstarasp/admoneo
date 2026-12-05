@@ -319,6 +319,29 @@ describe('reconcileReminder — once', () => {
     expect(res.reminder).toMatchObject({ status: 'completed', updatedAt: now });
   });
 
+  it('tombstones leftover pending rows of an old series (stop repeating seen late), keeping its own snoozed row', () => {
+    const now = t(2026, 12, 5, 9, 5); // snoozed to 09:10, still ahead
+    const own = occ('r1', due, { fireAt: due + 10 * MIN, snoozeCount: 1 });
+    const leftover = occ('r1', t(2026, 12, 6, 9));
+    const history = occ('r1', t(2026, 12, 4, 9), { status: 'missed' });
+    const res = reconcileReminder(r, [history, own, leftover], now);
+    expect(res.upserts).toEqual([{ ...leftover, deletedAt: now, updatedAt: now }]);
+    expect(res.reminder).toBe(r);
+    const after = merge([history, own, leftover], res.upserts);
+    expect(reconcileReminder(r, after, now).upserts).toEqual([]);
+    // The leftover never rings: only the kept row is planned.
+    const items = after.map((o) => ({ reminder: r, occurrence: o }));
+    expect(buildAlertPlan(items, [r], now, true).map((a) => a.id)).toEqual([own.id]);
+  });
+
+  it('a leftover pending row is tombstoned even when its own row is already settled', () => {
+    const now = t(2026, 12, 5, 9, 30);
+    const own = occ('r1', due, { status: 'missed' });
+    const leftover = occ('r1', t(2026, 12, 6, 9));
+    const res = reconcileReminder(r, [own, leftover], now);
+    expect(res.upserts).toEqual([{ ...leftover, deletedAt: now, updatedAt: now }]);
+  });
+
   it('stopped → no upserts', () => {
     const stopped = { ...r, status: 'stopped' as const };
     expect(reconcileReminder(stopped, [], t(2026, 12, 3)).upserts).toEqual([]);

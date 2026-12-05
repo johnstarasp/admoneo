@@ -98,17 +98,33 @@ describe('isPrunable', () => {
 });
 
 describe('buildHistory — settled ahead of time', () => {
-  it('shows done-early items under the completion day; skipped-ahead stay out', () => {
+  it('shows done-early and skipped-ahead items under the day they were settled', () => {
     const now = t(2026, 12, 3, 12);
     const items = [
       item('past', 'Past', t(2026, 12, 3, 9)),
       item('ahead', 'Ahead', t(2026, 12, 4, 9), { completedAt: now }),
-      item('skip', 'Skipped ahead', t(2026, 12, 4, 9), { status: 'skipped', completedAt: null }),
+      item('skip', 'Skipped ahead', t(2026, 12, 4, 9), { status: 'skipped', completedAt: now - 60_000 }),
+      item('legacy', 'Old skip ahead', t(2026, 12, 4, 9), { status: 'skipped', completedAt: null }),
       item('miss', 'Missed ahead', t(2026, 12, 4, 10), { status: 'missed', completedAt: null }),
     ];
     const groups = buildHistory(items, 'all', '', now);
     expect(groups).toHaveLength(1);
     expect(groups[0].dayStart).toBe(t(2026, 12, 3));
-    expect(groups[0].items.map((i) => i.reminder.title)).toEqual(['Ahead', 'Past']);
+    expect(groups[0].items.map((i) => i.reminder.title)).toEqual(['Ahead', 'Skipped ahead', 'Past']);
+  });
+
+  it('a skipped overdue occurrence stays at its own slot; Done and Missed filters leave skipped out', () => {
+    const now = t(2026, 12, 3, 12);
+    const items = [
+      item('late', 'Skipped late', t(2026, 12, 2, 9), { status: 'skipped', completedAt: now - 60_000 }),
+      item('ahead', 'Skipped ahead', t(2026, 12, 4, 9), { status: 'skipped', completedAt: now - 60_000 }),
+    ];
+    const all = buildHistory(items, 'all', '', now);
+    expect(all.map((g) => [g.dayStart, g.items.map((i) => i.reminder.id)])).toEqual([
+      [t(2026, 12, 3), ['ahead']],
+      [t(2026, 12, 2), ['late']],
+    ]);
+    expect(buildHistory(items, 'done', '', now)).toEqual([]);
+    expect(buildHistory(items, 'missed', '', now)).toEqual([]);
   });
 });

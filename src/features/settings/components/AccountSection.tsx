@@ -1,9 +1,10 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { GoogleSignInButton, signInButtonHeight } from '@/components/GoogleSignInButton';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
+import { showAlert } from '@/features/shared/native-alert';
 import { useT } from '@/i18n';
 import { radii, space, useTheme, type ColorRole } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
@@ -50,12 +51,12 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
   const signInHeight = signInButtonHeight(fontScale);
 
   const confirmSignOut = () =>
-    Alert.alert(t('account.signOutTitle'), t('account.signOutMessage'), [
+    showAlert(t('account.signOutTitle'), t('account.signOutMessage'), [
       { text: t('actions.cancel'), style: 'cancel' },
       { text: t('account.signOutConfirm'), onPress: account.signOut },
     ]);
   const confirmDelete = () =>
-    Alert.alert(t('account.deleteTitle'), t('account.deleteMessage'), [
+    showAlert(t('account.deleteTitle'), t('account.deleteMessage'), [
       { text: t('actions.cancel'), style: 'cancel' },
       { text: t('account.deleteConfirm'), style: 'destructive', onPress: account.deleteAccount },
     ]);

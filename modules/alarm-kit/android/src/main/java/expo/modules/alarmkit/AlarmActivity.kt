@@ -36,6 +36,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.lang.ref.WeakReference
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -50,14 +51,17 @@ import java.util.Locale
  * newer alarm firing while it is open replaces the content ([showIfOpen] / [onNewIntent]); when the
  * shown one is handled or stopped, it moves on to another still ringing, else it closes.
  *
- * Plain Views (no Compose), system font, sizes in sp (font scale) inside a ScrollView, touch targets
- * of at least 56 dp. Texts come from the record (JS i18n), colours from the record per system
- * light / dark mode ([AlarmScreen.colors]).
+ * Plain Views (no Compose), the app's Manrope font when embedded ([AlarmFonts]), sizes in sp (font
+ * scale) inside a ScrollView, touch targets of at least 56 dp. Texts come from the record (JS i18n), colours from the record per system
+ * light / dark mode ([AlarmScreen.colors]); the clock and heading use the app's language
+ * ([AlarmScreen.locale]), 12 / 24 h the system setting (the same one the app reads).
  */
 class AlarmActivity : AppCompatActivity() {
   private var occurrenceId: String? = null
   private var timeView: TextView? = null
   private var amPmView: TextView? = null
+  /** The shown record's locale (app language) for the clock. */
+  private var locale: Locale = Locale.getDefault()
   /** Every minute (TIME_TICK), and on clock / time-zone changes. */
   private val clock = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = updateTime()
@@ -175,6 +179,8 @@ class AlarmActivity : AppCompatActivity() {
     val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     val c = AlarmScreen.colors(record, night)
     val t = AlarmScreen.texts(record)
+    locale = AlarmScreen.locale(record, Locale.getDefault())
+    val fonts = AlarmFonts.get(this)
     val muted = ColorUtils.setAlphaComponent(c.onBackground, 0xB3) // 70 %
 
     title = t.title // window title: TalkBack announces it when the screen appears
@@ -196,10 +202,10 @@ class AlarmActivity : AppCompatActivity() {
       layoutParams = LinearLayout.LayoutParams(1, dp(minDp).toInt(), 1f)
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    fun text(sizeSp: Float, color: Int, style: Int = Typeface.NORMAL) = TextView(this).apply {
+    fun text(sizeSp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
       setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
       setTextColor(color)
-      setTypeface(typeface, style)
+      typeface = if (bold) fonts.bold else fonts.regular
       gravity = Gravity.CENTER
       textAlignment = View.TEXT_ALIGNMENT_CENTER
       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -218,7 +224,7 @@ class AlarmActivity : AppCompatActivity() {
     timeView = TextView(this).apply {
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 84f)
       setTextColor(c.onBackground)
-      typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+      typeface = fonts.clock
       includeFontPadding = false
       maxLines = 1
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -226,6 +232,7 @@ class AlarmActivity : AppCompatActivity() {
     amPmView = TextView(this).apply {
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
       setTextColor(muted)
+      typeface = fonts.medium
       maxLines = 1
       setPadding(dp(6).toInt(), 0, 0, 0)
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -238,12 +245,12 @@ class AlarmActivity : AppCompatActivity() {
     column.addView(timeRow)
     column.addView(spacer(32))
 
-    column.addView(text(14f, AlarmScreen.headingColor(c), Typeface.BOLD).apply {
-      text = t.reminder.uppercase(Locale.getDefault())
+    column.addView(text(14f, AlarmScreen.headingColor(c), bold = true).apply {
+      text = AlarmScreen.heading(t.reminder, locale)
       contentDescription = t.reminder
       letterSpacing = 0.12f
     })
-    column.addView(text(30f, c.onBackground, Typeface.BOLD).apply {
+    column.addView(text(30f, c.onBackground, bold = true).apply {
       text = t.title
       setPadding(0, dp(8).toInt(), 0, 0)
       ViewCompat.setAccessibilityHeading(this, true)
@@ -264,9 +271,9 @@ class AlarmActivity : AppCompatActivity() {
     }
     column.addView(spacer(40))
 
-    column.addView(button(t.done, c.onTint, filled(c.tint, c.onTint), AlarmScheduler.ACTION_DONE, bold = true))
-    column.addView(button(t.snooze, c.onBackground, outlined(c.tint, c.onBackground), AlarmScheduler.ACTION_SNOOZE, top = 12))
-    column.addView(button(t.stop, c.onBackground, textOnly(c.onBackground), AlarmScheduler.ACTION_STOP, top = 8))
+    column.addView(button(t.done, c.onTint, filled(c.tint, c.onTint), AlarmScheduler.ACTION_DONE, fonts.bold))
+    column.addView(button(t.snooze, c.onBackground, outlined(c.tint, c.onBackground), AlarmScheduler.ACTION_SNOOZE, fonts.semiBold, top = 12))
+    column.addView(button(t.stop, c.onBackground, textOnly(c.onBackground), AlarmScheduler.ACTION_STOP, fonts.semiBold, top = 8))
 
     val scroll = ScrollView(this).apply {
       isFillViewport = true
@@ -283,7 +290,7 @@ class AlarmActivity : AppCompatActivity() {
     renderedAt = SystemClock.uptimeMillis()
   }
 
-  private fun button(label: String, textColor: Int, bg: Drawable, action: String, bold: Boolean = false, top: Int = 0) =
+  private fun button(label: String, textColor: Int, bg: Drawable, action: String, face: Typeface, top: Int = 0) =
     Button(this).apply {
       text = label
       contentDescription = label
@@ -292,7 +299,7 @@ class AlarmActivity : AppCompatActivity() {
       background = bg
       setTextColor(textColor)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-      setTypeface(typeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
+      typeface = face
       minHeight = dp(56).toInt()
       minimumHeight = dp(56).toInt()
       val v = dp(12).toInt()
@@ -322,17 +329,18 @@ class AlarmActivity : AppCompatActivity() {
   private fun updateTime() {
     val time = timeView ?: return
     val now = Date()
+    // 12 / 24 h: the system setting (expo-localization's uses24hourClock, which the app follows);
+    // the pattern and AM/PM text in the app's language.
     val is24 = DateFormat.is24HourFormat(this)
-    val locale = Locale.getDefault()
     val pattern = DateFormat.getBestDateTimePattern(locale, if (is24) "Hm" else "hm")
-    // The digits big; the AM/PM marker (pattern letter `a`) small beside them.
-    val digits = pattern.replace("a", "").trim()
-    time.text = DateFormat.format(digits, now)
+    // The digits big; the AM/PM marker small beside them.
+    val parts = AlarmScreen.timePatterns(pattern)
+    time.text = SimpleDateFormat(parts.digits, locale).format(now)
     amPmView?.apply {
-      text = if (is24 || "a" !in pattern) "" else DateFormat.format("a", now)
+      text = parts.marker?.takeUnless { is24 }?.let { SimpleDateFormat(it, locale).format(now) } ?: ""
       visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
-    (time.parent as? View)?.contentDescription = DateFormat.getTimeFormat(this).format(now)
+    (time.parent as? View)?.contentDescription = SimpleDateFormat(pattern, locale).format(now)
   }
 
   companion object {
