@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { HomeItem } from '@/domain/home';
+import { type HomeItem, startOfDay } from '@/domain/home';
 import { askSkipOrDelete, confirmDelete } from '@/features/shared/delete-prompts';
 import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
@@ -29,13 +29,17 @@ type ListItem =
   | { type: 'header'; key: HomeSectionKey }
   | { type: 'row'; item: HomeItem; showDay: boolean; isLast: boolean };
 
-/** Sections flattened for FlashList: a header item followed by its rows. */
-function flatten(sections: HomeSection[]): ListItem[] {
+/**
+ * Sections flattened for FlashList: a header item followed by its rows. Rows under Later, and overdue rows
+ * from an earlier day (listed under Today), show their day: a bare "7:42 PM" would read as later today.
+ */
+function flatten(sections: HomeSection[], todayStart: number): ListItem[] {
   const out: ListItem[] = [];
   for (const s of sections) {
     out.push({ type: 'header', key: s.key });
     s.items.forEach((item, i) => {
-      out.push({ type: 'row', item, showDay: s.key === 'later', isLast: i === s.items.length - 1 });
+      const showDay = s.key === 'later' || item.occurrence.fireAt < todayStart;
+      out.push({ type: 'row', item, showDay, isLast: i === s.items.length - 1 });
     });
   }
   return out;
@@ -87,7 +91,8 @@ export function HomeScreen() {
     [onDelete, onSkip, onDeleteReminder, t],
   );
 
-  const data = useMemo(() => flatten(vm.sections), [vm.sections]);
+  const todayStart = startOfDay(vm.now);
+  const data = useMemo(() => flatten(vm.sections, todayStart), [vm.sections, todayStart]);
 
   const renderItem: ListRenderItem<ListItem> = ({ item }) =>
     item.type === 'header' ? (

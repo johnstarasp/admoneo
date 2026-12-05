@@ -70,7 +70,8 @@ describe('ReminderDetailScreen', () => {
     expect(await screen.findByText('Water plants')).toBeOnTheScreen();
     expect(screen.getByText('Balcony too')).toBeOnTheScreen();
     expect(screen.getByText('Every day · 09:00')).toBeOnTheScreen();
-    expect(screen.getByText('✓ Done at 18:12 · snoozed 2×')).toBeOnTheScreen();
+    // A no-break space keeps the check mark with its word when the line wraps (large text).
+    expect(screen.getByText('✓\u00a0Done at 18:12 · snoozed 2×', { normalizer: (text) => text })).toBeOnTheScreen();
     expect(screen.getByText('Missed')).toBeOnTheScreen();
     expect(screen.getByText('Stop repeating')).toBeOnTheScreen();
   });

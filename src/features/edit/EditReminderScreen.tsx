@@ -1,6 +1,6 @@
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Alert, Keyboard, Linking, Platform, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Keyboard, Linking, Platform, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { Text } from '@/components/Text';
 import type { QuickTimeKey } from '@/domain/quick-times';
 import type { AlertMode } from '@/domain/types';
 import { haptics } from '@/features/shared/haptics';
+import { showAlert } from '@/features/shared/native-alert';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
 import { openAlarmSettings } from '@/services/alarm-permissions';
@@ -230,7 +231,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   // Cancel, swipe down, header back and Android back all ask first when something was changed.
   const disablePrevention = usePreventRemove(vm.isDirty && !discarded, ({ repeat }) => {
     Keyboard.dismiss();
-    Alert.alert(t('edit.discard.title'), t('edit.discard.message'), [
+    showAlert(t('edit.discard.title'), t('edit.discard.message'), [
       { text: t('edit.discard.keepEditing'), style: 'cancel' },
       {
         text: t('edit.discard.discard'),
