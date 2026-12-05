@@ -29,9 +29,9 @@ describe('HistoryRow', () => {
     mockFontScale = 1;
   });
 
-  it('at the default size keeps the title to one line and the time on the right', async () => {
+  it('at the default size gives the title 2 lines (as on Home, a long title is not cut on a small phone) and the time on the right', async () => {
     await renderRow();
-    expect(screen.getByText(item.reminder.title).props.numberOfLines).toBe(1);
+    expect(screen.getByText(item.reminder.title).props.numberOfLines).toBe(2);
     expect(screen.getByText('18:30')).toBeTruthy(); // its own text, beside the title column
   });
 
