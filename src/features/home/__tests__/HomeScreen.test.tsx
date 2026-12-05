@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -61,9 +62,9 @@ function item(id: string, title: string, fireAt: number): HomeItem {
   };
 }
 
-async function renderHome() {
+async function renderHome(top = 0) {
   await render(
-    <SafeAreaProvider initialMetrics={metrics}>
+    <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, top } }}>
       <ThemeProvider preference="light">
         <HomeScreen />
       </ThemeProvider>
@@ -98,6 +99,15 @@ describe('HomeScreen', () => {
     const mark = screen.getByTestId('header-brand-mark', { includeHiddenElements: true });
     expect(mark.props.accessibilityElementsHidden).toBe(true);
     expect(mark.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('covers the status bar area with a solid backdrop so scrolled rows never show through', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome(47);
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    const style = StyleSheet.flatten(screen.getByTestId('status-bar-backdrop').props.style);
+    expect(style).toMatchObject({ position: 'absolute', top: 0, height: 47 });
+    expect(style.backgroundColor).toBeTruthy();
   });
 
   it('clears the launch landing target when Home unmounts', async () => {
