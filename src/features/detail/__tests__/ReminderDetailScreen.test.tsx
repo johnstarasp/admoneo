@@ -83,7 +83,7 @@ describe('ReminderDetailScreen', () => {
   it('focus=done (opened from the alarm): Done is highlighted first, focused, and marks done', async () => {
     const a11yFocus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined);
     await renderDetail(PENDING_ID);
-    expect(await screen.findByText('From your alarm')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('From your alarm')).toBeOnTheScreen();
     expect(screen.queryByText('Up next')).toBeNull(); // the pending occurrence moved up, one Done only
     const done = screen.getByLabelText('Done');
     expect(done.props.accessibilityHint).toBe('Marks this reminder done and silences its alarm.');
@@ -100,13 +100,13 @@ describe('ReminderDetailScreen', () => {
 
   it('the alarm occurrence is already done (next one pending): normal detail, no card', async () => {
     await renderDetail('r1@1');
-    expect(await screen.findByText('Up next')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Up next')).toBeOnTheScreen();
     expect(screen.queryByText('From your alarm')).toBeNull();
   });
 
   it('without focus=done, the pending occurrence stays under Up next', async () => {
     await renderDetail();
-    expect(await screen.findByText('Up next')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Up next')).toBeOnTheScreen();
     expect(screen.queryByText('From your alarm')).toBeNull();
   });
 

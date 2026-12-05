@@ -116,7 +116,7 @@ describe('SettingsScreen', () => {
         </ThemeProvider>
       </SafeAreaProvider>,
     );
-    expect(screen.getByText(en.settings.privacy)).toBeTruthy();
+    expect(screen.getByLabelText(en.settings.privacy)).toBeTruthy();
     const toggle = screen.getByRole('switch', { name: en.settings.shareDiagnostics });
     expect(toggle.props.value).toBe(false);
     await fireEvent(toggle, 'valueChange', true);
@@ -228,7 +228,7 @@ describe('SettingsScreen', () => {
       const account = signedOut();
       mockVm = { ...mockVm, account };
       await render(ui);
-      expect(screen.getByText(en.settings.account)).toBeTruthy();
+      expect(screen.getByLabelText(en.settings.account)).toBeTruthy();
       expect(screen.getByText(en.account.notBackedUp)).toBeTruthy();
       expect(screen.getByText(en.account.signedOutHint)).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: en.account.signInWithGoogle }));
