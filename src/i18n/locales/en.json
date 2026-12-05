@@ -99,7 +99,12 @@
     "openSettings": "Open Settings",
     "notFoundTitle": "Reminder not found",
     "notFoundBody": "It may have been deleted.",
-    "alertBoth": "Both"
+    "alertBoth": "Both",
+    "discard": {
+      "title": "Discard changes?",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
+    }
   },
   "history": {
     "filterAll": "All",

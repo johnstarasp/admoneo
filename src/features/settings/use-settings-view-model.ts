@@ -277,7 +277,9 @@ export function useSettingsViewModel(): SettingsViewModel {
   }, [replan]);
   const setDefaultAlertMode = useCallback((defaultAlertMode: AlertMode) => {
     const changed = getSettings().defaultAlertMode !== defaultAlertMode;
-    updateSettings({ defaultAlertMode });
+    // Spec §90: the sheet remembers the last choice, but a default picked here wins for the next new
+    // reminder, so the remembered choice is cleared (the sheet starts remembering again after that save).
+    updateSettings({ defaultAlertMode, lastAlertMode: null });
     if (changed) analytics.event('setting_changed', { setting: 'default_alert_mode', value: defaultAlertMode });
   }, []);
   const setDefaultSnooze = useCallback((defaultSnoozeMinutes: SnoozeMinutes) => {

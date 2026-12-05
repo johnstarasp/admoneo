@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Keyboard, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
@@ -94,6 +95,22 @@ describe('HistoryScreen', () => {
       expect(mockScreenOptions?.headerSearchBarOptions?.placeholder).toBe('Search');
     } finally {
       mockFontScale = 1;
+    }
+  });
+
+  it('Android: the search field shows a Search key that closes the keyboard', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    try {
+      mockLoad.mockResolvedValue([]);
+      await renderScreen();
+      const search = screen.getByLabelText('Search reminders');
+      expect(search.props.returnKeyType).toBe('search');
+      expect(search.props.submitBehavior).toBe('blurAndSubmit');
+      fireEvent(search, 'submitEditing');
+      expect(dismiss).toHaveBeenCalled();
+    } finally {
+      jest.restoreAllMocks();
     }
   });
 });

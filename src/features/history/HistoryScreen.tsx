@@ -1,7 +1,7 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { router, Stack } from 'expo-router';
-import { useMemo } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
@@ -42,6 +42,10 @@ export function HistoryScreen() {
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const { setQuery, submitSearch } = vm;
+  const onSubmitSearch = useCallback(() => {
+    Keyboard.dismiss();
+    submitSearch();
+  }, [submitSearch]);
   const isIos = Platform.OS === 'ios';
   // Larger text: the short placeholder fits the search field instead of truncating ("Search remin…").
   const { isEnlarged } = useTextScale();
@@ -66,7 +70,8 @@ export function HistoryScreen() {
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={t('history.searchPlaceholder')}
           returnKeyType="search"
-          onSubmitEditing={submitSearch}
+          submitBehavior="blurAndSubmit" // Search closes the keyboard so the results are in view
+          onSubmitEditing={onSubmitSearch}
           clearButtonMode="while-editing"
           style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
         />
