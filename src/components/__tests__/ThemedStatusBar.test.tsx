@@ -4,7 +4,7 @@ import * as RN from 'react-native';
 
 import { ThemeProvider, type ThemePreference } from '@/theme';
 
-import { ThemedStatusBar } from '../ThemedStatusBar';
+import { statusBarStyleFor, ThemedStatusBar } from '../ThemedStatusBar';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
 const mockStatusBar = StatusBar as unknown as jest.Mock;
@@ -30,5 +30,12 @@ describe('ThemedStatusBar', () => {
     ['system', 'dark', 'light'],
   ] as const)('app theme %s on a %s system uses %s status bar content', async (pref, system, expected) => {
     expect(await styleFor(pref, system)).toBe(expected);
+  });
+});
+
+describe('statusBarStyleFor', () => {
+  it('is dark content on light and light content on dark', () => {
+    expect(statusBarStyleFor('light')).toBe('dark');
+    expect(statusBarStyleFor('dark')).toBe('light');
   });
 });
