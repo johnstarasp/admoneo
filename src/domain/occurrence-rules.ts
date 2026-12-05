@@ -20,8 +20,9 @@ export function complete(o: Occurrence, now: number): Occurrence {
   return { ...o, status: 'done', completedAt: now, updatedAt: now };
 }
 
+/** `completedAt` records when it was skipped, so a skip ahead of time shows in History at once. */
 export function skipOccurrence(o: Occurrence, now: number): Occurrence {
-  return { ...o, status: 'skipped', updatedAt: now };
+  return { ...o, status: 'skipped', completedAt: now, updatedAt: now };
 }
 
 /**

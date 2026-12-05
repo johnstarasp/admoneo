@@ -68,6 +68,24 @@ describe('HistoryScreen', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/[id]', params: { id: 'p' } });
   });
 
+  it('a skipped occurrence (skipped ahead of its time) shows under All as Skipped, not under Done or Missed', async () => {
+    const skipped: HomeItem = {
+      reminder: makeReminder({ id: 's', title: 'Gym' }),
+      occurrence: makeOccurrence({
+        id: 's@1', reminderId: 's', scheduledAt: NOW + 86_400_000, fireAt: NOW + 86_400_000,
+        status: 'skipped', completedAt: NOW - 60_000,
+      }),
+    };
+    mockLoad.mockResolvedValue([skipped]);
+    await renderScreen();
+    expect(await screen.findByText('Skipped')).toBeOnTheScreen();
+    expect(screen.getByText('Gym')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Done'));
+    expect(await screen.findByText('No completed reminders')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Missed'));
+    expect(await screen.findByText('No missed reminders')).toBeOnTheScreen();
+  });
+
   it('shows the all-filter empty state', async () => {
     mockLoad.mockResolvedValue([]);
     await renderScreen();

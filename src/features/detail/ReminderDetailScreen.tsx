@@ -15,7 +15,7 @@ import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { Occurrence } from '@/domain/types';
-import { askSkipOrDelete, confirmDelete } from '@/features/shared/delete-prompts';
+import { askSkipOrDelete, confirmDelete, confirmStopRepeating } from '@/features/shared/delete-prompts';
 import { haptics } from '@/features/shared/haptics';
 import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
 import { useT } from '@/i18n';
@@ -134,8 +134,11 @@ export function ReminderDetailScreen({
   }, [onDone]);
   const stop = useCallback(() => {
     haptics.light();
-    onStopRepeating();
-  }, [onStopRepeating]);
+    const nextWhen = pending
+      ? t('detail.dayAt', { day: formatDayHeader(pending.fireAt, lang), time: formatTime(pending.fireAt, lang, uses24h) })
+      : null;
+    confirmStopRepeating(t, nextWhen, onStopRepeating);
+  }, [pending, t, lang, uses24h, onStopRepeating]);
   const remove = useCallback(() => {
     if (!reminder) return;
     haptics.light();

@@ -105,7 +105,7 @@ describe('alarms through the service', () => {
     expect(stopped()).toEqual([id]);
   });
 
-  it('Skip, Delete and Stop repeating stop the alarm of the settled occurrence', async () => {
+  it('Skip and Delete stop the alarm of the settled occurrence; Stop repeating keeps only the next alarm', async () => {
     const daily = { type: 'repeat' as const, rule: { kind: 'daily' as const, time: { hour: 9, minute: 0 } }, startsAt: T0 };
     const a = await createOk(draft({ schedule: daily }));
     const aId = occurrenceId(a.id, T0 + HOUR);
@@ -122,9 +122,12 @@ describe('alarms through the service', () => {
     const c = await createOk(draft({ schedule: daily, title: 'C' }));
     const cPending = (await occurrences.listPending()).filter((o) => o.reminderId === c.id).map((o) => o.id);
     K.stop.mockClear();
+    expect(cPending).toHaveLength(1);
+    expect(lastSync().filter((x) => x.reminderId === c.id).length).toBeGreaterThan(1);
     await service.stopRepeating(c.id);
-    expect(stopped()).toEqual(expect.arrayContaining(cPending));
-    expect(lastSync().some((x) => x.reminderId === c.id)).toBe(false);
+    // Stop repeating keeps the next one: its alarm stays, every later (lookahead) alarm goes.
+    expect(stopped()).not.toContain(cPending[0]);
+    expect(lastSync().filter((x) => x.reminderId === c.id).map((x) => x.occurrenceId)).toEqual(cPending);
   });
 
   it('editing the time replaces the alarm: one alarm for the reminder, at the new time; the old one stopped', async () => {

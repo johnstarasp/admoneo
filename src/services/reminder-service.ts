@@ -251,18 +251,32 @@ export class ReminderService {
     });
   }
 
-  /** Ends a repeating series: no further occurrences, history is kept. */
+  /**
+   * Ends a repeating series but keeps its next pending occurrence (snooze included): the reminder
+   * becomes one-time at that occurrence's slot, so its alert stays and every later one is dropped.
+   * With no pending occurrence the series is just stopped. History is kept.
+   */
   stopRepeating(id: string): Promise<void> {
     return this.serial(async () => {
       const existing = await this.deps.reminders.get(id);
       if (!existing || existing.schedule.type !== 'repeat' || existing.status !== 'active') return;
       const now = this.deps.clock();
       const affected = await this.alertedIdsOf(id, now);
+      const next = (await this.deps.occurrences.listForReminder(id))
+        .filter((o) => o.deletedAt === null && o.status === 'pending')
+        .sort((a, b) => a.scheduledAt - b.scheduledAt)[0];
       await this.mutate(
         now,
         async () => {
-          await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
-          await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
+          if (!next) {
+            await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+            await this.deps.reminders.upsert({ ...existing, status: 'stopped', updatedAt: now });
+            return;
+          }
+          // The kept row's id is occurrenceId(id, scheduledAt): exactly the one-time reminder's own.
+          await this.deps.occurrences.softDeleteFuturePending(id, next.scheduledAt, now);
+          const once: Reminder = { ...existing, schedule: { type: 'once', dueAt: next.scheduledAt }, updatedAt: now };
+          await this.persistReconciled(once, [], now, true);
         },
         affected,
       );
