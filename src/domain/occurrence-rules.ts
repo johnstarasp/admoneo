@@ -103,12 +103,17 @@ export function reconcileReminder(
 
   if (r.schedule.type === 'once') {
     const id = occurrenceId(r.id, r.schedule.dueAt);
+    // Pending rows of an old series (a repeat turned one-time by Stop repeating on another device,
+    // seen after this one planned ahead) must never ring: tombstone them. History rows stay.
+    const leftovers = own
+      .filter((o) => o.id !== id && o.status === 'pending')
+      .map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
     const found = own.find((o) => o.id === id);
-    if (!found) return { upserts: [newOccurrence(r.id, r.schedule.dueAt, now, zone)], reminder: r };
+    if (!found) return { upserts: [...leftovers, newOccurrence(r.id, r.schedule.dueAt, now, zone)], reminder: r };
     if (found.status === 'done') {
-      return { upserts: [], reminder: { ...r, status: 'completed', updatedAt: now } };
+      return { upserts: leftovers, reminder: { ...r, status: 'completed', updatedAt: now } };
     }
-    return { upserts: [], reminder: r };
+    return { upserts: leftovers, reminder: r };
   }
 
   const schedule = r.schedule;

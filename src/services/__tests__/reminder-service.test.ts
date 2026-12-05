@@ -876,6 +876,31 @@ describe('applyRemote', () => {
     expect(await outbox()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'reminder', id: r.id })]));
   });
 
+  it('another device stopped repeating: the late-arriving one-time reminder tombstones the leftover next-day row', async () => {
+    // This device still has the daily series and reconciles past the kept slot before pulling.
+    const r = await createOk(draft({ schedule: daily9 }));
+    const kept = occurrenceId(r.id, at(0, 9));
+    const nextDay = occurrenceId(r.id, at(1, 9));
+    now = at(0, 9, 30);
+    await service.refresh(); // still pending (the next day is not due yet)
+    now = at(1, 9, 30);
+    await service.refresh(); // kept slot closed as missed; next-day row pending
+    expect((await pendingFor(r.id)).map((o) => o.id)).toEqual([nextDay]);
+    await db.runAsync('DELETE FROM sync_outbox');
+
+    // The other device turned it one-time at the kept slot.
+    const once = { ...r, schedule: { type: 'once' as const, dueAt: at(0, 9) }, updatedAt: at(0, 9, 5) };
+    await service.applyRemote({ reminders: [once], occurrences: [] });
+
+    expect(await pendingFor(r.id)).toEqual([]);
+    expect((await occurrences.get(nextDay))?.deletedAt).toBe(now);
+    expect(scheduler.last.filter((a) => a.reminderId === r.id)).toEqual([]);
+    expect(scheduler.lastDismissed).toContain(nextDay);
+    // The tombstone is a local change, queued for sync so the other device drops it too.
+    expect(await outbox()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'occurrence', id: nextDay })]));
+    expect((await occurrences.get(kept))?.status).toBe('missed'); // its history stays
+  });
+
   it('rolls back the whole apply when reconcile fails', async () => {
     const remote = makeReminder({ id: 'rr', schedule: daily9, updatedAt: T0 });
     const spy = jest.spyOn(OccurrenceRepository.prototype, 'upsertMany').mockRejectedValueOnce(new Error('disk'));
