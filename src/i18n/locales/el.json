@@ -51,7 +51,7 @@
     "repeat": "Επανάληψη",
     "snoozedCount": "αναβλήθηκε {{count}}×",
     "notePlaceholder": "Πρόσθεσε σημείωση…",
-    "alertWith": "Ειδοποίησέ με με",
+    "alertWith": "Ειδοποίησέ με μέσω",
     "snooze": "Αναβολή",
     "pick": "Επιλογή…",
     "pickedAt": "{{date}}, {{time}}",
@@ -99,7 +99,13 @@
     "openSettings": "Άνοιγμα Ρυθμίσεων",
     "notFoundTitle": "Η υπενθύμιση δεν βρέθηκε",
     "notFoundBody": "Ίσως έχει διαγραφεί.",
-    "alertBoth": "Και τα δύο"
+    "alertBoth": "Και τα δύο",
+    "discard": {
+      "title": "Απόρριψη αλλαγών;",
+      "message": "Οι αλλαγές σου δεν θα αποθηκευτούν.",
+      "keepEditing": "Συνέχεια επεξεργασίας",
+      "discard": "Απόρριψη"
+    }
   },
   "history": {
     "filterAll": "Όλα",
@@ -157,7 +163,9 @@
     "now": "τώρα",
     "inMinutes": "σε {{m}}λ",
     "inHours": "σε {{h}}ώ",
-    "inHoursMinutes": "σε {{h}}ώ {{m}}λ"
+    "inHoursMinutes": "σε {{h}}ώ {{m}}λ",
+    "inDays_one": "σε {{count}} μέρα",
+    "inDays_other": "σε {{count}} μέρες"
   },
   "a11y": {
     "addReminder": "Προσθήκη υπενθύμισης",
@@ -198,11 +206,14 @@
     "overdue": "Εκπρόθεσμη",
     "recent": "Πρόσφατα",
     "noHistory": "Δεν υπάρχει ιστορικό ακόμη.",
-    "doneAt": "✓ Ολοκληρώθηκε στις {{time}}",
+    "doneAt": "✓ Ολοκληρώθηκε στις {{time}}",
     "missed": "Χάθηκε",
     "skipped": "Παραλείφθηκε",
     "stopped": "Σταμάτησε",
     "stoppedHint": "Αυτή η υπενθύμιση δεν επαναλαμβάνεται πια.",
+    "stopConfirmTitle": "Διακοπή επανάληψης;",
+    "stopConfirmMessage": "Η επόμενη ({{when}}) μένει. Καμία άλλη μετά από αυτή.",
+    "stopConfirmMessageNoNext": "Δεν θα επαναλαμβάνεται πια.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "Από το ξυπνητήρι σας",
     "fromAlarmDoneHint": "Σημειώνει την υπενθύμιση ως ολοκληρωμένη και σταματά το ξυπνητήρι της."

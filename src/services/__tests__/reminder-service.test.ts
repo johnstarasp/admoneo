@@ -340,6 +340,16 @@ describe('skip', () => {
     expect(scheduler.last.some((a) => a.id === id)).toBe(false);
   });
 
+  it('a skipped upcoming occurrence shows in History at once', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(0, 9));
+    now = T0 + 10 * MIN; // before its 09:00 slot
+    await service.skip(id);
+    expect((await occurrences.get(id))?.completedAt).toBe(now);
+    const history = await service.loadHistoryItems();
+    expect(history.map((h) => [h.occurrence.id, h.occurrence.status])).toEqual([[id, 'skipped']]);
+  });
+
   it('is a no-op on a one-time occurrence', async () => {
     const r = await createOk(draft());
     const id = occurrenceId(r.id, T0 + HOUR);
@@ -430,12 +440,53 @@ describe('update', () => {
 });
 
 describe('stopRepeating / deleteReminder', () => {
-  it('stopRepeating leaves no pending rows and drops the reminder from the plan', async () => {
+  it('stopRepeating keeps the next occurrence (one-time at that time) and cancels every later alert', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
+    const next = occurrenceId(r.id, at(0, 9));
+    expect(scheduler.last.filter((a) => a.reminderId === r.id).length).toBeGreaterThan(1);
+    await db.runAsync('DELETE FROM sync_outbox');
+
+    now = T0 + 5 * MIN;
     await service.stopRepeating(r.id);
-    expect((await reminders.get(r.id))?.status).toBe('stopped');
+
+    const stored = await reminders.get(r.id);
+    expect(stored?.status).toBe('active');
+    expect(stored?.schedule).toEqual({ type: 'once', dueAt: at(0, 9) });
+    expect(stored?.updatedAt).toBe(now);
+    expect((await pendingFor(r.id)).map((o) => o.id)).toEqual([next]);
+    expect(scheduler.last.filter((a) => a.reminderId === r.id).map((a) => a.id)).toEqual([next]);
+    expect(scheduler.lastDismissed).not.toContain(next);
+    // The change goes through the repositories, so it is queued for sync.
+    const queued = await db.getAllAsync<{ kind: string; id: string }>('SELECT kind, id FROM sync_outbox');
+    expect(queued).toContainEqual({ kind: 'reminder', id: r.id });
+
+    // Later reconciles never plan another day; Done on the kept one completes the reminder.
+    now = at(0, 9, 30);
+    await service.refresh();
+    expect((await pendingFor(r.id)).map((o) => o.id)).toEqual([next]);
+    await service.markDone(next);
+    expect((await reminders.get(r.id))?.status).toBe('completed');
     expect(await pendingFor(r.id)).toEqual([]);
     expect(scheduler.last.filter((a) => a.reminderId === r.id)).toEqual([]);
+  });
+
+  it('stopRepeating keeps a snoozed next occurrence with its snooze', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const next = occurrenceId(r.id, at(0, 9));
+    now = at(0, 9, 1);
+    await service.snooze(next);
+    await service.stopRepeating(r.id);
+    const kept = await pendingFor(r.id);
+    expect(kept.map((o) => [o.id, o.snoozeCount])).toEqual([[next, 1]]);
+    expect(scheduler.last.filter((a) => a.reminderId === r.id).map((a) => [a.id, a.fireAt])).toEqual([
+      [next, kept[0].fireAt],
+    ]);
+  });
+
+  it('stopRepeating is a no-op on a one-time reminder', async () => {
+    const r = await createOk(draft());
+    await service.stopRepeating(r.id);
+    expect((await reminders.get(r.id))?.schedule).toEqual({ type: 'once', dueAt: T0 + HOUR });
   });
 
   it('deleteReminder tombstones the reminder and drops it from plan and home', async () => {
@@ -650,10 +701,21 @@ describe('loadHistoryItems — future rows', () => {
     expect(history.map((i) => i.occurrence.scheduledAt)).toEqual([at(2, 9), at(0, 9)]);
   });
 
-  it('excludes a future occurrence that is not done', async () => {
+  it('excludes a future occurrence that is neither done nor skipped', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
-    await service.skip(occurrenceId(r.id, at(2, 9)));
+    const missedAhead = makeOccurrence({
+      id: occurrenceId(r.id, at(2, 9)), reminderId: r.id, scheduledAt: at(2, 9), fireAt: at(2, 9),
+      status: 'missed',
+    });
+    await occurrences.upsertMany([missedAhead]);
     expect(await service.loadHistoryItems()).toEqual([]);
+  });
+
+  it('includes an occurrence skipped ahead of time', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const id = occurrenceId(r.id, at(2, 9));
+    await service.skip(id);
+    expect((await service.loadHistoryItems()).map((h) => h.occurrence.id)).toEqual([id]);
   });
 });
 
@@ -812,6 +874,31 @@ describe('applyRemote', () => {
     // Reconcile completed the one-time reminder: a local change, queued.
     expect((await reminders.getIncludingDeleted(r.id))?.status).toBe('completed');
     expect(await outbox()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'reminder', id: r.id })]));
+  });
+
+  it('another device stopped repeating: the late-arriving one-time reminder tombstones the leftover next-day row', async () => {
+    // This device still has the daily series and reconciles past the kept slot before pulling.
+    const r = await createOk(draft({ schedule: daily9 }));
+    const kept = occurrenceId(r.id, at(0, 9));
+    const nextDay = occurrenceId(r.id, at(1, 9));
+    now = at(0, 9, 30);
+    await service.refresh(); // still pending (the next day is not due yet)
+    now = at(1, 9, 30);
+    await service.refresh(); // kept slot closed as missed; next-day row pending
+    expect((await pendingFor(r.id)).map((o) => o.id)).toEqual([nextDay]);
+    await db.runAsync('DELETE FROM sync_outbox');
+
+    // The other device turned it one-time at the kept slot.
+    const once = { ...r, schedule: { type: 'once' as const, dueAt: at(0, 9) }, updatedAt: at(0, 9, 5) };
+    await service.applyRemote({ reminders: [once], occurrences: [] });
+
+    expect(await pendingFor(r.id)).toEqual([]);
+    expect((await occurrences.get(nextDay))?.deletedAt).toBe(now);
+    expect(scheduler.last.filter((a) => a.reminderId === r.id)).toEqual([]);
+    expect(scheduler.lastDismissed).toContain(nextDay);
+    // The tombstone is a local change, queued for sync so the other device drops it too.
+    expect(await outbox()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'occurrence', id: nextDay })]));
+    expect((await occurrences.get(kept))?.status).toBe('missed'); // its history stays
   });
 
   it('rolls back the whole apply when reconcile fails', async () => {

@@ -3,11 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import type { HomeItem } from '@/domain/home';
+import { historyTime } from '@/domain/history';
+import { startOfDay, type HomeItem } from '@/domain/home';
 import { joinMeta } from '@/features/home/format';
 import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
 import { useT } from '@/i18n';
-import { formatTime } from '@/i18n/format';
+import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { radii, space, useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
@@ -26,9 +27,13 @@ export const HistoryRow = memo(function HistoryRow({
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
-  const { isEnlarged, isLarge } = useTextScale();
+  const { isLarge } = useTextScale();
   const { reminder, occurrence: occ } = item;
-  const time = formatTime(occ.scheduledAt, lang, uses24h);
+  const clock = formatTime(occ.scheduledAt, lang, uses24h);
+  // The row sits under the day it entered history; a slot skipped or done ahead of time is on another day.
+  const slotDay =
+    startOfDay(occ.scheduledAt) !== startOfDay(historyTime(occ)) ? formatDayHeader(occ.scheduledAt, lang) : null;
+  const time = slotDay ? `${slotDay} · ${clock}` : clock;
   const outcomeColor = occ.status === 'done' ? 'done' : 'textMuted';
   const meta = joinMeta([outcomeLabel(occ, lang, uses24h, t), snoozedLabel(occ, t)]);
   return (
@@ -42,7 +47,7 @@ export const HistoryRow = memo(function HistoryRow({
         isLast ? styles.last : { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth },
       ]}>
       <View style={styles.text}>
-        <Text variant="headline" numberOfLines={isLarge ? 3 : isEnlarged ? 2 : 1}>
+        <Text variant="headline" numberOfLines={isLarge ? 3 : 2}>
           {reminder.title}
         </Text>
         {isLarge ? (
@@ -60,9 +65,16 @@ export const HistoryRow = memo(function HistoryRow({
         )}
       </View>
       {isLarge ? null : (
-        <Text variant="callout" color="textMuted">
-          {time}
-        </Text>
+        <View style={styles.when}>
+          {slotDay ? (
+            <Text variant="callout" color="textMuted" style={styles.whenText}>
+              {slotDay}
+            </Text>
+          ) : null}
+          <Text variant="callout" color="textMuted" style={styles.whenText}>
+            {clock}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
@@ -79,4 +91,6 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
   last: { borderBottomLeftRadius: radii.lg, borderBottomRightRadius: radii.lg },
   text: { flex: 1, gap: 2 },
+  when: { alignItems: 'flex-end' },
+  whenText: { textAlign: 'right' },
 });

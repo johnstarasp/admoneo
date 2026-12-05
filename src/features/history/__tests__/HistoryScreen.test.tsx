@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Keyboard, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
@@ -12,7 +13,13 @@ import { HistoryScreen } from '../HistoryScreen';
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockServices = { service: { loadHistoryItems: () => mockLoad() }, scheduler: {} };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
-type ScreenOptions = { headerSearchBarOptions?: { placeholder?: string } };
+type ScreenOptions = {
+  headerSearchBarOptions?: {
+    placeholder?: string;
+    ref?: { current: { blur: () => void } | null };
+    onSearchButtonPress?: () => void;
+  };
+};
 let mockScreenOptions: ScreenOptions | undefined;
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -67,6 +74,24 @@ describe('HistoryScreen', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/[id]', params: { id: 'p' } });
   });
 
+  it('a skipped occurrence (skipped ahead of its time) shows under All as Skipped, not under Done or Missed', async () => {
+    const skipped: HomeItem = {
+      reminder: makeReminder({ id: 's', title: 'Gym' }),
+      occurrence: makeOccurrence({
+        id: 's@1', reminderId: 's', scheduledAt: NOW + 86_400_000, fireAt: NOW + 86_400_000,
+        status: 'skipped', completedAt: NOW - 60_000,
+      }),
+    };
+    mockLoad.mockResolvedValue([skipped]);
+    await renderScreen();
+    expect(await screen.findByText('Skipped')).toBeOnTheScreen();
+    expect(screen.getByText('Gym')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Done'));
+    expect(await screen.findByText('No completed reminders')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Missed'));
+    expect(await screen.findByText('No missed reminders')).toBeOnTheScreen();
+  });
+
   it('shows the all-filter empty state', async () => {
     mockLoad.mockResolvedValue([]);
     await renderScreen();
@@ -94,6 +119,33 @@ describe('HistoryScreen', () => {
       expect(mockScreenOptions?.headerSearchBarOptions?.placeholder).toBe('Search');
     } finally {
       mockFontScale = 1;
+    }
+  });
+
+  it('iOS: Search blurs the native search bar so the keyboard closes', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderScreen();
+    const blur = jest.fn();
+    const bar = mockScreenOptions?.headerSearchBarOptions;
+    expect(bar?.ref).toBeDefined();
+    bar!.ref!.current = { blur };
+    bar!.onSearchButtonPress?.();
+    expect(blur).toHaveBeenCalledTimes(1);
+  });
+
+  it('Android: the search field shows a Search key that closes the keyboard', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    try {
+      mockLoad.mockResolvedValue([]);
+      await renderScreen();
+      const search = screen.getByLabelText('Search reminders');
+      expect(search.props.returnKeyType).toBe('search');
+      expect(search.props.submitBehavior).toBe('blurAndSubmit');
+      fireEvent(search, 'submitEditing');
+      expect(dismiss).toHaveBeenCalled();
+    } finally {
+      jest.restoreAllMocks();
     }
   });
 });

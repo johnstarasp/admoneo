@@ -6,14 +6,17 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { LaunchAnimation } from '@/components/LaunchAnimation';
+import { statusBarStyleFor, ThemedStatusBar } from '@/components/ThemedStatusBar';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
+import { sheetOptionsFor } from '@/navigation/sheet-detents';
 import { backTitle, screenTitle } from '@/navigation/stack-titles';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyConsentAndTrack } from '@/services/diagnostics';
 import { useScreenTracking } from '@/services/screen-tracking';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
+import { useNativeColorScheme } from '@/theme/useNativeColorScheme';
 import { scaledSize, TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
 void SplashScreen.preventAutoHideAsync();
@@ -26,21 +29,17 @@ initI18n(getSettings().language);
 const IOS_HEADER_TITLE_SIZE = 17;
 /** Android's toolbar title is 20 dp and does not follow the font scale either. */
 const ANDROID_HEADER_TITLE_SIZE = 20;
-/** Add / Edit sheet heights: 3/4 with a pull to full, or full height only when the text is large. */
-const SHEET_DETENTS = [0.75, 1];
-const SHEET_DETENTS_LARGE = [1];
 
 /** The launch animation plays once per cold start (module state survives a RootLayout remount). */
 let launchPlayed = false;
 
 function AppStack() {
   const t = useT();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   // Read during render (navigation.getState() would be stale there) so a push re-renders with the new stack.
   const navState = useRootNavigationState();
   const { fontScale, isLarge } = useTextScale();
-  // Large text: the sheet opens at full height, the 3/4 detent leaves too little room for the form.
-  const sheetDetents = isLarge ? SHEET_DETENTS_LARGE : SHEET_DETENTS;
+  const sheetOptions = sheetOptionsFor(Platform.OS, isLarge);
   // Native header titles stay at their default size whatever the text size; grow them like a title (capped).
   // Untouched at the default size. iOS takes points; Android applies the size in sp (it multiplies by the
   // font scale itself), so it gets the target divided by the scale.
@@ -58,6 +57,8 @@ function AppStack() {
         title: screenTitle(route.name, t),
         headerBackTitle: backTitle(navState, route.key, t),
         headerShadowVisible: false,
+        // The native stack owns the status bar per screen (default 'auto' = the system's appearance); pin it to the app's scheme.
+        statusBarStyle: statusBarStyleFor(scheme),
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerTitleStyle,
@@ -70,22 +71,12 @@ function AppStack() {
       <Stack.Screen name="settings" />
       <Stack.Screen
         name="reminder/new"
-        options={{
-          presentation: 'formSheet',
-          sheetAllowedDetents: sheetDetents,
-          sheetGrabberVisible: true,
-          headerShown: false, // the sheet draws its own Cancel / title row
-        }}
+        options={sheetOptions}
       />
       <Stack.Screen name="reminder/[id]/index" />
       <Stack.Screen
         name="reminder/[id]/edit"
-        options={{
-          presentation: 'formSheet',
-          sheetAllowedDetents: sheetDetents,
-          sheetGrabberVisible: true,
-          headerShown: false, // the sheet draws its own Cancel / title row
-        }}
+        options={sheetOptions}
       />
     </Stack>
   );
@@ -121,6 +112,9 @@ function RootLayout() {
     launchPlayed = true;
     setLaunchDone(true);
   }, []);
+  // Native dialogs and pickers follow the in-app theme. Only after the launch animation, which matches the
+  // native splash (drawn in the system appearance).
+  useNativeColorScheme(launchDone ? settings.theme : 'system');
 
   if (!fontsReady) return null;
 
@@ -129,6 +123,7 @@ function RootLayout() {
       {/* Tracks the keyboard for KeyboardAwareScrollView / KeyboardStickyView (Add / Edit sheet). */}
       <KeyboardProvider>
         <ThemeProvider preference={settings.theme}>
+          <ThemedStatusBar />
           <AppServicesProvider onReady={hideSplash}>
             <AppStack />
           </AppServicesProvider>

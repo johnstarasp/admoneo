@@ -23,7 +23,6 @@ export const typography: Record<TypographyVariant, TextStyle> = {
     fontSize: 11,
     lineHeight: 14,
     letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   countdown: {
     fontFamily: fontFamily.extrabold,

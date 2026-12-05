@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -61,9 +62,9 @@ function item(id: string, title: string, fireAt: number): HomeItem {
   };
 }
 
-async function renderHome() {
+async function renderHome(top = 0) {
   await render(
-    <SafeAreaProvider initialMetrics={metrics}>
+    <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, top } }}>
       <ThemeProvider preference="light">
         <HomeScreen />
       </ThemeProvider>
@@ -98,6 +99,15 @@ describe('HomeScreen', () => {
     const mark = screen.getByTestId('header-brand-mark', { includeHiddenElements: true });
     expect(mark.props.accessibilityElementsHidden).toBe(true);
     expect(mark.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('covers the status bar area with a solid backdrop so scrolled rows never show through', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome(47);
+    expect(await screen.findByText(en.home.emptyTitle)).toBeTruthy();
+    const style = StyleSheet.flatten(screen.getByTestId('status-bar-backdrop').props.style);
+    expect(style).toMatchObject({ position: 'absolute', top: 0, height: 47 });
+    expect(style.backgroundColor).toBeTruthy();
   });
 
   it('clears the launch landing target when Home unmounts', async () => {
@@ -138,6 +148,28 @@ describe('HomeScreen', () => {
         jest.advanceTimersByTime(3 * 60_000);
       });
       expect(mockRowRenders.length).toBe(before);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('an overdue row from an earlier day shows its day, not only a time that reads as later today', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 5, 3, 0).getTime() });
+    try {
+      const now = Date.now();
+      mockLoad.mockResolvedValue([
+        item('a', 'Next', now + HOUR),
+        item('b', 'Yesterday evening', new Date(2026, 11, 4, 19, 42).getTime()),
+        item('c', 'Earlier today', new Date(2026, 11, 5, 2, 30).getTime()),
+      ]);
+      await renderHome();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const rowProps = (title: string) => mockRowRenders.filter((r) => r.title === title).at(-1)?.props;
+      expect(rowProps('Yesterday evening')).toMatchObject({ isOverdue: true, showDay: true });
+      expect(rowProps('Earlier today')).toMatchObject({ isOverdue: true, showDay: false });
+      expect(screen.getByText(/^Fri, Dec 4 · /)).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }

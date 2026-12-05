@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Keyboard, Linking, Platform, StyleSheet, TextInput } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert, Keyboard, Linking, Platform, StyleSheet, TextInput, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -11,7 +11,7 @@ import type { ReminderDraft } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeReminder } from '@test/support/fixtures';
 
-import { EditReminderScreen } from '../EditReminderScreen';
+import { EditReminderScreen, keyboardBottomOffset } from '../EditReminderScreen';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 
@@ -39,8 +39,19 @@ jest.mock('@/services/alarm-permissions', () => ({
   openAlarmSettings: jest.fn(),
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
+type TransitionEnd = (e: { data: { closing: boolean } }) => void;
+const mockNavigation = {
+  listeners: [] as TransitionEnd[],
+  addListener: jest.fn((type: string, cb: TransitionEnd) => {
+    if (type === 'transitionEnd') mockNavigation.listeners.push(cb);
+    return () => undefined;
+  }),
+};
+const mockDisablePrevention = jest.fn();
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
+  useNavigation: () => mockNavigation,
+  usePreventRemove: jest.fn(() => mockDisablePrevention),
 }));
 jest.mock('@/features/shared/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
 jest.mock('@react-native-community/datetimepicker', () => ({
@@ -65,7 +76,15 @@ const alarms = jest.requireMock<{
   getAlarmAvailability: jest.Mock;
   openAlarmSettings: jest.Mock;
 }>('@/services/alarm-permissions');
-const router = jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router;
+const routerMock = jest.requireMock<{ router: { back: jest.Mock }; usePreventRemove: jest.Mock }>('expo-router');
+const router = routerMock.router;
+type PreventCallback = (e: { data: { action: unknown }; repeat: () => void }) => void;
+/** The latest `usePreventRemove(prevent, callback)` the sheet rendered with. */
+function preventRemove(): { prevent: boolean; callback: PreventCallback } {
+  const calls = routerMock.usePreventRemove.mock.calls;
+  const [prevent, callback] = calls[calls.length - 1] as [boolean, PreventCallback];
+  return { prevent, callback };
+}
 
 async function renderSheet(reminderId?: string) {
   await render(
@@ -83,6 +102,7 @@ describe('EditReminderScreen', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     jest.clearAllMocks();
+    mockNavigation.listeners = [];
     Storage.clear();
     updateSettings({});
     mockService.create.mockImplementation(async (d) => ({ ok: true, value: makeReminder({ title: d.title }) }));
@@ -260,6 +280,137 @@ describe('EditReminderScreen', () => {
       await renderSheet();
       const add = screen.getByTestId('edit-top-save');
       expect(add.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+  });
+
+  describe('opening the Add sheet', () => {
+    it('focuses the title only after the sheet has finished sliding in', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      const title = screen.getByLabelText(en.edit.what);
+      // No autoFocus: focusing mid-animation scrolled the form past the title and dropped the first key.
+      expect(title.props.autoFocus).toBeFalsy();
+      expect(focused).toEqual([]);
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: true } }));
+      expect(focused).toEqual([]);
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      expect(focused).toEqual([en.edit.what]);
+      jest.restoreAllMocks();
+    });
+
+    it('still focuses the title if no transition event arrives', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([en.edit.what]);
+      jest.restoreAllMocks();
+    });
+
+    it('does not take focus back when the user already tapped another field', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      const note = screen.getByLabelText(en.edit.notePlaceholder);
+      const current = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(note as never);
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      current.mockRestore();
+      jest.restoreAllMocks();
+    });
+
+    it('focuses the title only once when both the transition event and the fallback fire', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([en.edit.what]);
+      jest.restoreAllMocks();
+    });
+
+    it('does not focus anything when editing', async () => {
+      const focused = spyOnFocus();
+      mockService.get.mockResolvedValue(makeReminder({ id: 'r1', schedule: { type: 'once', dueAt: NOW + 3_600_000 } }));
+      await renderSheet('r1');
+      await screen.findByText(en.edit.titleEdit);
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      jest.restoreAllMocks();
+    });
+  });
+
+  it('closes the keyboard when an alert mode is tapped', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderSheet();
+    await fireEvent.press(screen.getByLabelText(en.home.alertKind.alarm));
+    expect(dismiss).toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  describe('discarding a draft', () => {
+    it('closes at once while nothing was changed', async () => {
+      await renderSheet();
+      expect(preventRemove().prevent).toBe(false);
+    });
+
+    it('asks "Discard changes?" once something was typed; Keep editing stays, Discard closes', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await renderSheet();
+      await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
+      expect(preventRemove().prevent).toBe(true);
+
+      const repeat = jest.fn();
+      await act(async () => preventRemove().callback({ data: { action: { type: 'GO_BACK' } }, repeat }));
+      expect(alert).toHaveBeenCalledTimes(1);
+      const [title, message, buttons] = alert.mock.calls[0] as [string, string | undefined, AlertButton[]];
+      expect(title).toBe(en.edit.discard.title);
+      // A message, so Android does not show an empty body under the title.
+      expect(message).toBe("Your changes won't be saved.");
+      expect(buttons.map((b) => b.text)).toEqual([en.edit.discard.keepEditing, en.edit.discard.discard]);
+      expect(buttons[0].style).toBe('cancel');
+      expect(buttons[1].style).toBe('destructive');
+
+      buttons[0].onPress?.();
+      expect(repeat).not.toHaveBeenCalled();
+      await act(async () => buttons[1].onPress?.());
+      expect(repeat).toHaveBeenCalledTimes(1);
+      // Discarded: the sheet stops guarding itself, so the repeated action is not caught again.
+      expect(preventRemove().prevent).toBe(false);
+      jest.restoreAllMocks();
+    });
+
+    it('a successful save closes without asking', async () => {
+      const alert = jest.spyOn(Alert, 'alert');
+      await renderSheet();
+      await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
+      await fireEvent.press(screen.getByText('In 1 h'));
+      await fireEvent.press(await screen.findByText('Add · 13:00 today'));
+      await waitFor(() => expect(router.back).toHaveBeenCalled());
+      // The guard is lifted before closing (the re-render with the saved state may not have happened yet).
+      expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(router.back.mock.invocationCallOrder[0]);
+      expect(alert).not.toHaveBeenCalled();
+      jest.restoreAllMocks();
+    });
+  });
+
+  describe('keyboardBottomOffset', () => {
+    it('keeps a focused field just above the part of the sticky footer that rides on the keyboard', () => {
+      // Footer 100 high with 34 of safe-area padding: lifted with 34 − 8 trimmed, so 74 covers the form; + 8 gap.
+      expect(keyboardBottomOffset(100, 34, true)).toBe(82);
+      // No home indicator: padding 16 (lg) → 92 covers; + 8.
+      expect(keyboardBottomOffset(100, 16, true)).toBe(100);
+    });
+
+    it('without a sticky footer only the small gap is kept', () => {
+      expect(keyboardBottomOffset(34, 34, false)).toBe(8);
     });
   });
 });

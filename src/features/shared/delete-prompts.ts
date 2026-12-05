@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Platform } from 'react-native';
+
+import { showAlert } from './native-alert';
 
 /** Native confirm before deleting a one-time reminder. */
 export function confirmDelete(title: string, t: TFunction, onDelete: () => void): void {
-  Alert.alert(t('home.deleteConfirmTitle'), t('home.deleteConfirmMessage', { title }), [
+  showAlert(t('home.deleteConfirmTitle'), t('home.deleteConfirmMessage', { title }), [
     { text: t('actions.cancel'), style: 'cancel' },
     { text: t('actions.delete'), style: 'destructive', onPress: onDelete },
   ]);
@@ -33,9 +35,22 @@ export function askSkipOrDelete(
     );
     return;
   }
-  Alert.alert(heading, message, [
+  showAlert(heading, message, [
     { text: t('actions.cancel'), style: 'cancel' },
     { text: t('actions.deleteReminder'), style: 'destructive', onPress: handlers.onDelete },
     { text: t('actions.skipThisOne'), onPress: handlers.onSkip },
+  ]);
+}
+
+/**
+ * Native confirm before stopping a repeat. `nextWhen` names the next occurrence, which stays
+ * (null: there is none, the series just stops).
+ */
+export function confirmStopRepeating(t: TFunction, nextWhen: string | null, onStop: () => void): void {
+  const message =
+    nextWhen !== null ? t('detail.stopConfirmMessage', { when: nextWhen }) : t('detail.stopConfirmMessageNoNext');
+  showAlert(t('detail.stopConfirmTitle'), message, [
+    { text: t('actions.cancel'), style: 'cancel' },
+    { text: t('actions.stopRepeating'), style: 'destructive', onPress: onStop },
   ]);
 }

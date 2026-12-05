@@ -22,6 +22,11 @@ export type NativeAlarm = {
    * (send both when the app follows the system theme). Falls back to `colors`. iOS ignores them.
    */
   colorsDark?: AlarmColors;
+  /**
+   * BCP 47 locale of the app's language (e.g. "el-GR") for the Android full-screen alarm's clock and
+   * uppercase heading. Falls back to the system locale. iOS ignores it.
+   */
+  locale?: string;
 };
 
 export type AlarmLabels = {

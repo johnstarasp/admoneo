@@ -130,6 +130,11 @@ describe('ReminderRow', () => {
       expect(screen.getByText(/snoozed 2×/).props.numberOfLines).toBe(1);
     });
 
+    it('at the default size lets a meta line that carries the day wrap to 2 lines, so the repeat is not cut', async () => {
+      await render(wrap(<ReminderRow item={makeItem()} isOverdue showDay isLast {...handlers()} />));
+      expect(screen.getByText(/snoozed 2×/).props.numberOfLines).toBe(2);
+    });
+
     it('at 2× gives the title 3 lines and moves time and badges under it', async () => {
       mockFontScale = 2;
       await renderRow();
