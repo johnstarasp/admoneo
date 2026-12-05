@@ -10,6 +10,7 @@ import { useT } from '@/i18n';
 import { formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { radii, space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 export const HistoryRow = memo(function HistoryRow({
   item,
@@ -25,8 +26,10 @@ export const HistoryRow = memo(function HistoryRow({
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
+  const { isEnlarged, isLarge } = useTextScale();
   const { reminder, occurrence: occ } = item;
   const time = formatTime(occ.scheduledAt, lang, uses24h);
+  const outcomeColor = occ.status === 'done' ? 'done' : 'textMuted';
   const meta = joinMeta([outcomeLabel(occ, lang, uses24h, t), snoozedLabel(occ, t)]);
   return (
     <Pressable
@@ -39,16 +42,28 @@ export const HistoryRow = memo(function HistoryRow({
         isLast ? styles.last : { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth },
       ]}>
       <View style={styles.text}>
-        <Text variant="headline" numberOfLines={1}>
+        <Text variant="headline" numberOfLines={isLarge ? 3 : isEnlarged ? 2 : 1}>
           {reminder.title}
         </Text>
-        <Text variant="callout" color={occ.status === 'done' ? 'done' : 'textMuted'}>
-          {meta}
-        </Text>
+        {isLarge ? (
+          // Large text: the time joins the outcome under the title instead of squeezing the title.
+          <Text variant="callout" color="textMuted">
+            {`${time} · `}
+            <Text variant="callout" color={outcomeColor}>
+              {meta}
+            </Text>
+          </Text>
+        ) : (
+          <Text variant="callout" color={outcomeColor}>
+            {meta}
+          </Text>
+        )}
       </View>
-      <Text variant="callout" color="textMuted">
-        {time}
-      </Text>
+      {isLarge ? null : (
+        <Text variant="callout" color="textMuted">
+          {time}
+        </Text>
+      )}
     </Pressable>
   );
 });

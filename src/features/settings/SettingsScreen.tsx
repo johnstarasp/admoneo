@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import type { NotificationPermission } from '@/services/notification-permissions';
 import { openUrl } from '@/services/system';
 import { space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSection } from './components/AccountSection';
 import { SettingsLinkRow } from './components/SettingsLinkRow';
@@ -22,11 +23,6 @@ const THEMES = [
   ['system', 'settings.themeSystem'],
   ['light', 'settings.themeLight'],
   ['dark', 'settings.themeDark'],
-] as const;
-
-const PALETTES = [
-  ['periwinkle', 'settings.palettePeriwinkle'],
-  ['orange', 'settings.paletteOrange'],
 ] as const;
 
 const LANGUAGES = [
@@ -116,12 +112,13 @@ function Choice<T extends string>({
   );
 }
 
-/** Account (backup), appearance (theme + colour palette), language, reminder defaults, notification permission and About. */
+/** Account (backup), appearance (light / dark theme), language, reminder defaults, notification permission and About. */
 export function SettingsScreen() {
   const vm = useSettingsViewModel();
   const t = useT();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { isLarge } = useTextScale();
   const { settings } = vm;
 
   return (
@@ -134,10 +131,6 @@ export function SettingsScreen() {
 
       <Section title={t('settings.theme')}>
         <Choice options={THEMES} value={settings.theme} onChange={vm.setTheme} label={t} />
-        <View style={styles.group}>
-          <Text variant="body">{t('settings.palette')}</Text>
-          <Choice options={PALETTES} value={settings.palette} onChange={vm.setPalette} label={t} />
-        </View>
       </Section>
 
       <Section title={t('settings.language')}>
@@ -185,7 +178,8 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={t('settings.privacy')}>
-        <View style={styles.switchRow}>
+        {/* Large text: the switch goes under the text, which then gets the full width. */}
+        <View style={[styles.switchRow, isLarge && styles.switchRowLarge]}>
           <View style={styles.switchText}>
             <Text variant="body">{t('settings.shareDiagnostics')}</Text>
             <Text variant="callout" color="textMuted">
@@ -247,6 +241,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   switchText: { flex: 1, gap: space.xs },
+  switchRowLarge: { flexDirection: 'column', alignItems: 'flex-start' },
   linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md },
   separator: { height: StyleSheet.hairlineWidth },
 });

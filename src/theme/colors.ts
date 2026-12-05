@@ -1,4 +1,4 @@
-import { neutrals, palettes, type PaletteName } from './palette';
+import { neutrals, palette } from './palette';
 
 export type Scheme = 'light' | 'dark';
 
@@ -26,14 +26,14 @@ export type ColorRole =
   | 'switchThumb'
   | 'switchTrackOff';
 
-export type ColorOptions = { platform: 'ios' | 'android'; highContrast: boolean; palette: PaletteName };
+export type ColorOptions = { platform: 'ios' | 'android'; highContrast: boolean };
 
 export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole, string> {
   const dark = scheme === 'dark';
   const android = opts.platform === 'android';
   const hc = opts.highContrast;
   const s = scheme;
-  const p = palettes[opts.palette];
+  const p = palette;
   const n = neutrals;
 
   const darkSurface = android ? 'androidDark' : 'iosDark';

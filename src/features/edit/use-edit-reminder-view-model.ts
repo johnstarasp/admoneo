@@ -218,7 +218,9 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   );
 
   const [status, setStatus] = useState<EditStatus>(isEdit ? 'loading' : 'ready');
-  const [title, setTitle] = useState('');
+  const [title, setTitleRaw] = useState('');
+  // The title field wraps at large text sizes (multiline), so a paste could bring line breaks; titles stay one line.
+  const setTitle = useCallback((v: string) => setTitleRaw(v.replace(/\r?\n/g, ' ')), []);
   const [note, setNote] = useState('');
   const [when, setWhen] = useState<number | null>(null);
   const [quickKey, setQuickKey] = useState<QuickTimeKey | null>(null);
@@ -249,7 +251,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
         const s = r.schedule;
         const first = s.type === 'once' ? s.dueAt : (nextTimes(s, Date.now(), 1)[0] ?? null);
         setLoaded({ when: first, rule: s.type === 'repeat' ? s.rule : null, original: r });
-        setTitle(r.title);
+        setTitleRaw(r.title);
         setNote(r.note ?? '');
         setWhen(first);
         setAlertMode(r.alertMode);

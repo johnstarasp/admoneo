@@ -21,6 +21,7 @@ import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { motion, radii, space, useTheme, type ColorRole } from '@/theme';
+import { scaledSize, useTextScale } from '@/theme/useTextScale';
 
 import { joinMeta, repeatMeta } from '../format';
 import type { HomeActionSource } from '../use-home-view-model';
@@ -43,8 +44,12 @@ export type ReminderRowProps = {
 };
 
 const CHECK = 26;
+const CHECK_ICON = 18;
 const CHIP = 30;
 const CHIP_ICON = 17;
+/** The checkbox and badges grow with the text, but less than it: they cost the title width. */
+const CHECK_SCALE_CAP = 1.5;
+const CHIP_SCALE_CAP = 1.5;
 const ACTION_WIDTH = 84;
 
 type Chip = { icon: IconName; color: ColorRole; bg: ColorRole };
@@ -75,7 +80,8 @@ function SwipeAction({
   const content = (
     <>
       <Icon name={icon} size={20} color="onTint" />
-      <Text variant="caption" color="onTint" numberOfLines={1}>
+      {/* Fixed-width action: a long (Greek) label shrinks a little at large text sizes instead of truncating. */}
+      <Text variant="caption" color="onTint" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {label}
       </Text>
     </>
@@ -108,6 +114,11 @@ export const ReminderRow = memo(function ReminderRow({
   const { lang, uses24h } = useLocale();
   const { colors, shadows } = useTheme();
   const reduceMotion = useReducedMotion();
+  const { fontScale, isEnlarged, isLarge } = useTextScale();
+  const checkSize = scaledSize(CHECK, fontScale, CHECK_SCALE_CAP);
+  const checkIcon = scaledSize(CHECK_ICON, fontScale, CHECK_SCALE_CAP);
+  const chipSize = scaledSize(CHIP, fontScale, CHIP_SCALE_CAP);
+  const chipIcon = scaledSize(CHIP_ICON, fontScale, CHIP_SCALE_CAP);
   const swipeRef = useRef<SwipeableMethods>(null);
   const scale = useSharedValue(1);
   const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
@@ -122,6 +133,33 @@ export const ReminderRow = memo(function ReminderRow({
   const repeat = repeatMeta(reminder.schedule, t);
   const snoozed = !isDone && occurrence.snoozeCount > 0 ? t('edit.snoozedCount', { count: occurrence.snoozeCount }) : null;
   const tail = joinMeta([repeat, snoozed, isDone && t('home.done')]);
+
+  const meta = (
+    <Text
+      variant="callout"
+      color="textMuted"
+      numberOfLines={isEnlarged ? undefined : 1}
+      style={isLarge && styles.metaLarge}>
+      <Text variant="callout" color={isOverdue ? 'overdue' : 'textMuted'} style={styles.tabular}>
+        {when}
+      </Text>
+      {tail ? ` · ${tail}` : null}
+    </Text>
+  );
+  const chips = (
+    <View testID="reminder-row-badges" style={[styles.chips, isDone && styles.faded]} accessible={false}>
+      {chipsFor(item).map((c) => (
+        <View
+          key={c.icon}
+          style={[
+            styles.chip,
+            { width: chipSize, height: chipSize, borderRadius: chipSize / 2, backgroundColor: colors[c.bg] },
+          ]}>
+          <Icon name={c.icon} size={chipIcon} color={c.color} fixedSize />
+        </View>
+      ))}
+    </View>
+  );
 
   const a11yLabel = [
     t('a11y.reminderRow', { title: reminder.title, when }),
@@ -219,16 +257,17 @@ export const ReminderRow = memo(function ReminderRow({
             disabled={isDone}
             accessible={false}
             importantForAccessibility="no-hide-descendants"
-            style={styles.checkHit}>
+            style={[styles.checkHit, isLarge && { width: checkSize + space.lg }]}>
             <Animated.View
               style={[
                 styles.check,
+                { width: checkSize, height: checkSize, borderRadius: checkSize / 2 },
                 isDone
                   ? { backgroundColor: colors.done, borderColor: colors.done }
                   : { borderColor: isOverdue ? colors.alarm : colors.textMuted },
                 checkStyle,
               ]}>
-              {isDone ? <Icon name="check" size={18} color="onTint" /> : null}
+              {isDone ? <Icon name="check" size={checkIcon} color="onTint" fixedSize /> : null}
             </Animated.View>
           </Pressable>
           <Pressable
@@ -238,29 +277,26 @@ export const ReminderRow = memo(function ReminderRow({
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={onAccessibilityAction}
             style={styles.main}>
-            <View style={styles.text}>
+            <View testID="reminder-row-text" style={styles.text}>
               {/* Done: muted + struck through. A muted colour, not opacity, so the text keeps its contrast. */}
               <Text
                 variant="body"
                 color={isDone ? 'textMuted' : 'text'}
-                numberOfLines={2}
+                numberOfLines={isEnlarged ? 3 : 2}
                 style={isDone && styles.struck}>
                 {reminder.title}
               </Text>
-              <Text variant="callout" color="textMuted" numberOfLines={1}>
-                <Text variant="callout" color={isOverdue ? 'overdue' : 'textMuted'} style={styles.tabular}>
-                  {when}
-                </Text>
-                {tail ? ` · ${tail}` : null}
-              </Text>
-            </View>
-            <View style={[styles.chips, isDone && styles.faded]} accessible={false}>
-              {chipsFor(item).map((c) => (
-                <View key={c.icon} style={[styles.chip, { backgroundColor: colors[c.bg] }]}>
-                  <Icon name={c.icon} size={CHIP_ICON} color={c.color} />
+              {isLarge ? (
+                // Large text: the title gets the full width; time and badges share the line under it.
+                <View style={styles.metaRowLarge}>
+                  {meta}
+                  {chips}
                 </View>
-              ))}
+              ) : (
+                meta
+              )}
             </View>
+            {isLarge ? null : chips}
           </Pressable>
         </View>
       </ReanimatedSwipeable>
@@ -275,9 +311,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch', paddingLeft: space.sm },
   checkHit: { alignItems: 'center', justifyContent: 'center', width: 48 },
   check: {
-    width: CHECK,
-    height: CHECK,
-    borderRadius: CHECK / 2,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -293,12 +326,14 @@ const styles = StyleSheet.create({
     minHeight: 68,
   },
   text: { flex: 1, gap: 3 },
+  metaRowLarge: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  metaLarge: { flex: 1 },
   // Decorative badges only; text never fades (see the title above).
   faded: { opacity: 0.45 },
   struck: { textDecorationLine: 'line-through' },
   tabular: { fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', gap: space.sm },
-  chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, alignItems: 'center', justifyContent: 'center' },
+  chip: { alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row' },
   action: {
     width: ACTION_WIDTH,

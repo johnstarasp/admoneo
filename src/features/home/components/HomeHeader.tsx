@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, type ComponentRef } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -16,14 +16,21 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
 import { space, useTheme } from '@/theme';
+import { scaledSize, TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
+
+const BUTTON_SIZE = 44;
+/** The round buttons grow less than their icon (Icon): enough to keep a margin around it. */
+const BUTTON_SCALE_CAP = 1.4;
 
 function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const { colors, shadows } = useTheme();
+  const { fontScale } = useTextScale();
+  const d = scaledSize(BUTTON_SIZE, fontScale, BUTTON_SCALE_CAP);
   return (
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
-      style={[styles.button, { backgroundColor: colors.card }, shadows.card]}>
+      style={[styles.button, { width: d, height: d, borderRadius: d / 2, backgroundColor: colors.card }, shadows.card]}>
       <Icon name={icon} size={22} color="text" />
     </Pressable>
   );
@@ -68,7 +75,7 @@ function HeaderMark({ size }: { size: number }) {
 }
 
 /** The large title grows with Dynamic Type only up to this factor; it then shrinks to fit (long Greek word). */
-const TITLE_MAX_SCALE = 1.6;
+const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
 /** From this text scale the buttons get their own row so the title (and mark) can use the full width. */
 const STACK_AT_SCALE = 1.35;
 
@@ -83,10 +90,10 @@ export const HomeHeader = memo(function HomeHeader({
   onSettings: () => void;
 }) {
   const t = useT();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale } = useTextScale();
   const stacked = fontScale >= STACK_AT_SCALE;
   // The mark tracks the title's size (capped like the title) so it never looks lost beside it.
-  const markSize = Math.round(HEADER_MARK_SIZE * Math.min(Math.max(fontScale, 1), TITLE_MAX_SCALE));
+  const markSize = scaledSize(HEADER_MARK_SIZE, fontScale, TITLE_MAX_SCALE);
   return (
     <View style={[styles.row, stacked && styles.rowStacked]}>
       <View style={styles.titles}>
@@ -123,5 +130,5 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1 },
   buttons: { flexDirection: 'row', gap: space.sm, paddingTop: space.xs },
   buttonsStacked: { alignSelf: 'flex-end' },
-  button: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  button: { alignItems: 'center', justifyContent: 'center' },
 });

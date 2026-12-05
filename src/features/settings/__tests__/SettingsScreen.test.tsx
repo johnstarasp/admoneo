@@ -26,7 +26,6 @@ const signedOut = (): AccountViewModel => ({
 let mockVm: SettingsViewModel = {
   settings: DEFAULT_SETTINGS,
   setTheme: jest.fn(),
-  setPalette: jest.fn(),
   setLanguage: jest.fn(),
   setDefaultAlertMode: jest.fn(),
   setDefaultSnooze: jest.fn(),
@@ -97,7 +96,7 @@ describe('SettingsScreen', () => {
     });
   });
 
-  it('offers the colour palette as radio chips with periwinkle selected by default', async () => {
+  it('has no colour section or palette choice', async () => {
     await render(
       <SafeAreaProvider initialMetrics={metrics}>
         <ThemeProvider preference="light">
@@ -105,11 +104,8 @@ describe('SettingsScreen', () => {
         </ThemeProvider>
       </SafeAreaProvider>,
     );
-    expect(screen.getByText(en.settings.palette)).toBeTruthy();
-    expect(screen.getByRole('radio', { name: en.settings.palettePeriwinkle, checked: true })).toBeTruthy();
-    const orange = screen.getByRole('radio', { name: en.settings.paletteOrange, checked: false });
-    await fireEvent.press(orange);
-    expect(mockVm.setPalette).toHaveBeenCalledWith('orange');
+    expect(screen.queryByText(/colou?r|χρώμα/i)).toBeNull();
+    expect(screen.queryByText(/orange|periwinkle|πορτοκαλί|λεβάντα/i)).toBeNull();
   });
 
   it('has a Privacy section whose switch turns diagnostics on and off', async () => {

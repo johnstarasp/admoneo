@@ -6,6 +6,7 @@ import { Text } from '@/components/Text';
 import type { HistoryFilter as Filter } from '@/domain/history';
 import { useT } from '@/i18n';
 import { radii, space, useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 const FILTERS: readonly { value: Filter; labelKey: 'history.filterAll' | 'history.filterDone' | 'history.filterMissed' }[] = [
   { value: 'all', labelKey: 'history.filterAll' },
@@ -23,6 +24,7 @@ export const HistoryFilter = memo(function HistoryFilter({
 }) {
   const t = useT();
   const { colors, shadows } = useTheme();
+  const { isEnlarged, isLarge } = useTextScale();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -38,8 +40,10 @@ export const HistoryFilter = memo(function HistoryFilter({
             accessibilityLabel={t(f.labelKey)}
             accessibilityState={{ selected, checked: selected }}
             hitSlop={2}
-            style={[styles.segment, selected ? [{ backgroundColor: colors.card }, shadows.card] : null]}>
-            <Text variant="callout" numberOfLines={1}>
+            style={[styles.segment, isLarge && styles.segmentLarge, selected ? [{ backgroundColor: colors.card }, shadows.card] : null]}>
+            {/* Enlarged text: shrinks to fit rather than truncating ("Mis…"); the default size is left as it was.
+                Large text: each segment is as wide as its label, so a long one (Ολοκληρωμένα) shrinks only a little. */}
+            <Text variant="callout" numberOfLines={1} adjustsFontSizeToFit={isEnlarged} minimumFontScale={0.5}>
               {t(f.labelKey)}
             </Text>
           </Pressable>
@@ -59,4 +63,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     borderRadius: radii.sm,
   },
+  // flex: 0 so Yoga does not turn the basis back into 0 (flex: 1 above); grow and shrink stay explicit.
+  segmentLarge: { flex: 0, flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
 });

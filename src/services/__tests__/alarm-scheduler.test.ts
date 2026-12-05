@@ -104,8 +104,8 @@ describe('createAlarmScheduler', () => {
       updateSettings(DEFAULT_SETTINGS);
     });
 
-    const pick = (scheme: 'light' | 'dark', palette: 'periwinkle' | 'orange') => {
-      const c = getColors(scheme, { platform: 'android', highContrast: false, palette });
+    const pick = (scheme: 'light' | 'dark') => {
+      const c = getColors(scheme, { platform: 'android', highContrast: false });
       return { background: c.background, onBackground: c.text, tint: c.tint, onTint: c.onTint };
     };
 
@@ -122,8 +122,8 @@ describe('createAlarmScheduler', () => {
           snoozeMinutes: 15,
           note: 'with water',
           snoozeCount: 2,
-          colors: pick('light', 'periwinkle'),
-          colorsDark: pick('dark', 'periwinkle'),
+          colors: pick('light'),
+          colorsDark: pick('dark'),
           labels: {
             stop: en.alarm.stop,
             snooze: en.alarm.snooze,
@@ -139,13 +139,13 @@ describe('createAlarmScheduler', () => {
       expect(options).toEqual({ channelName: en.alarm.channelName, channelDescription: en.alarm.channelDescription });
     });
 
-    it('uses the chosen palette and a forced theme for both light and dark', async () => {
-      updateSettings({ palette: 'orange', theme: 'dark' });
+    it('uses a forced theme for both light and dark', async () => {
+      updateSettings({ theme: 'dark' });
       await createAlarmScheduler().apply([alert('r1@1', 1000, { body: null })]);
       const [native] = K.sync.mock.calls[0][0];
       expect(native.note).toBeNull();
-      expect(native.colors).toEqual(pick('dark', 'orange'));
-      expect(native.colorsDark).toEqual(pick('dark', 'orange'));
+      expect(native.colors).toEqual(pick('dark'));
+      expect(native.colorsDark).toEqual(pick('dark'));
     });
 
     it('shows Greek on the alarm screen and channel when the app is in Greek', async () => {

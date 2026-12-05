@@ -93,6 +93,7 @@
         }
       ],
       "./modules/alarm-kit/app.plugin.js",
+      "./plugins/with-font-scale-config-changes.js",
       "@react-native-firebase/auth",
       "expo-apple-authentication",
       [
