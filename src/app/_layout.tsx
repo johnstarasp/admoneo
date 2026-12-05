@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { LaunchAnimation } from '@/components/LaunchAnimation';
-import { ThemedStatusBar } from '@/components/ThemedStatusBar';
+import { statusBarStyleFor, ThemedStatusBar } from '@/components/ThemedStatusBar';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { backTitle, screenTitle } from '@/navigation/stack-titles';
@@ -60,7 +60,7 @@ function AppStack() {
         headerBackTitle: backTitle(navState, route.key, t),
         headerShadowVisible: false,
         // The native stack owns the status bar per screen (default 'auto' = the system's appearance); pin it to the app's scheme.
-        statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
+        statusBarStyle: statusBarStyleFor(scheme),
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerTitleStyle,
