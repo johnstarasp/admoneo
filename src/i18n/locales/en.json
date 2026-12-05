@@ -206,7 +206,7 @@
     "overdue": "Overdue",
     "recent": "Recent",
     "noHistory": "No history yet.",
-    "doneAt": "✓ Done at {{time}}",
+    "doneAt": "✓ Done at {{time}}",
     "missed": "Missed",
     "skipped": "Skipped",
     "stopped": "Stopped",

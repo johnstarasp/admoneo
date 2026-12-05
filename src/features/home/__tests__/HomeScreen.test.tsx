@@ -153,6 +153,28 @@ describe('HomeScreen', () => {
     }
   });
 
+  it('an overdue row from an earlier day shows its day, not only a time that reads as later today', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 5, 3, 0).getTime() });
+    try {
+      const now = Date.now();
+      mockLoad.mockResolvedValue([
+        item('a', 'Next', now + HOUR),
+        item('b', 'Yesterday evening', new Date(2026, 11, 4, 19, 42).getTime()),
+        item('c', 'Earlier today', new Date(2026, 11, 5, 2, 30).getTime()),
+      ]);
+      await renderHome();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const rowProps = (title: string) => mockRowRenders.filter((r) => r.title === title).at(-1)?.props;
+      expect(rowProps('Yesterday evening')).toMatchObject({ isOverdue: true, showDay: true });
+      expect(rowProps('Earlier today')).toMatchObject({ isOverdue: true, showDay: false });
+      expect(screen.getByText(/^Fri, Dec 4 · /)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('Done on the next-up card logs source hero', async () => {
     mockLoad.mockResolvedValue([item('a', 'Pick up package', Date.now() + HOUR)]);
     await renderHome();

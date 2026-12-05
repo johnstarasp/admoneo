@@ -16,6 +16,7 @@ import { applyConsentAndTrack } from '@/services/diagnostics';
 import { useScreenTracking } from '@/services/screen-tracking';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/useAppFonts';
+import { useNativeColorScheme } from '@/theme/useNativeColorScheme';
 import { scaledSize, TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
 void SplashScreen.preventAutoHideAsync();
@@ -122,6 +123,9 @@ function RootLayout() {
     launchPlayed = true;
     setLaunchDone(true);
   }, []);
+  // Native dialogs and pickers follow the in-app theme. Only after the launch animation, which matches the
+  // native splash (drawn in the system appearance).
+  useNativeColorScheme(launchDone ? settings.theme : 'system');
 
   if (!fontsReady) return null;
 
