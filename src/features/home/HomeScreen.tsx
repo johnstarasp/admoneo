@@ -140,6 +140,12 @@ export function HomeScreen() {
           paddingHorizontal: space.lg,
         }}
       />
+      {/* Solid strip behind the status bar so rows scrolling up never show through it. */}
+      <View
+        pointerEvents="none"
+        testID="status-bar-backdrop"
+        style={[styles.statusBackdrop, { height: insets.top, backgroundColor: colors.background }]}
+      />
       {vm.isEmpty ? null : (
         <AddButton onPress={addReminder} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
       )}
@@ -149,5 +155,6 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  statusBackdrop: { position: 'absolute', top: 0, left: 0, right: 0 },
   fab: { position: 'absolute', right: space.xl },
 });
