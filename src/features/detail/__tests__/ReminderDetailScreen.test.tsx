@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { changeLanguage } from 'i18next';
+import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Occurrence, Reminder } from '@/domain/types';
@@ -108,6 +109,54 @@ describe('ReminderDetailScreen', () => {
     await renderDetail();
     expect(await screen.findByLabelText('Up next')).toBeOnTheScreen();
     expect(screen.queryByText('From your alarm')).toBeNull();
+  });
+
+  it('Stop repeating asks first, naming the next one that stays; Cancel changes nothing', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await renderDetail();
+    await fireEvent.press(await screen.findByText('Stop repeating'));
+    expect(mockService.stopRepeating).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
+    const [title, message, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+    expect(title).toBe('Stop repeating?');
+    expect(message).toBe('The next one (Thu, Dec 3, 09:00) stays. No more after that.');
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([
+      ['Cancel', 'cancel'],
+      ['Stop repeating', 'destructive'],
+    ]);
+    buttons[0].onPress?.();
+    expect(mockService.stopRepeating).not.toHaveBeenCalled();
+    buttons[1].onPress?.();
+    expect(mockService.stopRepeating).toHaveBeenCalledWith('r1');
+    alert.mockRestore();
+  });
+
+  it('Stop repeating prompt in Greek', async () => {
+    await act(async () => {
+      await changeLanguage('el');
+    });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    try {
+      await renderDetail();
+      await fireEvent.press(await screen.findByText('Διακοπή επανάληψης'));
+      const [title, message, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+      expect(title).toBe('Διακοπή επανάληψης;');
+      expect(message).toMatch(/^Η επόμενη \(.+, 09:00\) μένει\. Καμία άλλη μετά από αυτή\.$/);
+      expect(buttons.map((b) => b.text)).toEqual(['Ακύρωση', 'Διακοπή επανάληψης']);
+    } finally {
+      alert.mockRestore();
+      await act(async () => {
+        await changeLanguage('en');
+      });
+    }
+  });
+
+  it('a one-time reminder (repeat stopped, next one kept) has no Stop button', async () => {
+    const dueAt = new Date(2026, 11, 3, 9, 0).getTime();
+    mockService.get.mockResolvedValue({ ...repeat, schedule: { type: 'once', dueAt } });
+    await renderDetail();
+    expect(await screen.findByLabelText('Up next')).toBeOnTheScreen();
+    expect(screen.queryByText('Stop repeating')).toBeNull();
   });
 
   it('shows the stopped state without a Stop button', async () => {

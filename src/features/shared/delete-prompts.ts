@@ -39,3 +39,16 @@ export function askSkipOrDelete(
     { text: t('actions.skipThisOne'), onPress: handlers.onSkip },
   ]);
 }
+
+/**
+ * Native confirm before stopping a repeat. `nextWhen` names the next occurrence, which stays
+ * (null: there is none, the series just stops).
+ */
+export function confirmStopRepeating(t: TFunction, nextWhen: string | null, onStop: () => void): void {
+  const message =
+    nextWhen !== null ? t('detail.stopConfirmMessage', { when: nextWhen }) : t('detail.stopConfirmMessageNoNext');
+  Alert.alert(t('detail.stopConfirmTitle'), message, [
+    { text: t('actions.cancel'), style: 'cancel' },
+    { text: t('actions.stopRepeating'), style: 'destructive', onPress: onStop },
+  ]);
+}

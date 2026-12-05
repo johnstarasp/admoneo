@@ -210,6 +210,9 @@
     "skipped": "Skipped",
     "stopped": "Stopped",
     "stoppedHint": "This reminder no longer repeats.",
+    "stopConfirmTitle": "Stop repeating?",
+    "stopConfirmMessage": "The next one ({{when}}) stays. No more after that.",
+    "stopConfirmMessageNoNext": "It won’t repeat any more.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "From your alarm",
     "fromAlarmDoneHint": "Marks this reminder done and silences its alarm."
