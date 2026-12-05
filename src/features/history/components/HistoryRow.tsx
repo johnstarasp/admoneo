@@ -26,7 +26,7 @@ export const HistoryRow = memo(function HistoryRow({
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
-  const { isEnlarged, isLarge } = useTextScale();
+  const { isLarge } = useTextScale();
   const { reminder, occurrence: occ } = item;
   const time = formatTime(occ.scheduledAt, lang, uses24h);
   const outcomeColor = occ.status === 'done' ? 'done' : 'textMuted';
@@ -42,7 +42,7 @@ export const HistoryRow = memo(function HistoryRow({
         isLast ? styles.last : { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth },
       ]}>
       <View style={styles.text}>
-        <Text variant="headline" numberOfLines={isLarge ? 3 : isEnlarged ? 2 : 1}>
+        <Text variant="headline" numberOfLines={isLarge ? 3 : 2}>
           {reminder.title}
         </Text>
         {isLarge ? (
