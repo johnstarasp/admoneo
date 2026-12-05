@@ -102,6 +102,7 @@
     "alertBoth": "Both",
     "discard": {
       "title": "Discard changes?",
+      "message": "Your changes won't be saved.",
       "keepEditing": "Keep editing",
       "discard": "Discard"
     }

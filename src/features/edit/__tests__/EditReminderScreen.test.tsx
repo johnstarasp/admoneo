@@ -308,6 +308,31 @@ describe('EditReminderScreen', () => {
       jest.restoreAllMocks();
     });
 
+    it('does not take focus back when the user already tapped another field', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      const note = screen.getByLabelText(en.edit.notePlaceholder);
+      const current = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(note as never);
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      current.mockRestore();
+      jest.restoreAllMocks();
+    });
+
+    it('focuses the title only once when both the transition event and the fallback fire', async () => {
+      const focused = spyOnFocus();
+      await renderSheet();
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([en.edit.what]);
+      jest.restoreAllMocks();
+    });
+
     it('does not focus anything when editing', async () => {
       const focused = spyOnFocus();
       mockService.get.mockResolvedValue(makeReminder({ id: 'r1', schedule: { type: 'once', dueAt: NOW + 3_600_000 } }));
@@ -345,8 +370,10 @@ describe('EditReminderScreen', () => {
       const repeat = jest.fn();
       await act(async () => preventRemove().callback({ data: { action: { type: 'GO_BACK' } }, repeat }));
       expect(alert).toHaveBeenCalledTimes(1);
-      const [title, , buttons] = alert.mock.calls[0] as [string, string | undefined, AlertButton[]];
+      const [title, message, buttons] = alert.mock.calls[0] as [string, string | undefined, AlertButton[]];
       expect(title).toBe(en.edit.discard.title);
+      // A message, so Android does not show an empty body under the title.
+      expect(message).toBe("Your changes won't be saved.");
       expect(buttons.map((b) => b.text)).toEqual([en.edit.discard.keepEditing, en.edit.discard.discard]);
       expect(buttons[0].style).toBe('cancel');
       expect(buttons[1].style).toBe('destructive');
