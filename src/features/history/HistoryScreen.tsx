@@ -1,8 +1,9 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { router, Stack } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SearchBarCommands } from 'react-native-screens';
 
 import type { HomeItem } from '@/domain/home';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
@@ -46,6 +47,12 @@ export function HistoryScreen() {
     Keyboard.dismiss();
     submitSearch();
   }, [submitSearch]);
+  // The native iOS search bar owns its keyboard: Keyboard.dismiss() does not reach it, so blur it through its ref.
+  const searchBarRef = useRef<SearchBarCommands | null>(null);
+  const onSearchButtonPress = useCallback(() => {
+    searchBarRef.current?.blur();
+    submitSearch();
+  }, [submitSearch]);
   const isIos = Platform.OS === 'ios';
   // Larger text: the short placeholder fits the search field instead of truncating ("Search remin…").
   const { isEnlarged } = useTextScale();
@@ -86,10 +93,11 @@ export function HistoryScreen() {
         <Stack.Screen
           options={{
             headerSearchBarOptions: {
+              ref: searchBarRef,
               placeholder: searchPlaceholder,
               autoCapitalize: 'none',
               onChangeText: (e) => setQuery(e.nativeEvent.text),
-              onSearchButtonPress: submitSearch,
+              onSearchButtonPress,
               onCancelButtonPress: () => setQuery(''),
             },
           }}

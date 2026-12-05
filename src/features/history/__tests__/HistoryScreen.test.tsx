@@ -13,7 +13,13 @@ import { HistoryScreen } from '../HistoryScreen';
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockServices = { service: { loadHistoryItems: () => mockLoad() }, scheduler: {} };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
-type ScreenOptions = { headerSearchBarOptions?: { placeholder?: string } };
+type ScreenOptions = {
+  headerSearchBarOptions?: {
+    placeholder?: string;
+    ref?: { current: { blur: () => void } | null };
+    onSearchButtonPress?: () => void;
+  };
+};
 let mockScreenOptions: ScreenOptions | undefined;
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -114,6 +120,17 @@ describe('HistoryScreen', () => {
     } finally {
       mockFontScale = 1;
     }
+  });
+
+  it('iOS: Search blurs the native search bar so the keyboard closes', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderScreen();
+    const blur = jest.fn();
+    const bar = mockScreenOptions?.headerSearchBarOptions;
+    expect(bar?.ref).toBeDefined();
+    bar!.ref!.current = { blur };
+    bar!.onSearchButtonPress?.();
+    expect(blur).toHaveBeenCalledTimes(1);
   });
 
   it('Android: the search field shows a Search key that closes the keyboard', async () => {
