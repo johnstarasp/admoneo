@@ -51,6 +51,8 @@ function useFocusAfterTransition(ref: RefObject<ComponentRef<typeof TextInput> |
     const focus = () => {
       if (done) return;
       done = true;
+      // The user already tapped a field (e.g. the note) before the sheet settled: don't pull focus back.
+      if (TextInput.State.currentlyFocusedInput()) return;
       ref.current?.focus();
     };
     const addListener = navigation.addListener as unknown as TransitionListener;
@@ -228,7 +230,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   // Cancel, swipe down, header back and Android back all ask first when something was changed.
   const disablePrevention = usePreventRemove(vm.isDirty && !discarded, ({ repeat }) => {
     Keyboard.dismiss();
-    Alert.alert(t('edit.discard.title'), undefined, [
+    Alert.alert(t('edit.discard.title'), t('edit.discard.message'), [
       { text: t('edit.discard.keepEditing'), style: 'cancel' },
       {
         text: t('edit.discard.discard'),
