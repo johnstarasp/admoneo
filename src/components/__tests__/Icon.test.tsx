@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import type { ComponentProps, ReactNode } from 'react';
@@ -18,6 +19,12 @@ jest.mock('@/theme/icon-font', () => ({
   get iconFont() {
     return mockIconFont;
   },
+}));
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
 }));
 
 const wrap = (children: ReactNode) => <ThemeProvider preference="light">{children}</ThemeProvider>;
@@ -72,6 +79,49 @@ describe('Icon', () => {
     } finally {
       mockIconFont = null;
     }
+  });
+
+  describe('with large text', () => {
+    afterEach(() => {
+      mockFontScale = 1;
+    });
+
+    it('keeps its size at the default text size', async () => {
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(22);
+    });
+
+    it('grows with the text, up to twice its size', async () => {
+      mockFontScale = 1.5;
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(33);
+      mockFontScale = 3;
+      await render(wrap(<Icon name="bell" size={22} />));
+      expect(lastProps().size).toBe(44);
+    });
+
+    it('on Android draws the glyph at the target size in a box of that size', async () => {
+      // The Material Symbol is a font glyph that Android already scales by fontScale (sp): pass a size that
+      // cancels it, and size the box explicitly, or the glyph outgrows its box and is clipped.
+      jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        mockFontScale = 2;
+        await render(wrap(<Icon name="bell" size={22} />));
+        expect(lastProps().size).toBe(22);
+        expect(lastProps().style).toEqual({ width: 44, height: 44 });
+        await render(wrap(<Icon name="plus" size={28} fixedSize />));
+        expect(lastProps().size).toBe(14);
+        expect(lastProps().style).toEqual({ width: 28, height: 28 });
+      } finally {
+        jest.restoreAllMocks();
+      }
+    });
+
+    it('keeps a fixed size when asked to', async () => {
+      mockFontScale = 3;
+      await render(wrap(<Icon name="plus" size={22} fixedSize />));
+      expect(lastProps().size).toBe(22);
+    });
   });
 
   it('only names real Material Symbols, never emoji or text glyphs', () => {

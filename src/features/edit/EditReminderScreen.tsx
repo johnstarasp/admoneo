@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
 import { openAlarmSettings } from '@/services/alarm-permissions';
 import { radii, space, useTheme } from '@/theme';
+import { TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
 import { AlertModePicker } from './components/AlertModePicker';
 import { InlineDateTimePicker, openAndroidDateTimePicker } from './components/DateTimePicker';
@@ -47,10 +48,55 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-function TopBar({ title, onCancel }: { title: string; onCancel: () => void }) {
+/** Large-text top bar: Cancel and Add / Save grow like a title so both fit one row (Greek: Ακύρωση · Αποθήκευση). */
+const TOP_ACTION_SCALE_CAP = TEXT_SCALE_CAPS.title;
+
+type HeaderSave = { label: string; a11yLabel: string; disabled: boolean; onPress: () => void };
+
+function TopBar({
+  title,
+  onCancel,
+  save,
+}: {
+  title: string;
+  onCancel: () => void;
+  /** Large text only: Add / Save moves up here so the form gets the room the footer took. */
+  save?: HeaderSave;
+}) {
   const t = useT();
+  const { isLarge } = useTextScale();
+  if (isLarge) {
+    // Cancel / Add on their own row, the title on its own line: nothing wraps mid-word or truncates.
+    return (
+      <View testID="edit-top-bar" style={styles.topBarLarge}>
+        <View testID="edit-top-actions" style={styles.topActions}>
+          <Pressable onPress={onCancel} accessibilityLabel={t('actions.cancel')} style={styles.topAction}>
+            <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={TOP_ACTION_SCALE_CAP}>
+              {t('actions.cancel')}
+            </Text>
+          </Pressable>
+          {save ? (
+            <Pressable
+              testID="edit-top-save"
+              onPress={save.onPress}
+              disabled={save.disabled}
+              accessibilityLabel={save.a11yLabel}
+              accessibilityState={{ disabled: save.disabled }}
+              style={[styles.topAction, styles.topActionEnd, save.disabled && styles.dimmed]}>
+              <Text variant="headline" color="tint" numberOfLines={1} maxFontSizeMultiplier={TOP_ACTION_SCALE_CAP}>
+                {save.label}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Text variant="title" accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.topBar}>
+    <View testID="edit-top-bar" style={styles.topBar}>
       <Pressable onPress={onCancel} accessibilityLabel={t('actions.cancel')} style={styles.topSide}>
         <Text variant="headline">{t('actions.cancel')}</Text>
       </Pressable>
@@ -119,6 +165,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const { uses24h } = useLocale();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { fontScale, isEnlarged, isLarge } = useTextScale();
   const [expanded, setExpanded] = useState<Expanded>(null);
   const [showInlinePicker, setShowInlinePicker] = useState(false);
   /** Saved while a permission was just denied: the sheet stays open on this hint until Done. */
@@ -174,10 +221,28 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
 
   const blockHint = vm.blockReason ? BLOCK_HINTS[vm.blockReason] : undefined;
   const footerBottomPadding = Math.max(insets.bottom, space.lg);
+  // Large text: Add / Save lives in the top bar (the short verb; assistive tech hears the full label).
+  const headerSave: HeaderSave | undefined =
+    isLarge && !savedHint
+      ? {
+          label: t(vm.isEdit ? 'actions.save' : 'actions.add'),
+          a11yLabel: vm.saveLabel,
+          disabled: !vm.canSave,
+          onPress: onSave,
+        }
+      : undefined;
+  // Android sizes a multiline input by its text, not by a placeholder that wraps at larger text sizes: while
+  // empty, keep room for two lines so the placeholder is not cut off.
+  const placeholderRoom = (variant: 'headline' | 'body', value: string) =>
+    Platform.OS === 'android' && isEnlarged && value === ''
+      ? { minHeight: 2 * (typography[variant].lineHeight ?? 0) * Math.min(fontScale, TEXT_SCALE_CAPS[variant]) + 2 * space.xs }
+      : null;
+  const footerHint = blockHint && !savedHint ? blockHint : undefined;
+  const footerEmpty = headerSave !== undefined && !footerHint && !vm.saveFailed;
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <TopBar title={t(vm.isEdit ? 'edit.titleEdit' : 'edit.titleNew')} onCancel={close} />
+      <TopBar title={t(vm.isEdit ? 'edit.titleEdit' : 'edit.titleNew')} onCancel={close} save={headerSave} />
 
       {/* Scrolls the focused input clear of the keyboard plus the sticky footer riding on top of it. */}
       <KeyboardAwareScrollView
@@ -194,11 +259,13 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
             placeholderTextColor={colors.textMuted}
             accessibilityLabel={t('edit.what')}
             autoFocus={!vm.isEdit}
+            multiline={isEnlarged} // larger text: a long title wraps instead of scrolling out of sight
             returnKeyType="next"
             submitBehavior="submit" // keep the keyboard up while focus moves to the note
             onSubmitEditing={focusNote}
             maxLength={200}
-            style={[typography.headline, styles.input, { color: colors.text }]}
+            maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
+            style={[typography.headline, styles.input, { color: colors.text }, placeholderRoom('headline', vm.title)]}
           />
           <TextInput
             ref={noteRef}
@@ -212,7 +279,8 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
             submitBehavior="blurAndSubmit" // return closes the keyboard instead of adding a line
             onSubmitEditing={Keyboard.dismiss}
             maxLength={1000}
-            style={[typography.body, styles.input, { color: colors.text }]}
+            maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
+            style={[typography.body, styles.input, { color: colors.text }, placeholderRoom('body', vm.note)]}
           />
         </Card>
 
@@ -275,27 +343,32 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
 
       {/* Rides on top of the keyboard while it is open; the keyboard already covers the bottom inset,
           so the opened offset trims the footer's safe-area padding down to a small gap. */}
-      <KeyboardStickyView offset={{ closed: 0, opened: footerBottomPadding - space.sm }}>
-        <View
-          onLayout={onFooterLayout}
-          style={[styles.footer, { backgroundColor: colors.background, paddingBottom: footerBottomPadding }]}>
-          {blockHint && !savedHint ? (
-            <Text variant="callout" color="textMuted" style={styles.footerHint} accessibilityLiveRegion="polite">
-              {t(blockHint)}
-            </Text>
-          ) : null}
-          {vm.saveFailed ? (
-            <Text variant="callout" color="overdue" style={styles.footerHint} accessibilityLiveRegion="assertive">
-              {t('edit.hint.saveFailed')}
-            </Text>
-          ) : null}
-          {savedHint ? (
-            <PrimaryButton label={t('actions.done')} disabled={false} onPress={close} />
-          ) : (
-            <PrimaryButton label={vm.saveLabel} disabled={!vm.canSave} onPress={onSave} />
-          )}
-        </View>
-      </KeyboardStickyView>
+      {footerEmpty ? (
+        // Large text, nothing to say: only the safe-area gap stays at the bottom.
+        <View style={{ height: insets.bottom }} onLayout={onFooterLayout} />
+      ) : (
+        <KeyboardStickyView offset={{ closed: 0, opened: footerBottomPadding - space.sm }}>
+          <View
+            onLayout={onFooterLayout}
+            style={[styles.footer, { backgroundColor: colors.background, paddingBottom: footerBottomPadding }]}>
+            {footerHint ? (
+              <Text variant="callout" color="textMuted" style={styles.footerHint} accessibilityLiveRegion="polite">
+                {t(footerHint)}
+              </Text>
+            ) : null}
+            {vm.saveFailed ? (
+              <Text variant="callout" color="overdue" style={styles.footerHint} accessibilityLiveRegion="assertive">
+                {t('edit.hint.saveFailed')}
+              </Text>
+            ) : null}
+            {savedHint ? (
+              <PrimaryButton label={t('actions.done')} disabled={false} onPress={close} />
+            ) : headerSave ? null : (
+              <PrimaryButton label={vm.saveLabel} disabled={!vm.canSave} onPress={onSave} />
+            )}
+          </View>
+        </KeyboardStickyView>
+      )}
     </View>
   );
 }
@@ -309,6 +382,11 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     gap: space.sm,
   },
+  topBarLarge: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.xs },
+  topActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md },
+  topAction: { justifyContent: 'center', flexShrink: 1 },
+  topActionEnd: { alignItems: 'flex-end' },
+  dimmed: { opacity: 0.45 },
   topSide: { flex: 1, alignItems: 'flex-start', justifyContent: 'center' },
   topTitle: { flex: 2, textAlign: 'center' },
   content: { padding: space.lg, gap: space.sm, paddingBottom: space.xl },

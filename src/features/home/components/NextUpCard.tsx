@@ -10,6 +10,7 @@ import { useT } from '@/i18n';
 import { formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { motion, radii, space, useTheme, type ColorRole } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { alertIcon, joinMeta } from '../format';
 import { Countdown } from './Countdown';
@@ -34,12 +35,17 @@ function HeroButton({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const { isLarge } = useTextScale();
   const fg: ColorRole = primary ? 'heroBackground' : 'onHero';
   return (
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
-      style={[styles.button, { backgroundColor: primary ? colors.onHero : colors.heroAction }]}>
+      style={[
+        styles.button,
+        isLarge && styles.buttonLarge,
+        { backgroundColor: primary ? colors.onHero : colors.heroAction },
+      ]}>
       {icon ? <Icon name={icon} size={16} color={fg} /> : null}
       <Text variant="headline" color={fg}>
         {label}
@@ -53,6 +59,7 @@ export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSno
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors, shadows } = useTheme();
+  const { isEnlarged, isLarge } = useTextScale();
   const { reminder, occurrence } = item;
   const time = formatTime(occurrence.fireAt, lang, uses24h);
 
@@ -70,7 +77,7 @@ export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSno
         <View style={styles.labelRow}>
           <View style={styles.label}>
             <Icon name={alertIcon(reminder.alertMode)} size={15} color="onHero" />
-            <Text variant="overline" color="onHero" numberOfLines={1} style={styles.shrink}>
+            <Text variant="overline" color="onHero" numberOfLines={isLarge ? undefined : 1} style={styles.shrink}>
               {joinMeta([t('home.nextUp'), t(`home.alertKind.${reminder.alertMode}`)])}
             </Text>
           </View>
@@ -80,7 +87,7 @@ export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSno
             </Text>
           ) : null}
         </View>
-        <Text variant="title" color="onHero" numberOfLines={2}>
+        <Text variant="title" color="onHero" numberOfLines={isLarge ? 4 : isEnlarged ? 3 : 2}>
           {reminder.title}
         </Text>
       </Pressable>
@@ -90,7 +97,7 @@ export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSno
           {time}
         </Text>
       </View>
-      <View style={styles.actions}>
+      <View testID="next-up-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
         <HeroButton label={t('actions.done')} icon="check" primary onPress={() => onDone(occurrence.id)} />
         <HeroButton
           label={t('actions.plusMinutes', { count: reminder.snoozeMinutes })}
@@ -111,6 +118,9 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm },
   tabular: { fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  // Large text: one full-width button per line instead of a ragged wrap.
+  actionsLarge: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+  buttonLarge: { justifyContent: 'center', paddingVertical: space.sm },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

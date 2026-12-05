@@ -12,7 +12,22 @@ import { HistoryScreen } from '../HistoryScreen';
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockServices = { service: { loadHistoryItems: () => mockLoad() }, scheduler: {} };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+type ScreenOptions = { headerSearchBarOptions?: { placeholder?: string } };
+let mockScreenOptions: ScreenOptions | undefined;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  Stack: {
+    Screen: ({ options }: { options: ScreenOptions }) => {
+      mockScreenOptions = options;
+      return null;
+    },
+  },
+}));
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
+}));
 
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 const NOW = Date.now();
@@ -67,5 +82,18 @@ describe('HistoryScreen', () => {
     await screen.findByLabelText(label);
     fireEvent.press(screen.getByLabelText(label));
     expect(await screen.findByText(title)).toBeOnTheScreen();
+  });
+
+  it('shortens the search placeholder when the text is enlarged, so it never truncates', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderScreen();
+    expect(mockScreenOptions?.headerSearchBarOptions?.placeholder).toBe('Search reminders');
+    mockFontScale = 1.5;
+    try {
+      await renderScreen();
+      expect(mockScreenOptions?.headerSearchBarOptions?.placeholder).toBe('Search');
+    } finally {
+      mockFontScale = 1;
+    }
   });
 });

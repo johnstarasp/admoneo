@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -40,6 +40,12 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   });
   return { __esModule: true, default: Swipeable, SwipeDirection: { LEFT: 'left', RIGHT: 'right' } };
 });
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 667, scale: 2, fontScale: mockFontScale }),
+}));
 
 const FIRE_AT = new Date(2026, 11, 3, 18, 30).getTime();
 
@@ -107,5 +113,30 @@ describe('ReminderRow', () => {
     expect(screen.getByText(/done/)).toBeTruthy();
     const label = screen.getByLabelText(/Pick up package/).props.accessibilityLabel as string;
     expect(label).toMatch(/completed/i);
+  });
+
+  describe('large text', () => {
+    afterEach(() => {
+      mockFontScale = 1;
+    });
+    const renderRow = () =>
+      render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
+
+    it('at the default size keeps the badges beside the text and the title to 2 lines', async () => {
+      await renderRow();
+      expect(screen.getByText('Pick up package').props.numberOfLines).toBe(2);
+      expect(within(screen.getByTestId('reminder-row-text')).queryByTestId('reminder-row-badges')).toBeNull();
+      expect(screen.getByTestId('reminder-row-badges')).toBeTruthy();
+      expect(screen.getByText(/snoozed 2×/).props.numberOfLines).toBe(1);
+    });
+
+    it('at 2× gives the title 3 lines and moves time and badges under it', async () => {
+      mockFontScale = 2;
+      await renderRow();
+      expect(screen.getByText('Pick up package').props.numberOfLines).toBe(3);
+      const text = screen.getByTestId('reminder-row-text');
+      expect(within(text).getByTestId('reminder-row-badges')).toBeTruthy();
+      expect(screen.getByText(/snoozed 2×/).props.numberOfLines).toBeUndefined();
+    });
   });
 });

@@ -42,7 +42,7 @@ Screenshots were taken on the iPhone SE (iOS 26.4) simulator and an Android API 
 - **History** of past occurrences (done, missed, skipped) with filters and search. History is kept for 90 days.
 - **Optional sign-in** with Google, or Apple on iOS. It backs up and syncs your reminders. Accounts can be deleted
   in the app.
-- English and Greek; light and dark themes; two accent palettes; colours follow the system's increased-contrast
+- English and Greek; light and dark themes; colours follow the system's increased-contrast
   setting; screen-reader labels.
 - Crash and usage reports only after you opt in. They carry counts and enums, never reminder text.
 

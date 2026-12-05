@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { radii, space, useTheme } from '@/theme';
+import { ICON_SCALE_CAP, scaledSize, useTextScale } from '@/theme/useTextScale';
 
 /* eslint-disable no-restricted-syntax -- Google's "G" mark keeps Google's own colours (Google sign-in branding). */
 const G_BLUE = '#4285F4';
@@ -14,11 +15,23 @@ const G_RED = '#EA4335';
 /* eslint-enable no-restricted-syntax */
 
 const MARK_SIZE = 18;
+/** Sign-in buttons are 44 pt tall at the default text size. */
+const SIGN_IN_BUTTON_HEIGHT = 44;
+/** They grow with the text up to this factor; the label then shrinks to fit. */
+const SIGN_IN_BUTTON_SCALE_CAP = 1.6;
+
+/**
+ * One height for the Apple and Google sign-in buttons, 44 × min(fontScale, 1.6). Apple's native button scales
+ * its title with its height, not with Dynamic Type, so both follow this shared value and stay the same size.
+ */
+export function signInButtonHeight(fontScale: number): number {
+  return scaledSize(SIGN_IN_BUTTON_HEIGHT, fontScale, SIGN_IN_BUTTON_SCALE_CAP);
+}
 
 /** The four-colour Google "G" (official 48×48 artwork). Decorative: the button carries the label. */
-function GoogleMark() {
+function GoogleMark({ size }: { size: number }) {
   return (
-    <Svg width={MARK_SIZE} height={MARK_SIZE} viewBox="0 0 48 48" accessible={false} importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 48 48" accessible={false} importantForAccessibility="no">
       <Path
         fill={G_RED}
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -43,13 +56,18 @@ function GoogleMark() {
 export const GoogleSignInButton = memo(function GoogleSignInButton({
   label,
   disabled,
+  height,
   onPress,
 }: {
   label: string;
   disabled: boolean;
+  /** Shared with the Apple button beside it (signInButtonHeight); both grow with the text size. */
+  height: number;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const { fontScale } = useTextScale();
+  const markSize = scaledSize(MARK_SIZE, fontScale, ICON_SCALE_CAP);
   return (
     <Pressable
       onPress={onPress}
@@ -58,10 +76,14 @@ export const GoogleSignInButton = memo(function GoogleSignInButton({
       accessibilityState={{ disabled }}
       style={[
         styles.button,
+        { height },
         { backgroundColor: colors.card, borderColor: colors.textMuted, opacity: disabled ? 0.45 : 1 },
       ]}>
-      <GoogleMark />
-      <Text variant="headline">{label}</Text>
+      <GoogleMark size={markSize} />
+      {/* One line that shrinks to fit: the height is shared with the Apple button. */}
+      <Text variant="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.label}>
+        {label}
+      </Text>
     </Pressable>
   );
 });
@@ -76,4 +98,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.md,
   },
+  label: { flexShrink: 1 },
 });

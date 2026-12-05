@@ -1,6 +1,5 @@
 import { contrastRatio } from '../contrast';
 import { getColors, type ColorRole, type Scheme } from '../colors';
-import { PALETTE_NAMES, palettes } from '../palette';
 
 const ROLES: ColorRole[] = [
   'tint', 'onTint', 'background', 'card', 'cardPressed', 'text', 'textMuted', 'separator',
@@ -14,48 +13,21 @@ const HEX = /^#[0-9A-F]{6}$/;
 describe('getColors', () => {
   const schemes: Scheme[] = ['light', 'dark'];
   const platforms = ['ios', 'android'] as const;
-  for (const palette of PALETTE_NAMES) {
-    for (const scheme of schemes) {
-      for (const platform of platforms) {
-        for (const highContrast of [false, true]) {
-          it(`defines every role for ${palette}/${scheme}/${platform}/hc=${highContrast}`, () => {
-            const c = getColors(scheme, { platform, highContrast, palette });
-            for (const role of ROLES) {
-              expect(c[role]).toMatch(HEX);
-            }
-          });
-        }
+  for (const scheme of schemes) {
+    for (const platform of platforms) {
+      for (const highContrast of [false, true]) {
+        it(`defines every role for ${scheme}/${platform}/hc=${highContrast}`, () => {
+          const c = getColors(scheme, { platform, highContrast });
+          for (const role of ROLES) {
+            expect(c[role]).toMatch(HEX);
+          }
+        });
       }
     }
   }
 
-  it('lists every palette', () => {
-    expect([...PALETTE_NAMES].sort()).toEqual(Object.keys(palettes).sort());
-  });
-
-  describe('orange', () => {
-    const opts = { highContrast: false, palette: 'orange' } as const;
-
-    it('uses systemOrange as tint', () => {
-      expect(getColors('light', { ...opts, platform: 'ios' }).tint).toBe('#FF9500');
-      expect(getColors('dark', { ...opts, platform: 'ios' }).tint).toBe('#FF9F0A');
-    });
-
-    it('uses platform dark backgrounds', () => {
-      expect(getColors('dark', { ...opts, platform: 'android' }).background).toBe('#121212');
-      expect(getColors('dark', { ...opts, platform: 'ios' }).background).toBe('#000000');
-    });
-
-    it('uses dark ink on tint and a text-safe red for overdue', () => {
-      const c = getColors('light', { ...opts, platform: 'ios' });
-      expect(c.onTint).toBe('#1C1C1E');
-      expect(c.overdue).toBe('#D70015');
-      expect(c.heroBackground).toBe(c.tint);
-    });
-  });
-
   describe('periwinkle', () => {
-    const opts = { highContrast: false, palette: 'periwinkle' } as const;
+    const opts = { highContrast: false } as const;
 
     it('uses the approved light values', () => {
       expect(getColors('light', { ...opts, platform: 'ios' })).toMatchObject({
@@ -99,11 +71,9 @@ describe('getColors', () => {
   });
 
   it('keeps the switch thumb distinguishable from the off track (>=3:1)', () => {
-    for (const palette of PALETTE_NAMES) {
-      for (const scheme of ['light', 'dark'] as const) {
-        const c = getColors(scheme, { platform: 'android', highContrast: false, palette });
-        expect(contrastRatio(c.switchThumb, c.switchTrackOff)).toBeGreaterThanOrEqual(3);
-      }
+    for (const scheme of ['light', 'dark'] as const) {
+      const c = getColors(scheme, { platform: 'android', highContrast: false });
+      expect(contrastRatio(c.switchThumb, c.switchTrackOff)).toBeGreaterThanOrEqual(3);
     }
   });
 });

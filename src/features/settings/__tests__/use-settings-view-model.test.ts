@@ -114,16 +114,15 @@ describe('useSettingsViewModel', () => {
     await act(async () => result.current.setLanguage('en'));
   });
 
-  it('re-plans alerts on Android when the language, theme or palette changes (alarm labels and colours), not on a re-select', async () => {
+  it('re-plans alerts on Android when the language or theme changes (alarm labels and colours), not on a re-select', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(async () => result.current.setLanguage('el'));
     await act(async () => result.current.setTheme('dark'));
-    await act(async () => result.current.setPalette('orange'));
-    expect(mockRefresh).toHaveBeenCalledTimes(3);
-    await act(async () => result.current.setPalette('orange'));
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
+    await act(async () => result.current.setTheme('dark'));
     await act(async () => result.current.setDefaultSnooze(30));
-    expect(mockRefresh).toHaveBeenCalledTimes(3);
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
     await act(async () => result.current.setLanguage('en'));
   });
 
@@ -131,7 +130,6 @@ describe('useSettingsViewModel', () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(async () => result.current.setTheme('dark'));
-    await act(async () => result.current.setPalette('orange'));
     expect(mockRefresh).not.toHaveBeenCalled();
     await act(async () => result.current.setLanguage('el'));
     expect(mockRefresh).toHaveBeenCalledTimes(1);
@@ -145,16 +143,6 @@ describe('useSettingsViewModel', () => {
     await act(() => result.current.setDefaultSnooze(30));
     expect(getSettings()).toMatchObject({ theme: 'dark', defaultAlertMode: 'both', defaultSnoozeMinutes: 30 });
     expect(result.current.settings.theme).toBe('dark');
-  });
-
-  it('defaults to the periwinkle palette and persists a change', async () => {
-    const { result } = await renderHook(() => useSettingsViewModel());
-    expect(result.current.settings.palette).toBe('periwinkle');
-    await act(() => result.current.setPalette('orange'));
-    expect(getSettings().palette).toBe('orange');
-    expect(result.current.settings.palette).toBe('orange');
-    await act(() => result.current.setPalette('periwinkle'));
-    expect(getSettings().palette).toBe('periwinkle');
   });
 
   it('hides alarm options when unsupported and shows notification as the effective default', async () => {
@@ -204,13 +192,11 @@ describe('useSettingsViewModel', () => {
     updateSettings({ diagnosticsConsent: 'granted' });
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(() => result.current.setTheme('dark'));
-    await act(() => result.current.setPalette('orange'));
     await act(() => result.current.setLanguage('el'));
     await act(() => result.current.setDefaultAlertMode('both'));
     await act(() => result.current.setDefaultSnooze(15));
     expect(loggedEvents()).toEqual([
       ['setting_changed', { setting: 'theme', value: 'dark' }],
-      ['setting_changed', { setting: 'palette', value: 'orange' }],
       ['setting_changed', { setting: 'language', value: 'el' }],
       ['setting_changed', { setting: 'default_alert_mode', value: 'both' }],
       ['setting_changed', { setting: 'default_snooze', value: 15 }],
@@ -219,10 +205,9 @@ describe('useSettingsViewModel', () => {
   });
 
   it('does not log setting_changed when the same value is re-selected', async () => {
-    updateSettings({ ...DEFAULT_SETTINGS, theme: 'dark', palette: 'orange', language: 'en', defaultAlertMode: 'both', defaultSnoozeMinutes: 15 });
+    updateSettings({ ...DEFAULT_SETTINGS, theme: 'dark', language: 'en', defaultAlertMode: 'both', defaultSnoozeMinutes: 15 });
     const { result } = await renderHook(() => useSettingsViewModel());
     await act(() => result.current.setTheme('dark'));
-    await act(() => result.current.setPalette('orange'));
     await act(() => result.current.setLanguage('en'));
     await act(() => result.current.setDefaultAlertMode('both'));
     await act(() => result.current.setDefaultSnooze(15));
