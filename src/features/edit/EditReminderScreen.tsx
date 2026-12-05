@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Linking, Platform, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Alert, Keyboard, Linking, Platform, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { Card } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { QuickTimeKey } from '@/domain/quick-times';
+import type { AlertMode } from '@/domain/types';
 import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
@@ -30,6 +31,52 @@ const BLOCK_HINTS: Partial<Record<SaveBlock, string>> = {
   pastTime: 'edit.hint.pastTime',
   noDays: 'edit.hint.noDays',
 };
+
+/** Focus the title even if the sheet never reports the end of its slide-in (it normally does in ~0.4 s). */
+const TITLE_FOCUS_FALLBACK_MS = 800;
+
+type TransitionEndEvent = { data?: { closing?: boolean } };
+type TransitionListener = (type: 'transitionEnd', cb: (e: TransitionEndEvent) => void) => () => void;
+
+/**
+ * Focuses the title once the sheet has finished sliding in. `autoFocus` focused it mid-animation: the
+ * keyboard scroll was measured against a moving sheet (the form opened scrolled past the title) and the
+ * first typed key could be lost.
+ */
+function useFocusAfterTransition(ref: RefObject<ComponentRef<typeof TextInput> | null>, enabled: boolean): void {
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!enabled) return;
+    let done = false;
+    const focus = () => {
+      if (done) return;
+      done = true;
+      ref.current?.focus();
+    };
+    const addListener = navigation.addListener as unknown as TransitionListener;
+    const unsubscribe = addListener('transitionEnd', (e) => {
+      if (!e.data?.closing) focus();
+    });
+    const fallback = setTimeout(focus, TITLE_FOCUS_FALLBACK_MS);
+    return () => {
+      done = true;
+      unsubscribe();
+      clearTimeout(fallback);
+    };
+  }, [enabled, navigation, ref]);
+}
+
+/**
+ * How far above the keyboard a focused input must end. With the keyboard up, the sticky footer sits on it
+ * lifted by its height minus the trimmed safe-area padding (`opened` offset = bottomPadding − sm), so only
+ * that part covers the form; a small gap is added on top. Without a sticky footer (large text, nothing to
+ * show) the keyboard covers the spacer and only the gap remains. Counting the whole footer plus its padding
+ * scrolled the form further than needed, past the title on small screens.
+ */
+export function keyboardBottomOffset(footerHeight: number, footerBottomPadding: number, sticky: boolean): number {
+  if (!sticky) return space.sm;
+  return Math.max(0, footerHeight - (footerBottomPadding - space.sm)) + space.sm;
+}
 
 function close(): void {
   if (router.canGoBack()) router.back();
@@ -171,12 +218,41 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   /** Saved while a permission was just denied: the sheet stays open on this hint until Done. */
   const [savedHint, setSavedHint] = useState<SavedHint | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
+  const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const noteRef = useRef<ComponentRef<typeof TextInput>>(null);
+  /** The user chose Discard: stop guarding so the repeated close goes through. */
+  const [discarded, setDiscarded] = useState(false);
+
+  useFocusAfterTransition(titleRef, !vm.isEdit);
+
+  // Cancel, swipe down, header back and Android back all ask first when something was changed.
+  const disablePrevention = usePreventRemove(vm.isDirty && !discarded, ({ repeat }) => {
+    Keyboard.dismiss();
+    Alert.alert(t('edit.discard.title'), undefined, [
+      { text: t('edit.discard.keepEditing'), style: 'cancel' },
+      {
+        text: t('edit.discard.discard'),
+        style: 'destructive',
+        onPress: () => {
+          setDiscarded(true);
+          repeat();
+        },
+      },
+    ]);
+  });
 
   const onFooterLayout = useCallback((e: LayoutChangeEvent) => setFooterHeight(e.nativeEvent.layout.height), []);
   const focusNote = useCallback(() => noteRef.current?.focus(), []);
 
-  const { selectQuickTime, pickDateTime, onDatePickerOpened, save } = vm;
+  const { selectQuickTime, pickDateTime, onDatePickerOpened, save, setAlertMode } = vm;
+
+  const onAlertMode = useCallback(
+    (mode: AlertMode) => {
+      Keyboard.dismiss();
+      setAlertMode(mode);
+    },
+    [setAlertMode],
+  );
 
   const onQuickTime = useCallback(
     (key: QuickTimeKey) => {
@@ -213,8 +289,12 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
     haptics.success();
     if (outcome === 'savedNotificationsOff') setSavedHint('edit.hint.savedNotificationsOff');
     else if (outcome === 'savedAlarmsOff') setSavedHint('edit.hint.savedAlarmsOff');
-    else close();
-  }, [save]);
+    else {
+      // Saved: nothing to discard. Lift the guard now, as the re-render with the saved state may come after close().
+      disablePrevention();
+      close();
+    }
+  }, [save, disablePrevention]);
 
   if (vm.status === 'notFound') return <NotFound />;
   if (vm.status === 'loading') return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
@@ -248,7 +328,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
       <KeyboardAwareScrollView
         style={styles.fill}
         contentContainerStyle={styles.content}
-        bottomOffset={footerHeight + space.sm}
+        bottomOffset={keyboardBottomOffset(footerHeight, footerBottomPadding, !footerEmpty)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
         <Card style={styles.titleCard}>
@@ -257,8 +337,8 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
             onChangeText={vm.setTitle}
             placeholder={t('edit.whatPlaceholder')}
             placeholderTextColor={colors.textMuted}
+            ref={titleRef}
             accessibilityLabel={t('edit.what')}
-            autoFocus={!vm.isEdit}
             multiline={isEnlarged} // larger text: a long title wraps instead of scrolling out of sight
             returnKeyType="next"
             submitBehavior="submit" // keep the keyboard up while focus moves to the note
@@ -300,7 +380,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
         {vm.alertModeOptions.length > 1 ? (
           <>
             <SectionLabel>{t('edit.alertWith')}</SectionLabel>
-            <AlertModePicker options={vm.alertModeOptions} value={vm.alertMode} onChange={vm.setAlertMode} />
+            <AlertModePicker options={vm.alertModeOptions} value={vm.alertMode} onChange={onAlertMode} />
           </>
         ) : null}
 

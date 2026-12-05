@@ -99,7 +99,12 @@
     "openSettings": "Άνοιγμα Ρυθμίσεων",
     "notFoundTitle": "Η υπενθύμιση δεν βρέθηκε",
     "notFoundBody": "Ίσως έχει διαγραφεί.",
-    "alertBoth": "Και τα δύο"
+    "alertBoth": "Και τα δύο",
+    "discard": {
+      "title": "Απόρριψη αλλαγών;",
+      "keepEditing": "Συνέχεια επεξεργασίας",
+      "discard": "Απόρριψη"
+    }
   },
   "history": {
     "filterAll": "Όλα",

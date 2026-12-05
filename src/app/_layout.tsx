@@ -9,6 +9,7 @@ import { LaunchAnimation } from '@/components/LaunchAnimation';
 import { statusBarStyleFor, ThemedStatusBar } from '@/components/ThemedStatusBar';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
+import { sheetDetentsFor } from '@/navigation/sheet-detents';
 import { backTitle, screenTitle } from '@/navigation/stack-titles';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyConsentAndTrack } from '@/services/diagnostics';
@@ -27,9 +28,6 @@ initI18n(getSettings().language);
 const IOS_HEADER_TITLE_SIZE = 17;
 /** Android's toolbar title is 20 dp and does not follow the font scale either. */
 const ANDROID_HEADER_TITLE_SIZE = 20;
-/** Add / Edit sheet heights: 3/4 with a pull to full, or full height only when the text is large. */
-const SHEET_DETENTS = [0.75, 1];
-const SHEET_DETENTS_LARGE = [1];
 
 /** The launch animation plays once per cold start (module state survives a RootLayout remount). */
 let launchPlayed = false;
@@ -40,8 +38,8 @@ function AppStack() {
   // Read during render (navigation.getState() would be stale there) so a push re-renders with the new stack.
   const navState = useRootNavigationState();
   const { fontScale, isLarge } = useTextScale();
-  // Large text: the sheet opens at full height, the 3/4 detent leaves too little room for the form.
-  const sheetDetents = isLarge ? SHEET_DETENTS_LARGE : SHEET_DETENTS;
+  // Android and large text: the sheet opens at full height (see sheetDetentsFor).
+  const sheetDetents = sheetDetentsFor(Platform.OS, isLarge);
   // Native header titles stay at their default size whatever the text size; grow them like a title (capped).
   // Untouched at the default size. iOS takes points; Android applies the size in sp (it multiplies by the
   // font scale itself), so it gets the target divided by the scale.

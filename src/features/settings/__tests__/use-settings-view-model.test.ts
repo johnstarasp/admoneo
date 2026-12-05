@@ -145,6 +145,18 @@ describe('useSettingsViewModel', () => {
     expect(result.current.settings.theme).toBe('dark');
   });
 
+  it('choosing a default alert clears the remembered last choice, so the next new reminder uses it', async () => {
+    updateSettings({ defaultAlertMode: 'notification', lastAlertMode: 'alarm' });
+    const { result } = await renderHook(() => useSettingsViewModel());
+    await act(() => result.current.setDefaultAlertMode('both'));
+    expect(getSettings()).toMatchObject({ defaultAlertMode: 'both', lastAlertMode: null });
+
+    // Re-selecting the shown default also means "use this": the stale last choice goes.
+    updateSettings({ lastAlertMode: 'alarm' });
+    await act(() => result.current.setDefaultAlertMode('both'));
+    expect(getSettings().lastAlertMode).toBeNull();
+  });
+
   it('hides alarm options when unsupported and shows notification as the effective default', async () => {
     mockAlarmKitSupported.mockReturnValue(false);
     mockAlarmAvailability.mockReturnValue('unsupported');
