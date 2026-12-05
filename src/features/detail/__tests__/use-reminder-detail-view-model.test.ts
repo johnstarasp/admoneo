@@ -61,6 +61,14 @@ describe('useReminderDetailViewModel', () => {
     expect(result.current.reminder?.id).toBe('r1');
   });
 
+  it('stopKeeps is the next occurrence by slot even when a snooze pushes its fireAt past the next slot', async () => {
+    const snoozed = occ(0, { snoozeCount: 1, fireAt: NOW + 2 * DAY });
+    const nextSlot = occ(1);
+    const { result } = await renderVm([nextSlot, snoozed]);
+    expect(result.current.pending?.id).toBe(nextSlot.id); // earliest alert
+    expect(result.current.stopKeeps?.id).toBe(snoozed.id); // what Stop repeating keeps
+  });
+
   it('keeps only the last 20 past occurrences', async () => {
     const many = Array.from({ length: 25 }, (_, i) => occ(-(i + 1), { status: 'missed' }));
     const { result } = await renderVm(many);

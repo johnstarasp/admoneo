@@ -115,7 +115,7 @@ export function ReminderDetailScreen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { isLarge } = useTextScale();
-  const { reminder, pending, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
+  const { reminder, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
 
   const focused = focusOccurrenceId !== undefined && pending !== null && pending.id === focusOccurrenceId;
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -134,11 +134,11 @@ export function ReminderDetailScreen({
   }, [onDone]);
   const stop = useCallback(() => {
     haptics.light();
-    const nextWhen = pending
-      ? t('detail.dayAt', { day: formatDayHeader(pending.fireAt, lang), time: formatTime(pending.fireAt, lang, uses24h) })
+    const nextWhen = stopKeeps
+      ? t('detail.dayAt', { day: formatDayHeader(stopKeeps.fireAt, lang), time: formatTime(stopKeeps.fireAt, lang, uses24h) })
       : null;
     confirmStopRepeating(t, nextWhen, onStopRepeating);
-  }, [pending, t, lang, uses24h, onStopRepeating]);
+  }, [stopKeeps, t, lang, uses24h, onStopRepeating]);
   const remove = useCallback(() => {
     if (!reminder) return;
     haptics.light();

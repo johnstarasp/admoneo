@@ -8,6 +8,7 @@ import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { newId, occurrenceId, parseOccurrenceId } from '@/domain/ids';
+import { nextPendingBySlot } from '@/domain/next-occurrence';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
 import { currentTimeZone, isOnSchedule, localSlotOf, startOfMinute } from '@/domain/recurrence';
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
@@ -262,9 +263,7 @@ export class ReminderService {
       if (!existing || existing.schedule.type !== 'repeat' || existing.status !== 'active') return;
       const now = this.deps.clock();
       const affected = await this.alertedIdsOf(id, now);
-      const next = (await this.deps.occurrences.listForReminder(id))
-        .filter((o) => o.deletedAt === null && o.status === 'pending')
-        .sort((a, b) => a.scheduledAt - b.scheduledAt)[0];
+      const next = nextPendingBySlot(await this.deps.occurrences.listForReminder(id));
       await this.mutate(
         now,
         async () => {
