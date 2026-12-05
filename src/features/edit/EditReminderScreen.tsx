@@ -189,12 +189,20 @@ function Hint({ message, action }: { message: string; action?: { label: string; 
   );
 }
 
+/** Android presents this screen full-screen (not as a sheet), so it clears the status bar itself. */
+const topInset = (top: number) => (Platform.OS === 'android' ? top : 0);
+
 function NotFound() {
   const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.fill, styles.notFound, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.lg }]}>
+    <View
+      style={[
+        styles.fill,
+        styles.notFound,
+        { backgroundColor: colors.background, paddingTop: topInset(insets.top), paddingBottom: insets.bottom + space.lg },
+      ]}>
       <View style={styles.notFoundBody}>
         <Text variant="title" accessibilityRole="header">
           {t('edit.notFoundTitle')}
@@ -324,7 +332,7 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const footerEmpty = headerSave !== undefined && !footerHint && !vm.saveFailed;
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+    <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: topInset(insets.top) }]}>
       <TopBar title={t(vm.isEdit ? 'edit.titleEdit' : 'edit.titleNew')} onCancel={close} save={headerSave} />
 
       {/* Scrolls the focused input clear of the keyboard plus the sticky footer riding on top of it. */}
