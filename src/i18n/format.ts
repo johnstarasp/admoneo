@@ -5,8 +5,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** The BCP 47 locale every date and time of the app is formatted in (also sent to the Android alarm screen). */
+export function intlLocale(lang: Language): 'el-GR' | 'en-US' {
+  return lang === 'el' ? 'el-GR' : 'en-US';
+}
+
 export function formatTime(ts: number, lang: Language, uses24h: boolean): string {
-  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     hour: 'numeric',
     minute: '2-digit',
     hour12: !uses24h,
@@ -15,7 +20,7 @@ export function formatTime(ts: number, lang: Language, uses24h: boolean): string
 }
 
 export function formatDayHeader(ts: number, lang: Language): string {
-  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -58,7 +63,7 @@ export function formatRelativeDay(ts: number, now: number, lang: Language, t: TF
 /** Weekday name for 0 = Sunday … 6 = Saturday ("Mon" / "Monday"). */
 export function formatWeekday(day: number, lang: Language, width: 'short' | 'long'): string {
   const sunday = new Date(2026, 0, 4); // a Sunday
-  return new Intl.DateTimeFormat(lang === 'el' ? 'el-GR' : 'en-US', { weekday: width }).format(
+  return new Intl.DateTimeFormat(intlLocale(lang), { weekday: width }).format(
     new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + day),
   );
 }

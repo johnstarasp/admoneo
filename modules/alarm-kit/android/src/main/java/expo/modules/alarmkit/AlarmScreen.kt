@@ -1,5 +1,8 @@
 package expo.modules.alarmkit
 
+import java.text.Normalizer
+import java.util.Locale
+
 /**
  * Optional labels of the full-screen alarm, localized in JS (EN/EL). Any missing one falls back to
  * English (see [AlarmScreen.labels]). Patterns use `%d` for the number.
@@ -145,6 +148,48 @@ object AlarmScreen {
       .mapNotNull { records[it] }
       .maxWithOrNull(compareBy<StoredAlarm> { it.fireAt }.thenBy { it.occurrenceId })
       ?.occurrenceId
+
+  /**
+   * The locale of the screen's clock and heading: the app's language sent from JS ([StoredAlarm.locale]),
+   * else [system] (also for a blank or unknown tag).
+   */
+  fun locale(record: StoredAlarm, system: Locale): Locale {
+    val tag = record.locale?.trim()?.takeIf { it.isNotEmpty() } ?: return system
+    val parsed = Locale.forLanguageTag(tag)
+    return if (parsed.language.isNullOrEmpty()) system else parsed
+  }
+
+  /**
+   * The small heading ("Reminder") in capitals for [locale], as the app's overline: in Greek without
+   * the tonos (acute) but keeping the dialytika, e.g. "Υπενθύμιση" → "ΥΠΕΝΘΥΜΙΣΗ", "προϊόν" → "ΠΡΟΪΟΝ".
+   */
+  fun heading(text: String, locale: Locale): String {
+    val upper = text.uppercase(locale)
+    if (locale.language != "el") return upper
+    val stripped = Normalizer.normalize(upper, Normalizer.Form.NFD).replace(TONOS, "")
+    return Normalizer.normalize(stripped, Normalizer.Form.NFC)
+  }
+
+  /** Combining acute accent (U+0301) and Greek tonos (U+0384 never appears after NFD). */
+  private val TONOS = Regex("\u0301")
+
+  /** A time pattern split into the big digits and the small AM/PM marker (null in 24 h patterns). */
+  data class TimePatterns(val digits: String, val marker: String?)
+
+  /**
+   * Splits a localized best pattern (e.g. "h:mm a", "a h:mm", "HH:mm") into the digits and the AM/PM
+   * marker (pattern letter `a`, outside quoted literals).
+   */
+  fun timePatterns(pattern: String): TimePatterns {
+    val digits = StringBuilder()
+    var quoted = false
+    var marker = false
+    for (ch in pattern) {
+      if (ch == '\'') quoted = !quoted
+      if (!quoted && ch == 'a') marker = true else digits.append(ch)
+    }
+    return TimePatterns(digits.toString().trim(), if (marker) "a" else null)
+  }
 
   private fun fill(pattern: String, n: Int) = if ("%d" in pattern) pattern.replace("%d", n.toString()) else pattern
 
