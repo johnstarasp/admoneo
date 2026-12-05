@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useLiveQuery } from '@/data/use-live-query';
 import { useNow } from '@/hooks/use-now';
+import { nextPendingBySlot } from '@/domain/next-occurrence';
 import type { Occurrence, Reminder } from '@/domain/types';
 import type { DeleteIntent } from '@/features/home/use-home-view-model';
 import { useT } from '@/i18n';
@@ -22,6 +23,8 @@ export type ReminderDetailViewModel = {
   /** Last 20 non-pending occurrences, newest first. */
   recent: Occurrence[];
   pending: Occurrence | null;
+  /** The occurrence Stop repeating keeps: the next one by slot (a snoozed one counts at its slot). */
+  stopKeeps: Occurrence | null;
   /** The pending occurrence's time has already passed. */
   isOverdue: boolean;
   isStopped: boolean;
@@ -62,10 +65,11 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     else if (isLoaded && wasShown.current) onGone?.();
   }, [reminder, isLoaded, onGone]);
 
-  const { pending, recent } = useMemo(() => {
+  const { pending, stopKeeps, recent } = useMemo(() => {
     const all = data?.occurrences ?? [];
     return {
       pending: all.filter((o) => o.status === 'pending').sort((a, b) => a.fireAt - b.fireAt)[0] ?? null,
+      stopKeeps: nextPendingBySlot(all),
       recent: all
         .filter((o) => o.status !== 'pending')
         .sort((a, b) => b.scheduledAt - a.scheduledAt)
@@ -114,6 +118,7 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     scheduleLabel: label,
     recent,
     pending,
+    stopKeeps,
     isOverdue: pending !== null && pending.fireAt <= now,
     isStopped: reminder?.status === 'stopped',
     canStop: isRepeat && reminder?.status === 'active',
