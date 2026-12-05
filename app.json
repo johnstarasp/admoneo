@@ -94,6 +94,13 @@
       ],
       "./modules/alarm-kit/app.plugin.js",
       "./plugins/with-font-scale-config-changes.js",
+      [
+        "./plugins/with-android-accent-color.js",
+        {
+          "light": "#8E5BB8",
+          "dark": "#B4AEF5"
+        }
+      ],
       "@react-native-firebase/auth",
       "expo-apple-authentication",
       [

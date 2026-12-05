@@ -67,6 +67,8 @@ class NativeAlarmRecord : Record {
   @Field val snoozeCount: Int = 0
   @Field val colors: NativeAlarmColors? = null
   @Field val colorsDark: NativeAlarmColors? = null
+  /** BCP 47 tag of the app's language, e.g. "el-GR" (the full-screen alarm's clock). */
+  @Field val locale: String? = null
 
   fun toStored(): StoredAlarm = StoredAlarm(
     occurrenceId = occurrenceId,
@@ -85,6 +87,7 @@ class NativeAlarmRecord : Record {
     colorsDark = colorsDark?.toStored(),
     screenLabels = AlarmScreenLabels(labels.reminder, labels.done, labels.snoozeFor, labels.snoozedCount)
       .takeIf { it != AlarmScreenLabels() },
+    locale = locale?.takeIf { it.isNotBlank() },
   )
 }
 

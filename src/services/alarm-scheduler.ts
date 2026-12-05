@@ -1,10 +1,11 @@
 import * as AlarmKit from '@modules/alarm-kit';
 import type { AlarmColors, AlarmSyncOptions, NativeAlarm } from '@modules/alarm-kit';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 import { Platform } from 'react-native';
 
 import { getSettings } from '@/data/settings';
 import type { PlannedAlert } from '@/domain/alert-plan';
+import { intlLocale } from '@/i18n/format';
 import { getColors, type Scheme } from '@/theme';
 
 import { telemetry } from './telemetry';
@@ -30,8 +31,10 @@ function alarmColors(scheme: Scheme): AlarmColors {
  * Android-only fields: the full-screen alarm shows the note, "snoozed N×" and the app's colours,
  * all in the current language. `colors` is the app's light set, `colorsDark` the dark one (used in
  * system night mode); a forced app theme sends that scheme for both. Native fills `%d`.
+ * `locale` is the app's language (as in `formatTime`), so the screen's clock reads like the app's
+ * times rather than the system's; 12/24 h comes from the same system setting the app reads.
  */
-function androidExtras(a: PlannedAlert): Pick<NativeAlarm, 'note' | 'snoozeCount' | 'colors' | 'colorsDark'> & {
+function androidExtras(a: PlannedAlert): Pick<NativeAlarm, 'note' | 'snoozeCount' | 'colors' | 'colorsDark' | 'locale'> & {
   labels: Pick<NativeAlarm['labels'], 'reminder' | 'done' | 'snoozeFor' | 'snoozedCount'>;
 } {
   const theme = getSettings().theme;
@@ -42,6 +45,7 @@ function androidExtras(a: PlannedAlert): Pick<NativeAlarm, 'note' | 'snoozeCount
     snoozeCount: a.snoozeCount,
     colors: light,
     colorsDark: dark,
+    locale: intlLocale(i18next.language === 'el' ? 'el' : 'en'),
     labels: {
       reminder: t('alarm.reminder'),
       done: t('alarm.done'),

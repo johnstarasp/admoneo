@@ -39,6 +39,8 @@ data class StoredAlarm(
   val colorsDark: AlarmColors? = null,
   /** Full-screen alarm texts; null or blank values fall back (see [AlarmScreen.texts]). */
   val screenLabels: AlarmScreenLabels? = null,
+  /** BCP 47 tag of the app's language (e.g. "el-GR") for the screen's clock; null = system locale. */
+  val locale: String? = null,
 )
 
 /** One native action JS has not drained yet. Mirrors `AlarmAction` in `src/AlarmKit.types.ts`. */
@@ -129,6 +131,7 @@ object AlarmCodec {
       it.snoozedCount?.let { v -> l.put("snoozedCount", v) }
       o.put("screenLabels", l)
     }
+    r.locale?.let { o.put("locale", it) }
     return o
   }
 
@@ -159,6 +162,7 @@ object AlarmCodec {
       colors = o.optJSONObject("colors")?.let(::decodeColors),
       colorsDark = o.optJSONObject("colorsDark")?.let(::decodeColors),
       screenLabels = screenLabels,
+      locale = o.optStringOrNull("locale"),
     )
   }
 
