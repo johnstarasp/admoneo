@@ -2,6 +2,7 @@
   "expo": {
     "name": "Admoneo",
     "slug": "admoneo",
+    "owner": "johnstarasp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -113,6 +114,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "def934bc-2dd6-44da-a00f-9780be40b5c1"
+      }
     }
   }
 }
