@@ -1,18 +1,20 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
-import { radii, space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
+
+import { styles } from './DiagnosticsConsentCard.styles';
 
 /** One-time, small ask on Home: share anonymous usage and crash reports? Either answer hides it for good. */
-export const DiagnosticsConsentCard = memo(function DiagnosticsConsentCard({
+export const DiagnosticsConsentCard = memo(({
   onAnswer,
 }: {
   onAnswer: (granted: boolean) => void;
-}) {
+}) => {
   const t = useT();
   const { colors } = useTheme();
   return (
@@ -43,15 +45,5 @@ export const DiagnosticsConsentCard = memo(function DiagnosticsConsentCard({
     </Card>
   );
 });
+DiagnosticsConsentCard.displayName = 'DiagnosticsConsentCard';
 
-const styles = StyleSheet.create({
-  card: { marginBottom: space.lg, gap: space.md },
-  text: { gap: space.xs },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
-    borderRadius: radii.pill,
-  },
-});

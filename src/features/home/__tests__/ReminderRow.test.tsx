@@ -7,7 +7,7 @@ import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { ReminderRow } from '../components/ReminderRow';
+import { ReminderRowContainer as ReminderRow } from '../components/ReminderRowContainer';
 
 jest.mock('expo-localization', () => ({
   ...jest.requireActual<object>('expo-localization'),

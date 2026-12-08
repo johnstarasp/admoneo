@@ -1,134 +1,94 @@
-import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import type { HomeItem } from '@/domain/home';
 import { useT } from '@/i18n';
-import { formatCountdownTarget } from '@/i18n/format';
-import { useNow } from '@/hooks/use-now';
-import { useLocale } from '@/i18n/use-locale';
-import { motion, radii, space, useTheme, type ColorRole } from '@/theme';
+import { motion, useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
-import { alertIcon, joinMeta } from '../format';
-import { Countdown } from './Countdown';
+import { CountdownContainer } from './CountdownContainer';
+import { HeroButton } from './HeroButton';
+import { styles } from './NextUpCard.styles';
 
-type Props = {
-  item: HomeItem;
-  onOpen: (item: HomeItem) => void;
-  onDone: (occId: string) => void;
-  onSnooze: (occId: string) => void;
-  onEdit: (reminderId: string) => void;
+type NextUpCardProps = {
+  /** Changes with the occurrence, so a new one fades in. */
+  cardKey: string;
+  title: string;
+  icon: IconName;
+  /** "Next up · Alarm". */
+  label: string;
+  /** "Snoozed 2×", or null. */
+  snoozedText: string | null;
+  time: string;
+  fireAt: number;
+  a11yLabel: string;
+  snoozeLabel: string;
+  onOpen: () => void;
+  onDone: () => void;
+  onSnooze: () => void;
+  onEdit: () => void;
 };
 
-function HeroButton({
-  label,
-  icon,
-  primary,
-  onPress,
-}: {
-  label: string;
-  icon?: IconName;
-  primary?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const { isLarge } = useTextScale();
-  const fg: ColorRole = primary ? 'heroBackground' : 'onHero';
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityLabel={label}
-      style={[
-        styles.button,
-        isLarge && styles.buttonLarge,
-        { backgroundColor: primary ? colors.onHero : colors.heroAction },
-      ]}>
-      {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <Text variant="headline" color={fg}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 /** The "Next up" hero: tinted card, live countdown, Done / +N min / Edit. */
-export const NextUpCard = memo(function NextUpCard({ item, onOpen, onDone, onSnooze, onEdit }: Props) {
+export const NextUpCard = ({
+  cardKey,
+  title,
+  icon,
+  label,
+  snoozedText,
+  time,
+  fireAt,
+  a11yLabel,
+  snoozeLabel,
+  onOpen,
+  onDone,
+  onSnooze,
+  onEdit,
+}: NextUpCardProps) => {
   const t = useT();
-  const { lang, uses24h } = useLocale();
   const { colors, shadows } = useTheme();
   const { isEnlarged, isLarge } = useTextScale();
-  const { reminder, occurrence } = item;
-  const now = useNow(60_000);
-  const time = formatCountdownTarget(occurrence.fireAt, now, lang, uses24h);
-
   return (
     <Animated.View
-      key={occurrence.id}
+      key={cardKey}
       entering={FadeIn.duration(motion.normal)}
       style={[styles.card, { backgroundColor: colors.heroBackground }, shadows.floating]}>
       <Pressable
-        onPress={() => onOpen(item)}
+        onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={t('a11y.nextUp', { title: reminder.title, time })}
+        accessibilityLabel={a11yLabel}
         accessibilityHint={t('a11y.openReminder')}
         style={styles.body}>
         <View style={styles.labelRow}>
           <View style={styles.label}>
-            <Icon name={alertIcon(reminder.alertMode)} size={15} color="onHero" />
+            <Icon name={icon} size={15} color="onHero" />
             <Text variant="overline" color="onHero" numberOfLines={isLarge ? undefined : 1} style={styles.shrink}>
-              {joinMeta([t('home.nextUp'), t(`home.alertKind.${reminder.alertMode}`)])}
+              {label}
             </Text>
           </View>
-          {occurrence.snoozeCount > 0 ? (
+          {snoozedText ? (
             <Text variant="caption" color="onHeroMuted">
-              {t('edit.snoozedCount', { count: occurrence.snoozeCount })}
+              {snoozedText}
             </Text>
           ) : null}
         </View>
         <Text variant="title" color="onHero" numberOfLines={isLarge ? 4 : isEnlarged ? 3 : 2}>
-          {reminder.title}
+          {title}
         </Text>
       </Pressable>
       <View style={styles.timeRow}>
-        <Countdown target={occurrence.fireAt} />
+        <CountdownContainer target={fireAt} />
         <Text variant="headline" color="onHeroMuted" style={styles.tabular}>
           {time}
         </Text>
       </View>
       <View testID="next-up-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
-        <HeroButton label={t('actions.done')} icon="check" primary onPress={() => onDone(occurrence.id)} />
-        <HeroButton
-          label={t('actions.plusMinutes', { count: reminder.snoozeMinutes })}
-          onPress={() => onSnooze(occurrence.id)}
-        />
-        <HeroButton label={t('actions.edit')} onPress={() => onEdit(reminder.id)} />
+        <HeroButton label={t('actions.done')} icon="check" primary onPress={onDone} />
+        <HeroButton label={snoozeLabel} onPress={onSnooze} />
+        <HeroButton label={t('actions.edit')} onPress={onEdit} />
       </View>
     </Animated.View>
   );
-});
-
-const styles = StyleSheet.create({
-  card: { borderRadius: radii.lg, padding: space.xl, gap: space.xs, marginTop: space.lg },
-  body: { gap: space.sm },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  label: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, flexShrink: 1 },
-  shrink: { flexShrink: 1 },
-  timeRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm },
-  tabular: { fontVariant: ['tabular-nums'] },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
-  // Large text: one full-width button per line instead of a ragged wrap.
-  actionsLarge: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
-  buttonLarge: { justifyContent: 'center', paddingVertical: space.sm },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs + 2,
-    minHeight: 44,
-    paddingHorizontal: space.lg + 2,
-    borderRadius: radii.pill,
-  },
-});
+};

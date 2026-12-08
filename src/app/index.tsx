@@ -1,3 +1,3 @@
-import { HomeScreen } from '@/features/home/HomeScreen';
+import { HomeScreenContainer } from '@/features/home/HomeScreenContainer';
 
-export default HomeScreen;
+export default HomeScreenContainer;

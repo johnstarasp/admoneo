@@ -1,0 +1,32 @@
+import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
+
+/** Home header buttons (History, Settings) are 44 pt round at the default text size. */
+export const BUTTON_SIZE = 44;
+/** The round buttons grow less than their icon (Icon): enough to keep a margin around it. */
+export const BUTTON_SCALE_CAP = 1.4;
+
+/**
+ * Before the title's first text layout: the lift that centres the mark on the full-size English title
+ * (Manrope ExtraBold 34/41: cap centre 2.25 pt above the line-box centre = 0.08 × the 28 pt mark).
+ */
+export const MARK_CAP_LIFT = 0.08;
+
+/** The large title grows with Dynamic Type only up to this factor; it then shrinks to fit (long Greek word). */
+export const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
+/** From this text scale the buttons get their own row so the title (and mark) can use the full width. */
+export const STACK_AT_SCALE = 1.35;
+
+
+/** Reminder row checkbox and alert badges, in points at the default text size. */
+export const CHECK = 26;
+export const CHECK_ICON = 18;
+export const CHIP = 30;
+export const CHIP_ICON = 17;
+/** The checkbox and badges grow with the text, but less than it: they cost the title width. */
+export const CHECK_SCALE_CAP = 1.5;
+export const CHIP_SCALE_CAP = 1.5;
+/** Width of each swipe action (Done, Snooze, Delete). */
+export const ACTION_WIDTH = 84;
+
+/** The floating add button's diameter: fixed, so it covers as little of the list as possible. */
+export const ADD_BUTTON_SIZE = 60;

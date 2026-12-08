@@ -1,0 +1,175 @@
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import type { AccessibilityActionEvent } from 'react-native';
+import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+
+import type { HomeItem } from '@/domain/home';
+import { useT } from '@/i18n';
+import { formatDayHeader, formatTime } from '@/i18n/format';
+import { useLocale } from '@/i18n/use-locale';
+import { motion } from '@/theme';
+
+import { joinMeta, repeatMeta } from '../format';
+import type { HomeActionSource } from '../use-home-view-model';
+import { ReminderRow } from './ReminderRow';
+import { chipsFor } from './row-chips';
+
+/** A row's Done / Snooze come from a swipe, or from the row itself (checkbox, accessibility actions). */
+type RowSource = Extract<HomeActionSource, 'swipe' | 'row'>;
+
+export type ReminderRowContainerProps = {
+  item: HomeItem;
+  /** Already due and not done. A boolean (not the clock) so rows re-render only when it flips. */
+  isOverdue: boolean;
+  /** Prefix the time with the date (Later section). */
+  showDay: boolean;
+  /** Last row of its section: no gap below the card. */
+  isLast: boolean;
+  onPress: (item: HomeItem) => void;
+  onDone: (occId: string, source: RowSource) => void;
+  onSnooze: (occId: string, source: RowSource) => void;
+  onDelete: (item: HomeItem) => void;
+};
+
+/**
+ * One reminder card's behaviour: texts, swipe (right = Done; left reveals Snooze / Delete), the checkbox
+ * pop, and the accessibility actions. Draws ReminderRow.
+ */
+export const ReminderRowContainer = memo(
+  ({ item, isOverdue, showDay, isLast, onPress, onDone, onSnooze, onDelete }: ReminderRowContainerProps) => {
+    const t = useT();
+    const { lang, uses24h } = useLocale();
+    const reduceMotion = useReducedMotion();
+    const swipeRef = useRef<SwipeableMethods>(null);
+    const scale = useSharedValue(1);
+    const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+    const { reminder, occurrence } = item;
+    const occId = occurrence.id;
+    const isDone = occurrence.status === 'done';
+    const canSnooze = !isDone && reminder.status === 'active';
+
+    const time = formatTime(occurrence.fireAt, lang, uses24h);
+    const when = showDay ? joinMeta([formatDayHeader(occurrence.fireAt, lang), time]) : time;
+    const repeat = repeatMeta(reminder.schedule, t);
+    const snoozed =
+      !isDone && occurrence.snoozeCount > 0 ? t('edit.snoozedCount', { count: occurrence.snoozeCount }) : null;
+    const tail = joinMeta([repeat, snoozed, isDone && t('home.done')]);
+
+    const a11yLabel = [
+      t('a11y.reminderRow', { title: reminder.title, when }),
+      isOverdue && t('home.overdue'),
+      repeat && t('a11y.repeats', { label: repeat }),
+      snoozed,
+      t('a11y.alertWith', { kind: t(`home.alertKind.${reminder.alertMode}`) }),
+      isDone && t('a11y.completed'),
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    /**
+     * Snooze / Delete stay in the view tree behind a closed row. Hidden from VoiceOver / TalkBack (and UI
+     * tests) until the swipe opens them, or they would act on the row in front instead: the row itself
+     * already offers Done / Snooze / Delete as accessibility actions.
+     */
+    const [openFor, setOpenFor] = useState<string | null>(null);
+    // Keyed by occurrence, so a recycled row never shows another occurrence's actions as open.
+    const actionsOpen = openFor === occId;
+
+    // FlashList recycles row components: never let an open swipe carry over to another occurrence.
+    useEffect(() => {
+      swipeRef.current?.reset();
+    }, [occId]);
+
+    const done = useCallback(
+      (source: RowSource) => {
+        if (isDone) return;
+        if (!reduceMotion) {
+          scale.set(withSequence(withTiming(1.25, { duration: motion.fast }), withSpring(1, motion.spring)));
+        }
+        onDone(occId, source);
+      },
+      [isDone, reduceMotion, scale, onDone, occId],
+    );
+    const doneFromRow = useCallback(() => done('row'), [done]);
+
+    const snoozeFromSwipe = useCallback(() => {
+      swipeRef.current?.close();
+      onSnooze(occId, 'swipe');
+    }, [onSnooze, occId]);
+
+    const remove = useCallback(() => {
+      swipeRef.current?.close();
+      onDelete(item);
+    }, [onDelete, item]);
+
+    const open = () => onPress(item);
+
+    const onAccessibilityAction = (e: AccessibilityActionEvent) => {
+      switch (e.nativeEvent.actionName) {
+        case 'activate':
+          onPress(item);
+          break;
+        case 'markDone':
+          done('row');
+          break;
+        case 'snooze':
+          if (canSnooze) onSnooze(occId, 'row');
+          break;
+        case 'delete':
+          onDelete(item);
+          break;
+      }
+    };
+
+    const accessibilityActions = [
+      { name: 'activate' },
+      ...(isDone ? [] : [{ name: 'markDone', label: t('a11y.markDone') }]),
+      ...(canSnooze ? [{ name: 'snooze', label: t('a11y.snoozeReminder') }] : []),
+      { name: 'delete', label: t('a11y.deleteReminder') },
+    ];
+
+    const onSwipeOpen = (direction: SwipeDirection) => setOpenFor(direction === SwipeDirection.LEFT ? occId : null);
+    const onSwipeClose = () => setOpenFor(null);
+    const onSwipeWillOpen = (direction: SwipeDirection) => {
+      if (direction !== SwipeDirection.RIGHT) return;
+      swipeRef.current?.close();
+      done('swipe');
+    };
+
+    return (
+      <ReminderRow
+        title={reminder.title}
+        when={when}
+        tail={tail}
+        chips={chipsFor(item)}
+        isDone={isDone}
+        isOverdue={isOverdue}
+        showDay={showDay}
+        isLast={isLast}
+        canSnooze={canSnooze}
+        actionsOpen={actionsOpen}
+        a11yLabel={a11yLabel}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
+        swipeRef={swipeRef}
+        checkStyle={checkStyle}
+        onOpen={open}
+        onCheck={doneFromRow}
+        onSnooze={snoozeFromSwipe}
+        onDelete={remove}
+        onSwipeOpen={onSwipeOpen}
+        onSwipeClose={onSwipeClose}
+        onSwipeWillOpen={onSwipeWillOpen}
+      />
+    );
+  },
+);
+ReminderRowContainer.displayName = 'ReminderRowContainer';

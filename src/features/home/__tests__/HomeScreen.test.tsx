@@ -12,7 +12,7 @@ import { ThemeProvider } from '@/theme';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { HomeScreen } from '../HomeScreen';
+import { HomeScreenContainer as HomeScreen } from '../HomeScreenContainer';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
@@ -40,12 +40,12 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
 
 // Counts row renders; otherwise the real row.
 const mockRowRenders: { title: string; props: Record<string, unknown> }[] = [];
-jest.mock('../components/ReminderRow', () => {
+jest.mock('../components/ReminderRowContainer', () => {
   const React = jest.requireActual<typeof import('react')>('react');
-  const actual = jest.requireActual<typeof import('../components/ReminderRow')>('../components/ReminderRow');
-  const Inner = actual.ReminderRow as unknown as React.ComponentType<Record<string, unknown>>;
+  const actual = jest.requireActual<typeof import('../components/ReminderRowContainer')>('../components/ReminderRowContainer');
+  const Inner = actual.ReminderRowContainer as unknown as React.ComponentType<Record<string, unknown>>;
   return {
-    ReminderRow: React.memo(function CountingRow(props: Record<string, unknown>) {
+    ReminderRowContainer: React.memo(function CountingRow(props: Record<string, unknown>) {
       mockRowRenders.push({ title: (props.item as HomeItem).reminder.title, props });
       return React.createElement(Inner, props);
     }),
