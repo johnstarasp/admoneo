@@ -27,7 +27,7 @@ const KEY = 'settings.v1';
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   language: 'system',
-  defaultAlertMode: 'alarm',
+  defaultAlertMode: 'notification',
   defaultSnoozeMinutes: 10,
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',

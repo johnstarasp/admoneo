@@ -12,6 +12,8 @@ import { createAlarmScheduler, type AlarmScheduler } from './alarm-scheduler';
  *   keeps its Alarm/Both mode while permission is still undecided.
  * - Alarms are only *scheduled* when authorized; otherwise (unsupported, denied, not yet decided)
  *   every alert goes to notifications so nothing is left silent.
+ * - "Both" is scheduled twice: the alarm rings and the notification (with Done/Snooze) arrives at the
+ *   same time, so the reminder is still in Notification Center however the alarm was dismissed.
  * - An alarm AlarmKit failed to schedule is sent as a notification instead (it has no alarm, so
  *   it cannot ring twice).
  * - Settled occurrences (`dismissIds`) have their banners dismissed and their alarms stopped —
@@ -28,6 +30,7 @@ export function createCompositeScheduler(
       const supported = AlarmKit.isSupported();
       const usable = supported && AlarmKit.getAuthorization() === 'authorized';
       const wantedAsAlarm = (a: PlannedAlert) => usable && a.mode !== 'notification';
+      const wantedAsNotification = (a: PlannedAlert) => !wantedAsAlarm(a) || a.mode === 'both';
       const toAlarms = plan.filter(wantedAsAlarm);
 
       if (supported) {
@@ -39,7 +42,7 @@ export function createCompositeScheduler(
       const failed = supported ? await alarms.apply(toAlarms) : [];
       const fallback = new Set(failed.map((a) => a.id));
       await notifications.apply(
-        plan.filter((a) => !wantedAsAlarm(a) || fallback.has(a.id)),
+        plan.filter((a) => wantedAsNotification(a) || fallback.has(a.id)),
         dismissIds,
       );
     },

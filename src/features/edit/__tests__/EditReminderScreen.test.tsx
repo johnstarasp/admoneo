@@ -11,7 +11,7 @@ import type { ReminderDraft } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeReminder } from '@test/support/fixtures';
 
-import { EditReminderScreen, keyboardBottomOffset } from '../EditReminderScreen';
+import { EditReminderScreen, keyboardBottomOffset, revealOffset } from '../EditReminderScreen';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 
@@ -411,6 +411,22 @@ describe('EditReminderScreen', () => {
 
     it('without a sticky footer only the small gap is kept', () => {
       expect(keyboardBottomOffset(34, 34, false)).toBe(8);
+    });
+  });
+  describe('revealOffset', () => {
+    // Viewport 600 high, gap 16.
+    it('scrolls just far enough that an opened card ends inside the viewport', () => {
+      // Card 400..800 while scrolled to 0: its bottom (800 + 16) must reach 600 → scroll to 216.
+      expect(revealOffset(400, 400, 0, 600, 16)).toBe(216);
+    });
+
+    it('leaves the form alone when the card is already fully visible', () => {
+      expect(revealOffset(100, 300, 0, 600, 16)).toBeNull();
+      expect(revealOffset(400, 400, 300, 600, 16)).toBeNull();
+    });
+
+    it('a card taller than the viewport is aligned by its top, never scrolled past it', () => {
+      expect(revealOffset(400, 900, 0, 600, 16)).toBe(384);
     });
   });
 });
