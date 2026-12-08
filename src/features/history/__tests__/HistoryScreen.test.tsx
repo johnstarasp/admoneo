@@ -8,7 +8,7 @@ import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { HistoryScreen } from '../HistoryScreen';
+import { HistoryScreenContainer as HistoryScreen } from '../HistoryScreenContainer';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockServices = { service: { loadHistoryItems: () => mockLoad() }, scheduler: {} };

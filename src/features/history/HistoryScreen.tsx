@@ -1,78 +1,69 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { router, Stack } from 'expo-router';
-import { useCallback, useMemo, useRef } from 'react';
-import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Stack } from 'expo-router';
+import type { RefObject } from 'react';
+import { Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
-import type { HomeItem } from '@/domain/home';
+import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
+import { openReminder } from '@/features/home/home-navigation';
 import { useT } from '@/i18n';
-import { radii, space, useTheme } from '@/theme';
-import { useTextScale } from '@/theme/useTextScale';
+import { space, useTheme } from '@/theme';
 
 import { HistoryEmpty } from './components/HistoryEmpty';
 import { HistoryFilter } from './components/HistoryFilter';
-import { HistoryRow } from './components/HistoryRow';
-import { useHistoryViewModel, type HistoryDay } from './use-history-view-model';
+import { HistoryRowContainer } from './components/HistoryRowContainer';
+import { historyKeyOf, historyTypeOf, type HistoryListItem } from './history-list';
+import { styles } from './HistoryScreen.styles';
 
-type ListItem =
-  | { type: 'header'; key: string; label: string }
-  | { type: 'row'; key: string; item: HomeItem; isFirst: boolean; isLast: boolean };
-
-function flatten(days: HistoryDay[]): ListItem[] {
-  const out: ListItem[] = [];
-  for (const d of days) {
-    out.push({ type: 'header', key: `day:${d.dayStart}`, label: d.label });
-    d.items.forEach((item, i) =>
-      out.push({ type: 'row', key: item.occurrence.id, item, isFirst: i === 0, isLast: i === d.items.length - 1 }),
-    );
-  }
-  return out;
-}
-
-const keyOf = (i: ListItem) => i.key;
-const typeOf = (i: ListItem) => i.type;
-const openReminder = (item: HomeItem) =>
-  router.push({ pathname: '/reminder/[id]', params: { id: item.reminder.id } });
+type HistoryScreenProps = {
+  data: HistoryListItem[];
+  query: string;
+  filter: Filter;
+  /** The empty state's texts, or null while there are results. */
+  empty: { title: string; body: string | null } | null;
+  searchPlaceholder: string;
+  searchBarRef: RefObject<SearchBarCommands | null>;
+  onChangeQuery: (q: string) => void;
+  onSubmitSearch: () => void;
+  onSearchButtonPress: () => void;
+  onClearSearch: () => void;
+  onChangeFilter: (f: Filter) => void;
+};
 
 /** Past occurrences by day, with an All / Done / Missed filter and title search. */
-export function HistoryScreen() {
-  const vm = useHistoryViewModel();
+export const HistoryScreen = ({
+  data,
+  query,
+  filter,
+  empty,
+  searchPlaceholder,
+  searchBarRef,
+  onChangeQuery,
+  onSubmitSearch,
+  onSearchButtonPress,
+  onClearSearch,
+  onChangeFilter,
+}: HistoryScreenProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const { setQuery, submitSearch } = vm;
-  const onSubmitSearch = useCallback(() => {
-    Keyboard.dismiss();
-    submitSearch();
-  }, [submitSearch]);
-  // The native iOS search bar owns its keyboard: Keyboard.dismiss() does not reach it, so blur it through its ref.
-  const searchBarRef = useRef<SearchBarCommands | null>(null);
-  const onSearchButtonPress = useCallback(() => {
-    searchBarRef.current?.blur();
-    submitSearch();
-  }, [submitSearch]);
   const isIos = Platform.OS === 'ios';
-  // Larger text: the short placeholder fits the search field instead of truncating ("Search remin…").
-  const { isEnlarged } = useTextScale();
-  const searchPlaceholder = t(isEnlarged ? 'history.searchPlaceholderShort' : 'history.searchPlaceholder');
 
-  const data = useMemo(() => flatten(vm.days), [vm.days]);
-
-  const renderItem: ListRenderItem<ListItem> = ({ item }) =>
+  const renderItem: ListRenderItem<HistoryListItem> = ({ item }) =>
     item.type === 'header' ? (
       <SectionHeader title={item.label} />
     ) : (
-      <HistoryRow item={item.item} isFirst={item.isFirst} isLast={item.isLast} onPress={openReminder} />
+      <HistoryRowContainer item={item.item} isFirst={item.isFirst} isLast={item.isLast} onPress={openReminder} />
     );
 
   const header = (
     <View style={styles.header}>
       {isIos ? null : (
         <TextInput
-          value={vm.query}
-          onChangeText={setQuery}
+          value={query}
+          onChangeText={onChangeQuery}
           placeholder={searchPlaceholder}
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={t('history.searchPlaceholder')}
@@ -83,7 +74,7 @@ export function HistoryScreen() {
           style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
         />
       )}
-      <HistoryFilter value={vm.filter} onChange={vm.setFilter} />
+      <HistoryFilter value={filter} onChange={onChangeFilter} />
     </View>
   );
 
@@ -96,9 +87,9 @@ export function HistoryScreen() {
               ref: searchBarRef,
               placeholder: searchPlaceholder,
               autoCapitalize: 'none',
-              onChangeText: (e) => setQuery(e.nativeEvent.text),
+              onChangeText: (e) => onChangeQuery(e.nativeEvent.text),
               onSearchButtonPress,
-              onCancelButtonPress: () => setQuery(''),
+              onCancelButtonPress: onClearSearch,
             },
           }}
         />
@@ -106,12 +97,10 @@ export function HistoryScreen() {
       <FlashList
         data={data}
         renderItem={renderItem}
-        keyExtractor={keyOf}
-        getItemType={typeOf}
+        keyExtractor={historyKeyOf}
+        getItemType={historyTypeOf}
         ListHeaderComponent={header}
-        ListEmptyComponent={
-          vm.isEmpty ? <HistoryEmpty filter={vm.filter} isSearching={vm.query.trim().length > 0} /> : null
-        }
+        ListEmptyComponent={empty ? <HistoryEmpty title={empty.title} body={empty.body} /> : null}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
@@ -119,10 +108,4 @@ export function HistoryScreen() {
       />
     </View>
   );
-}
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  header: { gap: space.md },
-  search: { minHeight: 44, borderRadius: radii.md, paddingHorizontal: space.md },
-});
+};
