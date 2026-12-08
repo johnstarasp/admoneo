@@ -14,8 +14,8 @@ jest.mock('expo-localization', () => ({
   useCalendars: () => [{ uses24hourClock: true }],
 }));
 
-// The gesture itself is native; render the row content and the right actions, plus a stand-in for a
-// completed swipe to the right.
+// The gesture itself is native; render the row content and the right actions, plus stand-ins for a
+// completed swipe to the right and for opening the right actions with a swipe to the left.
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { forwardRef } = jest.requireActual<typeof import('react')>('react');
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -25,9 +25,10 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
       children?: React.ReactNode;
       renderRightActions?: () => React.ReactNode;
       onSwipeableWillOpen?: (direction: string) => void;
+      onSwipeableOpen?: (direction: string) => void;
     }
   >(function Swipeable(
-    { children, renderRightActions, onSwipeableWillOpen },
+    { children, renderRightActions, onSwipeableWillOpen, onSwipeableOpen },
     _ref,
   ) {
     return (
@@ -35,6 +36,7 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
         {children}
         {renderRightActions?.()}
         <Pressable testID="swipe-right" onPress={() => onSwipeableWillOpen?.('right')} />
+        <Pressable testID="swipe-left" onPress={() => onSwipeableOpen?.('left')} />
       </View>
     );
   });
@@ -95,9 +97,20 @@ describe('ReminderRow', () => {
     const h = handlers();
     await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
     await fireEvent.press(screen.getByTestId('swipe-right'));
+    await fireEvent.press(screen.getByTestId('swipe-left'));
     await fireEvent.press(screen.getByLabelText('Snooze'));
     expect(h.onDone).toHaveBeenCalledWith('r1@1', 'swipe');
     expect(h.onSnooze).toHaveBeenCalledWith('r1@1', 'swipe');
+  });
+
+  it('keeps Snooze / Delete out of the accessibility tree until the swipe opens them', async () => {
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
+    // Closed: they sit behind the row, where a tap would open the row instead.
+    expect(screen.queryByLabelText('Snooze')).toBeNull();
+    expect(screen.queryByLabelText('Delete')).toBeNull();
+    await fireEvent.press(screen.getByTestId('swipe-left'));
+    expect(screen.getByLabelText('Snooze')).toBeTruthy();
+    expect(screen.getByLabelText('Delete')).toBeTruthy();
   });
 
   it('marks an overdue row in its accessibility label', async () => {

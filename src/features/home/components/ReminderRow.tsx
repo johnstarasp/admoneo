@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import ReanimatedSwipeable, {
   SwipeDirection,
@@ -172,6 +172,15 @@ export const ReminderRow = memo(function ReminderRow({
     .filter(Boolean)
     .join(', ');
 
+  /**
+   * Snooze / Delete stay in the view tree behind a closed row. Hidden from VoiceOver / TalkBack (and UI
+   * tests) until the swipe opens them, or they would act on the row in front instead: the row itself
+   * already offers Done / Snooze / Delete as accessibility actions.
+   */
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  // Keyed by occurrence, so a recycled row never shows another occurrence's actions as open.
+  const actionsOpen = openFor === occId;
+
   // FlashList recycles row components: never let an open swipe carry over to another occurrence.
   useEffect(() => {
     swipeRef.current?.reset();
@@ -239,13 +248,19 @@ export const ReminderRow = memo(function ReminderRow({
           isDone ? undefined : () => <SwipeAction icon="check" label={t('actions.done')} bg="done" />
         }
         renderRightActions={() => (
-          <View style={styles.actions}>
+          <View
+            style={styles.actions}
+            testID="reminder-row-actions"
+            accessibilityElementsHidden={!actionsOpen}
+            importantForAccessibility={actionsOpen ? 'auto' : 'no-hide-descendants'}>
             {canSnooze ? (
               <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={snoozeFromSwipe} />
             ) : null}
             <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={remove} />
           </View>
         )}
+        onSwipeableOpen={(direction) => setOpenFor(direction === SwipeDirection.LEFT ? occId : null)}
+        onSwipeableClose={() => setOpenFor(null)}
         onSwipeableWillOpen={(direction) => {
           if (direction !== SwipeDirection.RIGHT) return;
           swipeRef.current?.close();
