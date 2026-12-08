@@ -8,7 +8,7 @@ import { MARK_CAP_LIFT, TITLE_MAX_SCALE } from './constants';
 import { HomeHeader } from './HomeHeader';
 import { markLift, type LineMetrics } from './mark-lift';
 
-type HomeHeaderContainerProps = { subtitle: string; onHistory: () => void; onSettings: () => void };
+type HomeHeaderContainerProps = { subtitle: string };
 
 /** Measures the title's first line so the brand mark sits on the centre of its capitals in every language. */
 export const HomeHeaderContainer = memo((props: HomeHeaderContainerProps) => {

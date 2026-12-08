@@ -15,7 +15,7 @@ import { ReminderRowContainer } from './components/ReminderRowContainer';
 import { SectionHeader } from './components/SectionHeader';
 import { SignInCard } from './components/SignInCard';
 import { homeKeyOf, homeTypeOf, type HomeListItem } from './home-list';
-import { addReminder, editReminder, openHistory, openReminder, openSettings } from './home-navigation';
+import { addReminder, editReminder, openReminder, openSettings } from './home-navigation';
 import { styles } from './HomeScreen.styles';
 import type { HomeActionSource } from './use-home-view-model';
 
@@ -76,9 +76,9 @@ export const HomeScreen = ({
 
   const header = (
     <View>
-      <HomeHeaderContainer subtitle={subtitle} onHistory={openHistory} onSettings={openSettings} />
+      <HomeHeaderContainer subtitle={subtitle} />
       {showConsentCard ? <DiagnosticsConsentCard onAnswer={onAnswerConsent} /> : null}
-      {/* Settings opens with Account at the top. */}
+      {/* Switches to the Settings tab, which opens with Account at the top. */}
       {showSignInCard ? <SignInCard onSignIn={openSettings} onDismiss={onDismissSignInCard} /> : null}
       {nextUp ? (
         <NextUpCardContainer
