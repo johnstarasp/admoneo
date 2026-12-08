@@ -5,9 +5,10 @@ import { updateSettings } from '@/data/settings';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 
-import RootLayout from '@/app/_layout';
 import { analytics } from '@/services/analytics';
-import Home from '@/app/index';
+import Home from '@/app/(tabs)/index';
+import { appRoutes } from '@test/support/app-routes';
+import el from '@/i18n/locales/el.json';
 
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
@@ -32,16 +33,23 @@ jest.mock('@/services/app-services', () => {
   };
 });
 
-const stub = () => null;
-const routes = {
-  _layout: RootLayout,
-  index: Home,
-  history: stub,
-  settings: stub,
-  'reminder/new': stub,
-  'reminder/[id]/index': stub,
-  'reminder/[id]/edit': stub,
-};
+const routes = appRoutes({ home: Home });
+
+type JsonNode = { type: string; props: Record<string, unknown>; children: (JsonNode | string)[] | null };
+
+/** The labels of the native tabs, in order (each native tab screen holds its label as `title`). */
+function tabTitles(tree: unknown): unknown[] {
+  const found: unknown[] = [];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node == null || typeof node !== 'object') return;
+    const n = node as JsonNode;
+    if (/^RNSTabsScreen/.test(n.type)) found.push(n.props.title);
+    n.children?.forEach(walk);
+  };
+  walk(tree);
+  return found;
+}
 
 describe('RootLayout', () => {
   beforeAll(() => initI18n('en'));
@@ -135,5 +143,18 @@ describe('RootLayout', () => {
     await act(async () => updateSettings({ diagnosticsConsent: 'denied' }));
     expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
     await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
+  });
+  it('shows the three tabs with translated labels and switches language in place', async () => {
+    const r = await renderRouter(routes, { initialUrl: '/settings' });
+    await waitFor(() => expect(tabTitles(r.toJSON())).toEqual([en.tabs.home, en.tabs.history, en.tabs.settings]));
+    await act(async () => updateSettings({ language: 'el' }));
+    expect(tabTitles(r.toJSON())).toEqual([el.tabs.home, el.tabs.history, el.tabs.settings]);
+    expect(r).toHavePathname('/settings');
+    await act(async () => updateSettings({ language: 'system' }));
+  });
+
+  it.each(['/', '/history', '/settings'])('keeps the old URL %s', async (url) => {
+    const r = await renderRouter(routes, { initialUrl: url });
+    expect(r).toHavePathname(url);
   });
 });

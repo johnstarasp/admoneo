@@ -13,10 +13,8 @@ export const AppStack = () => {
   const sheetOptions = sheetOptionsFor(Platform.OS, isLarge);
   return (
     <Stack screenOptions={screenOptions}>
-      {/* Home draws its own large title, subtitle and header buttons; its title backs the back button. */}
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="history" />
-      <Stack.Screen name="settings" />
+      {/* Home, History and Settings live in the bottom tabs; everything pushed or presented slides over them. */}
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="reminder/new" options={sheetOptions} />
       <Stack.Screen name="reminder/[id]/index" />
       <Stack.Screen name="reminder/[id]/edit" options={sheetOptions} />

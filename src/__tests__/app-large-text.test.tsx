@@ -3,7 +3,7 @@ import { act, renderRouter } from 'expo-router/testing-library';
 
 import { Platform } from 'react-native';
 
-import RootLayout from '@/app/_layout';
+import { appRoutes } from '@test/support/app-routes';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -24,16 +24,7 @@ jest.mock('@/services/app-services', () => {
   };
 });
 
-const stub = () => null;
-const routes = {
-  _layout: RootLayout,
-  index: stub,
-  history: stub,
-  settings: stub,
-  'reminder/new': stub,
-  'reminder/[id]/index': stub,
-  'reminder/[id]/edit': stub,
-};
+const routes = appRoutes();
 
 type JsonNode = { type: string; props: Record<string, unknown>; children: (JsonNode | string)[] | null };
 function find(tree: unknown, type: string): Record<string, unknown>[] {
