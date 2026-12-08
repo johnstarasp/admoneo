@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useRef, type ComponentRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -75,12 +75,23 @@ function HeaderMark({ size }: { size: number }) {
 }
 
 /**
- * Row centering puts the mark on the middle of the title's line box, which sits below the middle of its
- * capitals (the box keeps room for descenders). Measured on device: Manrope ExtraBold 34/41 has its cap
- * centre 2.25 pt above the line-box centre, i.e. 0.08 × the 28 pt mark; both scale together, so the lift
- * is kept as that fraction of the mark.
+ * Before the title's first text layout: the lift that centres the mark on the full-size English title
+ * (Manrope ExtraBold 34/41: cap centre 2.25 pt above the line-box centre = 0.08 × the 28 pt mark).
  */
 export const MARK_CAP_LIFT = 0.08;
+
+type LineMetrics = { y: number; ascender: number; capHeight: number };
+
+/**
+ * How far to move the mark (negative = up) so its centre sits on the centre of the title's capitals.
+ * Row centering puts it on the middle of the line box, but the capitals sit higher than that (the box
+ * keeps room for descenders), and when a long title (Greek «Υπενθυμίσεις») is shrunk to fit, its smaller
+ * capitals sit lower in the same box. So this uses the laid-out line, not fixed font numbers.
+ */
+export function markLift(line: LineMetrics, boxHeight: number): number {
+  const capCentre = line.y + line.ascender - line.capHeight / 2;
+  return capCentre - boxHeight / 2;
+}
 
 /** The large title grows with Dynamic Type only up to this factor; it then shrinks to fit (long Greek word). */
 const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
@@ -102,11 +113,19 @@ export const HomeHeader = memo(function HomeHeader({
   const stacked = fontScale >= STACK_AT_SCALE;
   // The mark tracks the title's size (capped like the title) so it never looks lost beside it.
   const markSize = scaledSize(HEADER_MARK_SIZE, fontScale, TITLE_MAX_SCALE);
+  const [line, setLine] = useState<LineMetrics | null>(null);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const onTitleTextLayout = useCallback((e: TextLayoutEvent) => {
+    const first = e.nativeEvent.lines[0];
+    if (first && first.capHeight > 0) setLine({ y: first.y, ascender: first.ascender, capHeight: first.capHeight });
+  }, []);
+  const onTitleLayout = useCallback((e: LayoutChangeEvent) => setTitleHeight(e.nativeEvent.layout.height), []);
+  const lift = line && titleHeight > 0 ? markLift(line, titleHeight) : -markSize * MARK_CAP_LIFT;
   return (
     <View style={[styles.row, stacked && styles.rowStacked]}>
       <View style={styles.titles}>
         <View style={styles.titleRow}>
-          <View style={{ top: -markSize * MARK_CAP_LIFT }}>
+          <View style={{ top: lift }}>
             <HeaderMark size={markSize} />
           </View>
           <Text
@@ -115,6 +134,8 @@ export const HomeHeader = memo(function HomeHeader({
             numberOfLines={1}
             adjustsFontSizeToFit
             maxFontSizeMultiplier={TITLE_MAX_SCALE}
+            onTextLayout={onTitleTextLayout}
+            onLayout={onTitleLayout}
             style={styles.title}
           >
             {t('home.title')}
