@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+
+import { askSkipOrDelete, confirmDelete, confirmStopRepeating } from '@/features/shared/delete-prompts';
+import { haptics } from '@/features/shared/haptics';
+import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
+import { useT } from '@/i18n';
+import { formatDayHeader, formatTime } from '@/i18n/format';
+import { useLocale } from '@/i18n/use-locale';
+import { space, useTheme } from '@/theme';
+
+import { DetailNotFound } from './components/DetailNotFound';
+import { editReminder, goBack } from './detail-navigation';
+import { ReminderDetailScreen } from './ReminderDetailScreen';
+import { styles } from './ReminderDetailScreen.styles';
+import { useReminderDetailViewModel } from './use-reminder-detail-view-model';
+
+type ReminderDetailScreenContainerProps = { reminderId: string; focusOccurrenceId?: string };
+
+/**
+ * Reminder detail's behaviour: the view model, haptics and confirms around each action, and the
+ * "opened from this alarm" focus.
+ *
+ * `focusOccurrenceId` (route `?focus=done&occurrence=<id>`, set when the app was opened from that
+ * occurrence's alarm, spec §7.1): while it is the pending occurrence it shows near the top as a
+ * highlighted card with a full-width Done, scrolled into view and given screen-reader focus;
+ * otherwise (already done, skipped, ...) the screen is the normal detail.
+ */
+export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }: ReminderDetailScreenContainerProps) => {
+  const vm = useReminderDetailViewModel(reminderId, goBack);
+  const t = useT();
+  const { lang, uses24h } = useLocale();
+  const { colors } = useTheme();
+  const { reminder, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
+  const dayAt = useCallback(
+    (ms: number) => t('detail.dayAt', { day: formatDayHeader(ms, lang), time: formatTime(ms, lang, uses24h) }),
+    [t, lang, uses24h],
+  );
+
+  const focused = focusOccurrenceId !== undefined && pending !== null && pending.id === focusOccurrenceId;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const focusDoneRef = useRef<HostInstance>(null);
+  const [focusY, setFocusY] = useState<number | null>(null);
+  useEffect(() => {
+    if (!focused || focusY === null) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, focusY - space.lg), animated: false });
+    const node = focusDoneRef.current;
+    if (node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+  }, [focused, focusY]);
+
+  const done = useCallback(() => {
+    haptics.success();
+    onDone();
+  }, [onDone]);
+  const stop = useCallback(() => {
+    haptics.light();
+    confirmStopRepeating(t, stopKeeps ? dayAt(stopKeeps.fireAt) : null, onStopRepeating);
+  }, [stopKeeps, t, dayAt, onStopRepeating]);
+  const remove = useCallback(() => {
+    if (!reminder) return;
+    haptics.light();
+    if (onDelete() === 'askSkipOrDelete') {
+      askSkipOrDelete(reminder.title, t, { onSkip, onDelete: onDeleteReminder });
+    } else {
+      confirmDelete(reminder.title, t, onDeleteReminder);
+    }
+  }, [reminder, onDelete, onSkip, onDeleteReminder, t]);
+  const edit = useCallback(() => editReminder(reminderId), [reminderId]);
+
+  if (!vm.isLoaded) return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
+  if (!reminder) return <DetailNotFound onBack={goBack} />;
+
+  const recent = vm.recent.map((occ) => ({
+    id: occ.id,
+    when: dayAt(occ.scheduledAt),
+    text: [outcomeLabel(occ, lang, uses24h, t), snoozedLabel(occ, t)].filter(Boolean).join(' · '),
+    isDone: occ.status === 'done',
+  }));
+
+  return (
+    <ReminderDetailScreen
+      reminder={reminder}
+      scheduleLabel={vm.scheduleLabel}
+      pending={pending}
+      pendingWhen={pending ? dayAt(pending.fireAt) : ''}
+      focused={focused}
+      isOverdue={vm.isOverdue}
+      isStopped={vm.isStopped}
+      canStop={vm.canStop}
+      recent={recent}
+      scrollRef={scrollRef}
+      focusDoneRef={focusDoneRef}
+      onFocusLayout={setFocusY}
+      onDone={done}
+      onEdit={edit}
+      onStopRepeating={stop}
+      onDelete={remove}
+    />
+  );
+};
