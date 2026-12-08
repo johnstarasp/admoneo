@@ -1,6 +1,16 @@
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Keyboard, Linking, Platform, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Keyboard,
+  Linking,
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -79,6 +89,16 @@ function useFocusAfterTransition(ref: RefObject<ComponentRef<typeof TextInput> |
 export function keyboardBottomOffset(footerHeight: number, footerBottomPadding: number, sticky: boolean): number {
   if (!sticky) return space.sm;
   return Math.max(0, footerHeight - (footerBottomPadding - space.sm)) + space.sm;
+}
+
+/**
+ * Where to scroll so a card that just opened (the inline calendar) is fully in view, or null when it already is.
+ * Scrolls only as far as needed for the card's bottom plus `gap` to reach the viewport's bottom; a card taller
+ * than the viewport is aligned by its top instead, so its start is never scrolled out of sight.
+ */
+export function revealOffset(top: number, height: number, scrollY: number, viewport: number, gap: number): number | null {
+  const target = Math.min(top + height + gap - viewport, top - gap);
+  return target > scrollY ? target : null;
 }
 
 function close(): void {
@@ -231,6 +251,14 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const [footerHeight, setFooterHeight] = useState(0);
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const noteRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  const scrollY = useRef(0);
+  const viewportHeight = useRef(0);
+  /** Set when the inline calendar opens: its first layout scrolls it into view. */
+  const revealPicker = useRef(false);
+  /** The open calendar's place in the form, kept so it can be revealed again once the sheet has grown. */
+  const pickerRect = useRef<{ y: number; height: number } | null>(null);
+  const sheetNavigation = useNavigation();
   /** The user chose Discard: stop guarding so the repeated close goes through. */
   const [discarded, setDiscarded] = useState(false);
 
@@ -254,6 +282,49 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
 
   const onFooterLayout = useCallback((e: LayoutChangeEvent) => setFooterHeight(e.nativeEvent.layout.height), []);
   const focusNote = useCallback(() => noteRef.current?.focus(), []);
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollY.current = e.nativeEvent.contentOffset.y;
+  }, []);
+  const reveal = useCallback(() => {
+    const rect = pickerRect.current;
+    if (!rect) return;
+    const target = revealOffset(rect.y, rect.height, scrollY.current, viewportHeight.current, space.md);
+    if (target !== null) requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: target, animated: true }));
+  }, []);
+  const onScrollLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const grew = e.nativeEvent.layout.height > viewportHeight.current;
+      viewportHeight.current = e.nativeEvent.layout.height;
+      // The sheet just grew to full height for the calendar: reveal it again with the new room.
+      if (grew && revealPicker.current) {
+        revealPicker.current = false;
+        reveal();
+      }
+    },
+    [reveal],
+  );
+  const onPickerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      if (!revealPicker.current) return;
+      const { y, height } = e.nativeEvent.layout;
+      pickerRect.current = { y, height };
+      // iOS 3/4 sheet on a small phone: the calendar is taller than the room left, so open the sheet fully
+      // and reveal once it has grown (onScrollLayout); otherwise reveal now.
+      if (Platform.OS === 'ios' && height + 2 * space.md > viewportHeight.current) {
+        sheetNavigation.setOptions({ sheetAllowedDetents: [1] });
+        // Already full height (nothing grows): reveal with the room there is, aligned by its top.
+        setTimeout(() => {
+          if (!revealPicker.current) return;
+          revealPicker.current = false;
+          reveal();
+        }, 400);
+        return;
+      }
+      revealPicker.current = false;
+      reveal();
+    },
+    [reveal, sheetNavigation],
+  );
 
   const { selectQuickTime, pickDateTime, onDatePickerOpened, save, setAlertMode } = vm;
 
@@ -285,7 +356,10 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
       return;
     }
     // Opening the inline picker also commits its starting value, so the button label is never stale.
-    if (!showInlinePicker) pickDateTime(pickerValue.getTime());
+    if (!showInlinePicker) {
+      pickDateTime(pickerValue.getTime());
+      revealPicker.current = true;
+    }
     setShowInlinePicker((v) => !v);
   };
 
@@ -337,6 +411,9 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
 
       {/* Scrolls the focused input clear of the keyboard plus the sticky footer riding on top of it. */}
       <KeyboardAwareScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        onLayout={onScrollLayout}
         style={styles.fill}
         contentContainerStyle={styles.content}
         bottomOffset={keyboardBottomOffset(footerHeight, footerBottomPadding, !footerEmpty)}
@@ -383,9 +460,11 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
           onPick={onPick}
         />
         {Platform.OS === 'ios' && showInlinePicker ? (
-          <Card style={styles.pickerCard}>
-            <InlineDateTimePicker value={pickerValue} minimumDate={new Date(vm.now)} onPick={pickDateTime} />
-          </Card>
+          <View onLayout={onPickerLayout}>
+            <Card style={styles.pickerCard}>
+              <InlineDateTimePicker value={pickerValue} minimumDate={new Date(vm.now)} onPick={pickDateTime} />
+            </Card>
+          </View>
         ) : null}
 
         {vm.alertModeOptions.length > 1 ? (

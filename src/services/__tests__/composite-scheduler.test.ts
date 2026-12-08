@@ -52,10 +52,11 @@ beforeEach(() => {
 });
 
 describe('createCompositeScheduler', () => {
-  it('routes notification alerts to notifications and alarm/both alerts to alarms', async () => {
+  it('routes alarm alerts to alarms, notification alerts to notifications, and Both to both', async () => {
     const { notifications, alarms, composite } = setup();
     await composite.apply(plan, new Set());
-    expect(notifications.apply).toHaveBeenCalledWith([plan[1]], new Set());
+    // Both rings the alarm and posts the notification at the same time.
+    expect(notifications.apply).toHaveBeenCalledWith([plan[1], plan[2]], new Set());
     expect(alarms.apply).toHaveBeenCalledWith([plan[0], plan[2]]);
   });
 
@@ -100,10 +101,10 @@ describe('createCompositeScheduler', () => {
     const { calls, notifications, alarms, composite } = setup();
     alarms.apply.mockImplementationOnce(async () => {
       calls.push('alarms.apply');
-      return [plan[2]];
+      return [plan[0]];
     });
     await composite.apply(plan, new Set());
-    expect(notifications.apply).toHaveBeenCalledWith([plan[1], plan[2]], new Set());
+    expect(notifications.apply).toHaveBeenCalledWith([plan[0], plan[1], plan[2]], new Set());
     expect(calls.indexOf('alarms.apply')).toBeLessThan(calls.indexOf('notifications.apply'));
   });
 
@@ -117,7 +118,7 @@ describe('createCompositeScheduler', () => {
     // b@1 was snoozed (settled banner, re-ring ahead): its alarm must not be stopped.
     const dismiss = new Set(['done@1', 'b@1']);
     await composite.apply(plan, dismiss);
-    expect(notifications.apply).toHaveBeenCalledWith([plan[1]], dismiss);
+    expect(notifications.apply).toHaveBeenCalledWith([plan[1], plan[2]], dismiss);
     expect(alarms.stop).toHaveBeenCalledWith(['done@1']);
     expect(calls.indexOf('alarms.stop')).toBeLessThan(calls.indexOf('alarms.apply'));
   });

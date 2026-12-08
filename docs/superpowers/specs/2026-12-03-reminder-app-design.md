@@ -106,7 +106,7 @@ Regular notifications use **`expo-notifications`** (with Done/Snooze action butt
 - Android: our full-screen Activity: big time, title, note, snooze count, **✓ Done · Snooze N min · Stop**.
 - Notification mode: notification with **Done** and **Snooze** actions on both platforms.
 
-**Settings**: account (backup status, Sign in with Apple/Google, sign out, **delete account**), default alert mode, default snooze length, theme (System/Light/Dark), language (System/English/Ελληνικά), notification/alarm permission status with a fix-it link, privacy policy, version.
+**Settings**: account (backup status, Sign in with Apple/Google, sign out, **delete account**), default alert mode (Notification on a new install), default snooze length, theme (System/Light/Dark), language (System/English/Ελληνικά), notification/alarm permission status with a fix-it link, privacy policy, version.
 
 **Onboarding**: none beyond permission prompts, asked in context (first time the user chooses Alarm/Notification), not at launch.
 
@@ -114,7 +114,7 @@ Regular notifications use **`expo-notifications`** (with Done/Snooze action butt
 
 - **Done on a one-time reminder** completes it.
 - **Done on a repeating reminder** completes only that occurrence; the next one is still scheduled. **Stop repeating** ends the series.
-- **Alert mode "Both"** (owner-approved): the **alarm rings**, and when it is stopped (not Done) a **notification stays** in Notification Center / on the lock screen until the occurrence is marked Done (it carries Done/Snooze actions). Done or Snooze from either clears both. Not two simultaneous alerts.
+- **Alert mode "Both"** (owner decision, 2026-12-08, replacing the earlier "alarm first, notification after Stop"): the **alarm rings and the notification arrives at the same time**. The notification (Done/Snooze) stays in Notification Center / on the lock screen however the alarm was dismissed. Done or Snooze from either clears both.
 - **Snooze** (from alarm, notification, swipe, or "+10 min" on the hero card) re-schedules that occurrence by its snooze length and increments the occurrence's `snoozeCount`.
 - **Stop** (alarm dismissed without Done) silences it; the occurrence stays pending/overdue until marked done.
 - **Missed repeats:** when the next occurrence of a repeating reminder becomes due, any earlier still-pending occurrence is closed as `missed` (visible in Reminder detail history, not on Home). Home therefore shows at most one row per repeating reminder. One-time reminders stay overdue until done/deleted.

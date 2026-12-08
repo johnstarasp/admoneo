@@ -521,7 +521,7 @@ describe('useEditReminderViewModel', () => {
       await saveNow(result.current.save);
       expect(loggedEvents()).toEqual([
         ['quick_time_chip', { chip: 'in1h' }],
-        ['reminder_created', { alert_mode: 'alarm', repeat_kind: 'daily', time_source: 'in1h', has_note: 0 }],
+        ['reminder_created', { alert_mode: 'notification', repeat_kind: 'daily', time_source: 'in1h', has_note: 0 }],
       ]);
     });
 
@@ -537,7 +537,7 @@ describe('useEditReminderViewModel', () => {
       expect(loggedEvents()).toEqual([
         ['quick_time_chip', { chip: 'tomorrow_morning' }],
         ['date_picker_opened', undefined],
-        ['reminder_created', { alert_mode: 'alarm', repeat_kind: 'every_n_days', time_source: 'custom', has_note: 1 }],
+        ['reminder_created', { alert_mode: 'notification', repeat_kind: 'every_n_days', time_source: 'custom', has_note: 1 }],
         ['note_added', { sheet: 'new' }],
       ]);
     });
