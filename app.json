@@ -3,7 +3,7 @@
     "name": "Admoneo",
     "slug": "admoneo",
     "owner": "johnstarasp",
-    "version": "1.0.0",
+    "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "reminderapp",
@@ -12,7 +12,10 @@
       "bundleIdentifier": "com.johnstarasp.reminderapp",
       "googleServicesFile": "./GoogleService-Info.plist",
       "icon": "./assets/expo.icon",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
