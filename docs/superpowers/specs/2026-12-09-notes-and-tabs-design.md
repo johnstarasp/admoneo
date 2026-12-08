@@ -1,6 +1,6 @@
 # Notes and bottom tabs: Design
 
-Status: awaiting owner approval · 2026-12-09 · builds on [the app design](2026-12-03-reminder-app-design.md)
+Status: approved by the owner on 2026-12-09 · 2026-12-09 · builds on [the app design](2026-12-03-reminder-app-design.md)
 
 ## 1. Intent and why
 
@@ -159,7 +159,10 @@ To make room, the app moves to four bottom tabs: **Home · Notes · History · S
   - title (optional)
   - category (optional; a picker showing each category's icon and colour)
   - the body: text or checklist
-- **Saving** is automatic as you type, like Apple Notes. There is no Save button.
+- **Saving** is automatic as you type, like Apple Notes, with no Save button (owner-approved).
+  - A write happens about 500 ms after typing stops, plus right away when leaving the note or when the app goes to the background. Never on every key press.
+  - Sync sends only the latest state of a note.
+  - While the keyboard is up, a **Done** button at the top right closes it. The text is already saved.
   - An empty note (no title, no text, no items) is discarded on leaving.
 - **Checklist editing:**
   - Return adds an item, and backspace on an empty item removes it.
@@ -311,6 +314,7 @@ To make room, the app moves to four bottom tabs: **Home · Notes · History · S
   - Pass if there are no blank rows and dropped frames stay at most 1% while flinging.
   - Do a drag-and-drop pass: long drags across the list with auto-scroll, checking the drop lands where released.
   - Report in `.superpowers/qa/perf-notes/report.md` with a table, the same as the reminders report.
+- Typing in a long note (≥ 2000 characters) on the SE stays smooth, with no dropped keystrokes or lag while autosave runs.
 - **Large text** (default, extra-extra-extra-large, accessibility-extra-large), dark mode and Greek screenshots of every new screen on the iPhone SE.
 
 ## 11. Calls made by the designer (owner, please glance)
@@ -318,7 +322,7 @@ To make room, the app moves to four bottom tabs: **Home · Notes · History · S
 1. Checklist items are stored inside the note, so simultaneous edits on two devices keep only the later one.
 2. Pinned notes are their own section, with their own order. Dragging doesn't cross between pinned and unpinned.
 3. Make reminder copies the note's text at that moment. It doesn't stay in sync.
-4. Notes save automatically, with no Save button. Empty notes are discarded.
+4. Notes save automatically (debounced) with a Done button that closes the keyboard; no Save button (owner-approved). Empty notes are discarded.
 5. Ticked checklist items move to the bottom.
 6. Search ignores accents, so Greek works without typing τόνους.
 7. Default category names follow the app language until the user renames them.
