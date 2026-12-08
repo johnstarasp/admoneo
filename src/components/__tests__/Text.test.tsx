@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react-native';
 import { initI18n, setLanguage } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 
-import { Text, uppercase } from '../Text';
+import { Text } from '../Text';
+import { uppercase } from '../text-case';
 
 describe('Text', () => {
   const wrap = (node: React.ReactNode) => <ThemeProvider preference="light">{node}</ThemeProvider>;

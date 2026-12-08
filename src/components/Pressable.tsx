@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@/theme';
 
-const MIN_TARGET = 44;
+import { MIN_TARGET } from './constants';
 
 export type AppPressableProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -17,7 +17,7 @@ export type AppPressableProps = Omit<PressableProps, 'style'> & {
 };
 
 /** Pressable with a >=44pt touch target, ripple on Android and opacity feedback on iOS. */
-export function Pressable({ style, hitSlop, android_ripple, ...rest }: AppPressableProps) {
+export const Pressable = ({ style, hitSlop, android_ripple, ...rest }: AppPressableProps) => {
   const { colors } = useTheme();
   return (
     <RNPressable
@@ -32,4 +32,4 @@ export function Pressable({ style, hitSlop, android_ripple, ...rest }: AppPressa
       ]}
     />
   );
-}
+};

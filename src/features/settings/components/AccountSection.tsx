@@ -1,7 +1,8 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { GoogleSignInButton, signInButtonHeight } from '@/components/GoogleSignInButton';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { signInButtonHeight } from '@/components/sign-in-button-height';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { showAlert } from '@/features/shared/native-alert';

@@ -4,7 +4,7 @@ import { Pressable } from './Pressable';
 import { Screen } from './Screen';
 import { Text } from './Text';
 
-export function ErrorFallback({ onRetry }: { onRetry: () => void }) {
+export const ErrorFallback = ({ onRetry }: { onRetry: () => void }) => {
   const t = useT();
   return (
     <Screen>
@@ -14,4 +14,4 @@ export function ErrorFallback({ onRetry }: { onRetry: () => void }) {
       </Pressable>
     </Screen>
   );
-}
+};

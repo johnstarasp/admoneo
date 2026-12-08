@@ -1,0 +1,24 @@
+import { Easing } from 'react-native-reanimated';
+
+export const LAUNCH_TIMING = {
+  hold: 150,
+  badgeAt: 300,
+  /** The flight starts here; touches pass through from then on. */
+  exitAt: 550,
+  flight: 600,
+  /** The quiet fade used when not opening on Home. */
+  fade: 300,
+  /** The header mark fades in under the landed tile (HEADER_MARK_FADE, 150 ms) before the overlay goes. */
+  landAt: 1150,
+  total: 1320,
+  skipFade: 200,
+  reducedFade: 200,
+  /** If the splash never reports hidden, stop covering the app after this long. */
+  safety: 4000,
+} as const;
+
+export const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
+export const DECEL = Easing.bezier(0.2, 0, 0, 1);
+export const GENTLE_SPRING = { damping: 14, stiffness: 200 };
+/** Flight progress over which the background fades (Home stays hidden while the tile is still big). */
+export const BG_FADE_RANGE = [0.55, 0.95];

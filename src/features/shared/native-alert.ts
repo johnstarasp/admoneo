@@ -1,7 +1,7 @@
 import i18next from 'i18next';
 import { Alert, Platform, type AlertButton } from 'react-native';
 
-import { uppercase } from '@/components/Text';
+import { uppercase } from '@/components/text-case';
 
 /**
  * `Alert.alert` for the app's prompts. Android shows dialog buttons in capitals using the system

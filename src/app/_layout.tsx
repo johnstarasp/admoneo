@@ -5,8 +5,9 @@ import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
-import { LaunchAnimation } from '@/components/LaunchAnimation';
-import { statusBarStyleFor, ThemedStatusBar } from '@/components/ThemedStatusBar';
+import { LaunchAnimationContainer } from '@/components/LaunchAnimationContainer';
+import { statusBarStyleFor } from '@/components/status-bar-style';
+import { ThemedStatusBar } from '@/components/ThemedStatusBar';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
 import { initI18n, setLanguage, useT } from '@/i18n';
 import { sheetOptionsFor } from '@/navigation/sheet-detents';
@@ -130,7 +131,7 @@ function RootLayout() {
           {/* Covers the already-mounted app until the brand animation ends; never gates loading. */}
           {!launchDone && (
             // A cold start from a notification or alarm opens on the reminder, not Home: no glide then.
-            <LaunchAnimation play={splashHidden} onFinish={finishLaunch} onHome={pathname === '/'} />
+            <LaunchAnimationContainer play={splashHidden} onFinish={finishLaunch} onHome={pathname === '/'} />
           )}
         </ThemeProvider>
       </KeyboardProvider>

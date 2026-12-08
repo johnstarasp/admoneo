@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme';
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+type CardProps = { children: ReactNode; style?: StyleProp<ViewStyle> };
+
+export const Card = ({ children, style }: CardProps) => {
   const { colors, radii, shadows, space } = useTheme();
   return (
     <View
@@ -14,4 +16,4 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
       {children}
     </View>
   );
-}
+};

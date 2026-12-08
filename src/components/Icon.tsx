@@ -1,48 +1,32 @@
 import { Platform } from 'react-native';
-import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 
 import { useTheme, type ColorRole } from '@/theme';
 
 import { iconFont } from '@/theme/icon-font';
 import { ICON_SCALE_CAP, scaledSize, useTextScale } from '@/theme/useTextScale';
 
-/** SF Symbol on iOS; Material Symbol on Android (Rounded: theme/icon-font.android.ts) and web. */
-type IconSpec = { ios: SFSymbol; android: AndroidSymbol };
+import { ICONS, type IconName, type IconSpec } from './icons';
 
-export const ICONS = {
-  alarm: { ios: 'alarm.fill', android: 'alarm' },
-  bell: { ios: 'bell.fill', android: 'notifications' },
-  repeat: { ios: 'repeat', android: 'repeat' },
-  clock: { ios: 'clock', android: 'schedule' },
-  gear: { ios: 'gearshape.fill', android: 'settings' },
-  plus: { ios: 'plus', android: 'add' },
-  check: { ios: 'checkmark', android: 'check' },
-  trash: { ios: 'trash', android: 'delete' },
-  snooze: { ios: 'moon.zzz.fill', android: 'bedtime' },
-  'chevron-right': { ios: 'chevron.right', android: 'chevron_right' },
-  search: { ios: 'magnifyingglass', android: 'search' },
-  calendar: { ios: 'calendar', android: 'calendar_today' },
-  minus: { ios: 'minus', android: 'remove' },
-  close: { ios: 'xmark', android: 'close' },
-} satisfies Record<string, IconSpec>;
-
-export type IconName = keyof typeof ICONS;
+export type { IconName } from './icons';
 
 /**
  * A decorative, theme-tinted symbol. Always hidden from assistive tech: label the control instead.
  * Grows with the system text size (up to ICON_SCALE_CAP) to keep pace with the text beside it; `fixedSize` opts out.
  */
-export function Icon({
-  name,
-  size: baseSize = 22,
-  color = 'text',
-  fixedSize = false,
-}: {
+type IconProps = {
   name: IconName;
   size?: number;
   color?: ColorRole;
   fixedSize?: boolean;
-}) {
+};
+
+export const Icon = ({
+  name,
+  size: baseSize = 22,
+  color = 'text',
+  fixedSize = false,
+}: IconProps) => {
   const { colors } = useTheme();
   const { fontScale } = useTextScale();
   const size = fixedSize ? baseSize : scaledSize(baseSize, fontScale, ICON_SCALE_CAP);
@@ -64,4 +48,4 @@ export function Icon({
       aria-hidden
     />
   );
-}
+};

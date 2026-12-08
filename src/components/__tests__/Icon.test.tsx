@@ -6,7 +6,8 @@ import type { ComponentProps, ReactNode } from 'react';
 
 import { ThemeProvider, useTheme, type ColorRole } from '@/theme';
 
-import { Icon, ICONS } from '../Icon';
+import { Icon } from '../Icon';
+import { ICONS } from '../icons';
 
 type SymbolProps = ComponentProps<typeof import('expo-symbols').SymbolView>;
 

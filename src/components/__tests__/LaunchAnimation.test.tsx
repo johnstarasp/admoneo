@@ -4,7 +4,9 @@ import { StrictMode, type ReactNode } from 'react';
 import { ThemeProvider } from '@/theme';
 
 import { resetLaunchStore, setHeaderMarkRect, useHeaderMarkRevealed } from '../launch/launch-store';
-import { chooseLaunchExit, LAUNCH_TIMING, LaunchAnimation } from '../LaunchAnimation';
+import { chooseLaunchExit } from '../launch/choose-launch-exit';
+import { LAUNCH_TIMING } from '../launch/constants';
+import { LaunchAnimationContainer as LaunchAnimation } from '../LaunchAnimationContainer';
 
 let mockReduceMotion = false;
 jest.mock('react-native-reanimated', () => ({
