@@ -1,0 +1,19 @@
+appId: com.johnstarasp.reminderapp
+name: "Header mark in Greek and English, dark"
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    timeout: 60000
+- runFlow:
+    file: ../e2e/sub/set-theme-lang.yaml
+    env: { THEME: "Dark|Σκούρο|Σκούρη", LANG: "Ελληνικά" }
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: hl-el
+- runFlow:
+    file: ../e2e/sub/set-theme-lang.yaml
+    env: { THEME: "Dark|Σκούρο|Σκούρη", LANG: "English" }
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: hl-en

@@ -1,0 +1,106 @@
+appId: com.johnstarasp.reminderapp
+name: Plan 6 final screenshot tour (current theme/language/text size)
+# env: P = <OUTDIR>/<device>-<lang>-<theme>-<size>
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-01-home
+- swipe:
+    start: 50%, 80%
+    end: 50%, 25%
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-02-home-scrolled
+- scrollUntilVisible:
+    element: "Open settings|Άνοιγμα ρυθμίσεων"
+    direction: UP
+# Add sheet: keyboard up with the title focused
+- tapOn: "Add reminder|Προσθήκη υπενθύμισης"
+- extendedWaitUntil:
+    visible: "New reminder|Νέα υπενθύμιση"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-03-add-keyboard
+- inputText: ${TITLE}
+- pressKey: Enter
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-04-add-next-note
+- inputText: ${NOTE}
+- pressKey: Enter
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-05-add-done-closed
+# Discard prompt
+- tapOn: "Cancel|Ακύρωση"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-06-discard-prompt
+- tapOn: "(?i)discard|(?i)απ[οό]ρριψη"
+- waitForAnimationToEnd
+# Edit from the next-up card
+- scrollUntilVisible:
+    element: "Edit|Επεξεργασία"
+    direction: DOWN
+- tapOn:
+    text: "Edit|Επεξεργασία"
+    index: 0
+- extendedWaitUntil:
+    visible: "Edit reminder|Επεξεργασία υπενθύμισης"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-07-edit
+- tapOn: "Cancel|Ακύρωση"
+- waitForAnimationToEnd
+# Detail of the repeating next-up, then the Stop repeating prompt
+- scrollUntilVisible:
+    element: "Next up: .*|Επόμενο: .*"
+    direction: UP
+- tapOn: "Next up: .*|Επόμενο: .*"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-08-detail
+- scrollUntilVisible:
+    element: "Stop repeating|Διακοπή επανάληψης"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Stop repeating|Διακοπή επανάληψης"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-09-stop-repeating-prompt
+- tapOn: "(?i)cancel|(?i)ακ[υύ]ρωση"
+- waitForAnimationToEnd
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+# History
+- scrollUntilVisible:
+    element: "Open history|Άνοιγμα ιστορικού"
+    direction: UP
+- tapOn: "Open history|Άνοιγμα ιστορικού"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-10-history-all
+- tapOn: "Done|Ολοκληρωμένα"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-11-history-done
+- tapOn: "Missed|Χαμένα"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-12-history-missed
+- tapOn: "All|Όλα"
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+# Settings (one scroll per shot so every section is seen, also at large text)
+- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- extendedWaitUntil:
+    visible: "ACCOUNT|ΛΟΓΑΡΙΑΣΜΟΣ|Account|Λογαριασμός"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${P}-13-settings-1
+- scroll
+- takeScreenshot: ${P}-14-settings-2
+- scroll
+- takeScreenshot: ${P}-15-settings-3
+- scroll
+- takeScreenshot: ${P}-16-settings-4
+- scroll
+- takeScreenshot: ${P}-17-settings-5
+- scroll
+- takeScreenshot: ${P}-18-settings-6
+- runFlow: sub/go-back.yaml

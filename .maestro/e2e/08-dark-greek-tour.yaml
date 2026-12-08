@@ -1,0 +1,56 @@
+appId: com.johnstarasp.reminderapp
+name: Screen tour in the current theme/language (screenshots of every main screen)
+# env: TAG (prefix for screenshot names). Run after setting theme/language/text size.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-1-home
+- scroll
+- takeScreenshot: ${TAG}-2-home-scrolled
+- scrollUntilVisible:
+    element: "Open settings|Άνοιγμα ρυθμίσεων"
+    direction: UP
+# Add sheet (FAB is the last accessible button: "Add reminder" / "Προσθήκη υπενθύμισης")
+- tapOn: "Add reminder|Προσθήκη υπενθύμισης|Add a reminder|Προσθήκη υπενθύμισης"
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-3-add-keyboard
+# Dismiss the keyboard by tapping the static "When" section label (hideKeyboard is flaky at huge text sizes)
+- tapOn: "WHEN|ΠΌΤΕ|When|Πότε"
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-4-add
+- scroll
+- takeScreenshot: ${TAG}-5-add-scrolled
+- tapOn: "Cancel|Ακύρωση"
+- waitForAnimationToEnd
+# Detail of the first open row
+- scrollUntilVisible:
+    element: ".*, .*alert: .*|.*, .*ειδοποίηση: .*"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: ".*, .*alert: .*|.*, .*ειδοποίηση: .*"
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-6-detail
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Open history|Άνοιγμα ιστορικού"
+    direction: UP
+- tapOn: "Open history|Άνοιγμα ιστορικού"
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-7-history
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-8-settings
+- scroll
+- takeScreenshot: ${TAG}-9-settings-mid
+- scroll
+- scroll
+- takeScreenshot: ${TAG}-10-settings-bottom
+- runFlow: sub/go-back.yaml

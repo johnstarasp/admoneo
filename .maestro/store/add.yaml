@@ -1,0 +1,40 @@
+appId: com.johnstarasp.reminderapp
+# Adds a reminder from Home in EN or EL. env: TITLE, CHIP (regex), MODE (regex), REPEAT (regex or "" for never)
+---
+- tapOn:
+    text: "Not now|Όχι τώρα"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "Add reminder|Add a reminder|Προσθήκη υπενθύμισης"
+- extendedWaitUntil:
+    visible: "New reminder|Νέα υπενθύμιση"
+    timeout: 5000
+- waitForAnimationToEnd
+- inputText: ${TITLE}
+- runFlow: ../e2e/sub/dismiss-keyboard.yaml
+- tapOn: ${CHIP}
+- scrollUntilVisible:
+    element: "(Repeat|Επανάληψη), .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ${MODE}
+- runFlow:
+    when:
+      true: ${REPEAT != ''}
+    commands:
+      - tapOn: "(Repeat|Επανάληψη), .*"
+      - waitForAnimationToEnd
+      - tapOn: ${REPEAT}
+      - waitForAnimationToEnd
+- tapOn: "(Add|Προσθήκη) · .*"
+- runFlow: ../e2e/sub/allow-prompts.yaml
+- runFlow:
+    when:
+      visible: "Saved\\..*|Αποθηκεύτηκε.*"
+    commands:
+      - tapOn: "Done|Έγινε"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    notVisible: "New reminder|Νέα υπενθύμιση"
+    timeout: 8000
+- waitForAnimationToEnd

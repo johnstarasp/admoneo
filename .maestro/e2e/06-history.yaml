@@ -1,0 +1,45 @@
+appId: com.johnstarasp.reminderapp
+name: History - filters All/Done/Missed, search, empty states, back title
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: "Open history"
+- extendedWaitUntil:
+    visible: "History"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: 06a-history-all
+- tapOn: "Done"
+- waitForAnimationToEnd
+- takeScreenshot: 06b-history-done
+- tapOn: "Missed"
+- waitForAnimationToEnd
+- takeScreenshot: 06c-history-missed
+- tapOn: "All"
+- tapOn: "Search reminders"
+- inputText: "vita"
+- waitForAnimationToEnd
+- takeScreenshot: 06d-history-search-hit
+- eraseText: 10
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "No matches"
+    timeout: 3000
+- takeScreenshot: 06e-history-search-empty
+- eraseText: 10
+- runFlow: sub/dismiss-keyboard.yaml
+# iOS 26 bottom search bar hides the nav bar while active; its close (x) button ends search
+- runFlow:
+    when:
+      visible: "close"
+    commands:
+      - tapOn: "close"
+- waitForAnimationToEnd
+- takeScreenshot: 06f-history-after-search
+- runFlow: sub/go-back.yaml
+- extendedWaitUntil:
+    visible: "Open history"
+    timeout: 5000

@@ -1,0 +1,31 @@
+appId: com.johnstarasp.reminderapp
+# Adds a reminder from Home. env: TITLE, CHIP (regex of a quick-time chip), MODE (Alarm|Notification|Alarm \\+ notification), REPEAT (Never|Daily|Weekdays|Weekly|Monthly|Custom)
+---
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- inputText: ${TITLE}
+- runFlow: dismiss-keyboard.yaml
+- tapOn: ${CHIP}
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ${MODE}
+- runFlow:
+    when:
+      true: ${REPEAT != 'Never'}
+    commands:
+      - tapOn: "Repeat, .*"
+      - scrollUntilVisible:
+          element: "Custom"
+          direction: DOWN
+          centerElement: true
+      - tapOn: ${REPEAT}
+- tapOn: "Add · .*"
+- runFlow: allow-prompts.yaml
+- runFlow: dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    notVisible: "New reminder"
+    timeout: 5000

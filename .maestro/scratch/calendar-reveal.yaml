@@ -1,0 +1,26 @@
+appId: com.johnstarasp.reminderapp
+name: "Opening the calendar scrolls it fully into view"
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: ../e2e/sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Open settings"
+    timeout: 60000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- waitForAnimationToEnd
+- inputText: "Calendar check"
+- runFlow: ../e2e/sub/dismiss-keyboard.yaml
+- takeScreenshot: cal-0-before
+- tapOn: "Pick a date and time|Pick…"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: cal-1-open

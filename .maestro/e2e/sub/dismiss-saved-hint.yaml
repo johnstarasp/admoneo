@@ -1,0 +1,10 @@
+appId: com.johnstarasp.reminderapp
+# After a save, the sheet stays open on a "Saved. … off" hint with a Done button; close it.
+---
+- runFlow:
+    when:
+      visible: "Saved\\..*"
+    commands:
+      - takeScreenshot: saved-hint-done
+      - tapOn: "Done"
+      - waitForAnimationToEnd

@@ -1,0 +1,130 @@
+appId: com.johnstarasp.reminderapp
+name: Settings - account (signed out), theme, colour, language + back title, defaults, privacy, links
+# Ends with English / System theme / Periwinkle restored.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: "Open settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 5000
+- waitForAnimationToEnd
+- assertVisible: "Not backed up"
+- assertVisible: "Your reminders stay on this phone. Sign in to back them up."
+- takeScreenshot: 07a-settings-top
+# Theme
+- tapOn: "Dark"
+- waitForAnimationToEnd
+- takeScreenshot: 07b-dark
+- tapOn: "Light"
+- waitForAnimationToEnd
+- takeScreenshot: 07d-light
+- tapOn:
+    text: "System default"
+    index: 0
+# Language -> Greek: the back button title must update at once (this branch's fix)
+- scrollUntilVisible:
+    element: "Ελληνικά"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Ελληνικά"
+- waitForAnimationToEnd
+- assertVisible: "Ρυθμίσεις"
+- assertVisible: "Υπενθυμίσεις"
+- takeScreenshot: 07e-greek-back-title
+- scrollUntilVisible:
+    element: "Προεπιλεγμένη ειδοποίηση"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 07f-greek-defaults
+- scroll
+- takeScreenshot: 07g-greek-bottom
+- scrollUntilVisible:
+    element: "Υπενθυμίσεις"
+    direction: UP
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+- takeScreenshot: 07h-greek-home
+- tapOn: "Άνοιγμα ιστορικού"
+- waitForAnimationToEnd
+- assertVisible: "Ιστορικό"
+- assertVisible: "Υπενθυμίσεις"
+- takeScreenshot: 07i-greek-history
+- runFlow: sub/go-back.yaml
+- waitForAnimationToEnd
+- tapOn: "Άνοιγμα ρυθμίσεων"
+- waitForAnimationToEnd
+# Back to English: again the back title must follow at once
+- scrollUntilVisible:
+    element: "English"
+    direction: DOWN
+    centerElement: true
+- tapOn: "English"
+- waitForAnimationToEnd
+- assertVisible: "Settings"
+- assertVisible: "Reminders"
+- takeScreenshot: 07j-english-back-title
+- scrollUntilVisible:
+    element: "Default alert"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 07k-en-defaults
+# Default snooze 5 -> back to 10
+- tapOn: "5 min"
+- tapOn: "10 min"
+# Privacy switch toggle on/off (the Switch exposes its value "0"/"1"; tapping the label does nothing)
+- scrollUntilVisible:
+    element: "Privacy policy"
+    direction: DOWN
+    centerElement: true
+- tapOn: "0"
+- takeScreenshot: 07l-privacy-on
+- tapOn: "1"
+- takeScreenshot: 07m-privacy-off
+- assertVisible: "Version.*"
+# Notifications row (On: plain row; Off: opens settings). The name card sits between it and Version.
+- scrollUntilVisible:
+    element: "Notifications, .*"
+    direction: UP
+    centerElement: true
+- tapOn: "Notifications, .*"
+- waitForAnimationToEnd
+- takeScreenshot: 07n-notifications-row-target
+# Alarms row when off -> where does it land?
+- runFlow:
+    when:
+      visible: "Alarms, Off.*"
+    commands:
+      - tapOn: "Alarms, Off.*"
+      - waitForAnimationToEnd
+      - takeScreenshot: 07o-alarms-row-target
+      - launchApp:
+          stopApp: false
+      - waitForAnimationToEnd
+# Privacy policy -> browser
+- runFlow:
+    when:
+      notVisible: "Privacy policy"
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Open settings"
+          timeout: 20000
+      - tapOn: "Open settings"
+      - scrollUntilVisible:
+          element: "Privacy policy"
+          direction: DOWN
+          centerElement: true
+- tapOn: "Privacy policy"
+# The page opens in Safari, another app: its text is not always readable here (iOS 27 shows a tip on
+# top). The screenshot below is the evidence; wait for it without failing the run.
+- extendedWaitUntil:
+    visible: ".*rivacy.*"
+    timeout: 10000
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 07p-privacy-policy-page
+- launchApp

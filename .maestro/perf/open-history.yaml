@@ -1,0 +1,7 @@
+appId: com.johnstarasp.reminderapp
+---
+- scrollUntilVisible:
+    element: "Open history"
+    direction: UP
+- tapOn: "Open history"
+- waitForAnimationToEnd

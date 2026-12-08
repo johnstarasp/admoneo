@@ -1,0 +1,16 @@
+appId: com.johnstarasp.reminderapp
+# Dismiss the keyboard in the Add/Edit sheet or History by tapping a static label.
+# (Maestro's hideKeyboard is unreliable on iOS 27 and at huge text sizes.)
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "WHEN|ΠΌΤΕ|ΠΟΤΕ|When|Πότε|ALERT ME WITH"
+          optional: true
