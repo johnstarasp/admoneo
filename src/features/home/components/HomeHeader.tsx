@@ -74,6 +74,14 @@ function HeaderMark({ size }: { size: number }) {
   );
 }
 
+/**
+ * Row centering puts the mark on the middle of the title's line box, which sits below the middle of its
+ * capitals (the box keeps room for descenders). Measured on device: Manrope ExtraBold 34/41 has its cap
+ * centre 2.25 pt above the line-box centre, i.e. 0.08 × the 28 pt mark; both scale together, so the lift
+ * is kept as that fraction of the mark.
+ */
+export const MARK_CAP_LIFT = 0.08;
+
 /** The large title grows with Dynamic Type only up to this factor; it then shrinks to fit (long Greek word). */
 const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
 /** From this text scale the buttons get their own row so the title (and mark) can use the full width. */
@@ -98,7 +106,9 @@ export const HomeHeader = memo(function HomeHeader({
     <View style={[styles.row, stacked && styles.rowStacked]}>
       <View style={styles.titles}>
         <View style={styles.titleRow}>
-          <HeaderMark size={markSize} />
+          <View style={{ top: -markSize * MARK_CAP_LIFT }}>
+            <HeaderMark size={markSize} />
+          </View>
           <Text
             variant="largeTitle"
             accessibilityRole="header"

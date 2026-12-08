@@ -17,6 +17,7 @@ const DYNAMIC_PREFIXES = [
   'edit.quick.', // `edit.quick.${q.key}`
   'edit.repeatValue.', // `edit.repeatValue.${kind}`
   'edit.repeatOption.', // `edit.repeatOption.${k}`
+  'settings.name.line', // `settings.name.line${n}` (NameCard cycles through them)
 ];
 const DYNAMIC_KEYS = ['home.today', 'home.tomorrow', 'home.later']; // `home.${sectionKey}`
 

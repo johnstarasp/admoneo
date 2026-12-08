@@ -16,6 +16,7 @@ import { space, useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSection } from './components/AccountSection';
+import { NameCard } from './components/NameCard';
 import { SettingsLinkRow } from './components/SettingsLinkRow';
 import { useSettingsViewModel, type AlarmStatus } from './use-settings-view-model';
 
@@ -197,6 +198,13 @@ export function SettingsScreen() {
           />
         </View>
       </Section>
+
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted" accessibilityRole="header">
+          {t('settings.name.section')}
+        </Text>
+        <NameCard />
+      </View>
 
       <Section title={t('settings.about')}>
         <Pressable
