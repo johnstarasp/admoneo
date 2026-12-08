@@ -50,4 +50,20 @@ describe('stack titles', () => {
     expect(backTitle(root, '__root:0', tEl)).toBeUndefined();
     expect(backTitle(undefined, 'c', tEl)).toBeUndefined();
   });
+  it('uses the focused tab title when the screen below is the tabs group', async () => {
+    const t = await translator('en');
+    const tabs = {
+      routes: [
+        { key: 'tabs-1', name: '(tabs)', state: { index: 1, routes: [{ key: 'h', name: 'index' }, { key: 'hi', name: 'history' }] } },
+        { key: 'rem-1', name: 'reminder/[id]/index' },
+      ],
+    };
+    expect(backTitle(tabs, 'rem-1', t)).toBe(en.screens.history);
+  });
+
+  it('falls back to the Home title when the tabs group has no nested state yet', async () => {
+    const t = await translator('el');
+    const tabs = { routes: [{ key: 'tabs-1', name: '(tabs)' }, { key: 'rem-1', name: 'reminder/[id]/index' }] };
+    expect(backTitle(tabs, 'rem-1', t)).toBe(el.home.title);
+  });
 });
