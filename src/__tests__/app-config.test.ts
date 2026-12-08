@@ -88,8 +88,12 @@ describe('eas.json build profiles', () => {
     expect(eas.build.production.android.buildType).toBe('app-bundle');
   });
 
-  it('keeps submit config free of secrets and ids', () => {
+  it('keeps submit config free of secrets and personal ids', () => {
     const text = JSON.stringify(eas.submit);
-    expect(text).not.toMatch(/ascAppId|serviceAccountKeyPath|appleId|appleTeamId/);
+    expect(text).not.toMatch(/serviceAccountKeyPath|"appleId"|appleTeamId/);
+  });
+
+  it('submits iOS to the App Store Connect app by its public id (also in the store URL)', () => {
+    expect(eas.submit.production.ios.ascAppId).toMatch(/^\d+$/);
   });
 });
