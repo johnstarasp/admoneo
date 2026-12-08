@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { SnoozeMinutes } from '@/domain/types';
-import { AlertModePicker } from '@/features/edit/components/AlertModePicker';
+import { AlertModePickerContainer } from '@/features/edit/components/AlertModePickerContainer';
 import { Chip } from '@/features/edit/components/Chip';
 import { SNOOZE_OPTIONS } from '@/features/edit/constants';
 import { useT } from '@/i18n';
@@ -63,7 +63,7 @@ export const SettingsScreen = ({
         {vm.alertModeOptions.length > 1 ? (
           <View style={styles.group}>
             <Text variant="body">{t('settings.defaultAlertMode')}</Text>
-            <AlertModePicker
+            <AlertModePickerContainer
               options={vm.alertModeOptions}
               value={settings.defaultAlertMode}
               onChange={vm.setDefaultAlertMode}

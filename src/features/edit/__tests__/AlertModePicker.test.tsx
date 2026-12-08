@@ -6,7 +6,7 @@ import el from '@/i18n/locales/el.json';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 
-import { AlertModePicker } from '../components/AlertModePicker';
+import { AlertModePickerContainer as AlertModePicker } from '../components/AlertModePickerContainer';
 
 const ui = (
   <ThemeProvider preference="light">

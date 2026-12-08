@@ -1,13 +1,14 @@
 import { memo } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { radii, space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
+
+import { styles } from './Chip.styles';
 
 /** Pill option: tint fill with onTint text when selected, card fill otherwise. */
-export const Chip = memo(function Chip({
+export const Chip = memo(({
   label,
   selected,
   icon,
@@ -22,7 +23,7 @@ export const Chip = memo(function Chip({
   /** Use 'radio' when chips form a single-choice group. */
   accessibilityRole?: 'button' | 'radio';
   onPress: () => void;
-}) {
+}) => {
   const { colors, shadows } = useTheme();
   return (
     <Pressable
@@ -40,17 +41,5 @@ export const Chip = memo(function Chip({
     </Pressable>
   );
 });
+Chip.displayName = 'Chip';
 
-const styles = StyleSheet.create({
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.md + 2,
-    paddingVertical: space.sm,
-    borderRadius: radii.pill,
-    maxWidth: '100%',
-  },
-  label: { flexShrink: 1 },
-});

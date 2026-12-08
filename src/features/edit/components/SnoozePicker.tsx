@@ -1,16 +1,16 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { SnoozeMinutes } from '@/domain/types';
 import { useT } from '@/i18n';
-import { space } from '@/theme';
 
 import { SNOOZE_OPTIONS } from '../constants';
 import { Chip } from './Chip';
 import { OptionRow } from './OptionRow';
+import { styles } from './SnoozePicker.styles';
 
 /** Snooze length row: 5 / 10 / 15 / 30 min. */
-export const SnoozePicker = memo(function SnoozePicker({
+export const SnoozePicker = memo(({
   value,
   expanded,
   onToggle,
@@ -20,7 +20,7 @@ export const SnoozePicker = memo(function SnoozePicker({
   expanded: boolean;
   onToggle: () => void;
   onChange: (m: SnoozeMinutes) => void;
-}) {
+}) => {
   const t = useT();
   return (
     <OptionRow
@@ -37,7 +37,5 @@ export const SnoozePicker = memo(function SnoozePicker({
     </OptionRow>
   );
 });
+SnoozePicker.displayName = 'SnoozePicker';
 
-const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});

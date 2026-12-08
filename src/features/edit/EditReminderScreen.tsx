@@ -27,9 +27,10 @@ import { openAlarmSettings } from '@/services/alarm-permissions';
 import { radii, space, useTheme } from '@/theme';
 import { TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
-import { AlertModePicker } from './components/AlertModePicker';
-import { InlineDateTimePicker, openAndroidDateTimePicker } from './components/DateTimePicker';
-import { RepeatPicker } from './components/RepeatPicker';
+import { AlertModePickerContainer } from './components/AlertModePickerContainer';
+import { openAndroidDateTimePicker } from './components/android-date-time-picker';
+import { InlineDateTimePicker } from './components/DateTimePicker';
+import { RepeatPickerContainer } from './components/RepeatPickerContainer';
 import { SnoozePicker } from './components/SnoozePicker';
 import { TimeChips } from './components/TimeChips';
 import { useEditReminderViewModel, type SaveBlock } from './use-edit-reminder-view-model';
@@ -470,12 +471,12 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
         {vm.alertModeOptions.length > 1 ? (
           <>
             <SectionLabel>{t('edit.alertWith')}</SectionLabel>
-            <AlertModePicker options={vm.alertModeOptions} value={vm.alertMode} onChange={onAlertMode} />
+            <AlertModePickerContainer options={vm.alertModeOptions} value={vm.alertMode} onChange={onAlertMode} />
           </>
         ) : null}
 
         <Card style={styles.optionsCard}>
-          <RepeatPicker
+          <RepeatPickerContainer
           value={vm.repeat}
             when={vm.when}
             monthDay={vm.monthDay}

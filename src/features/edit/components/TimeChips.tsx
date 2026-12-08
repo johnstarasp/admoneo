@@ -1,15 +1,15 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { QuickTimeKey } from '@/domain/quick-times';
 import { useT } from '@/i18n';
-import { space } from '@/theme';
 
 import type { TimeOption } from '../use-edit-reminder-view-model';
 import { Chip } from './Chip';
+import { styles } from './TimeChips.styles';
 
 /** "In 30 min · In 1 h · Tonight 20:00 · Tomorrow 9:00 · Pick…" */
-export const TimeChips = memo(function TimeChips({
+export const TimeChips = memo(({
   options,
   pickedLabel,
   onSelect,
@@ -20,7 +20,7 @@ export const TimeChips = memo(function TimeChips({
   pickedLabel: string | null;
   onSelect: (key: QuickTimeKey) => void;
   onPick: () => void;
-}) {
+}) => {
   const t = useT();
   return (
     <View style={styles.wrap}>
@@ -37,7 +37,5 @@ export const TimeChips = memo(function TimeChips({
     </View>
   );
 });
+TimeChips.displayName = 'TimeChips';
 
-const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-});
