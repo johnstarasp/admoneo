@@ -5,7 +5,7 @@ import { getSettings, updateSettings } from '@/data/settings';
 const DEFAULTS = {
   theme: 'system',
   language: 'system',
-  defaultAlertMode: 'alarm',
+  defaultAlertMode: 'notification',
   defaultSnoozeMinutes: 10,
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',

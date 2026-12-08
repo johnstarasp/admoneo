@@ -11,13 +11,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import expo.modules.notifications.notifications.model.NotificationContent
-import expo.modules.notifications.notifications.model.NotificationRequest
-import expo.modules.notifications.notifications.triggers.DateTrigger
-import expo.modules.notifications.service.NotificationsService
-import org.json.JSONObject
-import java.util.Date
-import expo.modules.notifications.notifications.model.Notification as ExpoNotification
 
 /** Channel name/description in the user's language, passed from JS at sync time. */
 data class AlarmChannelStrings(val name: String, val description: String?)
@@ -38,10 +31,6 @@ internal object AlarmNotifications {
   private const val TAG_PREFIX = "expo.modules.alarmkit.ringing:"
 
   private fun tag(occurrenceId: String) = TAG_PREFIX + occurrenceId
-
-  /** The JS scheduler's notification channel and category ("Both" follow-up). */
-  private const val REMINDERS_CHANNEL_ID = "reminders"
-  private const val REMINDER_CATEGORY = "reminder"
 
   /** Only used when JS never passed localized strings (e.g. first ring after an update). */
   private const val FALLBACK_CHANNEL_NAME = "Alarms"
@@ -142,28 +131,4 @@ internal object AlarmNotifications {
         .mapNotNull { it.tag?.takeIf { t -> t.startsWith(TAG_PREFIX) }?.removePrefix(TAG_PREFIX) }
         .toSet()
     }.getOrDefault(emptySet())
-
-  /**
-   * "Both" mode, after Stop: the same notification the JS scheduler would have posted for this
-   * occurrence (identifier = occurrenceId, category `reminder`, channel `reminders`, data
-   * `{ occurrenceId, reminderId, fireAt }`), presented through expo-notifications itself. Its
-   * Done/Snooze buttons therefore come from the JS-registered category and their responses reach
-   * the existing JS handling (listener, launch response, Android background task) unchanged.
-   */
-  fun postBothFollowUp(context: Context, record: StoredAlarm, now: Long) {
-    val content = NotificationContent.Builder()
-      .setTitle(record.title)
-      .setText(record.note)
-      .setCategoryId(REMINDER_CATEGORY)
-      .setAutoDismiss(true)
-      .setBody(
-        JSONObject()
-          .put("occurrenceId", record.occurrenceId)
-          .put("reminderId", record.reminderId)
-          .put("fireAt", record.fireAt),
-      )
-      .build()
-    val request = NotificationRequest(record.occurrenceId, content, DateTrigger(REMINDERS_CHANNEL_ID, record.fireAt))
-    NotificationsService.present(context, ExpoNotification(request, Date(now)))
-  }
 }

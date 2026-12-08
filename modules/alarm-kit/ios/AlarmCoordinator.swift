@@ -2,7 +2,6 @@ import AlarmKit
 import ExpoModulesCore
 import Foundation
 import SwiftUI
-import UserNotifications
 
 /// AlarmKit metadata for our alarms. Empty: everything the intents need is in `AlarmStore`.
 @available(iOS 26.0, *)
@@ -78,7 +77,7 @@ actor AlarmCoordinator {
   }
 
   /// JS-initiated silence (Done / Skip / Delete / stop repeating while scheduled or ringing): no action
-  /// is queued and no "Both" notification is posted, because JS already applied the change itself.
+  /// is queued, because JS already applied the change itself.
   func silence(_ occurrenceIds: [String]) async {
     _ = try? await serial { Self.performSilence(occurrenceIds) }
   }
@@ -184,11 +183,9 @@ actor AlarmCoordinator {
     let id = AlarmId.uuid(for: occurrenceId)
     try? manager.stop(id: id)
     try? manager.cancel(id: id)
-    let record = AlarmStore.shared.remove(id)
+    AlarmStore.shared.remove(id)
+    // "Both": JS already delivered the notification at fire time; it stays in Notification Center.
     queue(StoredAction(occurrenceId: occurrenceId, action: "stop", at: nowMs.rounded(.down)))
-    if let record, record.mode == "both" {
-      await postFollowUpNotification(record)
-    }
   }
 
   private static func performSilence(_ occurrenceIds: [String]) {
@@ -205,23 +202,6 @@ actor AlarmCoordinator {
     AlarmStore.shared.enqueue(action)
     NotificationCenter.default.post(
       name: .expoAlarmKitActionQueued, object: nil, userInfo: ["action": action.dictionary])
-  }
-
-  /// "Both" mode: after Stop, leave a notification with Done/Snooze that behaves exactly like one
-  /// the JS scheduler posts (same identifier, category and `content.data`; expo-notifications reads
-  /// a local notification's `data` straight from `userInfo`).
-  private static func postFollowUpNotification(_ record: StoredAlarm) async {
-    let content = UNMutableNotificationContent()
-    content.title = record.title
-    content.categoryIdentifier = "reminder"
-    content.sound = .default
-    content.userInfo = [
-      "occurrenceId": record.occurrenceId,
-      "reminderId": record.reminderId,
-      "fireAt": Int64(record.fireAt),
-    ]
-    let request = UNNotificationRequest(identifier: record.occurrenceId, content: content, trigger: nil)
-    try? await UNUserNotificationCenter.current().add(request)
   }
 
   /// User text (title) and JS-localized labels go in as a format *argument* ("%@"), never as a

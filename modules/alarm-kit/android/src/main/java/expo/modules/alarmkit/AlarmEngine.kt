@@ -125,12 +125,8 @@ internal object AlarmEngine {
       }
       AlarmScheduler.ACTION_STOP, AlarmScheduler.ACTION_AUTO_STOP -> {
         silence(context, occurrenceId)
+        // "Both": JS already posted the notification at fire time; it stays in the shade.
         queue(context, StoredAction.of(occurrenceId, "stop", at))
-        if (record.mode == "both") {
-          // runCatching also covers a binary without expo-notifications (compileOnly dependency).
-          runCatching { AlarmNotifications.postBothFollowUp(context, record, now) }
-            .onFailure { Log.w(LOG_TAG, "follow-up notification failed: ${it.javaClass.simpleName}") }
-        }
       }
     }
   }

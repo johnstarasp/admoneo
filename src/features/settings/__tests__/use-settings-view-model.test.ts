@@ -160,6 +160,7 @@ describe('useSettingsViewModel', () => {
   it('hides alarm options when unsupported and shows notification as the effective default', async () => {
     mockAlarmKitSupported.mockReturnValue(false);
     mockAlarmAvailability.mockReturnValue('unsupported');
+    updateSettings({ defaultAlertMode: 'alarm' });
     const { result } = await renderHook(() => useSettingsViewModel());
     expect(result.current.alertModeOptions).toEqual(['notification']);
     expect(result.current.settings.defaultAlertMode).toBe('notification');
