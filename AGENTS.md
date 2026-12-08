@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Component rules (owner's rules — apply to every new or changed component)
+
+- **Constants live in their own files, never inside a component file.** Put them in a `constants.ts` next to the feature (e.g. `src/features/home/constants.ts`) or in `src/theme` / `src/domain` when shared. A component file imports them.
+- **One component per file.** A file exports exactly one component. A sub-component, even a small one, gets its own file.
+- **Arrow functions.** Write components as arrow functions (`export const Row = (props: RowProps) => …`, `memo((props: RowProps) => …)`), and write the handlers and helpers inside them as arrow functions too. Do not use `function` declarations for components.
+- **View components are pure.** A view takes props and returns markup. No state, effects, data loading, services, navigation, timers or business rules. It may only read look-and-feel (theme, translations, safe-area insets, text scale). Conditions are limited to showing or hiding what the props say.
+- **Logic goes in a wrapper component (container).** When a view needs data or behavior, write a wrapper that holds the logic (hooks, view model, handlers) and renders the pure view with plain props. Name the pair clearly, for example `ReminderRowContainer.tsx` → `ReminderRow.tsx`.
+- **Tests follow the split.** Test pure views with props only. Test logic in the view-model hook or the container.
