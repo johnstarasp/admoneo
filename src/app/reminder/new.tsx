@@ -1,5 +1,5 @@
-import { EditReminderScreen } from '@/features/edit/EditReminderScreen';
+import { EditReminderScreenContainer } from '@/features/edit/EditReminderScreenContainer';
 
-export default function NewReminderScreen() {
-  return <EditReminderScreen />;
-}
+const NewReminderRoute = () => <EditReminderScreenContainer />;
+
+export default NewReminderRoute;

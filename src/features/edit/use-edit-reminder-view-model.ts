@@ -3,14 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSettings, updateSettings } from '@/data/settings';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
 import { nextTimes, startOfMinute } from '@/domain/recurrence';
-import type {
-  AlertMode,
-  Recurrence,
-  Reminder,
-  Schedule,
-  SnoozeMinutes,
-  Weekday,
-} from '@/domain/types';
+import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes, Weekday } from '@/domain/types';
 import { repeatMeta } from '@/features/home/format';
 import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
@@ -43,7 +36,6 @@ export type SaveOutcome = 'saved' | 'savedNotificationsOff' | 'savedAlarmsOff' |
 export type TimeOption = { key: QuickTimeKey; label: string; selected: boolean };
 
 export const ALL_ALERT_MODES: readonly AlertMode[] = ['alarm', 'notification', 'both'];
-export const SNOOZE_OPTIONS: readonly SnoozeMinutes[] = [5, 10, 15, 30];
 export const MIN_INTERVAL = 2;
 export const MAX_INTERVAL = 30;
 

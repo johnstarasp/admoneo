@@ -8,7 +8,7 @@ import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { ReminderDetailScreen } from '../ReminderDetailScreen';
+import { ReminderDetailScreenContainer as ReminderDetailScreen } from '../ReminderDetailScreenContainer';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 const DAY = 86_400_000;

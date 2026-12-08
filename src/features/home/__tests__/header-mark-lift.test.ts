@@ -1,4 +1,4 @@
-import { markLift } from '../components/HomeHeader';
+import { markLift } from '../components/mark-lift';
 
 describe('markLift', () => {
   it('lifts the mark onto the centre of full-size capitals (English title)', () => {

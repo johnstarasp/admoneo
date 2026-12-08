@@ -1,3 +1,3 @@
-import { HistoryScreen } from '@/features/history/HistoryScreen';
+import { HistoryScreenContainer } from '@/features/history/HistoryScreenContainer';
 
-export default HistoryScreen;
+export default HistoryScreenContainer;

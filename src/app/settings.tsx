@@ -1,3 +1,3 @@
-import { SettingsScreen } from '@/features/settings/SettingsScreen';
+import { SettingsScreenContainer } from '@/features/settings/SettingsScreenContainer';
 
-export default SettingsScreen;
+export default SettingsScreenContainer;

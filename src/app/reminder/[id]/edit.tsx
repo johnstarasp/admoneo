@@ -1,9 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { EditReminderScreen } from '@/features/edit/EditReminderScreen';
+import { EditReminderScreenContainer } from '@/features/edit/EditReminderScreenContainer';
 
-export default function EditReminderRoute() {
+const EditReminderRoute = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Remount per id so the form never shows another reminder's values.
-  return <EditReminderScreen key={id} reminderId={id} />;
-}
+  return <EditReminderScreenContainer key={id} reminderId={id} />;
+};
+
+export default EditReminderRoute;

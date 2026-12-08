@@ -1,4 +1,4 @@
-import { signInButtonHeight } from '../GoogleSignInButton';
+import { signInButtonHeight } from '../sign-in-button-height';
 
 describe('signInButtonHeight', () => {
   it('is 44 pt at the default text size and grows up to 1.6× with it', () => {

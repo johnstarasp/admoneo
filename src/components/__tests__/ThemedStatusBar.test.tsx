@@ -4,7 +4,8 @@ import * as RN from 'react-native';
 
 import { ThemeProvider, type ThemePreference } from '@/theme';
 
-import { statusBarStyleFor, ThemedStatusBar } from '../ThemedStatusBar';
+import { statusBarStyleFor } from '../status-bar-style';
+import { ThemedStatusBar } from '../ThemedStatusBar';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
 const mockStatusBar = StatusBar as unknown as jest.Mock;

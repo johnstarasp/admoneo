@@ -32,7 +32,7 @@ type Props = {
 };
 
 /** The app-icon tile (gradient, bell, ears, check badge) drawn from assets/brand/logo.svg geometry. */
-export const LogoTile = memo(function LogoTile({ size, ring, badge, idPrefix, style }: Props) {
+export const LogoTile = memo(({ size, ring, badge, idPrefix, style }: Props) => {
   const bellStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${ring ? ring.value : 0}deg` }] }));
   const badgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: badge ? badge.value : 1 }] }));
   const bg = `${idPrefix}Bg`;
@@ -100,3 +100,4 @@ export const LogoTile = memo(function LogoTile({ size, ring, badge, idPrefix, st
     </View>
   );
 });
+LogoTile.displayName = 'LogoTile';

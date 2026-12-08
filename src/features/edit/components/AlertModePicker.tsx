@@ -1,5 +1,4 @@
-import { memo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
@@ -7,32 +6,23 @@ import { Text } from '@/components/Text';
 import type { AlertMode } from '@/domain/types';
 import { alertIcon } from '@/features/home/format';
 import { useT } from '@/i18n';
-import { radii, space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
-/**
- * Narrowest segment (pt per unit of font scale) that still fits "Notification" / "Ειδοποίηση" and its
- * icon on one line at the 0.8 shrink floor. Narrower (very large Dynamic Type on a small phone), the
- * segments stack instead of truncating.
- */
-const MIN_SEGMENT_WIDTH = 96;
+import { styles } from './AlertModePicker.styles';
 
-/** Segmented Alarm / Notification / Both. Renders nothing when there is only one option. */
-export const AlertModePicker = memo(function AlertModePicker({
-  options,
-  value,
-  onChange,
-}: {
+type AlertModePickerProps = {
   options: AlertMode[];
   value: AlertMode;
   onChange: (m: AlertMode) => void;
-}) {
+  /** Too narrow for the segments side by side: one per line. */
+  stacked: boolean;
+  onLayout: (e: LayoutChangeEvent) => void;
+};
+
+/** Segmented Alarm / Notification / Both. */
+export const AlertModePicker = ({ options, value, onChange, stacked, onLayout }: AlertModePickerProps) => {
   const t = useT();
   const { colors, shadows } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const [width, setWidth] = useState(0);
-  if (options.length < 2) return null;
-  const stacked = width > 0 && width / options.length < MIN_SEGMENT_WIDTH * fontScale;
-  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   return (
     <View
       accessibilityRole="radiogroup"
@@ -69,21 +59,4 @@ export const AlertModePicker = memo(function AlertModePicker({
       })}
     </View>
   );
-});
-
-const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: radii.sm + 2, padding: 2, gap: 2 },
-  trackStacked: { flexDirection: 'column' },
-  segment: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.xs,
-    paddingVertical: space.sm,
-    borderRadius: radii.sm,
-  },
-  segmentStacked: { flex: 0 },
-  label: { flexShrink: 1, textAlign: 'center' },
-});
+};

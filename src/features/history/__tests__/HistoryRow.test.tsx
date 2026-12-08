@@ -6,7 +6,7 @@ import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { HistoryRow } from '../components/HistoryRow';
+import { HistoryRowContainer as HistoryRow } from '../components/HistoryRowContainer';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({

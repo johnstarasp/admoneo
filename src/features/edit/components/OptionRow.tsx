@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
+import { styles } from './OptionRow.styles';
+
 /** "↻ Repeat — Never ›" row that expands its options in place, so the sheet never nests. */
-export function OptionRow({
+export const OptionRow = ({
   icon,
   label,
   value,
@@ -22,7 +24,7 @@ export function OptionRow({
   expanded: boolean;
   onToggle: () => void;
   children: ReactNode;
-}) {
+}) => {
   const { colors } = useTheme();
   const { isLarge } = useTextScale();
   return (
@@ -60,13 +62,5 @@ export function OptionRow({
       ) : null}
     </View>
   );
-}
+};
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  label: { flexShrink: 0 },
-  value: { flex: 1, textAlign: 'right' },
-  stacked: { flex: 1 },
-  chevronOpen: { transform: [{ rotate: '90deg' }] },
-  body: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.md, gap: space.md },
-});

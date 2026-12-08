@@ -7,7 +7,7 @@ import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { NextUpCard } from '../components/NextUpCard';
+import { NextUpCardContainer as NextUpCard } from '../components/NextUpCardContainer';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
