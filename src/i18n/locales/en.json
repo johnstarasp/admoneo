@@ -152,7 +152,21 @@
     "shareDiagnosticsHint": "Helps fix bugs and improve the app. Your reminders and notes are never sent.",
     "smokeError": "Send test error report",
     "smokeCrash": "Test crash",
-    "account": "Account"
+    "account": "Account",
+    "name": {
+      "section": "The name",
+      "word": "admoneō",
+      "pron": "/adˈmo.ne.oː/",
+      "kind": "Latin · verb",
+      "senses": "1. I remind.  2. I warn.  3. I nudge, gently but firmly.",
+      "line1": "What Romans said before they had apps.",
+      "line2": "admonēre aliquem: to remind someone of something. Latin had the word; now it has the app.",
+      "line3": "Admoneo: Latin for “don’t forget the milk”.",
+      "line4": "Same root as “admonish”. We promise to be nicer about it.",
+      "line5": "Two thousand years later, still the right word for it.",
+      "next": "Tap for another",
+      "a11yHint": "Shows another line about the name"
+    }
   },
   "notification": {
     "channelName": "Reminders",
