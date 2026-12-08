@@ -1,9 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { space } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
+
+import { styles } from './SettingsLinkRow.styles';
 
 /**
  * One Settings row: label on the left, status on the right ("Alarms  On"). With `onPress` the whole
@@ -11,7 +12,7 @@ import { useTextScale } from '@/theme/useTextScale';
  * The accessible label is "label, value" either way. Large text: the status goes under the label, so
  * neither is squeezed into breaking mid-word.
  */
-export function SettingsLinkRow({
+export const SettingsLinkRow = ({
   label,
   value,
   onPress,
@@ -23,7 +24,7 @@ export function SettingsLinkRow({
   onPress?: () => void;
   action?: boolean;
   accessibilityRole?: 'link' | 'button';
-}) {
+}) => {
   const { isLarge } = useTextScale();
   const a11yLabel = `${label}, ${value}`;
   const rowStyle = [styles.row, isLarge && styles.rowLarge];
@@ -47,10 +48,5 @@ export function SettingsLinkRow({
       {content}
     </Pressable>
   );
-}
+};
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: space.md },
-  rowLarge: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
-  value: { flexShrink: 1, textAlign: 'right' },
-});

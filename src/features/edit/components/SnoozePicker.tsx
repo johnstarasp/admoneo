@@ -5,7 +5,7 @@ import type { SnoozeMinutes } from '@/domain/types';
 import { useT } from '@/i18n';
 import { space } from '@/theme';
 
-import { SNOOZE_OPTIONS } from '../use-edit-reminder-view-model';
+import { SNOOZE_OPTIONS } from '../constants';
 import { Chip } from './Chip';
 import { OptionRow } from './OptionRow';
 

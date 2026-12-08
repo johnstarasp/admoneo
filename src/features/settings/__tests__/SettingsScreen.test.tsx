@@ -7,7 +7,7 @@ import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 
-import { SettingsScreen } from '../SettingsScreen';
+import { SettingsScreenContainer as SettingsScreen } from '../SettingsScreenContainer';
 import type { AccountViewModel, SettingsViewModel } from '../use-settings-view-model';
 
 const signedOut = (): AccountViewModel => ({

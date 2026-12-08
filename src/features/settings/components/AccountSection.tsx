@@ -1,66 +1,35 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { signInButtonHeight } from '@/components/sign-in-button-height';
-import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { showAlert } from '@/features/shared/native-alert';
 import { useT } from '@/i18n';
-import { radii, space, useTheme, type ColorRole } from '@/theme';
+import { radii, useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import type { AccountViewModel } from '../use-settings-view-model';
-
-const BUTTON_HEIGHT = 44;
-const DISABLED_OPACITY = 0.45;
-
-function ActionRow({
-  label,
-  color,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  color: ColorRole;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={[styles.row, disabled ? styles.disabled : null]}>
-      <Text variant="body" color={color}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
+import { styles } from './AccountSection.styles';
+import { ActionRow } from './ActionRow';
 
 /**
  * Settings → Account: backup status, then Apple (when available) / Google sign-in, or Sync now, Sign out
  * and Delete account behind confirms. No email or name is shown: nothing personal is kept.
  */
-export function AccountSection({ account }: { account: AccountViewModel }) {
+type AccountSectionProps = {
+  account: AccountViewModel;
+  onSignOut: () => void;
+  onDeleteAccount: () => void;
+  onSignInApple: () => void;
+  onSignInGoogle: () => void;
+};
+
+export const AccountSection = ({ account, onSignOut, onDeleteAccount, onSignInApple, onSignInGoogle }: AccountSectionProps) => {
   const t = useT();
   const { colors, scheme } = useTheme();
   const { busy } = account;
   const { fontScale } = useTextScale();
   const signInHeight = signInButtonHeight(fontScale);
-
-  const confirmSignOut = () =>
-    showAlert(t('account.signOutTitle'), t('account.signOutMessage'), [
-      { text: t('actions.cancel'), style: 'cancel' },
-      { text: t('account.signOutConfirm'), onPress: account.signOut },
-    ]);
-  const confirmDelete = () =>
-    showAlert(t('account.deleteTitle'), t('account.deleteMessage'), [
-      { text: t('actions.cancel'), style: 'cancel' },
-      { text: t('account.deleteConfirm'), style: 'destructive', onPress: account.deleteAccount },
-    ]);
 
   return (
     <>
@@ -88,9 +57,9 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
             onPress={account.syncNow}
           />
           <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-          <ActionRow label={t('account.signOut')} color="text" disabled={busy} onPress={confirmSignOut} />
+          <ActionRow label={t('account.signOut')} color="text" disabled={busy} onPress={onSignOut} />
           <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-          <ActionRow label={t('account.deleteAccount')} color="overdue" disabled={busy} onPress={confirmDelete} />
+          <ActionRow label={t('account.deleteAccount')} color="overdue" disabled={busy} onPress={onDeleteAccount} />
         </View>
       ) : (
         <>
@@ -111,9 +80,7 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
                   cornerRadius={radii.md}
                   accessibilityState={{ disabled: busy }}
                   style={[styles.appleButton, { height: signInHeight }]}
-                  onPress={() => {
-                    if (!busy) account.signIn('apple');
-                  }}
+                  onPress={onSignInApple}
                 />
               </View>
             ) : null}
@@ -121,21 +88,11 @@ export function AccountSection({ account }: { account: AccountViewModel }) {
               label={t('account.signInWithGoogle')}
               disabled={busy}
               height={signInHeight}
-              onPress={() => account.signIn('google')}
+              onPress={onSignInGoogle}
             />
           </View>
         </>
       )}
     </>
   );
-}
-
-const styles = StyleSheet.create({
-  status: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  statusText: { flex: 1 },
-  buttons: { gap: space.sm },
-  appleButton: { width: '100%' },
-  row: { justifyContent: 'center', minHeight: BUTTON_HEIGHT },
-  disabled: { opacity: DISABLED_OPACITY },
-  separator: { height: StyleSheet.hairlineWidth },
-});
+};

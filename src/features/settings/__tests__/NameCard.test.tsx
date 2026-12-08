@@ -5,7 +5,8 @@ import el from '@/i18n/locales/el.json';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 
-import { NAME_LINES, NameCard } from '../components/NameCard';
+import { NAME_LINES } from '../components/constants';
+import { NameCardContainer as NameCard } from '../components/NameCardContainer';
 
 jest.mock('@/features/shared/haptics', () => ({ haptics: { light: jest.fn() } }));
 
