@@ -256,6 +256,9 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const viewportHeight = useRef(0);
   /** Set when the inline calendar opens: its first layout scrolls it into view. */
   const revealPicker = useRef(false);
+  /** The open calendar's place in the form, kept so it can be revealed again once the sheet has grown. */
+  const pickerRect = useRef<{ y: number; height: number } | null>(null);
+  const sheetNavigation = useNavigation();
   /** The user chose Discard: stop guarding so the repeated close goes through. */
   const [discarded, setDiscarded] = useState(false);
 
@@ -282,16 +285,46 @@ export function EditReminderScreen({ reminderId }: { reminderId?: string }) {
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollY.current = e.nativeEvent.contentOffset.y;
   }, []);
-  const onScrollLayout = useCallback((e: LayoutChangeEvent) => {
-    viewportHeight.current = e.nativeEvent.layout.height;
-  }, []);
-  const onPickerLayout = useCallback((e: LayoutChangeEvent) => {
-    if (!revealPicker.current) return;
-    revealPicker.current = false;
-    const { y, height } = e.nativeEvent.layout;
-    const target = revealOffset(y, height, scrollY.current, viewportHeight.current, space.md);
+  const reveal = useCallback(() => {
+    const rect = pickerRect.current;
+    if (!rect) return;
+    const target = revealOffset(rect.y, rect.height, scrollY.current, viewportHeight.current, space.md);
     if (target !== null) requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: target, animated: true }));
   }, []);
+  const onScrollLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const grew = e.nativeEvent.layout.height > viewportHeight.current;
+      viewportHeight.current = e.nativeEvent.layout.height;
+      // The sheet just grew to full height for the calendar: reveal it again with the new room.
+      if (grew && revealPicker.current) {
+        revealPicker.current = false;
+        reveal();
+      }
+    },
+    [reveal],
+  );
+  const onPickerLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      if (!revealPicker.current) return;
+      const { y, height } = e.nativeEvent.layout;
+      pickerRect.current = { y, height };
+      // iOS 3/4 sheet on a small phone: the calendar is taller than the room left, so open the sheet fully
+      // and reveal once it has grown (onScrollLayout); otherwise reveal now.
+      if (Platform.OS === 'ios' && height + 2 * space.md > viewportHeight.current) {
+        sheetNavigation.setOptions({ sheetAllowedDetents: [1] });
+        // Already full height (nothing grows): reveal with the room there is, aligned by its top.
+        setTimeout(() => {
+          if (!revealPicker.current) return;
+          revealPicker.current = false;
+          reveal();
+        }, 400);
+        return;
+      }
+      revealPicker.current = false;
+      reveal();
+    },
+    [reveal, sheetNavigation],
+  );
 
   const { selectQuickTime, pickDateTime, onDatePickerOpened, save, setAlertMode } = vm;
 
