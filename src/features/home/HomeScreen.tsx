@@ -115,6 +115,8 @@ export const HomeScreen = ({
         testID="status-bar-backdrop"
         style={[styles.statusBackdrop, { height: insets.top, backgroundColor: colors.background }]}
       />
+      {/* Inside the native tabs the bottom safe-area inset already includes the tab bar, so insets.bottom here
+          (and the list's bottom padding) clear the bar with no extra constant. Measured on iPhone SE and 17. */}
       {isEmpty ? null : (
         <AddButtonContainer onPress={addReminder} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
       )}
