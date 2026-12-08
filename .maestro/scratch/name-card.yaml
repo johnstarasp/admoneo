@@ -1,0 +1,19 @@
+appId: com.johnstarasp.reminderapp
+name: "Header mark and name card"
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: nc-0-home
+- tapOn: "Open settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Version.*"
+    direction: DOWN
+- takeScreenshot: nc-1-card
+- tapOn: "admoneō.*"
+- waitForAnimationToEnd
+- takeScreenshot: nc-2-tapped

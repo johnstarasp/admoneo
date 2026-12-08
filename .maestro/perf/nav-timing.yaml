@@ -1,0 +1,34 @@
+appId: com.johnstarasp.reminderapp
+name: Navigation timing loop (5x History, Settings, Add, Detail)
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Open settings"
+    timeout: 30000
+- waitForAnimationToEnd
+- repeat:
+    times: 5
+    commands:
+      - tapOn: "Open history"
+      - extendedWaitUntil: { visible: "History", timeout: 5000 }
+      - waitForAnimationToEnd
+      - runFlow: ../e2e/sub/go-back.yaml
+      - waitForAnimationToEnd
+      - tapOn: "Open settings"
+      - extendedWaitUntil: { visible: "Settings", timeout: 5000 }
+      - waitForAnimationToEnd
+      - runFlow: ../e2e/sub/go-back.yaml
+      - waitForAnimationToEnd
+      - tapOn: "Add reminder|Add a reminder"
+      - extendedWaitUntil: { visible: "Cancel", timeout: 5000 }
+      - waitForAnimationToEnd
+      - tapOn: "Cancel"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: ".*, alert: .*"
+          index: 0
+      - extendedWaitUntil: { visible: "Reminder", timeout: 5000 }
+      - waitForAnimationToEnd
+      - runFlow: ../e2e/sub/go-back.yaml
+      - waitForAnimationToEnd

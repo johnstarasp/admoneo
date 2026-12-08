@@ -1,0 +1,22 @@
+appId: com.johnstarasp.reminderapp
+# From Home: open Settings, pick THEME (System default|Light|Dark) and LANG (System default|English|Ελληνικά), return Home.
+# Works whichever language is current (labels in both languages).
+---
+- scrollUntilVisible:
+    element: "Open settings|Άνοιγμα ρυθμίσεων"
+    direction: UP
+- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- waitForAnimationToEnd
+- tapOn:
+    text: ${THEME}
+    index: 0
+- scrollUntilVisible:
+    element: "Ελληνικά"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: ${LANG}
+    below: "LANGUAGE|ΓΛΏΣΣΑ|ΓΛΩΣΣΑ|Language|Γλώσσα"
+- waitForAnimationToEnd
+- runFlow: go-back.yaml
+- waitForAnimationToEnd

@@ -1,0 +1,29 @@
+appId: com.johnstarasp.reminderapp
+name: Add 2nd and 3rd reminders (+ a far-future one); sign-in card after the 3rd
+# Precondition: 02 done (1 reminder created), consent answered.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertNotVisible: "Back up your reminders"
+- runFlow:
+    file: sub/add-reminder.yaml
+    env:
+      TITLE: "Take vitamins"
+      CHIP: "Tonight .*|Tomorrow (8|20):.*"
+      MODE: "Notification"
+      REPEAT: "Daily"
+- assertNotVisible: "Back up your reminders"
+- runFlow:
+    file: sub/add-reminder.yaml
+    env:
+      TITLE: "Stretch break"
+      CHIP: "In 1 h"
+      MODE: "Alarm \\+ notification"
+      REPEAT: "Never"
+- extendedWaitUntil:
+    visible: "Back up your reminders"
+    timeout: 5000
+- takeScreenshot: 03a-home-signin-card

@@ -1,0 +1,46 @@
+appId: com.johnstarasp.reminderapp
+name: "Store screenshots in the current language"
+# env: P (output prefix), NEWTITLE, DETAIL (title regex of a repeating reminder)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${P}-1-home
+# Add sheet, filled in
+- tapOn: "Add reminder|Προσθήκη υπενθύμισης"
+- extendedWaitUntil:
+    visible: "New reminder|Νέα υπενθύμιση"
+    timeout: 5000
+- waitForAnimationToEnd
+- inputText: ${NEWTITLE}
+- runFlow: ../e2e/sub/dismiss-keyboard.yaml
+- tapOn: "Tomorrow .*|Αύριο .*"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-2-add
+- tapOn: "Cancel|Ακύρωση"
+- waitForAnimationToEnd
+- tapOn:
+    text: "(?i)discard|(?i)απ[οό]ρριψη"
+    optional: true
+- waitForAnimationToEnd
+# Detail of a repeating reminder
+- tapOn: ${DETAIL}
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-3-detail
+- runFlow: ../e2e/sub/go-back.yaml
+- waitForAnimationToEnd
+# History
+- tapOn: "Open history|Άνοιγμα ιστορικού|History|Ιστορικό"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-4-history
+- runFlow: ../e2e/sub/go-back.yaml
+- waitForAnimationToEnd
+# Settings
+- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-5-settings
+- runFlow: ../e2e/sub/go-back.yaml
+- waitForAnimationToEnd

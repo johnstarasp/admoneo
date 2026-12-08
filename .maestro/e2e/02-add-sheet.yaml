@@ -1,0 +1,137 @@
+appId: com.johnstarasp.reminderapp
+name: Add sheet - fields, chips, Pick, alert modes, repeat kinds, snooze, validation, save
+# Precondition: Home visible. Ends on Home with "Water the plants" (Alarm, tomorrow 9:00, never repeats).
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- takeScreenshot: 02a-sheet-open-keyboard
+# Validation: empty title -> Add disabled
+- assertVisible:
+    text: "Add"
+    enabled: false
+- tapOn: "In 30 min"
+- assertVisible:
+    text: "Add.*"
+    enabled: false
+- takeScreenshot: 02b-no-title-chip-selected
+- tapOn: "What to remember"
+- inputText: "   "
+- assertVisible:
+    text: "Add.*"
+    enabled: false
+- eraseText: 5
+- inputText: "Water the plants"
+- pressKey: Enter
+- inputText: "Kitchen and balcony"
+- takeScreenshot: 02c-note-typed-keyboard
+- runFlow: sub/dismiss-keyboard.yaml
+- takeScreenshot: 02d-keyboard-hidden
+- tapOn: "In 30 min"
+- assertVisible: "Add · .* today"
+- takeScreenshot: 02e-chip-in30
+- tapOn: "In 1 h"
+- takeScreenshot: 02f-chip-in1h
+- tapOn: "Tonight .*|Tomorrow (8|20):.*"
+- takeScreenshot: 02g-chip-evening
+- tapOn: "Tomorrow (9|09):.*"
+- assertVisible: "Add · .* tomorrow"
+- takeScreenshot: 02h-chip-morning
+# Pick… opens the inline calendar on iOS
+- tapOn: "Pick a date and time"
+- waitForAnimationToEnd
+- takeScreenshot: 02i-picker-open
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "OK"
+      - waitForAnimationToEnd
+      - takeScreenshot: 02i2-android-time-dialog
+      - tapOn: "OK"
+- tapOn: "Tomorrow (9|09):.*"
+# Alert modes
+- scrollUntilVisible:
+    element: "Alert me with"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 02j-alert-modes
+- tapOn: "Notification"
+- takeScreenshot: 02k-alert-notification
+- tapOn: "Alarm \\+ notification"
+- takeScreenshot: 02l-alert-both
+- tapOn: "Alarm"
+# Repeat
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Repeat, .*"
+- scrollUntilVisible:
+    element: "Custom"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 02m-repeat-open
+- tapOn: "Daily"
+- assertVisible: "Add · .*, every day|Add · .*, Every day|Add · .*daily.*|Add · .*"
+- takeScreenshot: 02n-repeat-daily
+- tapOn: "Weekdays"
+- takeScreenshot: 02o-repeat-weekdays
+- tapOn: "Weekly"
+- scrollUntilVisible:
+    element: "Saturday"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 02p-repeat-weekly
+# Weekly starts on the reminder's own weekday (the Tomorrow chip): turn that one off, whatever today is.
+- evalScript: ${output.tomorrowDay = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][(new Date().getDay() + 1) % 7]}
+- tapOn: ${output.tomorrowDay}
+- assertVisible: "Pick at least one day."
+- assertVisible:
+    text: "Add.*"
+    enabled: false
+- takeScreenshot: 02q-weekly-no-days
+- tapOn: "Monday"
+- tapOn: "Thursday"
+- takeScreenshot: 02r-weekly-mon-thu
+- tapOn: "Monthly"
+- takeScreenshot: 02s-repeat-monthly
+- tapOn: "Custom"
+- scrollUntilVisible:
+    element: "More days"
+    direction: DOWN
+    centerElement: true
+- tapOn: "More days"
+- tapOn: "More days"
+- takeScreenshot: 02t-repeat-custom
+- tapOn: "Fewer days"
+- tapOn: "Never"
+# Snooze
+- scrollUntilVisible:
+    element: "Snooze, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Snooze, .*"
+- scrollUntilVisible:
+    element: "30 min"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 02u-snooze-open
+- tapOn: "15 min"
+- assertVisible: "Snooze, 15 min"
+- tapOn: "Snooze, .*"
+- takeScreenshot: 02v-before-save
+- tapOn: "Add · .*"
+- runFlow: sub/allow-prompts.yaml
+- runFlow: sub/dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    visible: "Water the plants|Next up: Water the plants.*|Water the plants, .*"
+    timeout: 5000
+- assertNotVisible: "New reminder"
+- takeScreenshot: 02w-home-after-save

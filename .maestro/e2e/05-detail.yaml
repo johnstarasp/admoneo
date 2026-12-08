@@ -1,0 +1,89 @@
+appId: com.johnstarasp.reminderapp
+name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
+# Precondition: 03 + 04 done ("Take vitamins" repeats daily and has an open occurrence).
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Open settings"
+    timeout: 30000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+- extendedWaitUntil:
+    visible: "Reminder"
+    timeout: 5000
+- waitForAnimationToEnd
+- assertVisible: "Up next"
+- assertVisible: "Recent"
+- assertVisible: ".*Every day.*"
+- takeScreenshot: 05a-detail-top
+- scroll
+- takeScreenshot: 05b-detail-bottom
+# Edit sheet: change the title, Save
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit reminder"
+    timeout: 5000
+- takeScreenshot: 05c-edit-sheet
+- tapOn: "What to remember"
+- eraseText: 30
+- inputText: "Take vitamins D"
+- runFlow: sub/dismiss-keyboard.yaml
+- tapOn: "Save · .*"
+- runFlow: sub/dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    visible: "Take vitamins D"
+    timeout: 5000
+- takeScreenshot: 05d-after-edit
+# Delete on a repeating reminder -> Skip this one
+- scrollUntilVisible:
+    element: "Delete"
+    direction: DOWN
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Skip this one"
+    timeout: 3000
+- takeScreenshot: 05e-repeat-delete-sheet
+- tapOn: "Skip this one"
+- waitForAnimationToEnd
+- assertVisible: ".*Skipped.*"
+- takeScreenshot: 05f-after-skip
+# Stop repeating
+- scrollUntilVisible:
+    element: "Stop repeating"
+    direction: DOWN
+- tapOn: "Stop repeating"
+- extendedWaitUntil:
+    visible: "Stop repeating\\?"
+    timeout: 3000
+- takeScreenshot: 05g-stop-prompt
+# The alert's destructive button (right of Cancel); index -1 hits the screen's own button on iOS 26
+- tapOn:
+    point: "70%,58%"
+- waitForAnimationToEnd
+# The next one stays as a one-time reminder: Up next remains, Stop repeating goes
+- assertVisible: "Up next"
+- assertNotVisible: "Stop repeating"
+- takeScreenshot: 05g-stopped
+# Delete (now a plain confirm)
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete reminder\\?"
+    timeout: 3000
+- takeScreenshot: 05h-delete-confirm
+# The alert's Delete sits beside its Cancel (the tree order differs between iOS 26 and 27)
+- tapOn:
+    text: "Delete"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete reminder\\?"
+    timeout: 5000
+# Back on Home, which may still be scrolled down to where the deleted row was.
+- scrollUntilVisible:
+    element: "Open settings"
+    direction: UP
+- assertNotVisible: "Take vitamins D.*"
+- takeScreenshot: 05i-home-after-delete

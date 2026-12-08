@@ -1,0 +1,43 @@
+appId: com.johnstarasp.reminderapp
+name: Store screenshots - seed sample reminders in the current language
+# env: T1..T5 titles, LANG_ADD (regex of the Add button label), ALL_CHIPS etc. are passed per language.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: ../e2e/sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks|Όχι, ευχαριστώ"
+    optional: true
+- runFlow:
+    file: ../e2e/sub/set-theme-lang.yaml
+    env:
+      THEME: ${THEME}
+      LANG: ${LANG}
+- runFlow:
+    file: add.yaml
+    env: { TITLE: "${T1}", CHIP: "${C_30}", MODE: "${M_ALARM}", REPEAT: "" }
+- runFlow:
+    file: add.yaml
+    env: { TITLE: "${T2}", CHIP: "${C_TONIGHT}", MODE: "${M_NOTIF}", REPEAT: "${R_DAILY}" }
+- runFlow:
+    file: add.yaml
+    env: { TITLE: "${T3}", CHIP: "${C_1H}", MODE: "${M_NOTIF}", REPEAT: "" }
+- tapOn:
+    text: "Not now|Όχι τώρα"
+    optional: true
+- runFlow:
+    file: add.yaml
+    env: { TITLE: "${T4}", CHIP: "${C_TOMORROW}", MODE: "${M_BOTH}", REPEAT: "${R_WEEKLY}" }
+- runFlow:
+    file: add.yaml
+    env: { TITLE: "${T5}", CHIP: "${C_TOMORROW}", MODE: "${M_ALARM}", REPEAT: "" }
+- tapOn:
+    text: "Not now|Όχι τώρα"
+    optional: true

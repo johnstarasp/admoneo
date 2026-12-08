@@ -1,0 +1,111 @@
+appId: com.johnstarasp.reminderapp
+name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe Done, countdown
+# Precondition: 02/03/03b done (Take vitamins daily exists, Renew library books in Later).
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    file: sub/add-reminder.yaml
+    env:
+      TITLE: "Pay the electricity bill"
+      CHIP: "In 30 min"
+      MODE: "Notification"
+      REPEAT: "Never"
+- runFlow:
+    file: sub/add-reminder.yaml
+    env:
+      TITLE: "Check the oven"
+      CHIP: "In 1 h"
+      MODE: "Notification"
+      REPEAT: "Never"
+- waitForAnimationToEnd
+- takeScreenshot: 04a-home-next-up
+# Countdown: next up shows "in 29m"/"in 30m"
+- assertVisible: "in (2[0-9]|30)m"
+# Swipe left reveals Snooze / Delete
+- scrollUntilVisible:
+    element: "Check the oven.*"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Check the oven.*"
+    direction: DOWN
+    centerElement: true
+- swipe:
+    from: "Check the oven.*"
+    direction: LEFT
+    duration: 700
+- waitForAnimationToEnd
+- takeScreenshot: 04b-swipe-left-actions
+- tapOn: "Snooze"
+- waitForAnimationToEnd
+- takeScreenshot: 04c-after-snooze
+# Delete a one-time reminder: confirm prompt, Cancel first, then Delete
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Check the oven.*"
+    direction: DOWN
+    centerElement: true
+- swipe:
+    from: "Check the oven.*"
+    direction: LEFT
+    duration: 700
+- waitForAnimationToEnd
+- tapOn: "Delete"
+- assertVisible: "Delete reminder?"
+- takeScreenshot: 04d-delete-confirm
+- tapOn: "Cancel"
+- assertVisible: "Check the oven.*"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Check the oven.*"
+    direction: DOWN
+    centerElement: true
+- swipe:
+    from: "Check the oven.*"
+    direction: LEFT
+    duration: 700
+- tapOn: "Delete"
+# The alert's Delete (the closed swipe actions are also in the tree)
+# The alert's Delete is the last "Delete" in the tree (iOS 27 alerts don't nest buttons under the title)
+- tapOn:
+    text: "Delete"
+    index: -1
+- waitForAnimationToEnd
+- assertNotVisible: "Check the oven.*"
+- takeScreenshot: 04e-after-delete
+# Repeating reminder: Skip this one / Delete reminder
+# (Today's occurrence is done -> plain "Delete reminder?" confirm; the open one in Tomorrow asks skip/delete)
+- scrollUntilVisible:
+    element: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    direction: DOWN
+    centerElement: true
+- swipe:
+    from: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    direction: LEFT
+    duration: 700
+- waitForAnimationToEnd
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Skip this one"
+    timeout: 3000
+- assertVisible: "Delete reminder"
+- takeScreenshot: 04f-repeat-delete-sheet
+- tapOn: "Skip this one"
+- waitForAnimationToEnd
+- takeScreenshot: 04g-after-skip
+# Swipe right = Done
+- scrollUntilVisible:
+    element: "Renew library books.*"
+    direction: DOWN
+    centerElement: true
+- swipe:
+    from: "Renew library books.*"
+    direction: RIGHT
+    duration: 700
+- waitForAnimationToEnd
+- takeScreenshot: 04h-after-swipe-done

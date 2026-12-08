@@ -1,0 +1,12 @@
+appId: com.johnstarasp.reminderapp
+---
+- repeat:
+    times: 12
+    commands:
+      - runFlow:
+          file: ../e2e/sub/add-reminder.yaml
+          env:
+            TITLE: "Seed reminder"
+            CHIP: "Tomorrow.*9.*"
+            MODE: "Notification"
+            REPEAT: "Never"
