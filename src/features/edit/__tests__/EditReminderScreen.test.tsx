@@ -11,7 +11,8 @@ import type { ReminderDraft } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeReminder } from '@test/support/fixtures';
 
-import { EditReminderScreen, keyboardBottomOffset, revealOffset } from '../EditReminderScreen';
+import { EditReminderScreenContainer as EditReminderScreen } from '../EditReminderScreenContainer';
+import { keyboardBottomOffset, revealOffset } from '../scroll-offsets';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 
