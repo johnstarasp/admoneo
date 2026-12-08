@@ -1,5 +1,5 @@
 appId: com.johnstarasp.reminderapp
-name: Settings - account (signed out), theme, colour, language + back title, defaults, privacy, links
+name: Settings tab - account (signed out), theme, language + tab labels, defaults, privacy, links
 # Ends with English / System theme / Periwinkle restored.
 ---
 - launchApp
@@ -7,9 +7,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
     visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
-- tapOn: "Open settings"
+- tapOn: "Settings"
 - extendedWaitUntil:
-    visible: "Settings"
+    visible: "Not backed up"
     timeout: 5000
 - waitForAnimationToEnd
 - assertVisible: "Not backed up"
@@ -25,7 +25,7 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - tapOn:
     text: "System default"
     index: 0
-# Language -> Greek: the back button title must update at once (this branch's fix)
+# Language -> Greek: the header and the tab labels switch at once, without leaving the tab
 - scrollUntilVisible:
     element: "Ελληνικά"
     direction: DOWN
@@ -33,8 +33,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - tapOn: "Ελληνικά"
 - waitForAnimationToEnd
 - assertVisible: "Ρυθμίσεις"
-- assertVisible: "Υπενθυμίσεις"
-- takeScreenshot: 07e-greek-back-title
+- assertVisible: "Αρχική"
+- assertVisible: "Ιστορικό"
+- takeScreenshot: 07e-greek-tabs
 - scrollUntilVisible:
     element: "Προεπιλεγμένη ειδοποίηση"
     direction: DOWN
@@ -42,22 +43,16 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - takeScreenshot: 07f-greek-defaults
 - scroll
 - takeScreenshot: 07g-greek-bottom
-- scrollUntilVisible:
-    element: "Υπενθυμίσεις"
-    direction: UP
-- runFlow: sub/go-back.yaml
-- waitForAnimationToEnd
+- runFlow: sub/go-home-tab.yaml
+- assertVisible: "Υπενθυμίσεις"
 - takeScreenshot: 07h-greek-home
-- tapOn: "Άνοιγμα ιστορικού"
+- tapOn: "Ιστορικό"
 - waitForAnimationToEnd
 - assertVisible: "Ιστορικό"
-- assertVisible: "Υπενθυμίσεις"
 - takeScreenshot: 07i-greek-history
-- runFlow: sub/go-back.yaml
+- tapOn: "Ρυθμίσεις"
 - waitForAnimationToEnd
-- tapOn: "Άνοιγμα ρυθμίσεων"
-- waitForAnimationToEnd
-# Back to English: again the back title must follow at once
+# Back to English: again the tab labels follow at once
 - scrollUntilVisible:
     element: "English"
     direction: DOWN
@@ -65,8 +60,8 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - tapOn: "English"
 - waitForAnimationToEnd
 - assertVisible: "Settings"
-- assertVisible: "Reminders"
-- takeScreenshot: 07j-english-back-title
+- assertVisible: "Home"
+- takeScreenshot: 07j-english-tabs
 - scrollUntilVisible:
     element: "Default alert"
     direction: DOWN
@@ -111,9 +106,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
     commands:
       - launchApp
       - extendedWaitUntil:
-          visible: "Open settings"
+          visible: "Reminders"
           timeout: 20000
-      - tapOn: "Open settings"
+      - tapOn: "Settings"
       - scrollUntilVisible:
           element: "Privacy policy"
           direction: DOWN

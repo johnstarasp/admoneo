@@ -1,11 +1,8 @@
 appId: com.johnstarasp.reminderapp
-# From Home: open Settings, pick THEME (System default|Light|Dark) and LANG (System default|English|Ελληνικά), return Home.
+# From any tab: open the Settings tab, pick THEME (System default|Light|Dark) and LANG (System default|English|Ελληνικά), return to the Home tab.
 # Works whichever language is current (labels in both languages).
 ---
-- scrollUntilVisible:
-    element: "Open settings|Άνοιγμα ρυθμίσεων"
-    direction: UP
-- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
 - tapOn:
     text: ${THEME}
@@ -18,5 +15,4 @@ appId: com.johnstarasp.reminderapp
     text: ${LANG}
     below: "LANGUAGE|ΓΛΏΣΣΑ|ΓΛΩΣΣΑ|Language|Γλώσσα"
 - waitForAnimationToEnd
-- runFlow: go-back.yaml
-- waitForAnimationToEnd
+- runFlow: go-home-tab.yaml

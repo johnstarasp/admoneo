@@ -4,7 +4,7 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings"
+    visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -83,7 +83,7 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
     timeout: 5000
 # Back on Home, which may still be scrolled down to where the deleted row was.
 - scrollUntilVisible:
-    element: "Open settings"
+    element: "Reminders"
     direction: UP
 - assertNotVisible: "Take vitamins D.*"
 - takeScreenshot: 05i-home-after-delete

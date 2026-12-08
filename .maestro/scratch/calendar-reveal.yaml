@@ -7,7 +7,7 @@ name: "Opening the calendar scrolls it fully into view"
       notifications: allow
 - runFlow: ../e2e/sub/allow-prompts.yaml
 - extendedWaitUntil:
-    visible: "Open settings"
+    visible: "Reminders"
     timeout: 60000
 - tapOn:
     text: "No thanks"

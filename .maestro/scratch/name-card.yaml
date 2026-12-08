@@ -3,12 +3,12 @@ name: "Header mark and name card"
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings"
+    visible: "Reminders"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: nc-0-home
-- tapOn: "Open settings"
+- tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element: "Version.*"

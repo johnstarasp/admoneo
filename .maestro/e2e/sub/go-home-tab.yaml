@@ -1,0 +1,5 @@
+appId: com.johnstarasp.reminderapp
+# Back to Home through the bottom tab bar (works in English and Greek).
+---
+- tapOn: "Home|Αρχική"
+- waitForAnimationToEnd
