@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { useCallback, type Ref } from 'react';
 import { View } from 'react-native';
 import type { PanGesture } from 'react-native-gesture-handler';
 import {
@@ -28,6 +28,8 @@ type ChecklistEditorProps = {
   /** Each item's field ref, so the container can move focus. */
   inputRefFor: (id: string) => Ref<TextInputHandle>;
   handlers: ChecklistItemHandlers;
+  /** False while a convert runs: the items are read-only. */
+  editable: boolean;
   onAddItem: () => void;
   onUntickAll: () => void;
 };
@@ -44,19 +46,26 @@ export const ChecklistEditor = ({
   dragPan,
   inputRefFor,
   handlers,
+  editable,
   onAddItem,
   onUntickAll,
 }: ChecklistEditorProps) => {
   const t = useT();
   const { colors } = useTheme();
-  const renderOpen = ({ item, index }: ReorderableListRenderItemInfo<ChecklistItem>) => (
-    <DraggableChecklistItemContainer
-      item={item}
-      index={index}
-      count={openItems.length}
-      inputRef={inputRefFor(item.id)}
-      handlers={handlers}
-    />
+  const openCount = openItems.length;
+  const renderOpen = useCallback(
+    ({ item, index }: ReorderableListRenderItemInfo<ChecklistItem>) => (
+      <DraggableChecklistItemContainer
+        item={item}
+        index={index}
+        isFirst={index === 0}
+        isLast={index === openCount - 1}
+        inputRef={inputRefFor(item.id)}
+        handlers={handlers}
+        editable={editable}
+      />
+    ),
+    [openCount, inputRefFor, handlers, editable],
   );
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => handlers.onMove(from, to);
   return (
@@ -75,13 +84,16 @@ export const ChecklistEditor = ({
       </Pressable>
       {doneItems.length > 0 ? (
         <View style={[styles.done, { borderTopColor: colors.separator }]}>
-          {doneItems.map((item) => (
+          {doneItems.map((item, index) => (
             <ChecklistItemRowContainer
               key={item.id}
               item={item}
-              open={null}
+              openIndex={null}
+              isFirst={index === 0}
+              isLast={index === doneItems.length - 1}
               inputRef={inputRefFor(item.id)}
               handlers={handlers}
+              editable={editable}
             />
           ))}
           <Pressable onPress={onUntickAll} accessibilityLabel={t('notes.untickAll')} style={styles.untick}>

@@ -16,6 +16,8 @@ type ChecklistItemRowProps = {
   testID?: string;
   text: string;
   done: boolean;
+  /** False while a convert runs. */
+  editable: boolean;
   inputRef: Ref<TextInputHandle>;
   /** The checkbox's spoken name: the item's text, or a generic name for a blank item. */
   checkboxLabel: string;
@@ -37,6 +39,7 @@ export const ChecklistItemRow = ({
   testID,
   text,
   done,
+  editable,
   inputRef,
   checkboxLabel,
   accessibilityActions,
@@ -67,6 +70,7 @@ export const ChecklistItemRow = ({
       <TextInput
         ref={inputRef}
         value={text}
+        editable={editable}
         onChangeText={onChangeText}
         onKeyPress={(e) => onKeyPress(e.nativeEvent.key)}
         onFocus={onFocus}

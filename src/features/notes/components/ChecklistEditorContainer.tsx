@@ -11,7 +11,12 @@ type ChecklistEditorContainerProps = {
   items: ChecklistItem[];
   /** The item to focus next, or null; `onFocusHandled` is called once it has focus. */
   focusItemId: string | null;
+  /** Backspace removed the first item of its group: focus goes to the title (`onFocusTitle`). */
+  focusTitle: boolean;
   onFocusHandled: () => void;
+  onFocusTitle: () => void;
+  /** False while a convert runs: the items are read-only. */
+  editable: boolean;
   onAddItemAfter: (afterId: string | null) => void;
   onEditItem: (id: string, text: string) => void;
   onDeleteItem: (id: string) => void;
@@ -26,7 +31,10 @@ type ChecklistEditorContainerProps = {
 export const ChecklistEditorContainer = ({
   items,
   focusItemId,
+  focusTitle,
   onFocusHandled,
+  onFocusTitle,
+  editable,
   onAddItemAfter,
   onEditItem,
   onDeleteItem,
@@ -76,6 +84,12 @@ export const ChecklistEditorContainer = ({
     };
   }, [focusItemId, onFocusHandled]);
 
+  useEffect(() => {
+    if (!focusTitle) return;
+    onFocusTitle();
+    onFocusHandled();
+  }, [focusTitle, onFocusTitle, onFocusHandled]);
+
   const handlers = useMemo<ChecklistItemHandlers>(
     () => ({
       onToggle: onToggleItem,
@@ -97,6 +111,7 @@ export const ChecklistEditorContainer = ({
       dragPan={dragPan}
       inputRefFor={inputRefFor}
       handlers={handlers}
+      editable={editable}
       onAddItem={onAddItem}
       onUntickAll={onUntickAll}
     />

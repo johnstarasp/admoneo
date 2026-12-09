@@ -43,6 +43,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
     onDelete: jest.fn(),
     onMove: jest.fn(),
   },
+  editable: true,
   onAddItem: jest.fn(),
   onUntickAll: jest.fn(),
   ...over,

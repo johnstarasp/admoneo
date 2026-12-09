@@ -22,6 +22,7 @@ type Props = ComponentProps<typeof ChecklistItemRow>;
 const baseProps = (over: Partial<Props> = {}): Props => ({
   text: 'Milk',
   done: false,
+  editable: true,
   inputRef: createRef<ComponentRef<typeof TextInput>>(),
   checkboxLabel: 'Milk',
   accessibilityActions: [],
@@ -73,6 +74,11 @@ describe('ChecklistItemRow', () => {
     expect(props.onChangeText).toHaveBeenCalledWith('Milks');
     await fireEvent(input, 'focus');
     expect(props.onFocus).toHaveBeenCalled();
+  });
+
+  it('is read-only while a convert runs', async () => {
+    await renderRow(baseProps({ editable: false }));
+    expect(screen.getByDisplayValue('Milk').props.editable).toBe(false);
   });
 
   it('strikes a done item through', async () => {

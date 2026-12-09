@@ -56,6 +56,7 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
     else bodyRef.current?.focus();
   }, [kind, focusFirstItem]);
   const onDone = useCallback(() => Keyboard.dismiss(), []);
+  const onFocusTitle = useCallback(() => titleRef.current?.focus(), []);
   const onMore = useCallback(() => showNoteMoreActions(kind, t, switchKind), [kind, t, switchKind]);
 
   if (vm.status === 'notFound') return <NoteNotFound onBack={closeNote} />;
@@ -73,12 +74,16 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
       headerAction={keyboardVisible ? 'done' : 'more'}
       onDone={onDone}
       onMore={onMore}
+      bodyEditable={!vm.converting}
       checklist={
         kind === 'checklist' ? (
           <ChecklistEditorContainer
             items={vm.items}
             focusItemId={vm.focusItemId}
+            focusTitle={vm.focusTitleRequested}
             onFocusHandled={vm.focusHandled}
+            onFocusTitle={onFocusTitle}
+            editable={!vm.converting}
             onAddItemAfter={vm.addItemAfter}
             onEditItem={vm.editItem}
             onDeleteItem={vm.deleteItem}

@@ -30,6 +30,8 @@ type NoteScreenProps = {
   onMore: () => void;
   /** A checklist note's items editor, shown instead of the body; null for a text note. */
   checklist: ReactElement | null;
+  /** False while a convert runs: the body is read-only. */
+  bodyEditable: boolean;
   categories: NoteCategory[];
   category: NoteCategory | null;
   onChangeCategory: (id: string | null) => void;
@@ -53,6 +55,7 @@ export const NoteScreen = ({
   onDone,
   onMore,
   checklist,
+  bodyEditable,
   categories,
   category,
   onChangeCategory,
@@ -68,8 +71,10 @@ export const NoteScreen = ({
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <NoteHeader action={headerAction} onDone={onDone} onMore={onMore} />
       <KeyboardAwareScrollView
-        // A checklist's reorderable list needs its own scroll container around it.
-        ScrollViewComponent={checklist ? ChecklistScrollView : undefined}
+        testID="note-scroll"
+        // A checklist's reorderable list needs this scroll container around it. Always the same one: the keyboard
+        // controller tracks the first scroll view it sees, so it must never be swapped on a convert.
+        ScrollViewComponent={ChecklistScrollView}
         style={styles.fill}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -96,6 +101,7 @@ export const NoteScreen = ({
           <TextInput
             ref={bodyRef}
             value={body}
+            editable={bodyEditable}
             onChangeText={onChangeBody}
             placeholder={t('notes.bodyPlaceholder')}
             placeholderTextColor={colors.textMuted}

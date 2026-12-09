@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from '@/data/use-live-query';
 import * as checklist from '@/domain/checklist';
 import { newId } from '@/domain/ids';
+import { MAX_ITEMS } from '@/domain/notes-constants';
 import {
   displayTitle,
   isEmptyNote,
@@ -50,11 +51,15 @@ export type NoteViewModel = {
   focusFirstItem: () => void;
   /** The item that should take focus next, or null; `focusHandled` clears it once focused. */
   focusItemId: string | null;
+  /** Backspace removed the first item of its group: the title should take focus. Cleared by `focusHandled`. */
+  focusTitleRequested: boolean;
   focusHandled: () => void;
   /** An item got focus (a tap, or a requested focus). */
   itemFocused: (id: string) => void;
   /** Text ↔ checklist. A checklist with ticked items asks first (the ticks are lost). */
   switchKind: () => void;
+  /** A switch is running: body and item edits are paused (the title stays editable). */
+  converting: boolean;
   /** Live categories in their display order. */
   categories: NoteCategory[];
   /** The note's category, or null for none (or one deleted meanwhile). */
@@ -104,10 +109,20 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
 
   // Reports a failed save and passes it on, so autosave keeps the text pending and leave keeps the note.
   // A checklist writes its items, a text note its body; never both, so neither overwrites the other kind.
+  // While a switch converts the stored note, only the title is written: the body / items would be the old kind's.
+  const switching = useRef<'off' | 'saving' | 'converting'>('off');
+  const [converting, setConverting] = useState(false);
   const save = useCallback(
     (value: Draft) =>
       service
-        .save(id, kind === 'checklist' ? { title: value.title, items: value.items } : { title: value.title, body: value.body })
+        .save(
+          id,
+          switching.current === 'converting'
+            ? { title: value.title }
+            : kind === 'checklist'
+              ? { title: value.title, items: value.items }
+              : { title: value.title, body: value.body },
+        )
         .catch((e: unknown) => {
           report('note.save')(e);
           throw e;
@@ -118,26 +133,39 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   /** Never rejects: a failure was reported and the text stays pending. */
   const flush = useCallback(() => flushOrThrow().catch(() => undefined), [flushOrThrow]);
 
-  const update = useCallback(
-    (change: (d: Draft) => Draft) => setDraft((d) => (d === null ? d : change(d))),
-    [],
-  );
-  const setTitle = useCallback((title: string) => update((d) => ({ ...d, title })), [update]);
+  const setTitle = useCallback((title: string) => setDraft((d) => (d === null ? d : { ...d, title })), []);
+  /** Body and item changes; ignored while a switch is running (its result replaces them). */
+  const update = useCallback((change: (d: Draft) => Draft) => {
+    if (switching.current !== 'off') return;
+    setDraft((d) => (d === null ? d : change(d)));
+  }, []);
   const setBody = useCallback((body: string) => update((d) => ({ ...d, body })), [update]);
 
-  // The latest rendered items, for choosing where focus goes (changes themselves use the queued draft).
+  // The latest rendered items, for choosing where focus goes (changes themselves use the queued draft). Item
+  // texts typed since that render, and items added since, are counted on top until the next render.
   const itemsRef = useRef<ChecklistItem[]>([]);
+  const typedText = useRef(new Map<string, string>());
+  const pendingAdds = useRef(0);
   useEffect(() => {
     itemsRef.current = draft?.items ?? [];
+    typedText.current.clear();
+    pendingAdds.current = 0;
   });
+  const textOf = (item: ChecklistItem) => typedText.current.get(item.id) ?? item.text;
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
-  const focusHandled = useCallback(() => setFocusItemId(null), []);
+  const [focusTitleRequested, setFocusTitleRequested] = useState(false);
+  const focusHandled = useCallback(() => {
+    setFocusItemId(null);
+    setFocusTitleRequested(false);
+  }, []);
 
   // Return pressed again before focus has moved to the item it just added still comes from the same item: the
   // next item then goes after the one just added, so quick presses add items in order (Review Focus 4).
   const addChain = useRef<{ from: string; last: string } | null>(null);
   const addItemAfter = useCallback(
     (afterId: string | null) => {
+      if (switching.current !== 'off' || itemsRef.current.length + pendingAdds.current >= MAX_ITEMS) return;
+      pendingAdds.current += 1;
       const created = newId();
       const chain = addChain.current;
       const anchor = afterId !== null && chain?.from === afterId ? chain.last : afterId;
@@ -150,9 +178,20 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   const itemFocused = useCallback((itemId: string) => {
     if (addChain.current && addChain.current.last !== itemId) addChain.current = null;
   }, []);
+  // Backspace removes an item only when it was already empty before that key. iOS reports the key before the
+  // change it makes; Android may report it after the change that emptied the item, and that key must not count.
+  const backspaceBeforeChange = useRef(new Set<string>());
+  const emptiedByChange = useRef(new Set<string>());
   const editItem = useCallback(
     (itemId: string, text: string) => {
+      if (switching.current !== 'off') return;
       addChain.current = null;
+      const item = itemsRef.current.find((i) => i.id === itemId);
+      const before = item ? textOf(item) : '';
+      if (text === '' && before !== '' && !backspaceBeforeChange.current.has(itemId)) emptiedByChange.current.add(itemId);
+      if (text !== '') emptiedByChange.current.delete(itemId);
+      backspaceBeforeChange.current.delete(itemId);
+      typedText.current.set(itemId, text);
       update((d) => ({ ...d, items: checklist.editItem(d.items, itemId, text) }));
     },
     [update],
@@ -163,13 +202,23 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   );
   const removeItemIfEmpty = useCallback(
     (itemId: string) => {
+      if (switching.current !== 'off') return;
       const items = itemsRef.current;
       const index = items.findIndex((i) => i.id === itemId);
-      if (index < 0 || items[index].text !== '') return;
+      if (index < 0) return;
+      const item = items[index];
+      if (textOf(item) !== '') {
+        // This key is about to empty the item (iOS order): its change does not count as emptied by a change.
+        backspaceBeforeChange.current.add(itemId);
+        return;
+      }
+      if (emptiedByChange.current.delete(itemId)) return; // the key that emptied it (Android order)
       addChain.current = null;
       update((d) => ({ ...d, items: d.items.filter((i) => !(i.id === itemId && i.text === '')) }));
+      // Focus stays within the item's group (open or done); the first of a group hands it to the title.
       const previous = items[index - 1];
-      if (previous) setFocusItemId(previous.id);
+      if (previous && previous.done === item.done) setFocusItemId(previous.id);
+      else setFocusTitleRequested(true);
     },
     [update],
   );
@@ -243,24 +292,34 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   const hasTicked = checklist.hasTickedItems(draft?.items ?? []);
   const switchKind = useCallback(() => {
     const convert = async () => {
+      if (switching.current !== 'off') return;
+      // Body and item edits stop now; the title stays editable throughout.
+      switching.current = 'saving';
+      setConverting(true);
       try {
-        await flushOrThrow();
-      } catch {
-        // The latest typing is not stored: converting now would lose it.
-        return;
-      }
-      try {
+        try {
+          await flushOrThrow();
+        } catch {
+          // The latest typing is not stored: converting now would lose it.
+          return;
+        }
+        switching.current = 'converting';
         await service.setKind(id, kind === 'checklist' ? 'text' : 'checklist');
         const stored = await service.getNote(id);
         if (!stored) return;
-        // The converted note is what is stored: load it into the fields without writing it again.
-        const next = draftOf(stored);
-        markSaved(next);
-        setDraft(next);
+        switching.current = 'off';
+        // The converted note is what is stored: load it into the fields without writing it again, keeping a title
+        // typed meanwhile (autosave then writes it with the new kind's fields).
+        const loaded = draftOf(stored);
+        markSaved(loaded);
+        setDraft((d) => (d !== null && d.title !== stored.title ? { ...loaded, title: d.title } : loaded));
         setNoteKind(stored.kind);
         addChain.current = null;
       } catch (e: unknown) {
         report('note.setKind')(e);
+      } finally {
+        switching.current = 'off';
+        setConverting(false);
       }
     };
     if (kind === 'checklist' && hasTicked) confirmConvertToText(t, () => void convert());
@@ -288,7 +347,9 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     focusFirstItem,
     focusItemId,
     focusHandled,
+    focusTitleRequested,
     itemFocused,
+    converting,
     switchKind,
     categories,
     category,

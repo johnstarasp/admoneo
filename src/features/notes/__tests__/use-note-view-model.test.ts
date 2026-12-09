@@ -342,6 +342,109 @@ describe('useNoteViewModel', () => {
       expect(mockNotes.save).not.toHaveBeenCalled();
     });
 
+    it('a title typed while the switch is converting is stored with the new kind; no old-kind fields are written', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        mockStored = [existing];
+        const { result } = await loaded('n2');
+        let finishConvert: () => void = () => undefined;
+        mockNotes.setKind.mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              finishConvert = () => {
+                mockStored = [{ ...existing, kind: 'checklist', body: '', items: [{ id: 'm', text: 'Milk', done: false }] }];
+                resolve();
+              };
+            }),
+        );
+        await act(async () => result.current.switchKind());
+        expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+        expect(result.current.converting).toBe(true);
+        await act(async () => result.current.setTitle('Groceries list'));
+        // Body edits wait for the conversion: they would be lost or written into the wrong kind.
+        await act(async () => result.current.setBody('Milk\nTea'));
+        expect(result.current.body).toBe('Milk');
+        // The autosave during the conversion writes the title only.
+        await act(async () => jest.advanceTimersByTime(500));
+        expect(mockNotes.save).toHaveBeenLastCalledWith('n2', { title: 'Groceries list' });
+        await act(async () => finishConvert());
+        expect(result.current.converting).toBe(false);
+        expect(result.current.kind).toBe('checklist');
+        expect(result.current.title).toBe('Groceries list');
+        expect(ids(result.current.items)).toEqual(['m']);
+        await act(() => result.current.flush());
+        const calls = mockNotes.save.mock.calls as unknown as [string, Record<string, unknown>][];
+        expect(calls.some(([, patch]) => 'body' in patch)).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('Android order: Backspace after the change that emptied the item keeps it; the next Backspace removes it', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.editItem('b', ''));
+      await act(async () => result.current.removeItemIfEmpty('b'));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      await act(async () => result.current.removeItemIfEmpty('b'));
+      expect(ids(result.current.items)).toEqual(['a', 'c']);
+      expect(result.current.focusItemId).toBe('a');
+    });
+
+    it('iOS order: Backspace before the change that empties the item, then Backspace on the empty item removes it', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.editItem('b', 'E'));
+      await act(async () => result.current.removeItemIfEmpty('b'));
+      await act(async () => result.current.editItem('b', ''));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      await act(async () => result.current.removeItemIfEmpty('b'));
+      expect(ids(result.current.items)).toEqual(['a', 'c']);
+    });
+
+    it('backspace on an empty first item removes it and moves focus to the title', async () => {
+      mockStored = [{ ...list, items: [{ id: 'x', text: '', done: false }, ...list.items] }];
+      const { result } = await loaded('c1');
+      await act(async () => result.current.removeItemIfEmpty('x'));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      expect(result.current.focusItemId).toBeNull();
+      expect(result.current.focusTitleRequested).toBe(true);
+      await act(async () => result.current.focusHandled());
+      expect(result.current.focusTitleRequested).toBe(false);
+    });
+
+    it('backspace on an empty first done item does not jump into the open items', async () => {
+      mockStored = [{ ...list, items: [...list.items.slice(0, 2), { id: 'y', text: '', done: true }, list.items[2]] }];
+      const { result } = await loaded('c1');
+      await act(async () => result.current.removeItemIfEmpty('y'));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      expect(result.current.focusItemId).toBeNull();
+      expect(result.current.focusTitleRequested).toBe(true);
+    });
+
+    it('a full checklist (500 items) adds nothing and asks for no focus', async () => {
+      const full = Array.from({ length: 500 }, (_, i) => ({ id: `i${i}`, text: `${i}`, done: false }));
+      mockStored = [{ ...list, items: full }];
+      const { result } = await loaded('c1');
+      await act(async () => {
+        result.current.addItemAfter('i0');
+        result.current.addItemAfter(null);
+      });
+      expect(result.current.items).toHaveLength(500);
+      expect(result.current.focusItemId).toBeNull();
+    });
+
+    it('quick Returns at 499 items add exactly one item and focus it', async () => {
+      const almost = Array.from({ length: 499 }, (_, i) => ({ id: `i${i}`, text: `${i}`, done: false }));
+      mockStored = [{ ...list, items: almost }];
+      const { result } = await loaded('c1');
+      await act(async () => {
+        result.current.addItemAfter('i0');
+        result.current.addItemAfter('i0');
+      });
+      expect(result.current.items).toHaveLength(500);
+      expect(result.current.focusItemId).toBe('new1');
+      expect(result.current.items[1].id).toBe('new1');
+    });
+
     it('leaving a checklist whose items are all blank deletes the note', async () => {
       const { result } = await loaded('c2');
       expect(result.current.isNew).toBe(true);

@@ -46,6 +46,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onDone: jest.fn(),
   onMore: jest.fn(),
   checklist: null,
+  bodyEditable: true,
   categories: [work, groceries],
   category: work,
   onChangeCategory: jest.fn(),
@@ -112,6 +113,26 @@ describe('NoteScreen', () => {
     expect(screen.queryByText(en.actions.done)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
     expect(props.onMore).toHaveBeenCalled();
+  });
+
+  it('keeps the same scroll view component for text and checklist, so a convert never swaps it', async () => {
+    const view = await renderScreen(baseProps());
+    const scroller = () => screen.getByTestId('note-scroll').props.ScrollViewComponent;
+    const forText = scroller();
+    expect(forText).toBeDefined();
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <NoteScreen {...baseProps({ checklist: <Text>list</Text> })} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(scroller()).toBe(forText);
+  });
+
+  it('makes the body read-only while a convert is running', async () => {
+    await renderScreen(baseProps({ bodyEditable: false }));
+    expect(screen.getByLabelText(en.notes.bodyPlaceholder).props.editable).toBe(false);
   });
 
   it('shows the checklist instead of the body for a checklist note', async () => {
