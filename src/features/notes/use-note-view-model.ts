@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigation } from 'expo-router';
 
 import { useLiveQuery } from '@/data/use-live-query';
 import * as checklist from '@/domain/checklist';
@@ -285,18 +286,28 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     });
   }, [heading, t, flush, service, id]);
 
-  // Saved first, so the Add sheet reads what is on screen. A second tap while saving opens nothing more.
+  // Saved first, so the Add sheet reads what is on screen. Once one sheet is on its way, more taps open
+  // nothing until this screen is in focus again (the sheet closed). A failed save opens nothing: try again.
   const makingReminder = useRef(false);
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        makingReminder.current = false;
+      }),
+    [navigation],
+  );
   const makeReminder = useCallback(async () => {
     if (makingReminder.current) return;
     makingReminder.current = true;
     try {
-      await flush();
-      openNewReminderFromNote(id);
-    } finally {
-      makingReminder.current = false;
+      await flushOrThrow();
+    } catch {
+      makingReminder.current = false; // reported by save; the text stays pending
+      return;
     }
-  }, [flush, id]);
+    openNewReminderFromNote(id);
+  }, [flushOrThrow, id]);
 
   const leave = useCallback(async () => {
     try {

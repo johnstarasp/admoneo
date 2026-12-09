@@ -23,7 +23,14 @@ const mockNotes = {
   remove: jest.fn(() => Promise.resolve()),
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+const mockListeners = new Map<string, () => void>();
+const mockNavigation = {
+  addListener: (type: string, cb: () => void) => {
+    mockListeners.set(type, cb);
+    return () => mockListeners.delete(type);
+  },
+};
+jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() }, useNavigation: () => mockNavigation }));
 let mockIdCount = 0;
 jest.mock('@/domain/ids', () => ({ newId: () => `new${++mockIdCount}` }));
 
@@ -51,6 +58,7 @@ describe('useNoteViewModel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockListeners.clear();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockStored = [fresh, existing];
     mockIdCount = 0;
@@ -159,16 +167,39 @@ describe('useNoteViewModel', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'n2' } });
   });
 
-  it('Make reminder tapped twice quickly opens one Add sheet; a later tap opens another', async () => {
-    const { result } = await loaded('n2');
-    await act(async () => {
-      const first = result.current.makeReminder();
-      const second = result.current.makeReminder();
-      await Promise.all([first, second]);
+  describe('Make reminder opens one Add sheet per tap', () => {
+    it('two quick taps (both before the first save finishes) open one sheet', async () => {
+      const { result } = await loaded('n2');
+      await act(async () => {
+        await Promise.all([result.current.makeReminder(), result.current.makeReminder()]);
+      });
+      expect(router.push).toHaveBeenCalledTimes(1);
     });
-    expect(router.push).toHaveBeenCalledTimes(1);
-    await act(() => result.current.makeReminder());
-    expect(router.push).toHaveBeenCalledTimes(2);
+
+    it('a tap after the push but before the note screen is back in focus opens nothing', async () => {
+      const { result } = await loaded('n2');
+      await act(() => result.current.makeReminder());
+      await act(() => result.current.makeReminder());
+      expect(router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('once the note screen is focused again, a tap opens another sheet', async () => {
+      const { result } = await loaded('n2');
+      await act(() => result.current.makeReminder());
+      await act(async () => mockListeners.get('focus')?.());
+      await act(() => result.current.makeReminder());
+      expect(router.push).toHaveBeenCalledTimes(2);
+    });
+
+    it('a failed save opens no sheet and lets the user try again', async () => {
+      const { result } = await loaded('n2');
+      await act(async () => result.current.setTitle('Groceries!'));
+      mockNotes.save.mockRejectedValueOnce(new Error('db'));
+      await act(() => result.current.makeReminder());
+      expect(router.push).not.toHaveBeenCalled();
+      await act(() => result.current.makeReminder());
+      expect(router.push).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('Pin pins and logs note_pinned', async () => {

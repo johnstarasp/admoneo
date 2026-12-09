@@ -338,6 +338,25 @@ describe('EditReminderScreen', () => {
       jest.restoreAllMocks();
     });
 
+    it('a slow note read never focuses the title, before or after it arrives', async () => {
+      const focused = spyOnFocus();
+      let resolve: (n: Note) => void = () => undefined;
+      mockNotes.getNote.mockReturnValue(new Promise<Note>((r) => (resolve = r)));
+      await renderSheet(undefined, 'n1');
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      await act(async () => resolve(makeNote({ id: 'n1', title: 'Groceries' })));
+      expect(await screen.findByDisplayValue('Groceries')).toBeTruthy();
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      jest.restoreAllMocks();
+    });
+
     it('focuses the title when the note is missing (a plain Add sheet)', async () => {
       const focused = spyOnFocus();
       mockNotes.getNote.mockResolvedValue(null);
