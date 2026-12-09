@@ -427,6 +427,8 @@
     "convertToTextTitle": "Convert to text?",
     "convertToTextMessage": "Ticks will be lost.",
     "convert": "Convert",
+    "tooLongForChecklistTitle": "Too long for a checklist",
+    "tooLongForChecklistMessage": "This note has too much text to turn into a checklist.",
     "reminders": "Reminders",
     "reminderUpcoming": "Upcoming",
     "reminderDone": "Done",

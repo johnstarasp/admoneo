@@ -60,18 +60,53 @@ describe('text <-> checklist', () => {
     return () => `id${n++}`;
   };
   it('textToItems keeps one trimmed item per non-blank line and strips a bullet', () => {
-    expect(textToItems('Milk\n\n• Eggs\n- Καφές \n', mk()).map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Καφές']);
+    expect(textToItems('Milk\n\n• Eggs\n- Καφές \n', mk())!.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Καφές']);
   });
   it('itemsToText joins the texts', () => {
-    expect(itemsToText(textToItems('Milk\n\n• Eggs\n- Καφές \n', mk()))).toBe('Milk\nEggs\nΚαφές');
+    expect(itemsToText(textToItems('Milk\n\n• Eggs\n- Καφές \n', mk())!)).toBe('Milk\nEggs\nΚαφές');
   });
   it('round trips every non-blank line', () => {
     const body = 'one\n\ntwo words\n  three  ';
-    expect(itemsToText(textToItems(body, mk()))).toBe('one\ntwo words\nthree');
+    expect(itemsToText(textToItems(body, mk())!)).toBe('one\ntwo words\nthree');
   });
-  it('caps at 500 items', () => {
-    const body = Array.from({ length: 600 }, (_, i) => `l${i}`).join('\n');
+  it('takes exactly 500 lines as 500 items', () => {
+    const body = Array.from({ length: 500 }, (_, i) => `l${i}`).join('\n');
     expect(textToItems(body, mk())).toHaveLength(500);
+  });
+  it('refuses (null) a body that would make more than 500 items, instead of dropping lines', () => {
+    const body = Array.from({ length: 501 }, (_, i) => `l${i}`).join('\n');
+    expect(textToItems(body, mk())).toBeNull();
+    // Blank lines do not count.
+    expect(textToItems(`${body.split('\n').slice(1).join('\n\n')}\n\n`, mk())).toHaveLength(500);
+  });
+  it('splits a long line at the last space within 500 characters, losing no text', () => {
+    // 239 words of 4 letters, then one of 5: 1 200 characters, single spaces.
+    const line = [...Array.from({ length: 239 }, () => 'abcd'), 'abcde'].join(' ');
+    expect(line).toHaveLength(1200);
+    const items = textToItems(`- ${line}`, mk())!;
+    expect(items).toHaveLength(3);
+    expect(items.every((i) => i.text.length > 0 && i.text.length <= 500)).toBe(true);
+    expect(items.every((i) => i.text === i.text.trim())).toBe(true);
+    expect(items.map((i) => i.text).join(' ')).toBe(line);
+    expect(new Set(items.map((i) => i.id)).size).toBe(3);
+  });
+  it('breaks a long line without spaces hard at 500 characters', () => {
+    const line = 'x'.repeat(600);
+    const items = textToItems(`Milk\n${line}\n\n• Eggs`, mk())!;
+    expect(items.map((i) => i.text.length)).toEqual([4, 500, 100, 4]);
+    expect(items[1].text + items[2].text).toBe(line);
+  });
+  it('splits long Greek text the same way', () => {
+    const line = Array.from({ length: 150 }, (_, i) => (i % 2 ? 'καφές' : 'ψωμί')).join(' ');
+    expect(line.length).toBeGreaterThan(500);
+    const items = textToItems(`• ${line}`, mk())!;
+    expect(items).toHaveLength(2);
+    expect(items.every((i) => i.text.length <= 500 && i.text.length > 0)).toBe(true);
+    expect(items.map((i) => i.text).join(' ')).toBe(line);
+  });
+  it('counts the pieces of long lines toward the 500-item limit', () => {
+    const body = [...Array.from({ length: 499 }, (_, i) => `l${i}`), 'y'.repeat(501)].join('\n');
+    expect(textToItems(body, mk())).toBeNull();
   });
 });
 

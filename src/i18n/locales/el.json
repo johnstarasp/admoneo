@@ -427,6 +427,8 @@
     "convertToTextTitle": "Μετατροπή σε κείμενο;",
     "convertToTextMessage": "Τα τσεκαρίσματα θα χαθούν.",
     "convert": "Μετατροπή",
+    "tooLongForChecklistTitle": "Πολύ μεγάλη για λίστα",
+    "tooLongForChecklistMessage": "Αυτή η σημείωση έχει πολύ κείμενο για να γίνει λίστα.",
     "reminders": "Υπενθυμίσεις",
     "reminderUpcoming": "Επόμενη",
     "reminderDone": "Έγινε",

@@ -198,6 +198,33 @@ describe('NoteService', () => {
     expect(text).toMatchObject({ kind: 'text', body: 'Milk\nEggs\nΨωμί', items: [] });
   });
 
+  it('setKind returns ok after converting', async () => {
+    const { service } = await setup();
+    const n = await service.create('text');
+    await service.save(n.id, { body: 'a' });
+    expect(await service.setKind(n.id, 'checklist')).toBe('ok');
+  });
+
+  it('setKind keeps a long paragraph whole by splitting it into items', async () => {
+    const { service } = await setup();
+    const n = await service.create('text');
+    const line = Array.from({ length: 200 }, (_, i) => `word${i}`).join(' ');
+    await service.save(n.id, { body: line });
+    await service.setKind(n.id, 'checklist');
+    const list = (await service.getNote(n.id))!;
+    expect(list.items.length).toBeGreaterThan(1);
+    expect(list.items.map((i) => i.text).join(' ')).toBe(line);
+  });
+
+  it('setKind refuses text too long for a checklist and leaves the note unchanged', async () => {
+    const { service } = await setup();
+    const n = await service.create('text');
+    await service.save(n.id, { body: Array.from({ length: 501 }, (_, i) => `l${i}`).join('\n') });
+    const before = await service.getNote(n.id);
+    expect(await service.setKind(n.id, 'checklist')).toBe('tooLong');
+    expect(await service.getNote(n.id)).toEqual(before);
+  });
+
   it('setKind to the same kind changes nothing', async () => {
     const { service } = await setup();
     const n = await service.create('text');

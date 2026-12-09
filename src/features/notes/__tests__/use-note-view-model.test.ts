@@ -15,7 +15,7 @@ import { useNoteViewModel } from '../use-note-view-model';
 let mockStored: Note[] = [];
 const mockNotes = {
   getNote: jest.fn((id: string) => Promise.resolve(mockStored.find((n) => n.id === id) ?? null)),
-  setKind: jest.fn((_id: string, _kind: 'text' | 'checklist') => Promise.resolve()),
+  setKind: jest.fn((_id: string, _kind: 'text' | 'checklist') => Promise.resolve<'ok' | 'tooLong'>('ok')),
   listCategories: jest.fn<Promise<NoteCategory[]>, []>(),
   save: jest.fn(() => Promise.resolve()),
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
@@ -460,6 +460,7 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.editItem('a', 'Oat milk'));
       mockNotes.setKind.mockImplementationOnce(async () => {
         mockStored = [{ ...list, kind: 'text', items: [], body: 'Oat milk\nEggs\nBread' }];
+        return 'ok';
       });
       await act(async () => result.current.switchKind());
       await pressAlertButton(en.notes.convert);
@@ -479,6 +480,7 @@ describe('useNoteViewModel', () => {
       const b = await loaded('n2');
       mockNotes.setKind.mockImplementationOnce(async () => {
         mockStored = [{ ...existing, kind: 'checklist', body: '', items: [{ id: 'm', text: 'Milk', done: false }] }];
+        return 'ok';
       });
       await act(async () => b.result.current.switchKind());
       expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
@@ -486,6 +488,24 @@ describe('useNoteViewModel', () => {
       expect(ids(b.result.current.items)).toEqual(['m']);
       // The loaded result is already stored: nothing is saved again.
       expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('text too long for a checklist is not converted: the note stays text, unchanged, and an alert says why', async () => {
+      mockStored = [existing];
+      const { result } = await loaded('n2');
+      mockNotes.setKind.mockResolvedValueOnce('tooLong');
+      await act(async () => result.current.switchKind());
+      expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+      expect(Alert.alert).toHaveBeenCalledWith(en.notes.tooLongForChecklistTitle, en.notes.tooLongForChecklistMessage, [
+        { text: en.notes.gotIt },
+      ]);
+      expect(result.current.kind).toBe('text');
+      expect(result.current.body).toBe('Milk');
+      expect(result.current.items).toEqual([]);
+      expect(mockNotes.save).not.toHaveBeenCalled();
+      // Editing works again afterwards.
+      await act(async () => result.current.setBody('Milk and eggs'));
+      expect(result.current.body).toBe('Milk and eggs');
     });
 
     it('a title typed while the switch is converting is stored with the new kind; no old-kind fields are written', async () => {
@@ -496,10 +516,10 @@ describe('useNoteViewModel', () => {
         let finishConvert: () => void = () => undefined;
         mockNotes.setKind.mockImplementationOnce(
           () =>
-            new Promise<void>((resolve) => {
+            new Promise<'ok'>((resolve) => {
               finishConvert = () => {
                 mockStored = [{ ...existing, kind: 'checklist', body: '', items: [{ id: 'm', text: 'Milk', done: false }] }];
-                resolve();
+                resolve('ok');
               };
             }),
         );

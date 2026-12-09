@@ -142,6 +142,11 @@ export const showNoteMoreActions = (kind: NoteKind, t: TFunction, onConvert: () 
   showAlert(t('notes.moreActions'), undefined, [{ text: label, onPress: onConvert }], { cancelable: true });
 };
 
+/** Native notice that the note's text needs more items than a checklist holds, so it stays text. */
+export const showTooLongForChecklist = (t: TFunction): void => {
+  showAlert(t('notes.tooLongForChecklistTitle'), t('notes.tooLongForChecklistMessage'), [{ text: t('notes.gotIt') }]);
+};
+
 /** Native confirm before a checklist with ticked items becomes text (the ticks are lost). */
 export const confirmConvertToText = (t: TFunction, onConvert: () => void): void => {
   showAlert(t('notes.convertToTextTitle'), t('notes.convertToTextMessage'), [

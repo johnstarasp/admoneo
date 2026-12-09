@@ -19,7 +19,7 @@ import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
 import { EMPTY_ITEMS, RETURN_CARRY_MS } from './constants';
-import { confirmConvertToText, confirmDeleteNote } from './note-actions';
+import { confirmConvertToText, confirmDeleteNote, showTooLongForChecklist } from './note-actions';
 import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
 
@@ -439,7 +439,12 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
           return;
         }
         switching.current = 'converting';
-        await service.setKind(id, kind === 'checklist' ? 'text' : 'checklist');
+        const result = await service.setKind(id, kind === 'checklist' ? 'text' : 'checklist');
+        if (result === 'tooLong') {
+          // Nothing changed: the note stays as it is, with its fields; say why.
+          showTooLongForChecklist(t);
+          return;
+        }
         const stored = await service.getNote(id);
         if (!stored) return;
         switching.current = 'off';

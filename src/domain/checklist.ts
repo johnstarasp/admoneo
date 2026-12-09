@@ -45,15 +45,43 @@ export const moveOpenItem = (items: ChecklistItem[], fromIndex: number, toIndex:
 
 const MARKER = /^(?:•|-|\*)\s+/;
 
-export const textToItems = (body: string, newId: () => string): ChecklistItem[] => {
-  const items: ChecklistItem[] = [];
+const WHITESPACE = /\s/;
+
+/** Where to cut a too-long text: after its last whitespace within the limit, else hard at the limit. */
+const breakIndex = (text: string): number => {
+  for (let i = MAX_ITEM_TEXT; i > 0; i--) if (WHITESPACE.test(text[i])) return i;
+  // No space: keep an emoji or other surrogate pair whole.
+  const lead = text.charCodeAt(MAX_ITEM_TEXT - 1);
+  return lead >= 0xd800 && lead <= 0xdbff ? MAX_ITEM_TEXT - 1 : MAX_ITEM_TEXT;
+};
+
+/** A trimmed text as pieces of at most MAX_ITEM_TEXT characters; only the whitespace at a break is dropped. */
+const pieces = (text: string): string[] => {
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > MAX_ITEM_TEXT) {
+    const at = breakIndex(rest);
+    out.push(rest.slice(0, at).trimEnd());
+    rest = rest.slice(at).trimStart();
+  }
+  if (rest) out.push(rest);
+  return out;
+};
+
+/**
+ * One open item per non-blank line, without a leading "• " / "- " / "* ". A line longer than an item
+ * holds becomes several items, so no text is lost. Null when the text needs more than MAX_ITEMS items:
+ * the caller refuses the conversion rather than drop text.
+ */
+export const textToItems = (body: string, newId: () => string): ChecklistItem[] | null => {
+  const texts: string[] = [];
   for (const raw of body.split('\n')) {
     const text = raw.trim().replace(MARKER, '').trim();
     if (!text) continue;
-    if (items.length >= MAX_ITEMS) break;
-    items.push({ id: newId(), text: text.slice(0, MAX_ITEM_TEXT), done: false });
+    texts.push(...pieces(text));
+    if (texts.length > MAX_ITEMS) return null;
   }
-  return items;
+  return texts.map((text) => ({ id: newId(), text, done: false }));
 };
 
 export const itemsToText = (items: ChecklistItem[]): string => items.map((i) => i.text).join('\n');

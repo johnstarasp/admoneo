@@ -31,6 +31,8 @@ export type NoteServiceDeps = {
 };
 
 export type NoteSection = 'pinned' | 'rest';
+/** `tooLong`: the text needs more checklist items than a checklist holds, so nothing was changed. */
+export type SetKindResult = 'ok' | 'tooLong';
 export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'items' | 'categoryId'>>;
 export type CategoryDraft = { name: string; color: CategoryColor; icon: CategoryIcon };
 export type CategoryPatch = Partial<Pick<NoteCategory, 'name' | 'color' | 'icon'>>;
@@ -98,16 +100,25 @@ export class NoteService {
     return this.update(id, (n) => (archived ? { archived, pinned: false, pinnedPosition: null } : { archived }));
   }
 
-  /** Text ↔ checklist: lines become items and items become lines, so no text is lost. Same kind: no-op. */
-  setKind(id: string, kind: NoteKind): Promise<void> {
-    return this.write(async () => {
+  /**
+   * Text ↔ checklist: lines become items (a long line several) and items become lines, so no text is
+   * lost. Text that needs more items than a checklist holds is refused (`tooLong`) and left as it is.
+   * Same kind or missing note: no-op.
+   */
+  setKind(id: string, kind: NoteKind): Promise<SetKindResult> {
+    return this.write(async (): Promise<SetKindResult> => {
       const note = await this.deps.notes.get(id);
-      if (!note || note.kind === kind) return;
-      const converted: Partial<Note> =
-        kind === 'checklist'
-          ? { kind, items: textToItems(note.body, newId), body: '' }
-          : { kind, body: itemsToText(note.items), items: [] };
+      if (!note || note.kind === kind) return 'ok';
+      let converted: Partial<Note>;
+      if (kind === 'checklist') {
+        const items = textToItems(note.body, newId);
+        if (items === null) return 'tooLong';
+        converted = { kind, items, body: '' };
+      } else {
+        converted = { kind, body: itemsToText(note.items), items: [] };
+      }
       await this.deps.notes.upsert({ ...note, ...converted, updatedAt: this.deps.clock() });
+      return 'ok';
     });
   }
 
