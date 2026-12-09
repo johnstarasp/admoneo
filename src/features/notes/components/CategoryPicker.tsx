@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
-import { useTheme } from '@/theme';
+import { useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { CategoryOption, type CategoryChoice } from './CategoryOption';
 import { styles } from './CategoryPicker.styles';
@@ -40,7 +40,7 @@ export const CategoryPicker = ({ visible, choices, onSelect, onClose }: Category
             </Text>
           </Pressable>
         </View>
-        <FlatList
+        <FlatList {...NO_SCROLL_BARS}
           data={choices}
           keyExtractor={keyOf}
           accessibilityRole="radiogroup"

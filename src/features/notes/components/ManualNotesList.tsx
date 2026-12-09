@@ -15,6 +15,7 @@ import { useT } from '@/i18n';
 
 import { SECTION_TITLE_KEYS } from '../constants';
 import { DraggableNoteRowContainer } from './DraggableNoteRowContainer';
+import { NO_SCROLL_BARS } from '@/theme';
 
 type ManualNotesListProps = {
   pinned: Note[];
@@ -73,7 +74,7 @@ export const ManualNotesList = ({
   const onReorderPinned = ({ from, to }: ReorderableListReorderEvent) => onMove('pinned', from, to);
   const onReorderRest = ({ from, to }: ReorderableListReorderEvent) => onMove('rest', from, to);
   return (
-    <ScrollViewContainer
+    <ScrollViewContainer {...NO_SCROLL_BARS}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentInsetAdjustmentBehavior="automatic"

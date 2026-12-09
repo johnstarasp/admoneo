@@ -5,7 +5,7 @@ import type { IconSpec } from '@/components/icons';
 import { Text } from '@/components/Text';
 import type { CategoryColor } from '@/domain/notes';
 import { useT } from '@/i18n';
-import { typography, useTheme } from '@/theme';
+import { typography, useTheme, NO_SCROLL_BARS } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
 import { CATEGORY_NAME_MAX, LIST_BOTTOM_GAP } from './constants';
@@ -62,7 +62,7 @@ export const CategoryEditor = ({
             {t(isEditing ? 'categories.editCategory' : 'categories.newCategory')}
           </Text>
         </View>
-        <ScrollView
+        <ScrollView {...NO_SCROLL_BARS}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + LIST_BOTTOM_GAP }]}>

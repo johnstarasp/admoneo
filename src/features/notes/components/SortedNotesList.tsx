@@ -9,6 +9,7 @@ import { useT } from '@/i18n';
 import { SECTION_TITLE_KEYS } from '../constants';
 import { flattenNotes, notesKeyOf, notesTypeOf, type NotesListItem } from '../notes-list';
 import { NoteRowContainer } from './NoteRowContainer';
+import { NO_SCROLL_BARS } from '@/theme';
 
 type SortedNotesListProps = {
   pinned: Note[];
@@ -49,7 +50,7 @@ export const SortedNotesList = ({
       />
     );
   return (
-    <FlashList
+    <FlashList {...NO_SCROLL_BARS}
       data={flattenNotes(pinned, rest)}
       renderItem={renderItem}
       extraData={upcomingNoteIds}

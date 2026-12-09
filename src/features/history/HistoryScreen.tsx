@@ -10,7 +10,7 @@ import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import { openReminder } from '@/features/home/home-navigation';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { HistoryEmpty } from './components/HistoryEmpty';
 import { HistoryFilter } from './components/HistoryFilter';
@@ -95,7 +95,7 @@ export const HistoryScreen = ({
           }}
         />
       ) : null}
-      <FlashList
+      <FlashList {...NO_SCROLL_BARS}
         data={data}
         renderItem={renderItem}
         keyExtractor={historyKeyOf}

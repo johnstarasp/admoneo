@@ -5,7 +5,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { categoryDisplayName, isAllNotes, type NoteCategory, type NotesFilter } from '@/domain/notes';
 import { useT } from '@/i18n';
-import { useTheme } from '@/theme';
+import { useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { categoryIconSpec } from '../constants';
 import { FilterOption } from './FilterOption';
@@ -81,7 +81,7 @@ export const FilterSheet = ({
             </Text>
           </Pressable>
         </View>
-        <FlatList
+        <FlatList {...NO_SCROLL_BARS}
           data={rows}
           keyExtractor={(row) => String(row.key)}
           contentContainerStyle={{ paddingBottom: insets.bottom }}
