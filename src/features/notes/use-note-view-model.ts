@@ -469,9 +469,15 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
   const saveEnabled = isNewNote && !isEmpty;
   const canSave = saveEnabled && !saved;
   const savingNew = useRef(false);
+  // Read through a ref so `saveNew` keeps its identity when `canSave` flips on Save: the header holds it, and a
+  // header update while the screen is closing crashed Android.
+  const canSaveRef = useRef(canSave);
+  useEffect(() => {
+    canSaveRef.current = canSave;
+  });
   const saveNew = useCallback(async () => {
     const draft = latestDraft.current;
-    if (!canSave || draft === null || savingNew.current) return;
+    if (!canSaveRef.current || draft === null || savingNew.current) return;
     savingNew.current = true;
     try {
       await service.createWith({
@@ -488,7 +494,7 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     }
     analytics.event('note_created', { kind });
     setSaved(true);
-  }, [canSave, service, kind, newCategoryId]);
+  }, [service, kind, newCategoryId]);
   // Closes only once `saved` has rendered: the container's discard guard is off by then, so it lets this through.
   useEffect(() => {
     if (saved) closeNote();
