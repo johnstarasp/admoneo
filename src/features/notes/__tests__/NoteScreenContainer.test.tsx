@@ -4,22 +4,22 @@ import type { ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Keyboard } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import type { Note } from '@/domain/notes';
+import type { Note, NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import type { NoteReminder } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
-import { makeNote, makeReminder } from '@test/support/fixtures';
+import { makeCategory, makeNote, makeReminder } from '@test/support/fixtures';
 
-import { SAVE_CLOSE_DELAY_MS } from '../constants';
 import { NoteScreenContainer } from '../NoteScreenContainer';
 import type { NoteSource } from '../use-note-view-model';
 
 let mockStored: Note[] = [];
+let mockCategories: NoteCategory[] = [];
 const mockNotes = {
   getNote: jest.fn((id: string) => Promise.resolve(mockStored.find((n) => n.id === id) ?? null)),
   setKind: jest.fn(() => Promise.resolve()),
-  listCategories: jest.fn(() => Promise.resolve([])),
+  listCategories: jest.fn(() => Promise.resolve(mockCategories)),
   save: jest.fn(() => Promise.resolve()),
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
   createWith: jest.fn(() => Promise.resolve(makeNote({ id: 'created' }))),
@@ -78,6 +78,7 @@ describe('NoteScreenContainer', () => {
     jest.clearAllMocks();
     mockListeners.clear();
     mockStored = [makeNote({ id: 'n1', title: '', body: '' })];
+    mockCategories = [];
   });
 
   it('saves typed text on blur', async () => {
@@ -201,30 +202,45 @@ describe('NoteScreenContainer', () => {
       expect(mockNotes.setKind).not.toHaveBeenCalled();
     });
 
-    it('Save stores the note and goes back to the list', async () => {
-      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
-      try {
-        await renderNew('work');
-        await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
-        await fireEvent.press(saveButton());
-        expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: '', items: [], categoryId: 'work' });
-        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
-        expect(router.back).toHaveBeenCalledTimes(1);
-        // The guard is off by the time Save closes the screen.
-        expect(latestPrevention().prevent).toBe(false);
-        expect(mockNotes.save).not.toHaveBeenCalled();
-      } finally {
-        jest.useRealTimers();
-      }
+    it('Save turns the guard off and closes at once; the note is written once, after the screen is removed', async () => {
+      mockCategories = [makeCategory({ id: 'work', name: 'Work' })];
+      const view = await renderNew('work');
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      await fireEvent.press(saveButton());
+      // The guard is off before the close, so Save's own close is never asked about.
+      expect(mockDisablePrevention).toHaveBeenCalled();
+      expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(
+        jest.mocked(router.back).mock.invocationCallOrder[0],
+      );
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(latestPrevention().prevent).toBe(false);
+      // No write is in flight while the screen is up: there is nothing for a Discard to race.
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      const onRemoved = mockListeners.get('removed');
+      await view.unmount();
+      await act(async () => onRemoved?.());
+      expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
+      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: '', items: [], categoryId: 'work' });
+      expect(mockNotes.save).not.toHaveBeenCalled();
+      expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
     });
 
-    it('puts the keyboard down before Save stores and closes the note (closing with it up crashed Android)', async () => {
+    it('puts the keyboard down before Save closes the note (closing with it up crashed Android)', async () => {
       const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
       await renderNew();
       await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
       await fireEvent.press(saveButton());
       expect(dismiss).toHaveBeenCalled();
+      expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(router.back).mock.invocationCallOrder[0]);
       dismiss.mockRestore();
+    });
+
+    it('Cancel after Save does not go back a second time', async () => {
+      await renderNew();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      await fireEvent.press(saveButton());
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.cancel }));
+      expect(router.back).toHaveBeenCalledTimes(1);
     });
 
     it('Cancel on an empty draft just closes: no guard, nothing written', async () => {

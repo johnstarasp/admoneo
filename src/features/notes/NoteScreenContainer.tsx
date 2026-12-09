@@ -51,22 +51,26 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
     };
   }, [navigation]);
 
-  // A new note with something typed: Cancel, swipe back and Android back ask before dropping it. Off once saved
-  // (canSave turns false), so Save's own close goes through.
+  // A new note with something typed: Cancel, swipe back and Android back ask before dropping it. Discard stores
+  // nothing. Off once Save is pressed (canSave turns false).
+  const { discardNew, saveNew } = vm;
   const [discarded, setDiscarded] = useState(false);
-  usePreventRemove(vm.canSave && !discarded, ({ repeat }) => {
+  const disablePrevention = usePreventRemove(vm.canSave && !discarded, ({ repeat }) => {
     Keyboard.dismiss();
     confirmDiscardNewNote(t, () => {
+      discardNew();
       setDiscarded(true);
       repeat();
     });
   });
-  const { saveNew } = vm;
-  // The keyboard goes down before the screen closes: closing with it up crashed Android (header views re-attached mid-pop).
+  // Save closes at once and the note is written when the screen is removed (see `leave`), so the list updates
+  // after the pop. The guard is turned off first, in this frame, so Save's own close is never asked about. The
+  // keyboard goes down before the screen closes: closing with it up crashed Android (header views re-attached mid-pop).
   const onSave = useCallback(() => {
     Keyboard.dismiss();
-    void saveNew();
-  }, [saveNew]);
+    disablePrevention();
+    saveNew();
+  }, [disablePrevention, saveNew]);
 
   // Return on the title: on to the body, or to a checklist's first open item (a new one when there is none).
   const { kind, focusFirstItem, switchKind } = vm;
@@ -94,7 +98,7 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
       onChangeBody={vm.setBody}
       headerAction={vm.isNewNote ? 'save' : keyboardVisible ? 'done' : 'more'}
       onDone={onDone}
-      onCancel={closeNote}
+      onCancel={vm.cancelNew}
       onSave={onSave}
       canSave={vm.canSave}
       showActions={!vm.isNewNote}

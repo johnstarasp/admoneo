@@ -18,7 +18,7 @@ import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
-import { EMPTY_ITEMS, RETURN_CARRY_MS, SAVE_CLOSE_DELAY_MS } from './constants';
+import { EMPTY_ITEMS, RETURN_CARRY_MS } from './constants';
 import { confirmConvertToText, confirmDeleteNote, showTooLongForChecklist } from './note-actions';
 import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
@@ -38,8 +38,15 @@ export type NoteViewModel = {
   isNewNote: boolean;
   /** A new note with something in it, not saved yet: Save is enabled (and leaving asks first). */
   canSave: boolean;
-  /** Stores the new note with its kind, text and category, then closes. Once only; a failure stays on screen. */
-  saveNew: () => Promise<void>;
+  /**
+   * Closes the screen at once; the note (kind, text, category) is stored once, when the screen is removed (`leave`),
+   * so the list updates after the pop, as it does for an existing note. A failure then is reported only.
+   */
+  saveNew: () => void;
+  /** Cancel on a new note: closes, unless Save has already closed it. */
+  cancelNew: () => void;
+  /** The user chose Discard: leaving stores nothing, whatever was pressed before. */
+  discardNew: () => void;
   /** The note was empty (no title, text or filled item) when the editor opened: the title takes focus. */
   isNew: boolean;
   kind: NoteKind;
@@ -88,7 +95,7 @@ export type NoteViewModel = {
   makeReminder: () => Promise<void>;
   /** Saves typed text now (blur, background). */
   flush: () => Promise<void>;
-  /** Leaving the editor: saves typed text, then drops the note if it is still empty. */
+  /** Leaving the editor: saves typed text, then drops the note if it is still empty; a saved new note is stored. */
   leave: () => Promise<void>;
 };
 
@@ -441,9 +448,58 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     openNewReminderFromNote(id);
   }, [flushOrThrow, id, isNewNote]);
 
+  // The latest draft, for Save, leaving and the in-memory convert: they keep their identity while typing, so the
+  // header (which holds them) is not handed new options on every keystroke.
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  });
+  const isEmpty = draft === null || isEmptyNote(draft);
+  // Save pressed: the screen closes and the note is written when it is removed. Refs, so a second tap or a Cancel
+  // in the same frame sees it before the next render.
+  const [committed, setCommitted] = useState(false);
+  const committedRef = useRef(false);
+  const discardedRef = useRef(false);
+  const writtenRef = useRef(false);
+  const canSave = isNewNote && !committed && !isEmpty;
+  const saveNew = useCallback(() => {
+    if (!canSave || committedRef.current || discardedRef.current) return;
+    committedRef.current = true;
+    setCommitted(true);
+    closeNote();
+  }, [canSave]);
+  const cancelNew = useCallback(() => {
+    if (!committedRef.current) closeNote();
+  }, []);
+  const discardNew = useCallback(() => {
+    discardedRef.current = true;
+  }, []);
+  // A category deleted while the editor was open shows as none, and is stored as none.
+  const newNoteCategoryId = category?.id ?? null;
+
   const leave = useCallback(async () => {
-    // A new note was never stored: there is nothing to save or drop (Save closes on its own).
-    if (isNewNote) return;
+    if (isNewNote) {
+      // Stored only after Save, once, and never after Discard. The latest draft also has anything that reached the
+      // fields after Save (a late keyboard commit).
+      if (!committedRef.current || discardedRef.current || writtenRef.current) return;
+      const latest = latestDraft.current;
+      if (latest === null || isEmptyNote(latest)) return;
+      writtenRef.current = true;
+      try {
+        await service.createWith({
+          kind,
+          title: latest.title,
+          body: kind === 'text' ? latest.body : '',
+          items: kind === 'checklist' ? latest.items : [],
+          categoryId: newNoteCategoryId,
+        });
+      } catch (e: unknown) {
+        report('note.createWith')(e);
+        return;
+      }
+      analytics.event('note_created', { kind });
+      return;
+    }
     try {
       await flushOrThrow();
     } catch {
@@ -451,44 +507,7 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
       return;
     }
     await service.deleteIfEmpty(id).catch(report('note.deleteIfEmpty'));
-  }, [flushOrThrow, service, id, isNewNote]);
-
-  // The latest draft, for Save and the in-memory convert: they keep their identity while typing, so the header
-  // (which holds them) is not handed new options on every keystroke.
-  const latestDraft = useRef(draft);
-  useEffect(() => {
-    latestDraft.current = draft;
-  });
-  const isEmpty = draft === null || isEmptyNote(draft);
-  const [saved, setSaved] = useState(false);
-  const canSave = isNewNote && !saved && !isEmpty;
-  const savingNew = useRef(false);
-  const saveNew = useCallback(async () => {
-    const draft = latestDraft.current;
-    if (!canSave || draft === null || savingNew.current) return;
-    savingNew.current = true;
-    try {
-      await service.createWith({
-        kind,
-        title: draft.title,
-        body: kind === 'text' ? draft.body : '',
-        items: kind === 'checklist' ? draft.items : [],
-        categoryId: newCategoryId,
-      });
-    } catch (e: unknown) {
-      report('note.createWith')(e);
-      savingNew.current = false; // still on screen with the text: Save can be tried again
-      return;
-    }
-    analytics.event('note_created', { kind });
-    setSaved(true);
-  }, [canSave, service, kind, newCategoryId]);
-  // Closes only once `saved` has rendered: the container's discard guard is off by then, so it lets this through.
-  useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(closeNote, SAVE_CLOSE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [saved]);
+  }, [flushOrThrow, service, id, isNewNote, kind, newNoteCategoryId]);
 
   /** A new note converts on screen, nothing is stored: the same conversion as NoteService.setKind. */
   const switchKindInMemory = useCallback(() => {
@@ -564,6 +583,8 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     isNewNote,
     canSave,
     saveNew,
+    cancelNew,
+    discardNew,
     isNew,
     kind,
     title: draft?.title ?? '',

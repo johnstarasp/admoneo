@@ -6,10 +6,11 @@ import { notifyChanged } from '@/data/changes';
 import type { Note, NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
+import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
-import { RETURN_CARRY_MS, SAVE_CLOSE_DELAY_MS } from '../constants';
+import { RETURN_CARRY_MS } from '../constants';
 import { useNoteViewModel } from '../use-note-view-model';
 
 let mockStored: Note[] = [];
@@ -808,29 +809,27 @@ describe('useNoteViewModel', () => {
       expect(result.current.canSave).toBe(true);
     });
 
-    it('Save creates the note once with the draft and category, logs note_created, and goes back after a short pause', async () => {
-      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
-      try {
-        const { result } = await fresh('work');
-        await act(async () => result.current.setTitle('Shop'));
-        await act(async () => result.current.setBody('Milk'));
-        expect(loggedEvents()).toEqual([]);
-        await act(async () => {
-          void result.current.saveNew();
-          void result.current.saveNew();
-        });
-        expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
-        expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: 'Milk', items: [], categoryId: 'work' });
-        expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
-        expect(result.current.canSave).toBe(false);
-        // The list updates behind the editor first; closing in the same frame crashed Android.
-        expect(router.back).not.toHaveBeenCalled();
-        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
-        expect(router.back).toHaveBeenCalledTimes(1);
-        expect(mockNotes.save).not.toHaveBeenCalled();
-      } finally {
-        jest.useRealTimers();
-      }
+    it('Save closes at once; the note is written once, when the screen is removed, with the draft and category', async () => {
+      const { result } = await fresh('work');
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.setBody('Milk'));
+      expect(loggedEvents()).toEqual([]);
+      await act(async () => {
+        result.current.saveNew();
+        result.current.saveNew();
+      });
+      // Nothing is written while the screen is still up: the list updates only after the pop (Android crashed when
+      // the list update and the pop landed in the same frame).
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(result.current.canSave).toBe(false);
+      await act(() => result.current.leave());
+      await act(() => result.current.leave());
+      expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
+      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: 'Milk', items: [], categoryId: 'work' });
+      expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(mockNotes.save).not.toHaveBeenCalled();
     });
 
     it('Save stores the category chosen on the screen', async () => {
@@ -838,36 +837,69 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.setCategory('home'));
       expect(result.current.category?.id).toBe('home');
       await act(async () => result.current.setTitle('Shop'));
-      await act(() => result.current.saveNew());
+      await act(async () => result.current.saveNew());
+      await act(() => result.current.leave());
       expect(mockNotes.createWith).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'home' }));
       expect(mockNotes.save).not.toHaveBeenCalled();
     });
 
-    it('a failed Save is reported, stays on screen and can be tried again', async () => {
-      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
-      try {
-        mockNotes.createWith.mockRejectedValueOnce(new Error('disk full'));
-        const { result } = await fresh();
-        await act(async () => result.current.setTitle('Shop'));
-        await act(() => result.current.saveNew());
-        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
-        expect(router.back).not.toHaveBeenCalled();
-        expect(result.current.canSave).toBe(true);
-        expect(loggedEvents()).toEqual([]);
-        await act(() => result.current.saveNew());
-        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
-        expect(mockNotes.createWith).toHaveBeenCalledTimes(2);
-        expect(router.back).toHaveBeenCalledTimes(1);
-      } finally {
-        jest.useRealTimers();
-      }
+    it('a category deleted while the editor was open is not stored', async () => {
+      const { result } = await fresh('gone');
+      expect(result.current.category).toBeNull();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.saveNew());
+      await act(() => result.current.leave());
+      expect(mockNotes.createWith).toHaveBeenCalledWith(expect.objectContaining({ categoryId: null }));
+    });
+
+    it('text that reaches the fields after Save (a late keyboard commit) is stored too', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.saveNew());
+      await act(async () => result.current.setTitle('Shopping'));
+      await act(() => result.current.leave());
+      expect(mockNotes.createWith).toHaveBeenCalledWith(expect.objectContaining({ title: 'Shopping' }));
+    });
+
+    it('a failed write after the screen has gone is reported, without note_created', async () => {
+      const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockNotes.createWith.mockRejectedValueOnce(new Error('disk full'));
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.saveNew());
+      await act(() => result.current.leave());
+      expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'note.createWith' });
+      expect(loggedEvents()).toEqual([]);
+      capture.mockRestore();
     });
 
     it('Save does nothing for an empty draft', async () => {
       const { result } = await fresh();
-      await act(() => result.current.saveNew());
+      await act(async () => result.current.saveNew());
+      await act(() => result.current.leave());
       expect(mockNotes.createWith).not.toHaveBeenCalled();
       expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('Discard never stores the note, even after Save was pressed', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.saveNew());
+      await act(async () => result.current.discardNew());
+      await act(() => result.current.leave());
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(loggedEvents()).toEqual([]);
+    });
+
+    it('Cancel closes a new note once, and does nothing after Save has closed it', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.cancelNew());
+      expect(router.back).toHaveBeenCalledTimes(1);
+      jest.mocked(router.back).mockClear();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.saveNew());
+      await act(async () => result.current.cancelNew());
+      expect(router.back).toHaveBeenCalledTimes(1);
     });
 
     it('converts text to a checklist and back in memory, without the store', async () => {
@@ -921,7 +953,8 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.focusFirstItem());
       const first = result.current.items[0].id;
       await act(async () => result.current.editItem(first, 'Milk'));
-      await act(() => result.current.saveNew());
+      await act(async () => result.current.saveNew());
+      await act(() => result.current.leave());
       expect(mockNotes.createWith).toHaveBeenCalledWith({
         kind: 'checklist',
         title: 'Shop',
