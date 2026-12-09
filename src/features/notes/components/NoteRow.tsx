@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 
 import type { IconSpec } from '@/components/icons';
 import { Icon } from '@/components/Icon';
@@ -22,6 +22,9 @@ type NoteRowProps = {
   color: CategoryColor | null;
   icon: IconSpec | null;
   a11yLabel: string;
+  /** More actions, and Move up / down while dragging is on. */
+  accessibilityActions: AccessibilityActionInfo[];
+  onAccessibilityAction: (e: AccessibilityActionEvent) => void;
   onPress: () => void;
   onLongPress: () => void;
   /** Starts a drag from the handle; no handle when dragging is off. */
@@ -29,7 +32,19 @@ type NoteRowProps = {
 };
 
 /** One note card: category colour bar, icon and title, a preview line, and a drag handle in My order. */
-export const NoteRow = ({ testID, title, preview, color, icon, a11yLabel, onPress, onLongPress, onDragStart }: NoteRowProps) => {
+export const NoteRow = ({
+  testID,
+  title,
+  preview,
+  color,
+  icon,
+  a11yLabel,
+  accessibilityActions,
+  onAccessibilityAction,
+  onPress,
+  onLongPress,
+  onDragStart,
+}: NoteRowProps) => {
   const t = useT();
   const { colors, scheme, shadows } = useTheme();
   const { isLarge } = useTextScale();
@@ -37,7 +52,13 @@ export const NoteRow = ({ testID, title, preview, color, icon, a11yLabel, onPres
   return (
     <View testID={testID} style={[styles.card, { backgroundColor: colors.card }, shadows.card]}>
       <View testID="note-category-bar" style={[styles.bar, { backgroundColor: tint ?? 'transparent' }]} />
-      <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityLabel={a11yLabel} style={styles.main}>
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        accessibilityLabel={a11yLabel}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
+        style={styles.main}>
         <View style={styles.titleRow}>
           {icon ? (
             <View style={styles.icon}>

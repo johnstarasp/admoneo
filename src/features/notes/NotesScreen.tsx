@@ -42,6 +42,7 @@ type NotesScreenProps = {
   onOpenNote: (id: string) => void;
   onLongPressNote: (note: Note) => void;
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
+  onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onAdd: () => void;
   onSortPress: () => void;
 };
@@ -69,6 +70,7 @@ export const NotesScreen = ({
   onOpenNote,
   onLongPressNote,
   onMove,
+  onMoveStep,
   onAdd,
   onSortPress,
 }: NotesScreenProps) => {
@@ -117,7 +119,7 @@ export const NotesScreen = ({
             : undefined,
         }}
       />
-      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} onMove={onMove} /> : <SortedNotesList {...rows} />}
+      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
       <AddButtonContainer
         onPress={onAdd}
         accessibilityLabel={t('notes.addNote')}

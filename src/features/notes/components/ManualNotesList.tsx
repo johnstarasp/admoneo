@@ -3,7 +3,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import {
   NestedReorderableList,
   ScrollViewContainer,
-  type ReorderableListRenderItem,
+  type ReorderableListRenderItemInfo,
   type ReorderableListReorderEvent,
 } from 'react-native-reorderable-list';
 
@@ -24,6 +24,7 @@ type ManualNotesListProps = {
   empty: ReactElement | null;
   contentContainerStyle: StyleProp<ViewStyle>;
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
+  onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onOpenNote: (id: string) => void;
   onLongPressNote: (note: Note) => void;
 };
@@ -40,18 +41,23 @@ export const ManualNotesList = ({
   empty,
   contentContainerStyle,
   onMove,
+  onMoveStep,
   onOpenNote,
   onLongPressNote,
 }: ManualNotesListProps) => {
   const t = useT();
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const renderItem: ReorderableListRenderItem<Note> = ({ item }) => (
+  const renderRow = (section: NoteSection, count: number, { item, index }: ReorderableListRenderItemInfo<Note>) => (
     <DraggableNoteRowContainer
       note={item}
       category={item.categoryId ? byId.get(item.categoryId) : undefined}
       canDrag={canDrag}
+      section={section}
+      isFirst={index === 0}
+      isLast={index === count - 1}
       onOpen={onOpenNote}
       onLongPress={onLongPressNote}
+      onMoveStep={onMoveStep}
     />
   );
   const onReorderPinned = ({ from, to }: ReorderableListReorderEvent) => onMove('pinned', from, to);
@@ -68,7 +74,7 @@ export const ManualNotesList = ({
           <SectionHeader title={t(SECTION_TITLE_KEYS.pinned)} />
           <NestedReorderableList
             data={pinned}
-            renderItem={renderItem}
+            renderItem={(info) => renderRow('pinned', pinned.length, info)}
             keyExtractor={keyOf}
             onReorder={onReorderPinned}
             dragEnabled={canDrag}
@@ -76,7 +82,13 @@ export const ManualNotesList = ({
           {rest.length > 0 ? <SectionHeader title={t(SECTION_TITLE_KEYS.others)} /> : null}
         </>
       ) : null}
-      <NestedReorderableList data={rest} renderItem={renderItem} keyExtractor={keyOf} onReorder={onReorderRest} dragEnabled={canDrag} />
+      <NestedReorderableList
+        data={rest}
+        renderItem={(info) => renderRow('rest', rest.length, info)}
+        keyExtractor={keyOf}
+        onReorder={onReorderRest}
+        dragEnabled={canDrag}
+      />
       {pinned.length === 0 && rest.length === 0 ? empty : null}
     </ScrollViewContainer>
   );

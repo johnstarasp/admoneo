@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ActionSheetIOS, Alert } from 'react-native';
 
+import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
 import type { Note, NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
@@ -47,6 +48,7 @@ describe('useNotesViewModel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNotes.move.mockImplementation(() => Promise.resolve());
     updateSettings({ notesSort: 'manual', notesTipDismissed: false });
     mockNotes.listNotes.mockResolvedValue(NOTES);
     mockNotes.listCategories.mockResolvedValue([work, home]);
@@ -147,6 +149,61 @@ describe('useNotesViewModel', () => {
     expect(ids(result.current.pinned)).toEqual(['p1', 'p2', 'p3']);
     await act(async () => result.current.onMove('pinned', 2, 0));
     expect(mockNotes.move).toHaveBeenCalledWith('p3', 'pinned', null, 'p1');
+  });
+
+  describe('optimistic order', () => {
+    const never = () => new Promise<void>(() => undefined);
+
+    it('shows a drop at once, before the move is stored', async () => {
+      mockNotes.move.mockImplementation(never);
+      const { result } = await loaded();
+      await act(async () => result.current.onMove('rest', 3, 0));
+      expect(mockNotes.move).toHaveBeenCalledWith('w2', 'rest', null, 'h0');
+      expect(ids(result.current.rest)).toEqual(['w2', 'h0', 'w1', 'h1']);
+    });
+
+    it('anchors a second quick drop on the order on screen, not the stored one', async () => {
+      mockNotes.move.mockImplementation(never);
+      const { result } = await loaded();
+      await act(async () => result.current.onMove('rest', 3, 0));
+      await act(async () => result.current.onMove('rest', 3, 1));
+      expect(ids(result.current.rest)).toEqual(['w2', 'h1', 'h0', 'w1']);
+      // Stored order still has nothing above h0; on screen w2 is.
+      expect(mockNotes.move).toHaveBeenLastCalledWith('h1', 'rest', 'w2', 'h0');
+    });
+
+    it('gives way to the next query result', async () => {
+      const { result } = await loaded();
+      await act(async () => result.current.onMove('rest', 3, 0));
+      mockNotes.listNotes.mockResolvedValue([
+        makeNote({ id: 'w1', position: 1 }),
+        makeNote({ id: 'w2', position: 2 }),
+      ]);
+      await act(async () => notifyChanged());
+      await waitFor(() => expect(ids(result.current.rest)).toEqual(['w1', 'w2']));
+    });
+
+    it('keeps onMove and onMoveStep stable across reloads', async () => {
+      const { result } = await loaded();
+      const { onMove, onMoveStep, openNote, onLongPress } = result.current;
+      await act(async () => result.current.onMove('rest', 1, 0));
+      mockNotes.listNotes.mockResolvedValue([...NOTES]);
+      await act(async () => notifyChanged());
+      expect(result.current.onMove).toBe(onMove);
+      expect(result.current.onMoveStep).toBe(onMoveStep);
+      expect(result.current.openNote).toBe(openNote);
+      expect(result.current.onLongPress).toBe(onLongPress);
+    });
+  });
+
+  it('moves one step within the section, never past its ends', async () => {
+    const { result } = await loaded();
+    await act(async () => result.current.onMoveStep('rest', 'w1', -1));
+    expect(mockNotes.move).toHaveBeenCalledWith('w1', 'rest', null, 'h0');
+    mockNotes.move.mockClear();
+    await act(async () => result.current.onMoveStep('rest', 'w1', -1)); // now first on screen
+    await act(async () => result.current.onMoveStep('rest', 'w2', 1)); // last
+    expect(mockNotes.move).not.toHaveBeenCalled();
   });
 
   it('ignores a move to the same place', async () => {

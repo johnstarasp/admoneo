@@ -1,0 +1,56 @@
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { updateSettings } from '@/data/settings';
+import type { Note } from '@/domain/notes';
+import { initI18n } from '@/i18n';
+import { ThemeProvider } from '@/theme';
+import { makeNote } from '@test/support/fixtures';
+import { listHolding } from '@test/support/reorderable-list-mock';
+
+import { NotesScreenContainer } from '../NotesScreenContainer';
+
+const mockNotes = {
+  listNotes: jest.fn<Promise<Note[]>, []>(),
+  listCategories: jest.fn(() => Promise.resolve([])),
+  // Never settles: whatever the screen shows after a drop comes from the optimistic order.
+  move: jest.fn(() => new Promise<void>(() => undefined)),
+};
+jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
+
+const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
+const rowOrder = () => screen.getAllByTestId(/^note-row-/).map((r) => r.props.testID);
+
+describe('NotesScreenContainer', () => {
+  beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    updateSettings({ notesSort: 'manual', notesTipDismissed: true });
+    mockNotes.listNotes.mockResolvedValue([
+      makeNote({ id: 'a', title: 'Alpha', position: 1 }),
+      makeNote({ id: 'b', title: 'Bravo', position: 2 }),
+      makeNote({ id: 'c', title: 'Charlie', position: 3 }),
+    ]);
+  });
+
+  it('shows a drop in its new order at once, before the move is stored', async () => {
+    await render(
+      <GestureHandlerRootView>
+        <SafeAreaProvider initialMetrics={metrics}>
+          <ThemeProvider preference="light">
+            <NotesScreenContainer />
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>,
+    );
+    await waitFor(() => expect(rowOrder()).toEqual(['note-row-a', 'note-row-b', 'note-row-c']));
+
+    await act(async () => listHolding('c').onReorder({ from: 2, to: 0 }));
+
+    expect(mockNotes.move).toHaveBeenCalledWith('c', 'rest', null, 'a');
+    expect(rowOrder()).toEqual(['note-row-c', 'note-row-a', 'note-row-b']);
+  });
+});

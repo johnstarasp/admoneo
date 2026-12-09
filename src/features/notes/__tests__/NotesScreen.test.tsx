@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef, type ComponentProps } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory, makeNote } from '@test/support/fixtures';
+import { listHolding } from '@test/support/reorderable-list-mock';
 
 import { NotesScreen } from '../NotesScreen';
 
@@ -18,27 +19,8 @@ jest.mock('expo-symbols', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
 });
-type MockListProps = {
-  data: unknown[];
-  renderItem: (info: { item: unknown; index: number }) => React.ReactElement;
-  keyExtractor: (item: unknown) => string;
-};
 // The drag list needs native gesture refs; in Jest it renders its items as a plain column.
-jest.mock('react-native-reorderable-list', () => {
-  const { Fragment } = jest.requireActual<typeof import('react')>('react');
-  const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    ScrollViewContainer: ScrollView,
-    NestedReorderableList: ({ data, renderItem, keyExtractor }: MockListProps) => (
-      <View>
-        {data.map((item, index) => (
-          <Fragment key={keyExtractor(item)}>{renderItem({ item, index })}</Fragment>
-        ))}
-      </View>
-    ),
-    useReorderableDrag: () => () => undefined,
-  };
-});
+jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -79,6 +61,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onOpenNote: jest.fn(),
   onLongPressNote: jest.fn(),
   onMove: jest.fn(),
+  onMoveStep: jest.fn(),
   onAdd: jest.fn(),
   onSortPress: jest.fn(),
   ...over,
@@ -190,5 +173,46 @@ describe('NotesScreen', () => {
     await renderScreen(props);
     await fireEvent.press(screen.getByRole('button', { name: en.notes.addNote }));
     expect(props.onAdd).toHaveBeenCalled();
+  });
+
+  it('reports a drop in My order with its section and indexes', async () => {
+    const props = baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] });
+    await renderScreen(props);
+    await act(async () => listHolding('g1').onReorder({ from: 1, to: 0 }));
+    expect(props.onMove).toHaveBeenCalledWith('rest', 1, 0);
+    await act(async () => listHolding('p1').onReorder({ from: 0, to: 0 }));
+    expect(props.onMove).toHaveBeenLastCalledWith('pinned', 0, 0);
+  });
+
+  describe('accessibility actions', () => {
+    const actionsOf = (label: string) =>
+      (screen.getByLabelText(label).props.accessibilityActions as { name: string; label: string }[]).map((a) => a.label);
+    const act11y = (label: string, actionName: string) =>
+      fireEvent(screen.getByLabelText(label), 'accessibilityAction', { nativeEvent: { actionName } });
+
+    it('offers More actions, and Move up / down within the section while dragging is on', async () => {
+      const props = baseProps({ sort: 'manual', canDrag: true });
+      await renderScreen(props);
+      expect(actionsOf('Quarterly report, Work')).toEqual([en.notes.moreActions, en.notes.moveDown]);
+      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions, en.notes.moveUp]);
+      await act11y('Milk, Shop', 'moveUp');
+      expect(props.onMoveStep).toHaveBeenCalledWith('rest', 'g1', -1);
+      await act11y('Quarterly report, Work', 'moveDown');
+      expect(props.onMoveStep).toHaveBeenCalledWith('rest', 'w1', 1);
+      await act11y('Milk, Shop', 'moreActions');
+      expect(props.onLongPressNote).toHaveBeenCalledWith(milk);
+    });
+
+    it('offers only More actions when dragging is off', async () => {
+      await renderScreen(baseProps({ sort: 'manual', canDrag: false }));
+      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions]);
+      await renderScreen(baseProps({ sort: 'newest' }));
+      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions]);
+    });
+
+    it('keeps a single pinned note without moves', async () => {
+      await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] }));
+      expect(actionsOf(`Wifi password, ${en.notes.pinnedNote}`)).toEqual([en.notes.moreActions]);
+    });
   });
 });

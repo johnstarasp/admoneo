@@ -47,6 +47,7 @@ export const NotesScreenContainer = () => {
       onOpenNote={vm.openNote}
       onLongPressNote={vm.onLongPress}
       onMove={vm.onMove}
+      onMoveStep={vm.onMoveStep}
       onAdd={vm.addNote}
       onSortPress={onSortPress}
     />

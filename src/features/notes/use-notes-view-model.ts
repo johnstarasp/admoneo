@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
@@ -37,14 +37,42 @@ export type NotesViewModel = {
   showNoneFilter: boolean;
   /** Drag to reorder: only in My order, and not while searching. */
   canDrag: boolean;
+  /** A drop in a section's visible list. Shows the new order at once, then persists it. Stable identity. */
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
+  /** Move up (-1) or down (+1) one place within its section (the rows' accessibility actions). Stable identity. */
+  onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   openNote: (id: string) => void;
   addNote: () => Promise<void>;
   onLongPress: (note: Note) => void;
 };
 
 const ALL: NotesFilter = { kind: 'all' };
-const EMPTY: { notes: Note[]; categories: NoteCategory[] } = { notes: [], categories: [] };
+type Loaded = { notes: Note[]; categories: NoteCategory[] };
+const EMPTY: Loaded = { notes: [], categories: [] };
+
+/** A section's order as just dropped (visible list) and as it will be stored (full order), by note id. */
+type SectionOrder = { visible: string[]; full: string[] };
+/** The optimistic order, valid only for the query result it was made from: the next result replaces it. */
+type Optimistic = { base: Loaded | undefined; pinned?: SectionOrder; rest?: SectionOrder };
+
+/** `notes` in the order of `ids`; notes not listed keep their relative order after the listed ones. */
+const inOrder = (notes: Note[], ids: string[] | undefined): Note[] => {
+  if (!ids) return notes;
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const at = (n: Note) => rank.get(n.id) ?? Number.MAX_SAFE_INTEGER;
+  return notes
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => at(a.n) - at(b.n) || a.i - b.i)
+    .map(({ n }) => n);
+};
+
+/** `ids` with `id` moved to sit right after `beforeId` / right before `afterId`. */
+const placeId = (ids: string[], id: string, beforeId: string | null, afterId: string | null): string[] => {
+  const rest = ids.filter((x) => x !== id);
+  const at = afterId !== null ? rest.indexOf(afterId) : beforeId !== null ? rest.indexOf(beforeId) + 1 : 0;
+  rest.splice(at < 0 ? rest.length : at, 0, id);
+  return rest;
+};
 
 const byPosition = (a: Note, b: Note) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byPinnedPosition = (a: Note, b: Note) =>
@@ -81,10 +109,15 @@ export const useNotesViewModel = (): NotesViewModel => {
   // A category that was deleted meanwhile falls back to All.
   const filter = chosenFilter.kind === 'category' && data && !validIds.has(chosenFilter.id) ? ALL : chosenFilter;
 
-  const { pinned, rest } = useMemo(
+  const arranged = useMemo(
     () => arrangeNotes(notes, { sort, filter, query, validCategoryIds: validIds }),
     [notes, sort, filter, query, validIds],
   );
+  // A drop shows its new order at once; the next query result (with the move stored) takes over.
+  const [optimisticState, setOptimistic] = useState<Optimistic | null>(null);
+  const optimistic = optimisticState && optimisticState.base === data ? optimisticState : null;
+  const pinned = useMemo(() => inOrder(arranged.pinned, optimistic?.pinned?.visible), [arranged.pinned, optimistic]);
+  const rest = useMemo(() => inOrder(arranged.rest, optimistic?.rest?.visible), [arranged.rest, optimistic]);
 
   const hasNotes = notes.length > 0;
   const showNoneFilter =
@@ -95,14 +128,45 @@ export const useNotesViewModel = (): NotesViewModel => {
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);
 
+  const move = (section: NoteSection, fromIndex: number, toIndex: number) => {
+    const visible = section === 'pinned' ? pinned : rest;
+    const byId = new Map(notes.map((n) => [n.id, n]));
+    // After a quick earlier drop, anchor on the order the user sees, not the stale stored one.
+    const pending = optimistic?.[section]?.full;
+    const full = pending ? pending.flatMap((id) => byId.get(id) ?? []) : fullOrder(notes, section);
+    const anchors = moveAnchors(full, visible, fromIndex, toIndex);
+    if (!anchors) return;
+    const ids = visible.map((n) => n.id);
+    ids.splice(toIndex, 0, ...ids.splice(fromIndex, 1));
+    const order: SectionOrder = {
+      visible: ids,
+      full: placeId(
+        full.map((n) => n.id),
+        anchors.id,
+        anchors.beforeId,
+        anchors.afterId,
+      ),
+    };
+    setOptimistic({ ...optimistic, base: data, [section]: order });
+    service.move(anchors.id, section, anchors.beforeId, anchors.afterId).catch(report('notes.move'));
+    analytics.event('notes_reordered');
+  };
+  const moveStep = (section: NoteSection, id: string, step: -1 | 1) => {
+    const from = (section === 'pinned' ? pinned : rest).findIndex((n) => n.id === id);
+    if (from >= 0) move(section, from, from + step);
+  };
+  // Stable handlers for the memoized rows, always running the latest render's logic.
+  const latest = useRef({ move, moveStep });
+  useEffect(() => {
+    latest.current = { move, moveStep };
+  });
   const onMove = useCallback(
-    (section: NoteSection, fromIndex: number, toIndex: number) => {
-      const anchors = moveAnchors(fullOrder(notes, section), section === 'pinned' ? pinned : rest, fromIndex, toIndex);
-      if (!anchors) return;
-      service.move(anchors.id, section, anchors.beforeId, anchors.afterId).catch(report('notes.move'));
-      analytics.event('notes_reordered');
-    },
-    [notes, pinned, rest, service],
+    (section: NoteSection, fromIndex: number, toIndex: number) => latest.current.move(section, fromIndex, toIndex),
+    [],
+  );
+  const onMoveStep = useCallback(
+    (section: NoteSection, id: string, step: -1 | 1) => latest.current.moveStep(section, id, step),
+    [],
   );
 
   const addNote = useCallback(async () => {
@@ -154,6 +218,7 @@ export const useNotesViewModel = (): NotesViewModel => {
     showNoneFilter,
     canDrag,
     onMove,
+    onMoveStep,
     openNote,
     addNote,
     onLongPress,

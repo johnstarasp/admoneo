@@ -330,6 +330,9 @@
     "deleteConfirmMessage": "Η «{{title}}» θα διαγραφεί.",
     "addNote": "Προσθήκη σημείωσης",
     "reorder": "Αλλαγή σειράς",
-    "pinnedNote": "καρφιτσωμένη"
+    "pinnedNote": "καρφιτσωμένη",
+    "moreActions": "Περισσότερες ενέργειες",
+    "moveUp": "Μετακίνηση πάνω",
+    "moveDown": "Μετακίνηση κάτω"
   }
 }

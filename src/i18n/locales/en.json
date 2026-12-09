@@ -330,6 +330,9 @@
     "deleteConfirmMessage": "“{{title}}” will be deleted.",
     "addNote": "Add note",
     "reorder": "Reorder",
-    "pinnedNote": "pinned"
+    "pinnedNote": "pinned",
+    "moreActions": "More actions",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   }
 }

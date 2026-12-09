@@ -74,3 +74,6 @@ export const FAB_CLEARANCE = 96;
 export const DRAG_DELAY_MS = 150;
 /** The header sort button's glyph, in points. */
 export const SORT_ICON_SIZE = 20;
+
+/** A note row's accessibility actions (VoiceOver / TalkBack rotor), by action name. */
+export const ROW_ACTIONS = { more: 'moreActions', up: 'moveUp', down: 'moveDown' } as const;
