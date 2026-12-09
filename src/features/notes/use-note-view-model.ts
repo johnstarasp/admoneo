@@ -18,7 +18,7 @@ import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
-import { EMPTY_ITEMS } from './constants';
+import { EMPTY_ITEMS, RETURN_CARRY_MS } from './constants';
 import { confirmConvertToText, confirmDeleteNote } from './note-actions';
 import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
@@ -200,6 +200,22 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     },
     [update],
   );
+  // Keys typed on an item right after its Return, before focus has reached the item the Return added, still arrive
+  // on the old item: they belong to the new one. Until an item takes focus (at most RETURN_CARRY_MS), whatever is
+  // typed after the old item's text as it was at the Return moves to the latest item that Return chain added.
+  // `carried` is what has moved so far, which the old field may or may not still show.
+  const carry = useRef<{ source: string; base: string; target: string; carried: string; at: number } | null>(null);
+  const startCarry = useCallback((source: string, target: string) => {
+    const item = itemsRef.current.find((i) => i.id === source);
+    const previous = carry.current;
+    carry.current = {
+      source,
+      base: item ? (typedText.current.get(item.id) ?? item.text) : '',
+      target,
+      carried: previous?.source === source ? previous.carried : '',
+      at: Date.now(),
+    };
+  }, []);
   const addItemAfter = useCallback(
     (afterId: string | null) => {
       if (afterId !== null && returnedByNewline.current.has(afterId)) {
@@ -208,12 +224,16 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
         return;
       }
       const created = addAfter(afterId);
-      if (afterId !== null && created !== null) markForTick(returnedBySubmit.current, afterId, created);
+      if (afterId !== null && created !== null) {
+        markForTick(returnedBySubmit.current, afterId, created);
+        startCarry(afterId, created);
+      }
     },
-    [addAfter],
+    [addAfter, startCarry],
   );
   const itemFocused = useCallback((itemId: string) => {
     if (addChain.current && addChain.current.last !== itemId) addChain.current = null;
+    carry.current = null;
   }, []);
   // Backspace removes an item only when it was already empty before that key. iOS reports the key before the
   // change it makes (the text is still there, so nothing happens); Android may report it right after the change
@@ -246,6 +266,23 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     (itemId: string, text: string) => {
       if (switching.current !== 'off') return;
       const breakAt = text.search(/\r?\n/);
+      const c = carry.current;
+      if (breakAt < 0 && c !== null && c.source === itemId) {
+        if (text === c.base) {
+          setItemText(itemId, text);
+          return;
+        }
+        if (Date.now() - c.at <= RETURN_CARRY_MS && text.startsWith(c.base)) {
+          const typed = text.slice(c.base.length);
+          const added = typed.startsWith(c.carried) ? typed.slice(c.carried.length) : typed;
+          c.carried = typed;
+          setItemText(itemId, c.base);
+          const target = itemsRef.current.find((i) => i.id === c.target);
+          setItemText(c.target, (typedText.current.get(c.target) ?? target?.text ?? '') + added);
+          return;
+        }
+        carry.current = null;
+      }
       if (breakAt < 0) {
         addChain.current = null;
         setItemText(itemId, text);

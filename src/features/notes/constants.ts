@@ -123,3 +123,9 @@ export const NOTE_REMINDER_STATE_COLORS = {
 
 /** Space kept between the focused field (title, body or a checklist item) and the top of the keyboard, in points. */
 export const NOTE_KEYBOARD_OFFSET = 24;
+
+/**
+ * After a Return on a checklist item, keys typed on that item before focus reaches the new item move to the new
+ * item, for at most this long (ms).
+ */
+export const RETURN_CARRY_MS = 1000;

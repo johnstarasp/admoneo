@@ -9,6 +9,7 @@ import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
+import { RETURN_CARRY_MS } from '../constants';
 import { useNoteViewModel } from '../use-note-view-model';
 
 let mockStored: Note[] = [];
@@ -293,6 +294,80 @@ describe('useNoteViewModel', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    describe('typing right after a Return, before focus has moved', () => {
+      it('the letters typed on the item go to the item the Return added', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.editItem('a', 'MilkE'));
+        await act(async () => result.current.editItem('a', 'MilkEg'));
+        expect(result.current.items.map((i) => [i.id, i.text])).toEqual([
+          ['a', 'Milk'],
+          ['new1', 'Eg'],
+          ['b', 'Eggs'],
+          ['c', 'Bread'],
+        ]);
+      });
+
+      it('works whether or not the field already shows its text without the moved letters', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.editItem('a', 'MilkE'));
+        // The field was reset to "Milk" before the next key…
+        await act(async () => result.current.editItem('a', 'Milkg'));
+        // …or it was not.
+        await act(async () => result.current.editItem('a', 'Milkgg'));
+        expect(result.current.items.find((i) => i.id === 'new1')?.text).toBe('Egg');
+        expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Milk');
+      });
+
+      it('quick Returns with letters in between add the items in order, each with its own letters', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.editItem('a', 'MilkX'));
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.editItem('a', 'MilkXY'));
+        expect(result.current.items.map((i) => [i.id, i.text])).toEqual([
+          ['a', 'Milk'],
+          ['new1', 'X'],
+          ['new2', 'Y'],
+          ['b', 'Eggs'],
+          ['c', 'Bread'],
+        ]);
+        expect(result.current.focusItemId).toBe('new2');
+      });
+
+      it('once an item has focus, typing on the old item edits it', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.itemFocused('new1'));
+        await act(async () => result.current.itemFocused('a'));
+        await act(async () => result.current.editItem('a', 'Milks'));
+        expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Milks');
+        expect(result.current.items.find((i) => i.id === 'new1')?.text).toBe('');
+      });
+
+      it('an edit that changes the text before the end stays on the item', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        await act(async () => result.current.editItem('a', 'Mil'));
+        expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Mil');
+        expect(result.current.items.find((i) => i.id === 'new1')?.text).toBe('');
+      });
+
+      it('a second later, typing on the old item edits it', async () => {
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+        try {
+          const { result } = await loaded('c1');
+          await act(async () => result.current.addItemAfter('a'));
+          now.mockReturnValue(1_000_000 + RETURN_CARRY_MS + 1);
+          await act(async () => result.current.editItem('a', 'Milks'));
+          expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Milks');
+        } finally {
+          now.mockRestore();
+        }
+      });
     });
 
     it('a Return on the new item adds after that item', async () => {
