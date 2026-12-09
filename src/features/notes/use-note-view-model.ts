@@ -203,8 +203,10 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   // Keys typed on an item right after its Return, before focus has reached the item the Return added, still arrive
   // on the old item: they belong to the new one. Until an item takes focus (at most RETURN_CARRY_MS), whatever is
   // typed after the old item's text as it was at the Return moves to the latest item that Return chain added.
-  // `carried` is what has moved so far, which the old field may or may not still show.
-  const carry = useRef<{ source: string; base: string; target: string; carried: string; at: number } | null>(null);
+  // The old field may or may not have been reset to `base` before each key: `shown` is the text it last reported.
+  // A report that extends `shown` added only its new end (no reset); any other report was typed after a reset, so
+  // everything after `base` is new. Each key reports once, so a report equal to `shown` can only follow a reset.
+  const carry = useRef<{ source: string; base: string; target: string; shown: string; at: number } | null>(null);
   const startCarry = useCallback((source: string, target: string) => {
     const item = itemsRef.current.find((i) => i.id === source);
     const previous = carry.current;
@@ -212,7 +214,7 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
       source,
       base: item ? (typedText.current.get(item.id) ?? item.text) : '',
       target,
-      carried: previous?.source === source ? previous.carried : '',
+      shown: previous?.source === source ? previous.shown : item ? (typedText.current.get(item.id) ?? item.text) : '',
       at: Date.now(),
     };
   }, []);
@@ -269,13 +271,14 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
       const c = carry.current;
       if (breakAt < 0 && c !== null && c.source === itemId) {
         if (text === c.base) {
+          c.shown = text;
           setItemText(itemId, text);
           return;
         }
         if (Date.now() - c.at <= RETURN_CARRY_MS && text.startsWith(c.base)) {
-          const typed = text.slice(c.base.length);
-          const added = typed.startsWith(c.carried) ? typed.slice(c.carried.length) : typed;
-          c.carried = typed;
+          const extendsShown = text.length > c.shown.length && text.startsWith(c.shown);
+          const added = text.slice(extendsShown ? c.shown.length : c.base.length);
+          c.shown = text;
           setItemText(itemId, c.base);
           const target = itemsRef.current.find((i) => i.id === c.target);
           setItemText(c.target, (typedText.current.get(c.target) ?? target?.text ?? '') + added);

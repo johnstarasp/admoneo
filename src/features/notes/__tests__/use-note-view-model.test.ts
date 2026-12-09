@@ -322,6 +322,25 @@ describe('useNoteViewModel', () => {
         expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Milk');
       });
 
+      it('repeated letters typed while the field is reset to its text on every key all reach the new item', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        for (const text of ['MilkE', 'Milkg', 'Milkg']) await act(async () => result.current.editItem('a', text));
+        expect(result.current.items.find((i) => i.id === 'new1')?.text).toBe('Egg');
+        await act(async () => result.current.addItemAfter('b'));
+        for (const text of ['Eggsa', 'Eggsa', 'Eggsa']) await act(async () => result.current.editItem('b', text));
+        expect(result.current.items.find((i) => i.id === 'new2')?.text).toBe('aaa');
+        expect(result.current.items.find((i) => i.id === 'a')?.text).toBe('Milk');
+        expect(result.current.items.find((i) => i.id === 'b')?.text).toBe('Eggs');
+      });
+
+      it('repeated letters typed while the field keeps them all reach the new item once', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.addItemAfter('a'));
+        for (const text of ['Milka', 'Milkaa', 'Milkaaa']) await act(async () => result.current.editItem('a', text));
+        expect(result.current.items.find((i) => i.id === 'new1')?.text).toBe('aaa');
+      });
+
       it('quick Returns with letters in between add the items in order, each with its own letters', async () => {
         const { result } = await loaded('c1');
         await act(async () => result.current.addItemAfter('a'));
