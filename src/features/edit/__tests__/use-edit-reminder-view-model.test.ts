@@ -531,6 +531,7 @@ describe('useEditReminderViewModel', () => {
       expect(hook.result.current.isEdit).toBe(false);
       expect(hook.result.current.title).toBe('Groceries');
       expect(hook.result.current.note).toBe('• Milk\n• Bread');
+      expect(hook.result.current.isPrefilled).toBe(true);
     });
 
     it('counts the prefilled sheet as untouched: Cancel right away asks nothing and creates nothing', async () => {
@@ -581,6 +582,7 @@ describe('useEditReminderViewModel', () => {
       expect(result.current.title).toBe('');
       expect(result.current.note).toBe('');
       expect(result.current.isDirty).toBe(false);
+      expect(result.current.isPrefilled).toBe(false);
       await act(async () => result.current.setTitle('Call'));
       await act(async () => result.current.selectQuickTime('in1h'));
       await act(async () => {
@@ -591,7 +593,8 @@ describe('useEditReminderViewModel', () => {
     });
 
     it('a plain Add sheet does not read any note', async () => {
-      await renderVm();
+      const { result } = await renderVm();
+      expect(result.current.isPrefilled).toBe(false);
       expect(mockNotes.getNote).not.toHaveBeenCalled();
     });
   });

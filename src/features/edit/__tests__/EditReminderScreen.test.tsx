@@ -4,12 +4,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
 import { updateSettings } from '@/data/settings';
+import type { Note } from '@/domain/notes';
 import type { Reminder, Result } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import type { ReminderDraft } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
-import { makeReminder } from '@test/support/fixtures';
+import { makeNote, makeReminder } from '@test/support/fixtures';
 
 import { EditReminderScreenContainer as EditReminderScreen } from '../EditReminderScreenContainer';
 import { keyboardBottomOffset, revealOffset } from '../scroll-offsets';
@@ -27,7 +28,8 @@ const mockService = {
   update: jest.fn(),
   get: jest.fn<Promise<Reminder | null>, [string]>(),
 };
-const mockServices = { service: mockService, scheduler: { isAlarmSupported: () => true, apply: jest.fn() } };
+const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>(() => Promise.resolve(null)) };
+const mockServices = { service: mockService, notes: mockNotes, scheduler: { isAlarmSupported: () => true, apply: jest.fn() } };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 jest.mock('@/services/notification-permissions', () => ({
   getNotificationPermission: jest.fn(() => Promise.resolve('granted')),
@@ -87,11 +89,11 @@ function preventRemove(): { prevent: boolean; callback: PreventCallback } {
   return { prevent, callback };
 }
 
-async function renderSheet(reminderId?: string) {
+async function renderSheet(reminderId?: string, noteId?: string) {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
-        <EditReminderScreen reminderId={reminderId} />
+        <EditReminderScreen reminderId={reminderId} noteId={noteId} />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -320,6 +322,30 @@ describe('EditReminderScreen', () => {
       });
       expect(focused).toEqual([]);
       current.mockRestore();
+      jest.restoreAllMocks();
+    });
+
+    it('does not focus the title of a sheet prefilled from a note, even after the fallback (T5a)', async () => {
+      const focused = spyOnFocus();
+      mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries', body: 'Milk' }));
+      await renderSheet(undefined, 'n1');
+      expect(await screen.findByDisplayValue('Groceries')).toBeTruthy();
+      mockNavigation.listeners.forEach((l) => l({ data: { closing: false } }));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([]);
+      jest.restoreAllMocks();
+    });
+
+    it('focuses the title when the note is missing (a plain Add sheet)', async () => {
+      const focused = spyOnFocus();
+      mockNotes.getNote.mockResolvedValue(null);
+      await renderSheet(undefined, 'gone');
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(focused).toEqual([en.edit.what]);
       jest.restoreAllMocks();
     });
 

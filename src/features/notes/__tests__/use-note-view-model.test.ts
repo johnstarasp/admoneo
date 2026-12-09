@@ -159,6 +159,18 @@ describe('useNoteViewModel', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'n2' } });
   });
 
+  it('Make reminder tapped twice quickly opens one Add sheet; a later tap opens another', async () => {
+    const { result } = await loaded('n2');
+    await act(async () => {
+      const first = result.current.makeReminder();
+      const second = result.current.makeReminder();
+      await Promise.all([first, second]);
+    });
+    expect(router.push).toHaveBeenCalledTimes(1);
+    await act(() => result.current.makeReminder());
+    expect(router.push).toHaveBeenCalledTimes(2);
+  });
+
   it('Pin pins and logs note_pinned', async () => {
     const { result } = await loaded('n2');
     await act(async () => result.current.togglePin());

@@ -425,11 +425,11 @@
     "convertToTextMessage": "Τα τσεκαρίσματα θα χαθούν.",
     "convert": "Μετατροπή",
     "reminders": "Υπενθυμίσεις",
-    "reminderUpcoming": "Προγραμματισμένη",
+    "reminderUpcoming": "Επόμενη",
     "reminderDone": "Έγινε",
     "reminderMissed": "Χάθηκε",
     "reminderStopped": "Σταμάτησε",
-    "reminderNone": "Χωρίς ώρα",
+    "reminderNone": "Δεν έχει προγραμματιστεί",
     "reminderStateAt": "{{state}} · {{when}}"
   }
 }

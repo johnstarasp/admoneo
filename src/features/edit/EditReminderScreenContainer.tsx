@@ -68,8 +68,8 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
   /** The user chose Discard: stop guarding so the repeated close goes through. */
   const [discarded, setDiscarded] = useState(false);
 
-  // A new reminder's title, once the form is there (a note's prefill loads first).
-  useFocusAfterTransition(titleRef, !vm.isEdit && vm.status === 'ready');
+  // A new, empty reminder's title. A sheet prefilled from a note keeps the keyboard down, so the times show.
+  useFocusAfterTransition(titleRef, !vm.isEdit && !vm.isPrefilled && vm.status === 'ready');
 
   // Cancel, swipe down, header back and Android back all ask first when something was changed.
   const disablePrevention = usePreventRemove(vm.isDirty && !discarded, ({ repeat }) => {

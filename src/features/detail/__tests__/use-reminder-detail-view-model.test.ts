@@ -4,6 +4,7 @@ import { notifyChanged } from '@/data/changes';
 import type { Note } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 import { initI18n } from '@/i18n';
+import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
@@ -173,6 +174,17 @@ describe('useReminderDetailViewModel', () => {
       const { result } = await renderVm([]);
       expect(mockNotes.getNote).toHaveBeenCalledWith('n1');
       expect(result.current.fromNote).toEqual({ id: 'n1', title: 'Buy milk' });
+    });
+
+    it('a failed note read still shows the reminder, without a From note row, and is reported', async () => {
+      const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+      mockNotes.getNote.mockRejectedValue(new Error('db'));
+      const { result } = await renderVm([]);
+      expect(result.current.reminder?.id).toBe('r1');
+      expect(result.current.fromNote).toBeNull();
+      expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'detail.fromNote' });
+      capture.mockRestore();
     });
 
     it('updates live and becomes null once the note is removed', async () => {

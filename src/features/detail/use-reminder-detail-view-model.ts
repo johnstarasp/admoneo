@@ -57,8 +57,15 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
   const load = useCallback(async (): Promise<Detail> => {
     const reminder = await service.get(id);
     const occurrences = reminder ? await service.loadReminderOccurrences(id) : [];
-    // A link to a deleted note reads as no link; an archived note still counts.
-    const note = reminder?.noteId ? await notes.getNote(reminder.noteId) : null;
+    // A link to a deleted note reads as no link; an archived note still counts. A failed read only
+    // hides the row: the reminder still shows.
+    const noteId = reminder?.noteId ?? null;
+    const note = noteId
+      ? await notes.getNote(noteId).catch((e: unknown) => {
+          telemetry.captureException(e, { op: 'detail.fromNote' });
+          return null;
+        })
+      : null;
     const fromNote = note ? { id: note.id, title: displayTitle(note) } : null;
     return { reminder, occurrences, fromNote };
   }, [service, notes, id]);

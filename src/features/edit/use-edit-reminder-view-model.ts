@@ -45,6 +45,8 @@ const MINUTE = 60_000;
 
 export type EditReminderViewModel = {
   isEdit: boolean;
+  /** A new reminder whose form was filled from a note (the note loaded). */
+  isPrefilled: boolean;
   status: EditStatus;
   title: string;
   setTitle: (v: string) => void;
@@ -513,6 +515,7 @@ export function useEditReminderViewModel(reminderId?: string, noteId?: string): 
 
   return {
     isEdit,
+    isPrefilled: linkedNoteId !== null,
     status,
     title,
     setTitle,

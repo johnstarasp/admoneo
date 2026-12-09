@@ -285,10 +285,17 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     });
   }, [heading, t, flush, service, id]);
 
-  // Saved first, so the Add sheet reads what is on screen.
+  // Saved first, so the Add sheet reads what is on screen. A second tap while saving opens nothing more.
+  const makingReminder = useRef(false);
   const makeReminder = useCallback(async () => {
-    await flush();
-    openNewReminderFromNote(id);
+    if (makingReminder.current) return;
+    makingReminder.current = true;
+    try {
+      await flush();
+      openNewReminderFromNote(id);
+    } finally {
+      makingReminder.current = false;
+    }
   }, [flush, id]);
 
   const leave = useCallback(async () => {
