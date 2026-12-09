@@ -4,7 +4,7 @@ name: "Store screenshots - detail and dark home"
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000

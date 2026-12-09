@@ -8,7 +8,7 @@ name: Store screenshots - seed sample reminders in the current language
       notifications: allow
 - runFlow: ../e2e/sub/allow-prompts.yaml
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000

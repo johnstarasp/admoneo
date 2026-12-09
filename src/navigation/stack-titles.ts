@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 /** Route names of the root stack (files under src/app). */
 export type StackRouteName =
+  | '(tabs)'
   | 'index'
   | 'history'
   | 'settings'
@@ -9,7 +10,7 @@ export type StackRouteName =
   | 'reminder/[id]/index'
   | 'reminder/[id]/edit';
 
-const TITLE_KEYS: Record<StackRouteName, string> = {
+const TITLE_KEYS: Record<Exclude<StackRouteName, '(tabs)'>, string> = {
   index: 'home.title',
   history: 'screens.history',
   settings: 'screens.settings',
@@ -25,7 +26,10 @@ export function screenTitle(routeName: string, t: TFunction): string | undefined
 }
 
 /** The shape of a (possibly nested) navigation state that this module reads. */
-export type NavState = { routes: readonly { key?: string; name: string; state?: Partial<NavState> }[] };
+export type NavState = { index?: number; routes: readonly { key?: string; name: string; state?: Partial<NavState> }[] };
+
+/** The bottom-tabs group's route name in the root stack. */
+const TABS_ROUTE = '(tabs)';
 
 /** The routes of the navigator, anywhere in the tree, that holds `routeKey`. */
 function siblingRoutes(state: Partial<NavState> | undefined, routeKey: string | undefined): NavState['routes'] | undefined {
@@ -50,5 +54,12 @@ export function backTitle(state: Partial<NavState> | undefined, routeKey: string
   const routes = siblingRoutes(state, routeKey) ?? [];
   const index = routes.findIndex((r) => r.key === routeKey);
   const below = index > 0 ? routes[index - 1] : undefined;
-  return below ? screenTitle(below.name, t) : undefined;
+  if (!below) return undefined;
+  // Over the tabs, go back to the tab that is showing (Home before the tabs report their state).
+  if (below.name === TABS_ROUTE) {
+    const tabs = below.state?.routes;
+    const focused = tabs?.[below.state?.index ?? 0]?.name ?? 'index';
+    return screenTitle(focused, t);
+  }
+  return screenTitle(below.name, t);
 }

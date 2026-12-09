@@ -4,7 +4,7 @@ name: "Store screenshots in the current language"
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -33,14 +33,11 @@ name: "Store screenshots in the current language"
 - runFlow: ../e2e/sub/go-back.yaml
 - waitForAnimationToEnd
 # History
-- tapOn: "Open history|Άνοιγμα ιστορικού|History|Ιστορικό"
+- tapOn: "History|Ιστορικό"
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-4-history
-- runFlow: ../e2e/sub/go-back.yaml
-- waitForAnimationToEnd
 # Settings
-- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-5-settings
-- runFlow: ../e2e/sub/go-back.yaml
-- waitForAnimationToEnd
+- runFlow: ../e2e/sub/go-home-tab.yaml

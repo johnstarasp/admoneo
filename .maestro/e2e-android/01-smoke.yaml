@@ -26,12 +26,11 @@ name: Android smoke - cold launch, consent, quick add, settings, history, back
     visible: "Water plants"
     timeout: 10000
 - takeScreenshot: 03-home-list
-- tapOn: "Open settings"
+- tapOn: "Settings"
 - assertVisible: "Default alert"
 - takeScreenshot: 04-settings
-- back
-- tapOn: "Open history"
+- tapOn: "History"
 - assertVisible: "Search reminders"
 - takeScreenshot: 05-history
-- back
+- tapOn: "Home"
 - assertVisible: "Reminders"

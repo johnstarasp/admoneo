@@ -4,22 +4,19 @@ name: Navigation timing loop (5x History, Settings, Add, Detail)
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "Open settings"
+    visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
 - repeat:
     times: 5
     commands:
-      - tapOn: "Open history"
-      - extendedWaitUntil: { visible: "History", timeout: 5000 }
+      - tapOn: "History"
+      - extendedWaitUntil: { visible: "Search reminders", timeout: 5000 }
       - waitForAnimationToEnd
-      - runFlow: ../e2e/sub/go-back.yaml
+      - tapOn: "Settings"
+      - extendedWaitUntil: { visible: "Not backed up|Backed up.*", timeout: 5000 }
       - waitForAnimationToEnd
-      - tapOn: "Open settings"
-      - extendedWaitUntil: { visible: "Settings", timeout: 5000 }
-      - waitForAnimationToEnd
-      - runFlow: ../e2e/sub/go-back.yaml
-      - waitForAnimationToEnd
+      - runFlow: ../e2e/sub/go-home-tab.yaml
       - tapOn: "Add reminder|Add a reminder"
       - extendedWaitUntil: { visible: "Cancel", timeout: 5000 }
       - waitForAnimationToEnd

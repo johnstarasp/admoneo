@@ -1,7 +1,7 @@
 import { renderRouter } from 'expo-router/testing-library';
 
 import { updateSettings } from '@/data/settings';
-import RootLayout from '@/app/_layout';
+import { appRoutes } from '@test/support/app-routes';
 
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
@@ -17,16 +17,7 @@ jest.mock('@/services/app-services', () => {
   };
 });
 
-const stub = () => null;
-const routes = {
-  _layout: RootLayout,
-  index: stub,
-  history: stub,
-  settings: stub,
-  'reminder/new': stub,
-  'reminder/[id]/index': stub,
-  'reminder/[id]/edit': stub,
-};
+const routes = appRoutes();
 
 type JsonNode = { type: string; props: Record<string, unknown>; children: (JsonNode | string)[] | null };
 function screens(tree: unknown): Record<string, unknown>[] {

@@ -13,8 +13,6 @@ export const MARK_CAP_LIFT = 0.08;
 
 /** The large title grows with Dynamic Type only up to this factor; it then shrinks to fit (long Greek word). */
 export const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
-/** From this text scale the buttons get their own row so the title (and mark) can use the full width. */
-export const STACK_AT_SCALE = 1.35;
 
 
 /** Reminder row checkbox and alert badges, in points at the default text size. */

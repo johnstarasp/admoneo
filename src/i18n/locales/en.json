@@ -186,8 +186,6 @@
     "markDone": "Mark as done",
     "snoozeReminder": "Snooze reminder",
     "openReminder": "Open reminder",
-    "openSettings": "Open settings",
-    "openHistory": "Open history",
     "back": "Go back",
     "close": "Close",
     "deleteReminder": "Delete reminder",
@@ -282,5 +280,10 @@
     "today": "today",
     "yesterday": "yesterday",
     "dayAt": "{{day}} at {{time}}"
+  },
+  "tabs": {
+    "home": "Home",
+    "history": "History",
+    "settings": "Settings"
   }
 }

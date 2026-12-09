@@ -17,8 +17,8 @@ $T "Add ·" --prefix; sleep 2.5
 $T "Add reminder"; sleep 4; adb -s $S shell input text "Call%sthe%sdentist"; sleep 0.5; adb -s $S shell input keyevent BACK; sleep 1; $T "In 1 h"; sleep 0.5; $T "Notification"; $T "Add ·" --prefix; sleep 2.5
 $T "Add reminder"; sleep 4; adb -s $S shell input text "Stretch%sbreak"; sleep 0.5; $T "Pick a date and time"; sleep 2; shot 07-date-picker; $T OK; sleep 2; shot 08-time-picker; python3 $SP/dial.py $S 2; sleep 1.5; $T Notification; $T "Add ·" --prefix; sleep 2.5
 shot 09-home-list
-$T "Open settings"; sleep 2; shot 10-settings-top; adb -s $S shell input swipe 500 1800 500 300 400; sleep 1; shot 11-settings-mid; adb -s $S shell input swipe 500 1800 500 300 400; sleep 1; shot 12-settings-bottom
+$T "Settings"; sleep 2; shot 10-settings-top; adb -s $S shell input swipe 500 1800 500 300 400; sleep 1; shot 11-settings-mid; adb -s $S shell input swipe 500 1800 500 300 400; sleep 1; shot 12-settings-bottom
 $SP/ui.sh $S | grep -E "Alarms|Notifications,"
-$T "Navigate up"; sleep 1.5; $T "Open history"; sleep 2; shot 13-history; $T "Navigate up"; sleep 1.5
+$T "History"; sleep 2; shot 13-history; $T "Home"; sleep 1.5
 $T "Water plants" --prefix; sleep 2; shot 14-detail; adb -s $S shell input keyevent BACK; sleep 1.5
 echo "--- waiting for notification"; 

@@ -4,7 +4,7 @@ name: Plan 6 final screenshot tour (current theme/language/text size)
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 40000
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-01-home
@@ -14,7 +14,7 @@ name: Plan 6 final screenshot tour (current theme/language/text size)
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-02-home-scrolled
 - scrollUntilVisible:
-    element: "Open settings|Άνοιγμα ρυθμίσεων"
+    element: "Reminders|Υπενθυμίσεις"
     direction: UP
 # Add sheet: keyboard up with the title focused
 - tapOn: "Add reminder|Προσθήκη υπενθύμισης"
@@ -70,10 +70,7 @@ name: Plan 6 final screenshot tour (current theme/language/text size)
 - runFlow: sub/go-back.yaml
 - waitForAnimationToEnd
 # History
-- scrollUntilVisible:
-    element: "Open history|Άνοιγμα ιστορικού"
-    direction: UP
-- tapOn: "Open history|Άνοιγμα ιστορικού"
+- tapOn: "History|Ιστορικό"
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-10-history-all
 - tapOn: "Done|Ολοκληρωμένα"
@@ -83,10 +80,8 @@ name: Plan 6 final screenshot tour (current theme/language/text size)
 - waitForAnimationToEnd
 - takeScreenshot: ${P}-12-history-missed
 - tapOn: "All|Όλα"
-- runFlow: sub/go-back.yaml
-- waitForAnimationToEnd
 # Settings (one scroll per shot so every section is seen, also at large text)
-- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- tapOn: "Settings|Ρυθμίσεις"
 - extendedWaitUntil:
     visible: "ACCOUNT|ΛΟΓΑΡΙΑΣΜΟΣ|Account|Λογαριασμός"
     timeout: 5000
@@ -103,4 +98,4 @@ name: Plan 6 final screenshot tour (current theme/language/text size)
 - takeScreenshot: ${P}-17-settings-5
 - scroll
 - takeScreenshot: ${P}-18-settings-6
-- runFlow: sub/go-back.yaml
+- runFlow: sub/go-home-tab.yaml

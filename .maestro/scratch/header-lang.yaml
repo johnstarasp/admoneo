@@ -3,7 +3,7 @@ name: "Header mark in Greek and English, dark"
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 60000
 - runFlow:
     file: ../e2e/sub/set-theme-lang.yaml

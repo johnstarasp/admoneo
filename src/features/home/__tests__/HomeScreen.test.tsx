@@ -28,7 +28,10 @@ const mockServices = {
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ router: { push: (href: unknown) => mockPush(href) } }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { push: (href: unknown) => mockPush(href), navigate: (href: unknown) => mockNavigate(href) },
+}));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -212,6 +215,14 @@ describe('HomeScreen', () => {
     });
   });
 
+  it('has no History or Settings header buttons (they are tabs)', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderHome();
+    await screen.findByText(en.home.emptyTitle);
+    expect(screen.queryByRole('button', { name: 'Open history' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open settings' })).toBeNull();
+  });
+
   describe('sign-in card', () => {
     beforeEach(() => {
       mockLoad.mockResolvedValue([]);
@@ -219,11 +230,13 @@ describe('HomeScreen', () => {
       updateSettings({ diagnosticsConsent: 'denied' });
     });
 
-    it('shows after the third reminder; Sign in opens Settings', async () => {
+    it('shows after the third reminder; Sign in switches to the Settings tab without pushing', async () => {
+      mockPush.mockClear();
       await renderHome();
       expect(await screen.findByText(en.signInCard.title)).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: en.signInCard.signIn }));
-      expect(mockPush).toHaveBeenCalledWith('/settings');
+      expect(mockNavigate).toHaveBeenCalledWith('/settings');
+      expect(mockPush).not.toHaveBeenCalled();
     });
 
     it('the close button dismisses it', async () => {

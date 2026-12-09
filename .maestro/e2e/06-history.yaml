@@ -1,12 +1,12 @@
 appId: com.johnstarasp.reminderapp
-name: History - filters All/Done/Missed, search, empty states, back title
+name: History tab - filters All/Done/Missed, search, empty states, back to Home
 ---
 - launchApp
 - extendedWaitUntil:
     visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
-- tapOn: "Open history"
+- tapOn: "History"
 - extendedWaitUntil:
     visible: "History"
     timeout: 5000
@@ -39,7 +39,7 @@ name: History - filters All/Done/Missed, search, empty states, back title
       - tapOn: "close"
 - waitForAnimationToEnd
 - takeScreenshot: 06f-history-after-search
-- runFlow: sub/go-back.yaml
+- runFlow: sub/go-home-tab.yaml
 - extendedWaitUntil:
-    visible: "Open history"
+    visible: "Reminders"
     timeout: 5000

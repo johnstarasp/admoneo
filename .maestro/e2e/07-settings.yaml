@@ -1,5 +1,5 @@
 appId: com.johnstarasp.reminderapp
-name: Settings - account (signed out), theme, colour, language + back title, defaults, privacy, links
+name: Settings tab - account (signed out), theme, language + tab labels, defaults, privacy, links
 # Ends with English / System theme / Periwinkle restored.
 ---
 - launchApp
@@ -7,9 +7,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
     visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
-- tapOn: "Open settings"
+- tapOn: "Settings|Ρυθμίσεις"
 - extendedWaitUntil:
-    visible: "Settings"
+    visible: "Not backed up"
     timeout: 5000
 - waitForAnimationToEnd
 - assertVisible: "Not backed up"
@@ -25,7 +25,7 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - tapOn:
     text: "System default"
     index: 0
-# Language -> Greek: the back button title must update at once (this branch's fix)
+# Language -> Greek: the header and the tab labels switch at once, without leaving the tab
 - scrollUntilVisible:
     element: "Ελληνικά"
     direction: DOWN
@@ -33,8 +33,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - tapOn: "Ελληνικά"
 - waitForAnimationToEnd
 - assertVisible: "Ρυθμίσεις"
-- assertVisible: "Υπενθυμίσεις"
-- takeScreenshot: 07e-greek-back-title
+# The Greek tab labels are checked on the screenshot: inside one Maestro session the iOS tab bar keeps
+# reporting its previous labels (a fresh session reads the new ones), so taps accept either language.
+- takeScreenshot: 07e-greek-tabs
 - scrollUntilVisible:
     element: "Προεπιλεγμένη ειδοποίηση"
     direction: DOWN
@@ -42,31 +43,30 @@ name: Settings - account (signed out), theme, colour, language + back title, def
 - takeScreenshot: 07f-greek-defaults
 - scroll
 - takeScreenshot: 07g-greek-bottom
-- scrollUntilVisible:
-    element: "Υπενθυμίσεις"
-    direction: UP
-- runFlow: sub/go-back.yaml
-- waitForAnimationToEnd
+- runFlow: sub/go-home-tab.yaml
+- assertVisible: "Υπενθυμίσεις"
 - takeScreenshot: 07h-greek-home
-- tapOn: "Άνοιγμα ιστορικού"
+- tapOn: "History|Ιστορικό"
 - waitForAnimationToEnd
 - assertVisible: "Ιστορικό"
-- assertVisible: "Υπενθυμίσεις"
 - takeScreenshot: 07i-greek-history
-- runFlow: sub/go-back.yaml
+- tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
-- tapOn: "Άνοιγμα ρυθμίσεων"
-- waitForAnimationToEnd
-# Back to English: again the back title must follow at once
+# Back to English: again the tab labels follow at once (the Settings tab keeps its scroll position: still at the bottom)
 - scrollUntilVisible:
     element: "English"
-    direction: DOWN
+    direction: UP
     centerElement: true
 - tapOn: "English"
 - waitForAnimationToEnd
 - assertVisible: "Settings"
-- assertVisible: "Reminders"
-- takeScreenshot: 07j-english-back-title
+- takeScreenshot: 07j-english-tabs
+- tapOn: "History|Ιστορικό"
+- extendedWaitUntil:
+    visible: "Search reminders"
+    timeout: 5000
+- tapOn: "Settings|Ρυθμίσεις"
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: "Default alert"
     direction: DOWN
@@ -80,11 +80,18 @@ name: Settings - account (signed out), theme, colour, language + back title, def
     element: "Privacy policy"
     direction: DOWN
     centerElement: true
+# The list now ends right above the tab bar: bring the diagnostics switch clear of the header first.
+- scrollUntilVisible:
+    element: "Helps fix bugs.*"
+    direction: UP
+    centerElement: true
 - tapOn: "0"
 - takeScreenshot: 07l-privacy-on
 - tapOn: "1"
 - takeScreenshot: 07m-privacy-off
-- assertVisible: "Version.*"
+- scrollUntilVisible:
+    element: "Version.*"
+    direction: DOWN
 # Notifications row (On: plain row; Off: opens settings). The name card sits between it and Version.
 - scrollUntilVisible:
     element: "Notifications, .*"
@@ -111,9 +118,9 @@ name: Settings - account (signed out), theme, colour, language + back title, def
     commands:
       - launchApp
       - extendedWaitUntil:
-          visible: "Open settings"
+          visible: "Reminders"
           timeout: 20000
-      - tapOn: "Open settings"
+      - tapOn: "Settings|Ρυθμίσεις"
       - scrollUntilVisible:
           element: "Privacy policy"
           direction: DOWN

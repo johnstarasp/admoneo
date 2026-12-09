@@ -186,8 +186,6 @@
     "markDone": "Σήμανση ως ολοκληρωμένης",
     "snoozeReminder": "Αναβολή υπενθύμισης",
     "openReminder": "Άνοιγμα υπενθύμισης",
-    "openSettings": "Άνοιγμα ρυθμίσεων",
-    "openHistory": "Άνοιγμα ιστορικού",
     "back": "Πίσω",
     "close": "Κλείσιμο",
     "deleteReminder": "Διαγραφή υπενθύμισης",
@@ -282,5 +280,10 @@
     "today": "σήμερα",
     "yesterday": "χθες",
     "dayAt": "{{day}} στις {{time}}"
+  },
+  "tabs": {
+    "home": "Αρχική",
+    "history": "Ιστορικό",
+    "settings": "Ρυθμίσεις"
   }
 }

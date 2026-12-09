@@ -4,14 +4,14 @@ name: Screen tour in the current theme/language (screenshots of every main scree
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Open settings|Άνοιγμα ρυθμίσεων"
+    visible: "Reminders|Υπενθυμίσεις"
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: ${TAG}-1-home
 - scroll
 - takeScreenshot: ${TAG}-2-home-scrolled
 - scrollUntilVisible:
-    element: "Open settings|Άνοιγμα ρυθμίσεων"
+    element: "Reminders|Υπενθυμίσεις"
     direction: UP
 # Add sheet (FAB is the last accessible button: "Add reminder" / "Προσθήκη υπενθύμισης")
 - tapOn: "Add reminder|Προσθήκη υπενθύμισης|Add a reminder|Προσθήκη υπενθύμισης"
@@ -37,15 +37,10 @@ name: Screen tour in the current theme/language (screenshots of every main scree
 - takeScreenshot: ${TAG}-6-detail
 - runFlow: sub/go-back.yaml
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "Open history|Άνοιγμα ιστορικού"
-    direction: UP
-- tapOn: "Open history|Άνοιγμα ιστορικού"
+- tapOn: "History|Ιστορικό"
 - waitForAnimationToEnd
 - takeScreenshot: ${TAG}-7-history
-- runFlow: sub/go-back.yaml
-- waitForAnimationToEnd
-- tapOn: "Open settings|Άνοιγμα ρυθμίσεων"
+- tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
 - takeScreenshot: ${TAG}-8-settings
 - scroll
@@ -53,4 +48,4 @@ name: Screen tour in the current theme/language (screenshots of every main scree
 - scroll
 - scroll
 - takeScreenshot: ${TAG}-10-settings-bottom
-- runFlow: sub/go-back.yaml
+- runFlow: sub/go-home-tab.yaml
