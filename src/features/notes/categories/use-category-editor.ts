@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { categoryDisplayName, type CategoryColor, type NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
@@ -48,6 +49,7 @@ export const useCategoryEditor = (category: NoteCategory | null, onClose: () => 
     try {
       if (await service.categoryNameTaken(trimmed, t, category?.id)) {
         setNameTaken(true);
+        AccessibilityInfo.announceForAccessibility(t('categories.nameTaken'));
         return;
       }
       if (category) {
