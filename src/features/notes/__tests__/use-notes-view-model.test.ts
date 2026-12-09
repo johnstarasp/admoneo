@@ -15,7 +15,7 @@ import { useNotesViewModel } from '../use-notes-view-model';
 const mockNotes = {
   listNotes: jest.fn<Promise<Note[]>, []>(),
   listCategories: jest.fn<Promise<NoteCategory[]>, []>(),
-  create: jest.fn(),
+  createWith: jest.fn(),
   move: jest.fn(() => Promise.resolve()),
   pin: jest.fn(() => Promise.resolve()),
   archive: jest.fn(() => Promise.resolve()),
@@ -255,39 +255,24 @@ describe('useNotesViewModel', () => {
     expect(mockNotes.move).not.toHaveBeenCalled();
   });
 
-  describe('add note chooser', () => {
-    const chooser = () => jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-
-    it('asks for Text or Checklist, then creates a text note and opens it', async () => {
-      const spy = chooser();
-      mockNotes.create.mockResolvedValue(makeNote({ id: 'new' }));
+  describe('add note', () => {
+    it('opens a new, unsaved text note at once: no chooser, nothing created, nothing logged yet', async () => {
+      const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const { result } = await loaded();
       await act(async () => result.current.addNote());
-      expect(spy.mock.calls[0][0].options).toEqual([en.notes.typeText, en.notes.typeChecklist, en.actions.cancel]);
-      expect(mockNotes.create).not.toHaveBeenCalled();
-      await act(async () => spy.mock.calls[0][1](0));
-      expect(mockNotes.create).toHaveBeenCalledWith('text');
-      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'new' } });
-      expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+      expect(sheet).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/new', params: {} });
+      expect(loggedEvents()).toEqual([]);
     });
 
-    it('creates a checklist note and opens it', async () => {
-      const spy = chooser();
-      mockNotes.create.mockResolvedValue(makeNote({ id: 'cl' }));
+    it('passes the category of the one ticked category filter', async () => {
       const { result } = await loaded();
+      await act(async () => result.current.toggleFilterCategory('work'));
       await act(async () => result.current.addNote());
-      await act(async () => spy.mock.calls[0][1](1));
-      expect(mockNotes.create).toHaveBeenCalledWith('checklist');
-      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'cl' } });
-      expect(loggedEvents()).toEqual([['note_created', { kind: 'checklist' }]]);
-    });
-
-    it('creates nothing on Cancel', async () => {
-      const spy = chooser();
-      const { result } = await loaded();
-      await act(async () => result.current.addNote());
-      await act(async () => spy.mock.calls[0][1](2));
-      expect(mockNotes.create).not.toHaveBeenCalled();
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/new', params: { categoryId: 'work' } });
     });
   });
 

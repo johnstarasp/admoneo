@@ -209,6 +209,7 @@
     "reminder": "Υπενθύμιση",
     "notes": "Σημειώσεις",
     "note": "Σημείωση",
+    "newNote": "Νέα σημείωση",
     "categories": "Κατηγορίες"
   },
   "errors": {
@@ -407,9 +408,9 @@
     "addNote": "Προσθήκη σημείωσης",
     "reorder": "Αλλαγή σειράς",
     "pinnedNote": "καρφιτσωμένη",
-    "newNote": "Νέα σημείωση",
-    "typeText": "Κείμενο",
-    "typeChecklist": "Λίστα",
+    "discardNewTitle": "Να απορριφθεί η σημείωση;",
+    "keepEditing": "Συνέχεια επεξεργασίας",
+    "discard": "Απόρριψη",
     "makeReminder": "Δημιουργία υπενθύμισης",
     "reminderAction": "Υπενθύμιση",
     "reminderSet": "έχει υπενθύμιση",

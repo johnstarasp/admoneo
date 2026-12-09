@@ -22,6 +22,9 @@ const mockNotes = {
   pin: jest.fn(() => Promise.resolve()),
   archive: jest.fn(() => Promise.resolve()),
   remove: jest.fn(() => Promise.resolve()),
+  createWith: jest.fn((input: Pick<Note, 'kind' | 'title' | 'body' | 'items' | 'categoryId'>) =>
+    Promise.resolve(makeNote({ id: 'created', ...input })),
+  ),
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
 const mockListeners = new Map<string, () => void>();
@@ -43,7 +46,7 @@ const fresh = makeNote({ id: 'n1', title: '', body: '' });
 const existing = makeNote({ id: 'n2', title: 'Groceries', body: 'Milk', categoryId: 'work' });
 
 const loaded = async (id: string) => {
-  const hook = await renderHook(() => useNoteViewModel(id));
+  const hook = await renderHook(() => useNoteViewModel({ mode: 'existing', id }));
   await waitFor(() => expect(hook.result.current.status).not.toBe('loading'));
   return hook;
 };
@@ -751,6 +754,192 @@ describe('useNoteViewModel', () => {
       await act(() => result.current.leave());
       expect(mockNotes.save).toHaveBeenCalledWith('c2', { title: '', items: [{ id: 'new1', text: '   ', done: false }] });
       expect(mockNotes.deleteIfEmpty).toHaveBeenCalledWith('c2');
+    });
+  });
+
+  describe('a new note (not stored until Save)', () => {
+    const fresh = async (categoryId: string | null = null) => {
+      const hook = await renderHook(() => useNoteViewModel({ mode: 'new', categoryId }));
+      await waitFor(() => expect(hook.result.current.categories).toHaveLength(2));
+      return hook;
+    };
+    /** No service method that writes was called. */
+    const expectNothingWritten = () => {
+      for (const method of ['save', 'createWith', 'setKind', 'deleteIfEmpty', 'pin', 'archive', 'remove'] as const) {
+        expect(mockNotes[method]).not.toHaveBeenCalled();
+      }
+    };
+
+    it('starts ready as an empty text note, in the given category, reading nothing from the store', async () => {
+      const { result } = await renderHook(() => useNoteViewModel({ mode: 'new', categoryId: 'work' }));
+      expect(result.current.status).toBe('ready');
+      expect(result.current).toMatchObject({ isNewNote: true, isNew: true, kind: 'text', title: '', body: '', pinned: false });
+      await waitFor(() => expect(result.current.category?.id).toBe('work'));
+      expect(mockNotes.getNote).not.toHaveBeenCalled();
+    });
+
+    it('an existing note is not a new note', async () => {
+      const { result } = await loaded('n2');
+      expect(result.current.isNewNote).toBe(false);
+      expect(result.current.canSave).toBe(false);
+    });
+
+    it('writes nothing while typing, on flush or on leaving', async () => {
+      jest.useFakeTimers();
+      try {
+        const { result } = await fresh();
+        await act(async () => result.current.setTitle('Milk'));
+        await act(async () => result.current.setBody('Eggs'));
+        await act(async () => jest.advanceTimersByTime(10_000));
+        await act(() => result.current.flush());
+        await act(() => result.current.leave());
+        expectNothingWritten();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('can be saved once it has a title (or other text), not while empty', async () => {
+      const { result } = await fresh();
+      expect(result.current.canSave).toBe(false);
+      await act(async () => result.current.setTitle('   '));
+      expect(result.current.canSave).toBe(false);
+      await act(async () => result.current.setTitle('Milk'));
+      expect(result.current.canSave).toBe(true);
+    });
+
+    it('Save creates the note once with the draft and category, logs note_created, and goes back', async () => {
+      const { result } = await fresh('work');
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.setBody('Milk'));
+      expect(loggedEvents()).toEqual([]);
+      await act(async () => {
+        void result.current.saveNew();
+        void result.current.saveNew();
+      });
+      expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
+      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: 'Milk', items: [], categoryId: 'work' });
+      expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(result.current.canSave).toBe(false);
+      expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('Save stores the category chosen on the screen', async () => {
+      const { result } = await fresh('work');
+      await act(async () => result.current.setCategory('home'));
+      expect(result.current.category?.id).toBe('home');
+      await act(async () => result.current.setTitle('Shop'));
+      await act(() => result.current.saveNew());
+      expect(mockNotes.createWith).toHaveBeenCalledWith(expect.objectContaining({ categoryId: 'home' }));
+      expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('a failed Save is reported, stays on screen and can be tried again', async () => {
+      mockNotes.createWith.mockRejectedValueOnce(new Error('disk full'));
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(() => result.current.saveNew());
+      expect(router.back).not.toHaveBeenCalled();
+      expect(result.current.canSave).toBe(true);
+      expect(loggedEvents()).toEqual([]);
+      await act(() => result.current.saveNew());
+      expect(mockNotes.createWith).toHaveBeenCalledTimes(2);
+      expect(router.back).toHaveBeenCalledTimes(1);
+    });
+
+    it('Save does nothing for an empty draft', async () => {
+      const { result } = await fresh();
+      await act(() => result.current.saveNew());
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(router.back).not.toHaveBeenCalled();
+    });
+
+    it('converts text to a checklist and back in memory, without the store', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setBody('Milk\nEggs'));
+      await act(async () => result.current.switchKind());
+      expect(result.current.kind).toBe('checklist');
+      expect(result.current.items.map((i) => [i.text, i.done])).toEqual([
+        ['Milk', false],
+        ['Eggs', false],
+      ]);
+      expect(result.current.body).toBe('');
+      await act(async () => result.current.editItem(result.current.items[1].id, 'Bread'));
+      await act(async () => result.current.switchKind());
+      expect(result.current.kind).toBe('text');
+      expect(result.current.body).toBe('Milk\nBread');
+      expect(result.current.items).toEqual([]);
+      expectNothingWritten();
+    });
+
+    it('a text too long for a checklist stays text and says why', async () => {
+      const { result } = await fresh();
+      const tooMany = Array.from({ length: 501 }, (_, i) => `line ${i}`).join('\n');
+      await act(async () => result.current.setBody(tooMany));
+      await act(async () => result.current.switchKind());
+      expect(result.current.kind).toBe('text');
+      expect(result.current.body).toBe(tooMany);
+      expect(Alert.alert).toHaveBeenCalledWith(en.notes.tooLongForChecklistTitle, en.notes.tooLongForChecklistMessage, [
+        { text: en.notes.gotIt },
+      ]);
+      expectNothingWritten();
+    });
+
+    it('a checklist with ticked items asks before becoming text, in memory', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setBody('Milk'));
+      await act(async () => result.current.switchKind());
+      await act(async () => result.current.toggleItem(result.current.items[0].id));
+      await act(async () => result.current.switchKind());
+      expect(result.current.kind).toBe('checklist');
+      await pressAlertButton(en.notes.convert);
+      expect(result.current.kind).toBe('text');
+      expect(result.current.body).toBe('Milk');
+      expectNothingWritten();
+    });
+
+    it('after converting, Save stores a checklist with its items', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(async () => result.current.switchKind());
+      await act(async () => result.current.focusFirstItem());
+      const first = result.current.items[0].id;
+      await act(async () => result.current.editItem(first, 'Milk'));
+      await act(() => result.current.saveNew());
+      expect(mockNotes.createWith).toHaveBeenCalledWith({
+        kind: 'checklist',
+        title: 'Shop',
+        body: '',
+        items: [{ id: first, text: 'Milk', done: false }],
+        categoryId: null,
+      });
+      expect(loggedEvents()).toEqual([['note_created', { kind: 'checklist' }]]);
+    });
+
+    it('keeps the checklist rules: a newline splits the item, Backspace on an empty item removes it', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.switchKind());
+      await act(async () => result.current.addItemAfter(null));
+      const first = result.current.items[0].id;
+      await act(async () => result.current.editItem(first, 'Milk\nEggs'));
+      expect(result.current.items.map((i) => i.text)).toEqual(['Milk', 'Eggs']);
+      const second = result.current.items[1].id;
+      await act(async () => result.current.editItem(second, ''));
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+      await act(async () => result.current.removeItemIfEmpty(second));
+      expect(result.current.items.map((i) => i.text)).toEqual(['Milk']);
+      expect(result.current.focusItemId).toBe(first);
+      expectNothingWritten();
+    });
+
+    it('offers no reminder and no pin until saved', async () => {
+      const { result } = await fresh();
+      await act(async () => result.current.setTitle('Shop'));
+      await act(() => result.current.makeReminder());
+      await act(async () => result.current.togglePin());
+      expect(router.push).not.toHaveBeenCalled();
+      expectNothingWritten();
     });
   });
 });

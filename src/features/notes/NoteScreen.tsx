@@ -23,9 +23,20 @@ type NoteScreenProps = {
   onSubmitTitle: () => void;
   onChangeTitle: (title: string) => void;
   onChangeBody: (body: string) => void;
-  /** The header's right button. `onDone` and `onMore` should be stable, so typing does not reset the header. */
-  headerAction: 'done' | 'more';
+  /**
+   * The header: Done or More for a stored note, Cancel / More / Save for a new one. The handlers should be
+   * stable, so typing does not reset the header.
+   */
+  headerAction: 'done' | 'more' | 'save';
   onDone: () => void;
+  /** A new note: leave without saving (asks first when something was typed). */
+  onCancel: () => void;
+  /** A new note: store it and close. */
+  onSave: () => void;
+  /** A new note has something in it: Save is enabled. */
+  canSave: boolean;
+  /** Pin / Make reminder / Archive / Delete along the bottom; a new note has none until saved. */
+  showActions: boolean;
   /** More: the note's menu (convert text ↔ checklist). */
   onMore: () => void;
   /** A checklist note's items editor, shown instead of the body; null for a text note. */
@@ -47,7 +58,7 @@ type NoteScreenProps = {
 
 /**
  * The note editor: title, category line, the body (text or checklist) and the reminders made from the note,
- * with Pin / Make reminder / Archive / Delete along the bottom.
+ * with Pin / Make reminder / Archive / Delete along the bottom (once the note is stored).
  */
 export const NoteScreen = ({
   title,
@@ -59,6 +70,10 @@ export const NoteScreen = ({
   onChangeBody,
   headerAction,
   onDone,
+  onCancel,
+  onSave,
+  canSave,
+  showActions,
   onMore,
   checklist,
   bodyEditable,
@@ -77,7 +92,14 @@ export const NoteScreen = ({
   const { colors, typography } = useTheme();
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <NoteHeader action={headerAction} onDone={onDone} onMore={onMore} />
+      <NoteHeader
+        action={headerAction}
+        onDone={onDone}
+        onMore={onMore}
+        onCancel={onCancel}
+        onSave={onSave}
+        canSave={canSave}
+      />
       <KeyboardAwareScrollView
         testID="note-scroll"
         // A checklist's reorderable list needs this scroll container around it. Always the same one: the keyboard
@@ -124,14 +146,16 @@ export const NoteScreen = ({
         )}
         {reminders}
       </KeyboardAwareScrollView>
-      <NoteActions
-        pinned={pinned}
-        archived={archived}
-        onTogglePin={onTogglePin}
-        onToggleArchive={onToggleArchive}
-        onDelete={onDelete}
-        onMakeReminder={onMakeReminder}
-      />
+      {showActions ? (
+        <NoteActions
+          pinned={pinned}
+          archived={archived}
+          onTogglePin={onTogglePin}
+          onToggleArchive={onToggleArchive}
+          onDelete={onDelete}
+          onMakeReminder={onMakeReminder}
+        />
+      ) : null}
     </View>
   );
 };

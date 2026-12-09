@@ -10,7 +10,8 @@ import {
   prunedFilter,
   toggleArchived,
   toggleCategory,
-  toggleNoCategory, type Note,
+  toggleNoCategory,
+  type Note,
   type NoteCategory,
   type NotesFilter,
   type NotesSort,
@@ -22,8 +23,8 @@ import type { NoteSection } from '@/services/note-service';
 import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
-import { confirmDeleteNote, showNewNoteChooser, showNoteActions } from './note-actions';
-import { openNewReminderFromNote, openNote } from './notes-navigation';
+import { confirmDeleteNote, showNoteActions } from './note-actions';
+import { openNewNote, openNewReminderFromNote, openNote } from './notes-navigation';
 
 export type NotesViewModel = {
   pinned: Note[];
@@ -64,7 +65,7 @@ export type NotesViewModel = {
   openNote: (id: string) => void;
   /** Notes with an upcoming reminder, by id. */
   upcomingNoteIds: ReadonlySet<string>;
-  /** Asks Text or Checklist, then creates the note and opens it. */
+  /** Opens a new text note, stored only when Save is pressed, in `newNoteCategoryId`. */
   addNote: () => void;
   onLongPress: (note: Note) => void;
 };
@@ -202,19 +203,8 @@ export const useNotesViewModel = (): NotesViewModel => {
     [],
   );
 
-  const create = useCallback(
-    async (kind: 'text' | 'checklist') => {
-      try {
-        const note = await service.create(kind);
-        analytics.event('note_created', { kind });
-        openNote(note.id);
-      } catch (e) {
-        report('notes.create')(e);
-      }
-    },
-    [service],
-  );
-  const addNote = useCallback(() => showNewNoteChooser(t, (kind) => void create(kind)), [t, create]);
+  const newNoteCategoryId = categoryForNewNote(filter);
+  const addNote = useCallback(() => openNewNote(newNoteCategoryId), [newNoteCategoryId]);
 
   const onLongPress = useCallback(
     (note: Note) => {
@@ -252,7 +242,7 @@ export const useNotesViewModel = (): NotesViewModel => {
     toggleFilterNoCategory,
     toggleFilterArchived,
     clearFilter,
-    newNoteCategoryId: categoryForNewNote(filter),
+    newNoteCategoryId,
     query,
     setQuery,
     showTip: isLoaded && hasNotes && !notesTipDismissed,

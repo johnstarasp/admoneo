@@ -11,13 +11,18 @@ import { makeCategory } from '@test/support/fixtures';
 import { NOTE_KEYBOARD_OFFSET } from '../constants';
 import { NoteScreen } from '../NoteScreen';
 
-// Renders the header's right side in place, so the test can see the Done button; counts header updates.
+// Renders the header's sides in place, so the test can see Done, Cancel and Save; counts header updates.
 let mockHeaderRenders = 0;
 jest.mock('expo-router', () => ({
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => {
+    Screen: ({ options }: { options?: { headerLeft?: () => ReactNode; headerRight?: () => ReactNode } }) => {
       mockHeaderRenders += 1;
-      return options?.headerRight?.() ?? null;
+      return (
+        <>
+          {options?.headerLeft?.() ?? null}
+          {options?.headerRight?.() ?? null}
+        </>
+      );
     },
   },
 }));
@@ -44,6 +49,10 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onChangeBody: jest.fn(),
   headerAction: 'more',
   onDone: jest.fn(),
+  onCancel: jest.fn(),
+  onSave: jest.fn(),
+  canSave: false,
+  showActions: true,
   onMore: jest.fn(),
   checklist: null,
   bodyEditable: true,
@@ -243,5 +252,29 @@ describe('NoteScreen', () => {
     expect(screen.getByRole('button', { name: en.notes.unarchive })).toBeTruthy();
     expect(screen.queryByRole('button', { name: en.notes.pin })).toBeNull();
     expect(screen.queryByRole('button', { name: en.notes.unpin })).toBeNull();
+  });
+
+  describe('a new note', () => {
+    const newNote = (over: Partial<Props> = {}) =>
+      baseProps({ headerAction: 'save', showActions: false, title: '', body: '', ...over });
+
+    it('has Cancel, More and a disabled Save while empty, and no bottom actions', async () => {
+      const props = newNote();
+      await renderScreen(props);
+      expect(screen.getByRole('button', { name: en.actions.save })).toBeDisabled();
+      expect(screen.getByRole('button', { name: en.notes.moreActions })).toBeTruthy();
+      for (const name of [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete]) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.cancel }));
+      expect(props.onCancel).toHaveBeenCalled();
+    });
+
+    it('Save reports a press once it can save', async () => {
+      const props = newNote({ canSave: true, title: 'Shop' });
+      await renderScreen(props);
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.save }));
+      expect(props.onSave).toHaveBeenCalled();
+    });
   });
 });

@@ -209,6 +209,7 @@
     "reminder": "Reminder",
     "notes": "Notes",
     "note": "Note",
+    "newNote": "New note",
     "categories": "Categories"
   },
   "errors": {
@@ -407,9 +408,9 @@
     "addNote": "Add note",
     "reorder": "Reorder",
     "pinnedNote": "pinned",
-    "newNote": "New note",
-    "typeText": "Text",
-    "typeChecklist": "Checklist",
+    "discardNewTitle": "Discard this note?",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
     "makeReminder": "Make reminder",
     "reminderAction": "Reminder",
     "reminderSet": "reminder set",

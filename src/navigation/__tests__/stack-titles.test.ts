@@ -32,6 +32,8 @@ describe('stack titles', () => {
     expect(screenTitle('reminder/[id]/edit', tEl)).toBe(el.screens.editReminder);
     expect(screenTitle('notes', tEl)).toBe(el.screens.notes);
     expect(screenTitle('note/[id]', tEl)).toBe(el.screens.note);
+    expect(screenTitle('note/new', tEn)).toBe('New note');
+    expect(screenTitle('note/new', tEl)).toBe('Νέα σημείωση');
     expect(screenTitle('categories', tEl)).toBe(el.screens.categories);
     expect(screenTitle('unknown', tEl)).toBeUndefined();
   });

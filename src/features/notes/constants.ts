@@ -140,3 +140,6 @@ export const FILTER_LABEL_LINES = 1;
 export const FILTER_LABEL_LINES_LARGE = 2;
 /** From this many ticked filters the button says "3 filters" instead of listing names. */
 export const FILTER_LABEL_NAMES_MAX = 2;
+
+/** A header text button that cannot be pressed yet (Save on an empty new note). */
+export const HEADER_BUTTON_DISABLED_OPACITY = 0.45;

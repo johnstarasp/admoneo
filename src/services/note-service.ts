@@ -33,6 +33,8 @@ export type NoteServiceDeps = {
 export type NoteSection = 'pinned' | 'rest';
 /** `tooLong`: the text needs more checklist items than a checklist holds, so nothing was changed. */
 export type SetKindResult = 'ok' | 'tooLong';
+/** What Save stores for a new note. */
+export type NewNote = Pick<Note, 'kind' | 'title' | 'body' | 'items' | 'categoryId'>;
 export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'items' | 'categoryId'>>;
 export type CategoryDraft = { name: string; color: CategoryColor; icon: CategoryIcon };
 export type CategoryPatch = Partial<Pick<NoteCategory, 'name' | 'color' | 'icon'>>;
@@ -43,18 +45,19 @@ export class NoteService {
 
   constructor(private readonly deps: NoteServiceDeps) {}
 
-  create(kind: NoteKind): Promise<Note> {
+  /** Stores a new note, written in full and once, at the top of My order (a new note is saved only by Save). */
+  createWith(input: NewNote): Promise<Note> {
     return this.write(async () => {
       const now = this.deps.clock();
       const all = await this.deps.notes.listAll();
       const first = all.length === 0 ? null : Math.min(...all.map((n) => n.position));
       const note: Note = {
         id: newId(),
-        kind,
-        title: '',
-        body: '',
-        items: [],
-        categoryId: null,
+        kind: input.kind,
+        title: input.title,
+        body: input.body,
+        items: input.items,
+        categoryId: input.categoryId,
         pinned: false,
         archived: false,
         position: positionBetween(null, first),

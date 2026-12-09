@@ -10,6 +10,7 @@ export type StackRouteName =
   | 'reminder/new'
   | 'reminder/[id]/index'
   | 'reminder/[id]/edit'
+  | 'note/new'
   | 'note/[id]'
   | 'categories';
 
@@ -21,6 +22,7 @@ const TITLE_KEYS: Record<Exclude<StackRouteName, '(tabs)'>, string> = {
   'reminder/new': 'screens.newReminder',
   'reminder/[id]/index': 'screens.reminder',
   'reminder/[id]/edit': 'screens.editReminder',
+  'note/new': 'screens.newNote',
   'note/[id]': 'screens.note',
   categories: 'screens.categories',
 };

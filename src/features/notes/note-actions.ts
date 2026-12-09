@@ -66,30 +66,6 @@ const showAndroidActions = (heading: string, actions: Action[], t: TFunction, wi
   });
 };
 
-/** What kind of note to create: Text or Checklist (iOS action sheet; Android alert, Cancel is a tap outside). */
-export const showNewNoteChooser = (t: TFunction, onChoose: (kind: 'text' | 'checklist') => void): void => {
-  const kinds = [
-    { label: t('notes.typeText'), kind: 'text' as const },
-    { label: t('notes.typeChecklist'), kind: 'checklist' as const },
-  ];
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      { title: t('notes.newNote'), options: [...kinds.map((k) => k.label), t('actions.cancel')], cancelButtonIndex: kinds.length },
-      (index) => {
-        const choice = kinds[index];
-        if (choice) onChoose(choice.kind);
-      },
-    );
-    return;
-  }
-  showAlert(
-    t('notes.newNote'),
-    undefined,
-    kinds.map((k) => ({ text: k.label, onPress: () => onChoose(k.kind) })),
-    { cancelable: true },
-  );
-};
-
 /** Native confirm before deleting a note. */
 export const confirmDeleteNote = (heading: string, t: TFunction, onDelete: () => void): void => {
   showAlert(t('notes.deleteConfirmTitle'), t('notes.deleteConfirmMessage', { title: heading }), [
@@ -145,6 +121,14 @@ export const showNoteMoreActions = (kind: NoteKind, t: TFunction, onConvert: () 
 /** Native notice that the note's text needs more items than a checklist holds, so it stays text. */
 export const showTooLongForChecklist = (t: TFunction): void => {
   showAlert(t('notes.tooLongForChecklistTitle'), t('notes.tooLongForChecklistMessage'), [{ text: t('notes.gotIt') }]);
+};
+
+/** Native confirm before leaving a new note that was not saved: Keep editing / Discard. */
+export const confirmDiscardNewNote = (t: TFunction, onDiscard: () => void): void => {
+  showAlert(t('notes.discardNewTitle'), undefined, [
+    { text: t('notes.keepEditing'), style: 'cancel' },
+    { text: t('notes.discard'), style: 'destructive', onPress: onDiscard },
+  ]);
 };
 
 /** Native confirm before a checklist with ticked items becomes text (the ticks are lost). */

@@ -1,5 +1,5 @@
-import { useNavigation } from 'expo-router';
-import { useCallback, useEffect, useRef, type ComponentRef } from 'react';
+import { useNavigation, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, View, type TextInput } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 
@@ -10,21 +10,22 @@ import { useTheme } from '@/theme';
 import { ChecklistEditorContainer } from './components/ChecklistEditorContainer';
 import { NoteNotFound } from './components/NoteNotFound';
 import { NoteRemindersSectionContainer } from './components/NoteRemindersSectionContainer';
-import { showNoteMoreActions } from './note-actions';
+import { confirmDiscardNewNote, showNoteMoreActions } from './note-actions';
 import { closeNote } from './notes-navigation';
 import { NoteScreen } from './NoteScreen';
 import { styles } from './NoteScreen.styles';
-import { useNoteViewModel } from './use-note-view-model';
+import { useNoteViewModel, type NoteSource } from './use-note-view-model';
 
-type NoteScreenContainerProps = { noteId: string };
+type NoteScreenContainerProps = { source: NoteSource };
 
 /**
  * The note editor's behaviour: the view model, saving on blur / leaving (and dropping a note left empty),
  * title focus for a new note, the checklist editor for a checklist, and the header's Done (keyboard up) or
- * More (keyboard down; converts text ↔ checklist).
+ * More (keyboard down; converts text ↔ checklist). A new note (not stored until Save) has Cancel / More / Save
+ * instead, and leaving it with something typed asks first.
  */
-export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
-  const vm = useNoteViewModel(noteId);
+export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
+  const vm = useNoteViewModel(source);
   const t = useT();
   const { colors } = useTheme();
   const navigation = useNavigation();
@@ -50,6 +51,19 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
     };
   }, [navigation]);
 
+  // A new note with something typed: Cancel, swipe back and Android back ask before dropping it. Off once saved
+  // (canSave turns false), so Save's own close goes through.
+  const [discarded, setDiscarded] = useState(false);
+  usePreventRemove(vm.canSave && !discarded, ({ repeat }) => {
+    Keyboard.dismiss();
+    confirmDiscardNewNote(t, () => {
+      setDiscarded(true);
+      repeat();
+    });
+  });
+  const { saveNew } = vm;
+  const onSave = useCallback(() => void saveNew(), [saveNew]);
+
   // Return on the title: on to the body, or to a checklist's first open item (a new one when there is none).
   const { kind, focusFirstItem, switchKind } = vm;
   const onSubmitTitle = useCallback(() => {
@@ -74,8 +88,12 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
       onSubmitTitle={onSubmitTitle}
       onChangeTitle={vm.setTitle}
       onChangeBody={vm.setBody}
-      headerAction={keyboardVisible ? 'done' : 'more'}
+      headerAction={vm.isNewNote ? 'save' : keyboardVisible ? 'done' : 'more'}
       onDone={onDone}
+      onCancel={closeNote}
+      onSave={onSave}
+      canSave={vm.canSave}
+      showActions={!vm.isNewNote}
       onMore={onMore}
       bodyEditable={!vm.converting}
       checklist={
@@ -107,7 +125,7 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
       onToggleArchive={vm.toggleArchive}
       onDelete={vm.deleteNote}
       onMakeReminder={onMakeReminder}
-      reminders={<NoteRemindersSectionContainer noteId={noteId} />}
+      reminders={source.mode === 'existing' ? <NoteRemindersSectionContainer noteId={source.id} /> : null}
     />
   );
 };

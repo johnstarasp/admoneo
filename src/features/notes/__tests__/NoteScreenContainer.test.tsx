@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Note } from '@/domain/notes';
@@ -12,6 +12,7 @@ import { ThemeProvider } from '@/theme';
 import { makeNote, makeReminder } from '@test/support/fixtures';
 
 import { NoteScreenContainer } from '../NoteScreenContainer';
+import type { NoteSource } from '../use-note-view-model';
 
 let mockStored: Note[] = [];
 const mockNotes = {
@@ -20,6 +21,7 @@ const mockNotes = {
   listCategories: jest.fn(() => Promise.resolve([])),
   save: jest.fn(() => Promise.resolve()),
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
+  createWith: jest.fn(() => Promise.resolve(makeNote({ id: 'created' }))),
 };
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 const mockService = { loadNoteReminders: jest.fn<Promise<NoteReminder[]>, [string]>(() => Promise.resolve([])) };
@@ -32,22 +34,37 @@ const mockNavigation = {
     return () => mockListeners.delete(type);
   },
 };
+type HeaderOptions = { headerLeft?: () => ReactNode; headerRight?: () => ReactNode };
+const mockDisablePrevention = jest.fn();
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn() },
-  // Renders the header's right side in place, so the test can press More.
+  // Renders the header's sides in place, so the test can press More, Cancel and Save.
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => options?.headerRight?.() ?? null,
+    Screen: ({ options }: { options?: HeaderOptions }) => (
+      <>
+        {options?.headerLeft?.() ?? null}
+        {options?.headerRight?.() ?? null}
+      </>
+    ),
   },
   useNavigation: () => mockNavigation,
+  usePreventRemove: jest.fn(() => mockDisablePrevention),
 }));
+const routerMock = jest.requireMock<{ usePreventRemove: jest.Mock }>('expo-router');
+/** The latest `usePreventRemove(prevent, callback)` the screen rendered with. */
+const latestPrevention = () => {
+  const call = routerMock.usePreventRemove.mock.calls.at(-1) as [boolean, (e: { repeat: () => void }) => void];
+  return { prevent: call[0], onPrevented: call[1] };
+};
 
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
-const renderContainer = (noteId: string) =>
+const renderContainer = (noteId: string) => renderSource({ mode: 'existing', id: noteId });
+const renderSource = (source: NoteSource) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
-        <NoteScreenContainer noteId={noteId} />
+        <NoteScreenContainer source={source} />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -132,5 +149,105 @@ describe('NoteScreenContainer', () => {
     expect(mockService.loadNoteReminders).toHaveBeenCalledWith('n1');
     await fireEvent.press(screen.getByRole('button', { name: en.notes.makeReminder }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'n1' } });
+  });
+
+  it('an existing note keeps Done / More and is never guarded against leaving', async () => {
+    mockStored = [makeNote({ id: 'n2', title: 'Shop', body: 'Milk' })];
+    await renderContainer('n2');
+    await screen.findByDisplayValue('Shop');
+    expect(screen.queryByRole('button', { name: en.actions.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.actions.cancel })).toBeNull();
+    expect(latestPrevention().prevent).toBe(false);
+  });
+
+  describe('a new note', () => {
+    const renderNew = async (categoryId: string | null = null) => {
+      const view = await renderSource({ mode: 'new', categoryId });
+      await screen.findByLabelText(en.notes.titlePlaceholder);
+      return view;
+    };
+    const saveButton = () => screen.getByRole('button', { name: en.actions.save });
+
+    beforeEach(() => {
+      jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    });
+
+    it('shows Cancel and Save, with Save disabled until something is typed', async () => {
+      await renderNew();
+      expect(screen.getByRole('button', { name: en.actions.cancel })).toBeTruthy();
+      expect(saveButton()).toBeDisabled();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      expect(saveButton()).toBeEnabled();
+    });
+
+    it('offers no Pin, Make reminder, Archive or Delete, and no reminders section, until saved', async () => {
+      await renderNew();
+      for (const name of [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete]) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+      expect(mockService.loadNoteReminders).not.toHaveBeenCalled();
+    });
+
+    it('More offers only Convert, and converts on screen without the store', async () => {
+      const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+      await renderNew();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.bodyPlaceholder), 'Milk');
+      await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+      const [options, choose] = sheet.mock.calls[0];
+      expect(options.options).toEqual([en.notes.convertToChecklist, en.actions.cancel]);
+      await act(async () => choose(0));
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+      expect(mockNotes.setKind).not.toHaveBeenCalled();
+    });
+
+    it('Save stores the note and goes back to the list', async () => {
+      await renderNew('work');
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      await fireEvent.press(saveButton());
+      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: '', items: [], categoryId: 'work' });
+      expect(router.back).toHaveBeenCalledTimes(1);
+      // The guard is off by the time Save closes the screen.
+      expect(latestPrevention().prevent).toBe(false);
+      expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('Cancel on an empty draft just closes: no guard, nothing written', async () => {
+      const view = await renderNew();
+      expect(latestPrevention().prevent).toBe(false);
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.cancel }));
+      expect(router.back).toHaveBeenCalled();
+      const onRemoved = mockListeners.get('removed');
+      await view.unmount();
+      await act(async () => onRemoved?.());
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(mockNotes.save).not.toHaveBeenCalled();
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
+    });
+
+    it('leaving with text asks "Discard this note?"; Keep editing stays, Discard leaves and writes nothing', async () => {
+      const view = await renderNew();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.bodyPlaceholder), 'Eggs');
+      expect(latestPrevention().prevent).toBe(true);
+      const repeat = jest.fn();
+      await act(async () => latestPrevention().onPrevented({ repeat }));
+      const [title, message, buttons] = jest.mocked(Alert.alert).mock.calls.at(-1)!;
+      expect(title).toBe(en.notes.discardNewTitle);
+      expect(message).toBeUndefined();
+      expect(buttons?.map((b) => [b.text, b.style])).toEqual([
+        [en.notes.keepEditing, 'cancel'],
+        [en.notes.discard, 'destructive'],
+      ]);
+      expect(repeat).not.toHaveBeenCalled();
+      await act(async () => buttons?.[1].onPress?.());
+      expect(repeat).toHaveBeenCalled();
+      expect(latestPrevention().prevent).toBe(false);
+      const onRemoved = mockListeners.get('removed');
+      await view.unmount();
+      await act(async () => onRemoved?.());
+      expect(mockNotes.save).not.toHaveBeenCalled();
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
+    });
   });
 });
