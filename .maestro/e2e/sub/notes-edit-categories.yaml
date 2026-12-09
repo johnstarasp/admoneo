@@ -1,7 +1,10 @@
 appId: com.johnstarasp.reminderapp
-# Open the Categories screen from the filter sheet's "Edit categories" row.
+# Open the Categories screen from the filter sheet's "Edit categories" row (the sheet's last row: scroll to it).
 ---
 - runFlow: notes-filter-open.yaml
+- scrollUntilVisible:
+    element: "Edit categories"
+    direction: DOWN
 - tapOn: "Edit categories"
 - extendedWaitUntil:
     visible: "New category"

@@ -1,7 +1,10 @@
 appId: com.johnstarasp.reminderapp
-# Open the filter sheet from the button under the search bar ("Filter: <what is ticked>").
+# Open the filter sheet from the button under the search bar ("Filter: <what is ticked>"). The sheet is as tall as
+# its rows, at most 75% of the screen: with large text its rows scroll (see notes-filter / notes-edit-categories).
 ---
 - tapOn: "Filter: .*"
 - extendedWaitUntil:
-    visible: "Edit categories"
+    visible:
+      id: "filter-sheet"
     timeout: 5000
+- waitForAnimationToEnd

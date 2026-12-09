@@ -1,6 +1,6 @@
 export { getColors, type ColorRole, type Scheme, type ColorOptions } from './colors';
 export { contrastRatio } from './contrast';
-export { brand } from './palette';
+export { brand, scrim } from './palette';
 export { fontFamily } from './fonts';
 export { motion } from './motion';
 export { radii } from './radii';

@@ -121,4 +121,40 @@ describe('FilterSheet', () => {
     await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
     expect(props.onEditCategories).toHaveBeenCalled();
   });
+
+  describe('size', () => {
+    it('is a bottom sheet that fits its rows, never taller than 75% of the screen', async () => {
+      await renderSheet(baseProps());
+      const sheet = screen.getByTestId('filter-sheet');
+      expect(sheet).toHaveStyle({ maxHeight: '75%' });
+      expect(StyleSheet.flatten(sheet.props.style).flex).toBeUndefined();
+    });
+
+    it('scrolls its rows inside the sheet when they do not fit, under a fixed header with Done', async () => {
+      await renderSheet(baseProps());
+      expect(screen.getByTestId('filter-sheet-list')).toHaveStyle({ flexGrow: 0, flexShrink: 1 });
+      expect(screen.getByRole('button', { name: en.actions.done })).toBeTruthy();
+    });
+
+    it("pads the window's own bottom edge, not the tab screen's (the sheet covers the tab bar)", async () => {
+      // A tab screen's insets include the tab bar; the sheet sits over it, so it measures its own bottom edge.
+      await render(
+        <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, bottom: 83 } }}>
+          <ThemeProvider preference="light">
+            <FilterSheet {...baseProps()} />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+      const sheet = screen.getByTestId('filter-sheet');
+      expect(sheet.props.edges).toMatchObject({ bottom: 'additive', top: 'off' });
+      expect(StyleSheet.flatten(sheet.props.style).paddingBottom).toBeUndefined();
+    });
+
+    it('closes when the dimmed area above the sheet is tapped', async () => {
+      const props = baseProps();
+      await renderSheet(props);
+      await fireEvent.press(screen.getByTestId('sheet-backdrop', { includeHiddenElements: true }));
+      expect(props.onClose).toHaveBeenCalled();
+    });
+  });
 });
