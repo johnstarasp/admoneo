@@ -60,10 +60,24 @@ describe('NoteScreenContainer', () => {
   });
 
   it('on leaving, saves what was typed and then drops the note if empty', async () => {
-    await renderContainer('n1');
+    const view = await renderContainer('n1');
     await fireEvent.changeText(await screen.findByLabelText(en.notes.bodyPlaceholder), 'Eggs');
-    await fire('beforeRemove');
+    // The navigator sends `removed` after the screen has unmounted.
+    const onRemoved = mockListeners.get('removed');
+    await view.unmount();
+    await act(async () => onRemoved?.());
     expect(mockNotes.save).toHaveBeenCalledWith('n1', { title: '', body: 'Eggs' });
+    expect(mockNotes.deleteIfEmpty).toHaveBeenCalledWith('n1');
+  });
+
+  it('drops a note left empty when the route is removed', async () => {
+    const view = await renderContainer('n1');
+    await screen.findByLabelText(en.notes.titlePlaceholder);
+    const onRemoved = mockListeners.get('removed');
+    expect(onRemoved).toBeDefined();
+    await view.unmount();
+    await act(async () => onRemoved?.());
+    expect(mockNotes.save).not.toHaveBeenCalled();
     expect(mockNotes.deleteIfEmpty).toHaveBeenCalledWith('n1');
   });
 

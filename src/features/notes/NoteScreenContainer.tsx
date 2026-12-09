@@ -13,7 +13,6 @@ import { styles } from './NoteScreen.styles';
 import { useNoteViewModel } from './use-note-view-model';
 
 type NoteScreenContainerProps = { noteId: string };
-type LeaveListener = (type: 'beforeRemove' | 'blur', cb: () => void) => () => void;
 
 /**
  * The note editor's behaviour: the view model, saving on blur / leaving (and dropping a note left empty),
@@ -29,19 +28,19 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
 
   useFocusAfterTransition(titleRef, vm.status === 'ready' && vm.isNew);
 
-  // Leaving saves what was typed and drops the note if it is still empty; blur (another screen on top) saves.
+  // Leaving (the route is removed) saves what was typed and drops the note if it is still empty; blur saves.
   const { flush, leave } = vm;
   const latest = useRef({ flush, leave });
   useEffect(() => {
     latest.current = { flush, leave };
   });
   useEffect(() => {
-    const addListener = navigation.addListener as unknown as LeaveListener;
-    const offRemove = addListener('beforeRemove', () => void latest.current.leave());
-    const offBlur = addListener('blur', () => void latest.current.flush());
+    const offRemoved = navigation.addListener('removed', () => void latest.current.leave());
+    const offBlur = navigation.addListener('blur', () => void latest.current.flush());
     return () => {
-      offRemove();
       offBlur();
+      // `removed` arrives after the screen has unmounted: stay subscribed until the next microtask.
+      queueMicrotask(offRemoved);
     };
   }, [navigation]);
 
