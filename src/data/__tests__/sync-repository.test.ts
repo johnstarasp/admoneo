@@ -207,12 +207,12 @@ describe('migrate v3 → v4', () => {
     await old.execAsync(
       `DROP TRIGGER reminders_outbox_ins; DROP TRIGGER reminders_outbox_upd;
        DROP TRIGGER occurrences_outbox_ins; DROP TRIGGER occurrences_outbox_upd;
-       DROP TABLE sync_outbox; DROP TABLE sync_flags; PRAGMA user_version = 3`,
+       DROP TABLE notes; DROP TABLE note_categories; ALTER TABLE reminders DROP COLUMN note_id; DROP TABLE sync_outbox; DROP TABLE sync_flags; PRAGMA user_version = 3`,
     );
     await new ReminderRepository(old).upsert(makeReminder());
     await migrate(old);
     const row = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(4);
+    expect(row?.user_version).toBe(5);
     expect(await new ReminderRepository(old).get('r1')).toEqual(makeReminder());
     expect(await new SyncRepository(old).outboxSize()).toBe(0);
   });
