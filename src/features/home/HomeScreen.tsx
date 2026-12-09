@@ -11,6 +11,7 @@ import { DiagnosticsConsentCard } from './components/DiagnosticsConsentCard';
 import { EmptyState } from './components/EmptyState';
 import { HomeHeaderContainer } from './components/HomeHeaderContainer';
 import { NextUpCardContainer } from './components/NextUpCardContainer';
+import { PinnedNotesCardContainer } from './components/PinnedNotesCardContainer';
 import { ReminderRowContainer } from './components/ReminderRowContainer';
 import { SectionHeader } from './components/SectionHeader';
 import { SignInCard } from './components/SignInCard';
@@ -37,7 +38,7 @@ type HomeScreenProps = {
   onDelete: (item: HomeItem) => void;
 };
 
-/** Home: header, optional cards, the Next up hero, then Today / Tomorrow / Later, and the add button. */
+/** Home: header, optional cards, pinned notes, the Next up hero, then Today / Tomorrow / Later, and the add button. */
 export const HomeScreen = ({
   data,
   now,
@@ -80,6 +81,7 @@ export const HomeScreen = ({
       {showConsentCard ? <DiagnosticsConsentCard onAnswer={onAnswerConsent} /> : null}
       {/* Switches to the Settings tab, which opens with Account at the top. */}
       {showSignInCard ? <SignInCard onSignIn={openSettings} onDismiss={onDismissSignInCard} /> : null}
+      <PinnedNotesCardContainer />
       {nextUp ? (
         <NextUpCardContainer
           item={nextUp}

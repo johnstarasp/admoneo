@@ -24,6 +24,7 @@ const mockServices = {
     countCreated: () => mockCountCreated(),
   },
   scheduler: {},
+  notes: { listNotes: () => Promise.resolve([]), listCategories: () => Promise.resolve([]) },
   auth: { current: () => null, subscribe: () => () => undefined },
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
