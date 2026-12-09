@@ -10,6 +10,8 @@ const DEFAULTS = {
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',
   signInNudge: { dismissCount: 0, lastDismissedAt: null },
+  notesSort: 'manual',
+  notesTipDismissed: false,
 };
 
 beforeEach(() => {
@@ -88,6 +90,25 @@ describe('settings', () => {
     ];
     for (const signInNudge of bad) {
       Storage.setItemSync('settings.v1', JSON.stringify({ signInNudge, theme: 'dark' }));
+      updateSettings({});
+      expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
+    }
+  });
+
+  it('persists the notes sort and the dismissed notes tip', () => {
+    updateSettings({ notesSort: 'newest', notesTipDismissed: true });
+    expect(getSettings()).toEqual({ ...DEFAULTS, notesSort: 'newest', notesTipDismissed: true });
+    updateSettings({ notesSort: 'oldest' });
+    expect(getSettings().notesSort).toBe('oldest');
+  });
+
+  it('defaults a corrupt notes sort or tip flag', () => {
+    for (const [notesSort, notesTipDismissed] of [
+      ['alphabetical', 'yes'],
+      [1, 1],
+      [null, null],
+    ]) {
+      Storage.setItemSync('settings.v1', JSON.stringify({ notesSort, notesTipDismissed, theme: 'dark' }));
       updateSettings({});
       expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
     }

@@ -19,6 +19,8 @@ type IconProps = {
   name: IconName | IconSpec;
   size?: number;
   color?: ColorRole;
+  /** A colour outside the theme roles (a category accent); wins over `color`. */
+  tint?: string;
   fixedSize?: boolean;
 };
 
@@ -26,6 +28,7 @@ export const Icon = ({
   name,
   size: baseSize = 22,
   color = 'text',
+  tint,
   fixedSize = false,
 }: IconProps) => {
   const { colors } = useTheme();
@@ -41,7 +44,7 @@ export const Icon = ({
       name={{ ios: spec.ios, android: spec.android, web: spec.android }}
       size={textGlyph ? size / fontScale : size}
       style={textGlyph ? { width: size, height: size } : undefined}
-      tintColor={colors[color]}
+      tintColor={tint ?? colors[color]}
       weight={iconFont ? { ios: 'unspecified', android: iconFont } : undefined}
       accessible={false}
       accessibilityElementsHidden

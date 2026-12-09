@@ -203,7 +203,10 @@
     "settings": "Settings",
     "newReminder": "New reminder",
     "editReminder": "Edit reminder",
-    "reminder": "Reminder"
+    "reminder": "Reminder",
+    "notes": "Notes",
+    "note": "Note",
+    "categories": "Categories"
   },
   "errors": {
     "generic": {
@@ -283,6 +286,7 @@
   },
   "tabs": {
     "home": "Home",
+    "notes": "Notes",
     "history": "History",
     "settings": "Settings"
   },
@@ -294,5 +298,38 @@
       "work": "Work",
       "ideas": "Ideas"
     }
+  },
+  "notes": {
+    "pinned": "Pinned",
+    "others": "Notes",
+    "untitled": "Untitled",
+    "searchPlaceholder": "Search notes",
+    "searchPlaceholderShort": "Search",
+    "filters": "Filter notes",
+    "filterAll": "All",
+    "filterNone": "No category",
+    "filterArchived": "Archived",
+    "editCategories": "Edit categories",
+    "tip": "Press and hold a note to pin, archive or delete it.",
+    "gotIt": "Got it",
+    "emptyTitle": "No notes yet",
+    "emptyBody": "Tap + to write your first note.",
+    "emptyFilter": "No notes here",
+    "emptyArchived": "No archived notes",
+    "emptySearch": "No matches",
+    "emptySearchBody": "Try a different search.",
+    "sort": "Sort notes",
+    "sortManual": "My order",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "deleteConfirmTitle": "Delete note?",
+    "deleteConfirmMessage": "“{{title}}” will be deleted.",
+    "addNote": "Add note",
+    "reorder": "Reorder",
+    "pinnedNote": "pinned"
   }
 }

@@ -61,6 +61,7 @@ describe('screenNameFor', () => {
   it.each([
     ['/', 'home'],
     ['/history', 'history'],
+    ['/notes', 'notes'],
     ['/settings', 'settings'],
     ['/reminder/new', 'reminder_new'],
     ['/reminder/abc', 'reminder_detail'],

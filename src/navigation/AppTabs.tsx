@@ -5,7 +5,7 @@ import { useTheme } from '@/theme';
 
 import { TABS } from './constants';
 
-/** The app's native bottom tabs: Home, History and Settings, labelled in the current language. */
+/** The app's native bottom tabs: Home, Notes, History and Settings, labelled in the current language. */
 export const AppTabs = () => {
   const t = useT();
   const { colors } = useTheme();

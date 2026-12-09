@@ -4,7 +4,14 @@ import { getSettings } from '@/data/settings';
 import type { AuthProvider, DeleteResult, SignInResult } from '@/services/auth/auth-service';
 
 /** Route templates only: never ids or other route params. */
-export type ScreenName = 'home' | 'history' | 'settings' | 'reminder_new' | 'reminder_detail' | 'reminder_edit';
+export type ScreenName =
+  | 'home'
+  | 'notes'
+  | 'history'
+  | 'settings'
+  | 'reminder_new'
+  | 'reminder_detail'
+  | 'reminder_edit';
 
 /** Where a Done / Snooze came from. */
 export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm';
@@ -49,6 +56,10 @@ export type EventParams = {
   sign_in: { provider: AuthProvider; result: SignInResult };
   sign_out: undefined;
   account_deleted: { result: DeleteResult };
+  note_created: { kind: 'text' | 'checklist' };
+  note_pinned: undefined;
+  note_archived: undefined;
+  notes_reordered: undefined;
   /** A sync run failed; no row counts. */
   sync_failed: undefined;
 };
@@ -62,6 +73,7 @@ const granted = (): boolean => getSettings().diagnosticsConsent === 'granted';
 export function screenNameFor(pathname: string): ScreenName | null {
   const parts = pathname.split('/').filter((p) => p !== '');
   if (parts.length === 0) return 'home';
+  if (parts.length === 1 && parts[0] === 'notes') return 'notes';
   if (parts.length === 1 && parts[0] === 'history') return 'history';
   if (parts.length === 1 && parts[0] === 'settings') return 'settings';
   if (parts[0] !== 'reminder') return null;

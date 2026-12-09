@@ -39,10 +39,15 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   sign_out: {},
   account_deleted: { result: ['deleted', 'cancelled', 'failed'] },
   sync_failed: {},
+  note_created: { kind: ['text', 'checklist'] },
+  note_pinned: {},
+  note_archived: {},
+  notes_reordered: {},
 };
 
 export const SCREEN_NAMES: readonly string[] = [
   'home',
+  'notes',
   'history',
   'settings',
   'reminder_new',

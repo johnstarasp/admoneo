@@ -47,3 +47,30 @@ export const FALLBACK_CATEGORY_ICON = 'tag';
 
 export const categoryIconSpec = (key: string): IconSpec =>
   CATEGORY_ICONS[key] ?? CATEGORY_ICONS[FALLBACK_CATEGORY_ICON];
+
+/** The Notes sort choices, in the sort sheet's order, with their label keys. */
+export const SORT_OPTIONS = [
+  { value: 'manual', labelKey: 'notes.sortManual' },
+  { value: 'newest', labelKey: 'notes.sortNewest' },
+  { value: 'oldest', labelKey: 'notes.sortOldest' },
+] as const;
+
+/** A note row's title wraps to this many lines (more with large text, instead of cutting it short). */
+export const NOTE_TITLE_LINES = 2;
+export const NOTE_TITLE_LINES_LARGE = 3;
+/** The category colour bar on a row's leading edge, in points. */
+export const CATEGORY_BAR_WIDTH = 4;
+/** Category icons on rows and chips, in points at the default text size. */
+export const ROW_ICON_SIZE = 16;
+export const CHIP_ICON_SIZE = 15;
+/** The drag handle's glyph, in points. */
+export const DRAG_ICON_SIZE = 20;
+
+/** Section header label keys for the Notes list. */
+export const SECTION_TITLE_KEYS = { pinned: 'notes.pinned', others: 'notes.others' } as const;
+/** Extra room below the last note so the floating + never covers it. */
+export const FAB_CLEARANCE = 96;
+/** How long the drag handle is held before the row lifts, in ms. */
+export const DRAG_DELAY_MS = 150;
+/** The header sort button's glyph, in points. */
+export const SORT_ICON_SIZE = 20;

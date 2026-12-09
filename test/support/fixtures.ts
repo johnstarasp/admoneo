@@ -1,3 +1,4 @@
+import type { Note, NoteCategory } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 
 export function makeReminder(partial: Partial<Reminder> = {}): Reminder {
@@ -28,6 +29,40 @@ export function makeOccurrence(partial: Partial<Occurrence> = {}): Occurrence {
     updatedAt: 1,
     deletedAt: null,
     plannedTz: 'Europe/Athens',
+    ...partial,
+  };
+}
+
+export function makeNote(partial: Partial<Note> = {}): Note {
+  return {
+    id: 'n1',
+    kind: 'text',
+    title: 'Note',
+    body: '',
+    items: [],
+    categoryId: null,
+    pinned: false,
+    archived: false,
+    position: 1,
+    pinnedPosition: null,
+    createdAt: 1,
+    updatedAt: 1,
+    deletedAt: null,
+    ...partial,
+  };
+}
+
+export function makeCategory(partial: Partial<NoteCategory> = {}): NoteCategory {
+  return {
+    id: 'c1',
+    name: 'Category',
+    defaultKey: null,
+    color: 'blue',
+    icon: 'note',
+    position: 1,
+    createdAt: 1,
+    updatedAt: 1,
+    deletedAt: null,
     ...partial,
   };
 }
