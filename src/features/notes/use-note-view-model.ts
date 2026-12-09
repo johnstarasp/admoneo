@@ -245,12 +245,13 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   const editItem = useCallback(
     (itemId: string, text: string) => {
       if (switching.current !== 'off') return;
-      addChain.current = null;
       const breakAt = text.search(/\r?\n/);
       if (breakAt < 0) {
+        addChain.current = null;
         setItemText(itemId, text);
         return;
       }
+      // A Return: like a submit, it keeps the chain, so quick Returns from one item add items in order.
       // An item is one line: a newline (hardware Return, paste) splits it like one Return at that point.
       setItemText(itemId, text.slice(0, breakAt));
       const rest = text

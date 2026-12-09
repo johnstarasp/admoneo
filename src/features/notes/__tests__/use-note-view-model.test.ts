@@ -541,6 +541,17 @@ describe('useNoteViewModel', () => {
         expect(ids(result.current.items)).toEqual(['a', 'b', 'new1', 'new2', 'c']);
       });
 
+      it('three newlines from one item before focus moves add three items in order and focus the last (Review Focus 4)', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('a', 'Milk\n'));
+        await tick();
+        await act(async () => result.current.editItem('a', 'Milk\n'));
+        await tick();
+        await act(async () => result.current.editItem('a', 'Milk\n'));
+        expect(ids(result.current.items)).toEqual(['a', 'new1', 'new2', 'new3', 'b', 'c']);
+        expect(result.current.focusItemId).toBe('new3');
+      });
+
       it('pasting "a\\nb" into an empty item gives items "a" and "b"', async () => {
         mockStored = [{ ...list, items: [{ id: 'e', text: '', done: false }] }];
         const { result } = await loaded('c1');
