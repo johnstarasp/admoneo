@@ -1,0 +1,107 @@
+import { Stack } from 'expo-router';
+import type { ComponentRef, RefObject } from 'react';
+import { TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+
+import type { NoteCategory } from '@/domain/notes';
+import { useT } from '@/i18n';
+import { useTheme } from '@/theme';
+import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
+
+import { CategoryPickerContainer } from './components/CategoryPickerContainer';
+import { DoneHeaderButton } from './components/DoneHeaderButton';
+import { NoteActions } from './components/NoteActions';
+import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from './constants';
+import { styles } from './NoteScreen.styles';
+
+type NoteScreenProps = {
+  title: string;
+  body: string;
+  titleRef: RefObject<ComponentRef<typeof TextInput> | null>;
+  bodyRef: RefObject<ComponentRef<typeof TextInput> | null>;
+  /** Return on the title: moves on to the body. */
+  onSubmitTitle: () => void;
+  onChangeTitle: (title: string) => void;
+  onChangeBody: (body: string) => void;
+  /** The header shows Done while the keyboard is up. */
+  keyboardVisible: boolean;
+  onDone: () => void;
+  categories: NoteCategory[];
+  category: NoteCategory | null;
+  onChangeCategory: (id: string | null) => void;
+  pinned: boolean;
+  archived: boolean;
+  onTogglePin: () => void;
+  onToggleArchive: () => void;
+  onDelete: () => void;
+};
+
+/** The text note editor: title, category line and body, with Pin / Archive / Delete along the bottom. */
+export const NoteScreen = ({
+  title,
+  body,
+  titleRef,
+  bodyRef,
+  onSubmitTitle,
+  onChangeTitle,
+  onChangeBody,
+  keyboardVisible,
+  onDone,
+  categories,
+  category,
+  onChangeCategory,
+  pinned,
+  archived,
+  onTogglePin,
+  onToggleArchive,
+  onDelete,
+}: NoteScreenProps) => {
+  const t = useT();
+  const { colors, typography } = useTheme();
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <Stack.Screen options={{ headerRight: keyboardVisible ? () => <DoneHeaderButton onPress={onDone} /> : undefined }} />
+      <KeyboardAwareScrollView
+        style={styles.fill}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive">
+        <TextInput
+          ref={titleRef}
+          value={title}
+          onChangeText={onChangeTitle}
+          placeholder={t('notes.titlePlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={t('notes.titlePlaceholder')}
+          maxLength={NOTE_TITLE_MAX_LENGTH}
+          maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
+          returnKeyType="next"
+          submitBehavior="submit" // keep the keyboard up while focus moves to the body
+          onSubmitEditing={onSubmitTitle}
+          style={[typography.headline, styles.input, { color: colors.text }]}
+        />
+        <CategoryPickerContainer categories={categories} category={category} onChange={onChangeCategory} />
+        <TextInput
+          ref={bodyRef}
+          value={body}
+          onChangeText={onChangeBody}
+          placeholder={t('notes.bodyPlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={t('notes.bodyPlaceholder')}
+          multiline
+          scrollEnabled={false}
+          maxLength={NOTE_BODY_MAX_LENGTH}
+          maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
+          style={[typography.body, styles.input, styles.body, { color: colors.text }]}
+        />
+      </KeyboardAwareScrollView>
+      <NoteActions
+        pinned={pinned}
+        archived={archived}
+        onTogglePin={onTogglePin}
+        onToggleArchive={onToggleArchive}
+        onDelete={onDelete}
+      />
+    </View>
+  );
+};

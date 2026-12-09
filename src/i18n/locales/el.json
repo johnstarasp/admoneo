@@ -333,6 +333,13 @@
     "pinnedNote": "καρφιτσωμένη",
     "moreActions": "Περισσότερες ενέργειες",
     "moveUp": "Μετακίνηση πάνω",
-    "moveDown": "Μετακίνηση κάτω"
+    "moveDown": "Μετακίνηση κάτω",
+    "noCategory": "Χωρίς κατηγορία",
+    "category": "Κατηγορία",
+    "chooseCategory": "Επίλεξε κατηγορία",
+    "titlePlaceholder": "Τίτλος",
+    "bodyPlaceholder": "Σημείωση",
+    "notFoundTitle": "Η σημείωση δεν βρέθηκε",
+    "notFoundBody": "Μπορεί να έχει διαγραφεί."
   }
 }

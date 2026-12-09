@@ -77,3 +77,13 @@ export const SORT_ICON_SIZE = 20;
 
 /** A note row's accessibility actions (VoiceOver / TalkBack rotor), by action name. */
 export const ROW_ACTIONS = { more: 'moreActions', up: 'moveUp', down: 'moveDown' } as const;
+
+/** The editor saves this long after the last keystroke, in ms. */
+export const AUTOSAVE_DELAY_MS = 500;
+/** The editor's field limits, in characters. */
+export const NOTE_TITLE_MAX_LENGTH = 200;
+export const NOTE_BODY_MAX_LENGTH = 10000;
+/** The editor's category dot and icon, and the bottom action icons, in points. */
+export const CATEGORY_DOT_SIZE = 12;
+export const EDITOR_CATEGORY_ICON_SIZE = 18;
+export const EDITOR_ACTION_ICON_SIZE = 22;

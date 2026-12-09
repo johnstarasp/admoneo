@@ -11,7 +11,8 @@ export type ScreenName =
   | 'settings'
   | 'reminder_new'
   | 'reminder_detail'
-  | 'reminder_edit';
+  | 'reminder_edit'
+  | 'note';
 
 /** Where a Done / Snooze came from. */
 export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm';
@@ -76,6 +77,7 @@ export function screenNameFor(pathname: string): ScreenName | null {
   if (parts.length === 1 && parts[0] === 'notes') return 'notes';
   if (parts.length === 1 && parts[0] === 'history') return 'history';
   if (parts.length === 1 && parts[0] === 'settings') return 'settings';
+  if (parts.length === 2 && parts[0] === 'note') return 'note';
   if (parts[0] !== 'reminder') return null;
   if (parts.length === 2) return parts[1] === 'new' ? 'reminder_new' : 'reminder_detail';
   if (parts.length === 3 && parts[2] === 'edit') return 'reminder_edit';

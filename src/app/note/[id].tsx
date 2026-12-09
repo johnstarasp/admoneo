@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { NotePlaceholderContainer } from '@/features/notes/placeholder/NotePlaceholderContainer';
+import { NoteScreenContainer } from '@/features/notes/NoteScreenContainer';
 
 const NoteRoute = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <NotePlaceholderContainer key={id} noteId={id} />;
+  return <NoteScreenContainer key={id} noteId={id} />;
 };
 
 export default NoteRoute;

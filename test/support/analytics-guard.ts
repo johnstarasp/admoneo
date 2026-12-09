@@ -53,6 +53,7 @@ export const SCREEN_NAMES: readonly string[] = [
   'reminder_new',
   'reminder_detail',
   'reminder_edit',
+  'note',
 ];
 
 function allowed(rule: Allowed, value: unknown): boolean {

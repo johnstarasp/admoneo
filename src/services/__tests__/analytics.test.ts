@@ -66,6 +66,7 @@ describe('screenNameFor', () => {
     ['/reminder/new', 'reminder_new'],
     ['/reminder/abc', 'reminder_detail'],
     ['/reminder/abc/edit', 'reminder_edit'],
+    ['/note/abc', 'note'],
   ])('maps %s to %s (no ids)', (path, name) => {
     expect(screenNameFor(path)).toBe(name);
   });

@@ -333,6 +333,13 @@
     "pinnedNote": "pinned",
     "moreActions": "More actions",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "noCategory": "No category",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "titlePlaceholder": "Title",
+    "bodyPlaceholder": "Note",
+    "notFoundTitle": "Note not found",
+    "notFoundBody": "It may have been deleted."
   }
 }
