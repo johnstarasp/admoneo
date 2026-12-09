@@ -47,11 +47,11 @@ function occ(day: number, partial: Partial<Occurrence>): Occurrence {
 
 const PENDING_ID = `r1@${new Date(2026, 11, 3, 9, 0).getTime()}`;
 
-async function renderDetail(focusOccurrenceId?: string) {
+async function renderDetail(focusOccurrenceId?: string, fromNoteId?: string) {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
-        <ReminderDetailScreen reminderId="r1" focusOccurrenceId={focusOccurrenceId} />
+        <ReminderDetailScreen reminderId="r1" focusOccurrenceId={focusOccurrenceId} fromNoteId={fromNoteId} />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -189,6 +189,25 @@ describe('ReminderDetailScreen', () => {
     const row = await screen.findByRole('button', { name: 'From note: Groceries' });
     await fireEvent.press(row);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'n1' } });
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('"From note" goes back instead of opening a second editor when the detail was opened from that note', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+    mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+    await renderDetail(undefined, 'n1');
+    await fireEvent.press(await screen.findByRole('button', { name: 'From note: Groceries' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('"From note" opens the note when the detail was opened from a different note', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+    mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+    await renderDetail(undefined, 'n2');
+    await fireEvent.press(await screen.findByRole('button', { name: 'From note: Groceries' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'n1' } });
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it('has no "From note" row without a linked note, or when that note is gone', async () => {

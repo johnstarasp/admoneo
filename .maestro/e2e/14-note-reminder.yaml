@@ -1,5 +1,5 @@
 appId: com.johnstarasp.reminderapp
-name: Note to reminder - Make reminder (prefilled), the note's Reminders section, From note both ways, delete the note
+name: Note to reminder - Make reminder (prefilled), the note's Reminders section, From note back to the same note, delete the note
 # Starts from a clean state. Deleting the note keeps its upcoming reminder on Home; only the "From note" link goes.
 ---
 - launchApp:
@@ -64,7 +64,8 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
     element: "Call the plumber, Upcoming · .*"
     direction: DOWN
 - takeScreenshot: 14b-note-reminders-section
-# The reminder shows where it came from; that row opens the note.
+# The reminder shows where it came from. Opened from the note, that row goes back to the same note
+# (no second editor on the stack).
 - tapOn: "Call the plumber, Upcoming · .*"
 - extendedWaitUntil:
     visible: "From note: Call the plumber"
@@ -74,11 +75,13 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
-# Let the push finish: a tap mid-slide lands on the wrong spot of the incoming screen.
+# Let the pop finish: a tap mid-slide lands on the wrong spot of the incoming screen.
 - waitForAnimationToEnd
 - assertVisible: "Ask about the boiler"
 - assertVisible: "Pin"
-# Delete the note: the reminder made from it stays, without "From note".
+- assertNotVisible: "From note.*"
+# Delete the note: it closes straight to the Notes list (it was the only note screen), and the reminder
+# made from it stays, without "From note".
 - tapOn: "Delete"
 - extendedWaitUntil:
     visible: "Delete note?"
@@ -90,17 +93,10 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
 - extendedWaitUntil:
     notVisible: "Category: No category"
     timeout: 5000
-# Back on the reminder (opened from the note's first screen): still there, its "From note" row gone.
-- extendedWaitUntil:
-    visible: "Call the plumber"
-    timeout: 5000
-- assertNotVisible: "From note.*"
-- takeScreenshot: 14d-after-delete
-- runFlow: sub/go-notes-back.yaml
-- runFlow: sub/go-notes-back.yaml
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
+- takeScreenshot: 14d-after-delete
 - runFlow: sub/go-home-tab.yaml
 - extendedWaitUntil:
     visible: "Next up: Call the plumber.*"

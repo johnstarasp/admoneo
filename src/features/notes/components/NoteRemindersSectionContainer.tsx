@@ -19,5 +19,6 @@ export const NoteRemindersSectionContainer = ({ noteId }: NoteRemindersSectionCo
   const load = useCallback(() => service.loadNoteReminders(noteId), [service, noteId]);
   const { data } = useLiveQuery(load);
   const rows = useMemo(() => noteReminderRows(data ?? [], lang, uses24h, t), [data, lang, uses24h, t]);
-  return <NoteRemindersSection rows={rows} onOpenReminder={openReminder} />;
+  const open = useCallback((id: string) => openReminder(id, noteId), [noteId]);
+  return <NoteRemindersSection rows={rows} onOpenReminder={open} />;
 };

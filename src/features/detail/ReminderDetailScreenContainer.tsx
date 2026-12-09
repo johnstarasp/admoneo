@@ -15,7 +15,12 @@ import { ReminderDetailScreen } from './ReminderDetailScreen';
 import { styles } from './ReminderDetailScreen.styles';
 import { useReminderDetailViewModel } from './use-reminder-detail-view-model';
 
-type ReminderDetailScreenContainerProps = { reminderId: string; focusOccurrenceId?: string };
+type ReminderDetailScreenContainerProps = {
+  reminderId: string;
+  focusOccurrenceId?: string;
+  /** The note whose screen opened this detail (route `?fromNoteId=`); "From note" goes back to it. */
+  fromNoteId?: string;
+};
 
 /**
  * Reminder detail's behaviour: the view model, haptics and confirms around each action, and the
@@ -26,7 +31,11 @@ type ReminderDetailScreenContainerProps = { reminderId: string; focusOccurrenceI
  * highlighted card with a full-width Done, scrolled into view and given screen-reader focus;
  * otherwise (already done, skipped, ...) the screen is the normal detail.
  */
-export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }: ReminderDetailScreenContainerProps) => {
+export const ReminderDetailScreenContainer = ({
+  reminderId,
+  focusOccurrenceId,
+  fromNoteId: openedFromNoteId,
+}: ReminderDetailScreenContainerProps) => {
   const vm = useReminderDetailViewModel(reminderId, goBack);
   const t = useT();
   const { lang, uses24h } = useLocale();
@@ -68,8 +77,8 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
   const edit = useCallback(() => editReminder(reminderId), [reminderId]);
   const fromNoteId = fromNote?.id ?? null;
   const openFromNote = useCallback(() => {
-    if (fromNoteId) openNote(fromNoteId);
-  }, [fromNoteId]);
+    if (fromNoteId) openNote(fromNoteId, openedFromNoteId);
+  }, [fromNoteId, openedFromNoteId]);
 
   if (!vm.isLoaded) return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
   if (!reminder) return <DetailNotFound onBack={goBack} />;

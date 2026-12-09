@@ -87,6 +87,6 @@ describe('NoteRemindersSection', () => {
     mockService.loadNoteReminders.mockResolvedValue(list.slice(0, 1));
     await act(async () => notifyChanged());
     await fireEvent.press(await screen.findByTestId('note-reminder-row'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/[id]', params: { id: 'r5' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/[id]', params: { id: 'r5', fromNoteId: 'n1' } });
   });
 });
