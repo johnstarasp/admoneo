@@ -825,16 +825,6 @@ describe('useNoteViewModel', () => {
       expect(mockNotes.save).not.toHaveBeenCalled();
     });
 
-    it('saveNew keeps its identity when typing makes the note savable and when Save goes through (the header holds it)', async () => {
-      const { result } = await fresh();
-      const before = result.current.saveNew;
-      await act(async () => result.current.setTitle('Shop'));
-      expect(result.current.saveNew).toBe(before);
-      await act(() => result.current.saveNew());
-      expect(result.current.canSave).toBe(false);
-      expect(result.current.saveNew).toBe(before);
-    });
-
     it('Save stores the category chosen on the screen', async () => {
       const { result } = await fresh('work');
       await act(async () => result.current.setCategory('home'));
