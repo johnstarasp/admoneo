@@ -1,3 +1,4 @@
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 import { createNodeDb } from '@test/support/node-db';
 import type { TFunction } from 'i18next';
 
@@ -5,6 +6,8 @@ import { subscribe } from '@/data/changes';
 import { migrate } from '@/data/db/migrations';
 import { NoteCategoryRepository } from '@/data/note-category-repository';
 import { NoteRepository } from '@/data/note-repository';
+import { OccurrenceRepository } from '@/data/occurrence-repository';
+import { ReminderRepository } from '@/data/reminder-repository';
 import { NoteService } from '@/services/note-service';
 
 import el from '@/i18n/locales/el.json';
@@ -20,15 +23,17 @@ const setup = async () => {
   const db = createNodeDb();
   await migrate(db);
   let now = 1_000;
+  const reminders = new ReminderRepository(db);
   const service = new NoteService({
     db,
     notes: new NoteRepository(db),
     categories: new NoteCategoryRepository(db),
+    reminders,
     clock: () => ++now,
   });
   const changed = jest.fn();
   subscribe(changed);
-  return { service, changed };
+  return { db, service, changed, reminders, occurrences: new OccurrenceRepository(db) };
 };
 
 const order = async (s: NoteService) => (await s.listNotes()).map((n) => n.id);
@@ -152,5 +157,88 @@ describe('NoteService', () => {
     const c = await service.createCategory({ name: 'A', color: 'red', icon: 'note' });
     await service.deleteCategory(c.id);
     expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it('save round-trips checklist items', async () => {
+    const { service } = await setup();
+    const n = await service.create('checklist');
+    const items = [
+      { id: 'i1', text: 'Milk', done: false },
+      { id: 'i2', text: 'Γάλα', done: true },
+    ];
+    await service.save(n.id, { items });
+    expect((await service.getNote(n.id))?.items).toEqual(items);
+  });
+
+  it('setKind converts text to a checklist and back without losing text', async () => {
+    const { service } = await setup();
+    const n = await service.create('text');
+    await service.save(n.id, { body: 'Milk\n\n• Eggs\n- Ψωμί' });
+    await service.setKind(n.id, 'checklist');
+    const list = (await service.getNote(n.id))!;
+    expect(list.kind).toBe('checklist');
+    expect(list.body).toBe('');
+    expect(list.items.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Ψωμί']);
+    expect(list.items.every((i) => i.done === false && i.id !== '')).toBe(true);
+    expect(new Set(list.items.map((i) => i.id)).size).toBe(3);
+    await service.setKind(n.id, 'text');
+    const text = (await service.getNote(n.id))!;
+    expect(text).toMatchObject({ kind: 'text', body: 'Milk\nEggs\nΨωμί', items: [] });
+  });
+
+  it('setKind to the same kind changes nothing', async () => {
+    const { service, changed } = await setup();
+    const n = await service.create('text');
+    await service.save(n.id, { body: 'a' });
+    const before = await service.getNote(n.id);
+    changed.mockClear();
+    await service.setKind(n.id, 'text');
+    expect(await service.getNote(n.id)).toEqual(before);
+  });
+
+  it('getNote returns null for a missing or removed note', async () => {
+    const { service } = await setup();
+    const n = await service.create('text');
+    expect((await service.getNote(n.id))?.id).toBe(n.id);
+    await service.remove(n.id);
+    expect(await service.getNote(n.id)).toBeNull();
+    expect(await service.getNote('nope')).toBeNull();
+  });
+
+  it('remove clears the link but leaves the reminder active with its pending occurrence untouched', async () => {
+    const { service, reminders, occurrences } = await setup();
+    const n = await service.create('text');
+    await reminders.upsert(makeReminder({ id: 'r1', noteId: n.id }));
+    await reminders.upsert(makeReminder({ id: 'r2', noteId: 'other' }));
+    const pending = makeOccurrence({ id: 'o1', reminderId: 'r1' });
+    await occurrences.upsertMany([pending]);
+    await service.remove(n.id);
+    const r1 = (await reminders.get('r1'))!;
+    expect(r1).toEqual({ ...makeReminder({ id: 'r1' }), noteId: null, updatedAt: r1.updatedAt });
+    expect(r1.updatedAt).toBeGreaterThan(1);
+    expect((await reminders.get('r2'))?.noteId).toBe('other');
+    expect(await occurrences.listForReminder('r1')).toEqual([pending]);
+  });
+
+  it('remove tombstones the note and clears links in one transaction', async () => {
+    const { db, service, reminders } = await setup();
+    const n = await service.create('text');
+    await reminders.upsert(makeReminder({ id: 'r1', noteId: n.id }));
+    jest.spyOn(reminders, 'clearNoteLink').mockRejectedValueOnce(new Error('boom'));
+    const tx = jest.spyOn(db, 'withTransactionAsync');
+    await expect(service.remove(n.id)).rejects.toThrow('boom');
+    expect(tx).toHaveBeenCalledTimes(1);
+    expect((await service.getNote(n.id))?.id).toBe(n.id);
+    expect((await reminders.get('r1'))?.noteId).toBe(n.id);
+  });
+
+  it('deleteIfEmpty keeps a checklist with an item and removes one with blank items', async () => {
+    const { service } = await setup();
+    const full = await service.create('checklist');
+    await service.save(full.id, { items: [{ id: 'i1', text: 'x', done: false }] });
+    const blank = await service.create('checklist');
+    await service.save(blank.id, { items: [{ id: 'i2', text: '  ', done: false }] });
+    expect(await service.deleteIfEmpty(full.id)).toBe(false);
+    expect(await service.deleteIfEmpty(blank.id)).toBe(true);
   });
 });

@@ -20,12 +20,22 @@ type Row = {
   search_text: string;
 };
 
+/** A corrupt or non-array `items_json` reads as no items instead of breaking every list. */
+const parseItems = (json: string): ChecklistItem[] => {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? (parsed as ChecklistItem[]) : [];
+  } catch {
+    return [];
+  }
+};
+
 const fromRow = (r: Row): Note => ({
   id: r.id,
   kind: r.kind as NoteKind,
   title: r.title,
   body: r.body,
-  items: JSON.parse(r.items_json) as ChecklistItem[],
+  items: parseItems(r.items_json),
   categoryId: r.category_id,
   pinned: r.pinned === 1,
   archived: r.archived === 1,

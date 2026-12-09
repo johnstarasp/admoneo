@@ -910,3 +910,65 @@ describe('applyRemote', () => {
     expect(await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags')).toEqual({ applying_remote: 0 });
   });
 });
+
+describe('note links', () => {
+  it('create stores the noteId; update keeps it', async () => {
+    const r = await createOk(draft({ noteId: 'n1' }));
+    expect(r.noteId).toBe('n1');
+    expect((await reminders.get(r.id))?.noteId).toBe('n1');
+    now = T0 + MIN;
+    const res = await service.update(r.id, draft({ title: 'Edited', noteId: 'other' }));
+    expect(res.ok && res.value.noteId).toBe('n1');
+    expect((await reminders.get(r.id))?.noteId).toBe('n1');
+  });
+
+  it('create without a noteId stores null', async () => {
+    const r = await createOk(draft());
+    expect(r.noteId).toBeNull();
+  });
+
+  it('done and stop repeating keep the link', async () => {
+    const r = await createOk(draft({ noteId: 'n1', schedule: daily9 }));
+    await service.markDone(occurrenceId(r.id, at(0, 9)));
+    await service.stopRepeating(r.id);
+    expect((await reminders.get(r.id))?.noteId).toBe('n1');
+  });
+
+  it('a newer remote change to a linked reminder keeps the local link', async () => {
+    const r = await createOk(draft({ noteId: 'n1' }));
+    const remote = { ...r, title: 'From the cloud', noteId: null, updatedAt: r.updatedAt + 1 };
+    expect(await service.applyRemote({ reminders: [remote], occurrences: [] })).toBe(1);
+    expect(await reminders.get(r.id)).toMatchObject({ title: 'From the cloud', noteId: 'n1' });
+  });
+
+  it('loadNoteReminders lists the note reminders newest first with their states', async () => {
+    await createOk(draft({ title: 'Older', noteId: 'n1' }));
+    now = T0 + MIN;
+    const kept = await createOk(draft({ title: 'Kept', noteId: 'n1', schedule: { ...daily9, startsAt: now } }));
+    await service.stopRepeating(kept.id);
+    now = T0 + 2 * MIN;
+    const done = await createOk(draft({ title: 'Done', noteId: 'n1', schedule: { type: 'once', dueAt: T0 + 2 * HOUR } }));
+    now = T0 + 3 * MIN;
+    await service.markDone(occurrenceId(done.id, T0 + 2 * HOUR));
+    await createOk(draft({ title: 'Other note', noteId: 'n2' }));
+    const gone = await createOk(draft({ title: 'Deleted', noteId: 'n1' }));
+    await service.deleteReminder(gone.id);
+
+    const list = await service.loadNoteReminders('n1');
+    expect(list.map((x) => x.reminder.title)).toEqual(['Done', 'Kept', 'Older']);
+    expect(list.map((x) => x.state)).toEqual([
+      { kind: 'done', at: T0 + 3 * MIN },
+      { kind: 'upcoming', at: at(0, 9) },
+      { kind: 'upcoming', at: T0 + HOUR },
+    ]);
+  });
+
+  it('loadNoteIdsWithUpcoming returns the notes with an upcoming reminder', async () => {
+    await createOk(draft({ noteId: 'n1' }));
+    const done = await createOk(draft({ noteId: 'n2' }));
+    await service.markDone(occurrenceId(done.id, T0 + HOUR));
+    await createOk(draft());
+    expect(await service.loadNoteIdsWithUpcoming()).toEqual(new Set(['n1']));
+  });
+});
+

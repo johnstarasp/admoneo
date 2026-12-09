@@ -151,6 +151,8 @@ export function fromReminderDoc(id: string, d: unknown): Reminder | null {
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     deletedAt: d.deletedAt,
+    // Remote docs carry no note link yet (plan 10); null keeps the local link on upsert.
+    noteId: null,
   };
 }
 

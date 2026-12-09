@@ -13,6 +13,7 @@ type Row = {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  note_id: string | null;
 };
 
 function fromRow(r: Row): Reminder {
@@ -27,6 +28,7 @@ function fromRow(r: Row): Reminder {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
+    noteId: r.note_id,
   };
 }
 
@@ -68,15 +70,17 @@ export class ReminderRepository {
     return row ? fromRow(row) : null;
   }
 
+  /** A null `noteId` keeps the stored link (edits and remote docs don't carry it); only `clearNoteLink` clears it. */
   async upsert(r: Reminder): Promise<void> {
     await this.db.runAsync(
-      `INSERT INTO reminders (id, title, note, alert_mode, schedule_json, snooze_minutes, status, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO reminders (id, title, note, alert_mode, schedule_json, snooze_minutes, status, created_at, updated_at, deleted_at, note_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          title = excluded.title, note = excluded.note, alert_mode = excluded.alert_mode,
          schedule_json = excluded.schedule_json, snooze_minutes = excluded.snooze_minutes,
          status = excluded.status, created_at = excluded.created_at,
-         updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+         updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
+         note_id = COALESCE(excluded.note_id, reminders.note_id)`,
       r.id,
       r.title,
       r.note,
@@ -87,7 +91,34 @@ export class ReminderRepository {
       r.createdAt,
       r.updatedAt,
       r.deletedAt,
+      r.noteId,
     );
+  }
+
+  /** Unlinks every reminder (tombstones included) from a deleted note; nothing else about them changes. */
+  async clearNoteLink(noteId: string, now: number): Promise<void> {
+    await this.db.runAsync('UPDATE reminders SET note_id = NULL, updated_at = ? WHERE note_id = ?', now, noteId);
+  }
+
+  /** Non-deleted reminders made from the note, any status. */
+  async listByNote(noteId: string): Promise<Reminder[]> {
+    const rows = await this.db.getAllAsync<Row>(
+      'SELECT * FROM reminders WHERE note_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id',
+      noteId,
+    );
+    return rows.map(fromRow);
+  }
+
+  /** Ids of notes with an active, non-deleted reminder that has a live pending occurrence. */
+  async noteIdsWithUpcoming(): Promise<string[]> {
+    const rows = await this.db.getAllAsync<{ note_id: string }>(
+      `SELECT DISTINCT r.note_id FROM reminders r
+       WHERE r.note_id IS NOT NULL AND r.deleted_at IS NULL AND r.status = 'active'
+         AND EXISTS (SELECT 1 FROM occurrences o
+                     WHERE o.reminder_id = r.id AND o.status = 'pending' AND o.deleted_at IS NULL)
+       ORDER BY r.note_id`,
+    );
+    return rows.map((r) => r.note_id);
   }
 
   async softDelete(id: string, now: number): Promise<void> {

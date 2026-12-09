@@ -1,12 +1,12 @@
 import { createNodeDb } from '@test/support/node-db';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { insertLegacyReminder } from '@test/support/legacy-reminder';
 
 import { migrate, migrateTo } from '@/data/db/migrations';
 import type { Db } from '@/data/db/types';
 import { NoteCategoryRepository } from '@/data/note-category-repository';
 import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
-import { ReminderRepository } from '@/data/reminder-repository';
 import type { Note } from '@/domain/notes';
 
 const makeNote = (over: Partial<Note> = {}): Note => ({
@@ -46,10 +46,9 @@ describe('migration v5', () => {
     await migrateTo(old, 4);
     const before = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(before?.user_version).toBe(4);
-    const reminders = new ReminderRepository(old);
     const occurrences = new OccurrenceRepository(old);
-    await reminders.upsert(makeReminder());
-    await reminders.upsert(makeReminder({ id: 'r2', title: 'Other' }));
+    await insertLegacyReminder(old, makeReminder());
+    await insertLegacyReminder(old, makeReminder({ id: 'r2', title: 'Other' }));
     await occurrences.upsertMany(['o1', 'o2', 'o3'].map((id) => makeOccurrence({ id })));
     const rBefore = await old.getAllAsync('SELECT * FROM reminders ORDER BY id');
     const oBefore = await old.getAllAsync('SELECT * FROM occurrences ORDER BY id');
@@ -73,6 +72,15 @@ describe('NoteRepository', () => {
     expect(await notes.get('n1')).toEqual(makeNote({ searchText: 'shopping  milk eggs' }));
     const row = await db.getFirstAsync<{ search_text: string }>('SELECT search_text FROM notes WHERE id = ?', 'n1');
     expect(row?.search_text).toBe('shopping  milk eggs');
+  });
+
+  it('reads a row with corrupt or non-array items_json as no items', async () => {
+    await notes.upsert(makeNote({ id: 'a' }));
+    await notes.upsert(makeNote({ id: 'b' }));
+    await db.runAsync("UPDATE notes SET items_json = '[{oops' WHERE id = 'a'");
+    await db.runAsync("UPDATE notes SET items_json = '{}' WHERE id = 'b'");
+    expect((await notes.get('a'))?.items).toEqual([]);
+    expect((await notes.listAll()).map((n) => n.items)).toEqual([[], []]);
   });
 
   it('returns the stored search text on the loaded note', async () => {

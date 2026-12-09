@@ -18,6 +18,7 @@ const item = (id: string, title: string, scheduledAt: number, o: Partial<Occurre
     createdAt: 0,
     updatedAt: 0,
     deletedAt: null,
+    noteId: null,
   },
   occurrence: {
     id: occurrenceId(id, scheduledAt),

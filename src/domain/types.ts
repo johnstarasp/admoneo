@@ -23,6 +23,8 @@ export type Reminder = {
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
+  /** The note this reminder was made from (null: none, or the note was deleted). Local only until plan 10. */
+  noteId: string | null;
 };
 export type OccurrenceStatus = 'pending' | 'done' | 'missed' | 'skipped';
 export type Occurrence = {

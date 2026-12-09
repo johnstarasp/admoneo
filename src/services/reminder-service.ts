@@ -5,6 +5,7 @@ import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
 import { SyncRepository } from '@/data/sync-repository';
 import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
+import { noteReminderState, type NoteReminderState } from '@/domain/checklist';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { newId, occurrenceId, parseOccurrenceId } from '@/domain/ids';
@@ -23,7 +24,12 @@ export type ReminderDraft = {
   alertMode: AlertMode;
   schedule: Schedule;
   snoozeMinutes: SnoozeMinutes;
+  /** The note the reminder is made from. Only `create` reads it; `update` never changes the link. */
+  noteId?: string | null;
 };
+
+export type { NoteReminderState };
+export type NoteReminder = { reminder: Reminder; state: NoteReminderState };
 
 /** `duplicate`: an action key already applied; `ignored`: nothing to snooze (settled, unknown). */
 export type SnoozeOutcome = 'snoozed' | 'ignored' | 'duplicate';
@@ -121,6 +127,7 @@ export class ReminderService {
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
+        noteId: d.noteId ?? null,
       };
       return { ok: true, value: await this.mutate(now, () => this.persistReconciled(reminder, [], now, true)) };
     });
@@ -367,6 +374,24 @@ export class ReminderService {
 
   get(id: string): Promise<Reminder | null> {
     return this.serial(() => this.deps.reminders.get(id));
+  }
+
+  /** Non-deleted reminders made from the note, newest first, each with its state. */
+  loadNoteReminders(noteId: string): Promise<NoteReminder[]> {
+    return this.serial(async () => {
+      const list = await this.deps.reminders.listByNote(noteId);
+      const out: NoteReminder[] = [];
+      for (const reminder of list) {
+        const live = (await this.deps.occurrences.listForReminder(reminder.id)).filter((o) => o.deletedAt === null);
+        out.push({ reminder, state: noteReminderState(reminder, live) });
+      }
+      return out;
+    });
+  }
+
+  /** Ids of notes with an upcoming reminder (active, with a pending occurrence). */
+  loadNoteIdsWithUpcoming(): Promise<Set<string>> {
+    return this.serial(async () => new Set(await this.deps.reminders.noteIdsWithUpcoming()));
   }
 
   /** Reminders ever created here (deleted ones included, so deleting never lowers it). */

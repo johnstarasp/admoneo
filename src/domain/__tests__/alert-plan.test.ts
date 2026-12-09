@@ -16,6 +16,7 @@ const reminder = (id: string, schedule: Schedule, over: Partial<Reminder> = {}):
   createdAt: 0,
   updatedAt: 0,
   deletedAt: null,
+  noteId: null,
   ...over,
 });
 const pendingItem = (r: Reminder, scheduledAt: number, fireAt = scheduledAt): HomeItem => ({

@@ -4,9 +4,12 @@ import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { NoteCategoryRepository } from '@/data/note-category-repository';
 import type { NoteRepository } from '@/data/note-repository';
+import type { ReminderRepository } from '@/data/reminder-repository';
+import { itemsToText, textToItems } from '@/domain/checklist';
 import { newId } from '@/domain/ids';
 import {
   categoryDisplayName,
+  isEmptyNote,
   needsRenumber,
   normalizeForSearch,
   positionBetween,
@@ -21,11 +24,12 @@ export type NoteServiceDeps = {
   db: Db;
   notes: NoteRepository;
   categories: NoteCategoryRepository;
+  reminders: Pick<ReminderRepository, 'clearNoteLink'>;
   clock: () => number;
 };
 
 export type NoteSection = 'pinned' | 'rest';
-export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'categoryId'>>;
+export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'items' | 'categoryId'>>;
 export type CategoryDraft = { name: string; color: CategoryColor; icon: CategoryIcon };
 export type CategoryPatch = Partial<Pick<NoteCategory, 'name' | 'color' | 'icon'>>;
 
@@ -69,8 +73,7 @@ export class NoteService {
     return this.write(async () => {
       const note = await this.deps.notes.get(id);
       if (!note) return false;
-      const empty = note.title.trim() === '' && note.body.trim() === '' && note.items.every((i) => i.text.trim() === '');
-      if (!empty) return false;
+      if (!isEmptyNote(note)) return false;
       await this.deps.notes.tombstone(id, this.deps.clock());
       return true;
     });
@@ -93,9 +96,32 @@ export class NoteService {
     return this.update(id, (n) => (archived ? { archived, pinned: false, pinnedPosition: null } : { archived }));
   }
 
+  /** Text ↔ checklist: lines become items and items become lines, so no text is lost. Same kind: no-op. */
+  setKind(id: string, kind: NoteKind): Promise<void> {
+    return this.write(async () => {
+      const note = await this.deps.notes.get(id);
+      if (!note || note.kind === kind) return;
+      const converted: Partial<Note> =
+        kind === 'checklist'
+          ? { kind, items: textToItems(note.body, newId), body: '' }
+          : { kind, body: itemsToText(note.items), items: [] };
+      await this.deps.notes.upsert({ ...note, ...converted, updatedAt: this.deps.clock() });
+    });
+  }
+
+  /** The note, or null when it is missing or deleted. */
+  getNote(id: string): Promise<Note | null> {
+    return this.deps.notes.get(id);
+  }
+
+  /** Tombstones the note and unlinks its reminders, together. The reminders themselves stay as they are. */
   remove(id: string): Promise<void> {
     return this.write(async () => {
-      await this.deps.notes.tombstone(id, this.deps.clock());
+      const now = this.deps.clock();
+      await this.deps.db.withTransactionAsync(async () => {
+        await this.deps.notes.tombstone(id, now);
+        await this.deps.reminders.clearNoteLink(id, now);
+      });
     });
   }
 

@@ -1,5 +1,6 @@
 import { createNodeDb } from '@test/support/node-db';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { insertLegacyReminder } from '@test/support/legacy-reminder';
 
 import { migrate } from '@/data/db/migrations';
 import type { Db } from '@/data/db/types';
@@ -209,7 +210,7 @@ describe('migrate v3 → v4', () => {
        DROP TRIGGER occurrences_outbox_ins; DROP TRIGGER occurrences_outbox_upd;
        DROP TABLE notes; DROP TABLE note_categories; ALTER TABLE reminders DROP COLUMN note_id; DROP TABLE sync_outbox; DROP TABLE sync_flags; PRAGMA user_version = 3`,
     );
-    await new ReminderRepository(old).upsert(makeReminder());
+    await insertLegacyReminder(old, makeReminder());
     await migrate(old);
     const row = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(row?.user_version).toBe(5);
