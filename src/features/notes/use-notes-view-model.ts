@@ -123,7 +123,7 @@ export const useNotesViewModel = (): NotesViewModel => {
   const showNoneFilter =
     filter.kind === 'none' ||
     notes.some((n) => !n.archived && n.deletedAt === null && (n.categoryId === null || !validIds.has(n.categoryId)));
-  const canDrag = sort === 'manual' && query.trim() === '';
+  const canDrag = sort === 'manual' && query.trim() === '' && filter.kind !== 'archived';
 
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);

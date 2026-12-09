@@ -72,6 +72,14 @@ describe('useNotesViewModel', () => {
     expect(result.current.canDrag).toBe(true);
   });
 
+  it('turns drag off under the Archived filter', async () => {
+    const { result } = await loaded();
+    await act(async () => result.current.setFilter({ kind: 'archived' }));
+    expect(result.current.canDrag).toBe(false);
+    await act(async () => result.current.setFilter({ kind: 'all' }));
+    expect(result.current.canDrag).toBe(true);
+  });
+
   it('sorts newest first by createdAt and persists the choice (drag off)', async () => {
     const { result } = await loaded();
     await act(async () => result.current.setSort('newest'));
