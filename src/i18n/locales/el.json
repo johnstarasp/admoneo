@@ -376,10 +376,15 @@
     "untitled": "Χωρίς τίτλο",
     "searchPlaceholder": "Αναζήτηση σημειώσεων",
     "searchPlaceholderShort": "Αναζήτηση",
-    "filters": "Φιλτράρισμα σημειώσεων",
-    "filterAll": "Όλες",
+    "filterAll": "Όλες οι σημειώσεις",
     "filterNone": "Χωρίς κατηγορία",
     "filterArchived": "Αρχειοθετημένες",
+    "filter": {
+      "title": "Φίλτρο",
+      "count_one": "{{count}} φίλτρο",
+      "count_other": "{{count}} φίλτρα",
+      "button": "Φίλτρο: {{label}}"
+    },
     "editCategories": "Επεξεργασία κατηγοριών",
     "tip": "Πάτα παρατεταμένα μια σημείωση για να την καρφιτσώσεις, να την αρχειοθετήσεις ή να τη διαγράψεις.",
     "gotIt": "Εντάξει",

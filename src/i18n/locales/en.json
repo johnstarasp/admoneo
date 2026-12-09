@@ -376,10 +376,15 @@
     "untitled": "Untitled",
     "searchPlaceholder": "Search notes",
     "searchPlaceholderShort": "Search",
-    "filters": "Filter notes",
-    "filterAll": "All",
+    "filterAll": "All notes",
     "filterNone": "No category",
     "filterArchived": "Archived",
+    "filter": {
+      "title": "Filter",
+      "count_one": "{{count}} filter",
+      "count_other": "{{count}} filters",
+      "button": "Filter: {{label}}"
+    },
     "editCategories": "Edit categories",
     "tip": "Press and hold a note to pin, archive or delete it.",
     "gotIt": "Got it",

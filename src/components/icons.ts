@@ -14,6 +14,7 @@ export const ICONS = {
   trash: { ios: 'trash', android: 'delete' },
   snooze: { ios: 'moon.zzz.fill', android: 'bedtime' },
   'chevron-right': { ios: 'chevron.right', android: 'chevron_right' },
+  'chevron-down': { ios: 'chevron.down', android: 'expand_more' },
   search: { ios: 'magnifyingglass', android: 'search' },
   calendar: { ios: 'calendar', android: 'calendar_today' },
   minus: { ios: 'minus', android: 'remove' },

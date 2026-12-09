@@ -3,12 +3,14 @@ import { StyleSheet } from 'react-native';
 import { radii, space } from '@/theme';
 
 export const styles = StyleSheet.create({
-  chip: {
+  button: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     gap: space.xs,
     paddingHorizontal: space.md,
     borderRadius: radii.pill,
-    minHeight: 36,
   },
+  label: { flexShrink: 1 },
 });

@@ -2,7 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
-import { ALL_NOTES, arrangeNotes, prunedFilter, displayTitle, type Note, type NoteCategory, type NotesFilter, type NotesSort } from '@/domain/notes';
+import {
+  ALL_NOTES,
+  arrangeNotes,
+  categoryForNewNote,
+  displayTitle,
+  prunedFilter,
+  toggleArchived,
+  toggleCategory,
+  toggleNoCategory, type Note,
+  type NoteCategory,
+  type NotesFilter,
+  type NotesSort,
+} from '@/domain/notes';
 import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
@@ -21,7 +33,15 @@ export type NotesViewModel = {
   sort: NotesSort;
   setSort: (sort: NotesSort) => void;
   filter: NotesFilter;
-  setFilter: (filter: NotesFilter) => void;
+  filterSheetOpen: boolean;
+  openFilterSheet: () => void;
+  closeFilterSheet: () => void;
+  toggleFilterCategory: (id: string) => void;
+  toggleFilterNoCategory: () => void;
+  toggleFilterArchived: () => void;
+  clearFilter: () => void;
+  /** The category a new note starts in (the one ticked category), or null. */
+  newNoteCategoryId: string | null;
   query: string;
   setQuery: (query: string) => void;
   /** "Press and hold a note…": once a note exists, until dismissed. */
@@ -33,7 +53,7 @@ export type NotesViewModel = {
   isEmpty: boolean;
   /** Any note at all (archived included). */
   hasNotes: boolean;
-  /** The "No category" chip: some live note has no (valid) category, or it is the active filter. */
+  /** The "No category" row: some live note has no (valid) category, or it is the active filter. */
   showNoneFilter: boolean;
   /** Drag to reorder: only in My order, and not while searching. */
   canDrag: boolean;
@@ -93,7 +113,8 @@ export const useNotesViewModel = (): NotesViewModel => {
   const { notes: service, service: reminders } = useServices();
   const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
-  const [chosenFilter, setFilter] = useState<NotesFilter>(ALL_NOTES);
+  const [chosenFilter, setChosenFilter] = useState<NotesFilter>(ALL_NOTES);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -111,7 +132,7 @@ export const useNotesViewModel = (): NotesViewModel => {
     [allCategories],
   );
   const validIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories]);
-  // A category that was deleted meanwhile falls back to All.
+  // A category that was deleted meanwhile is dropped from the filter.
   const filter = data ? prunedFilter(chosenFilter, validIds) : chosenFilter;
 
   const arranged = useMemo(
@@ -129,6 +150,13 @@ export const useNotesViewModel = (): NotesViewModel => {
     filter.noCategory ||
     notes.some((n) => !n.archived && n.deletedAt === null && (n.categoryId === null || !validIds.has(n.categoryId)));
   const canDrag = sort === 'manual' && query.trim() === '' && !filter.archived;
+
+  const openFilterSheet = useCallback(() => setFilterSheetOpen(true), []);
+  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), []);
+  const toggleFilterCategory = useCallback((id: string) => setChosenFilter((f) => toggleCategory(f, id)), []);
+  const toggleFilterNoCategory = useCallback(() => setChosenFilter(toggleNoCategory), []);
+  const toggleFilterArchived = useCallback(() => setChosenFilter(toggleArchived), []);
+  const clearFilter = useCallback(() => setChosenFilter(ALL_NOTES), []);
 
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);
@@ -217,7 +245,14 @@ export const useNotesViewModel = (): NotesViewModel => {
     sort,
     setSort,
     filter,
-    setFilter,
+    filterSheetOpen,
+    openFilterSheet,
+    closeFilterSheet,
+    toggleFilterCategory,
+    toggleFilterNoCategory,
+    toggleFilterArchived,
+    clearFilter,
+    newNoteCategoryId: categoryForNewNote(filter),
     query,
     setQuery,
     showTip: isLoaded && hasNotes && !notesTipDismissed,

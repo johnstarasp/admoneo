@@ -58,7 +58,14 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onChangeQuery: jest.fn(),
   onSearchButtonPress: jest.fn(),
   onClearSearch: jest.fn(),
-  onChangeFilter: jest.fn(),
+  filterLabel: { text: en.notes.filterAll },
+  filterSheetOpen: false,
+  onOpenFilter: jest.fn(),
+  onCloseFilter: jest.fn(),
+  onToggleFilterCategory: jest.fn(),
+  onToggleFilterNoCategory: jest.fn(),
+  onToggleFilterArchived: jest.fn(),
+  onClearFilter: jest.fn(),
   onEditCategories: jest.fn(),
   onDismissTip: jest.fn(),
   onOpenNote: jest.fn(),
@@ -154,23 +161,27 @@ describe('NotesScreen', () => {
     expect(props.onDismissTip).toHaveBeenCalled();
   });
 
-  it('lists the filter chips and reports a choice and Edit categories', async () => {
-    const props = baseProps({ showNoneFilter: true });
+  it('shows one filter button that opens the sheet, and no chips', async () => {
+    const props = baseProps({ filterLabel: { text: 'Work', icon: 'archive' } });
     await renderScreen(props);
-    for (const label of [en.notes.filterAll, 'Work', 'Shop', en.notes.filterNone, en.notes.filterArchived]) {
-      expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    }
-    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ ...ALL_NOTES, categoryIds: ['work'] });
-    await fireEvent.press(screen.getByRole('button', { name: en.notes.filterArchived }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ ...ALL_NOTES, archived: true });
-    await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
-    expect(props.onEditCategories).toHaveBeenCalled();
+    expect(screen.queryByTestId('filter-sheet')).toBeNull();
+    expect(screen.queryByRole('button', { name: en.notes.filterArchived })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Filter: Work' }));
+    expect(props.onOpenFilter).toHaveBeenCalled();
   });
 
-  it('hides the No category chip unless asked', async () => {
-    await renderScreen(baseProps());
-    expect(screen.queryByRole('button', { name: en.notes.filterNone })).toBeNull();
+  it('shows the filter sheet when open and wires its rows', async () => {
+    const props = baseProps({ filterSheetOpen: true, showNoneFilter: true });
+    await renderScreen(props);
+    expect(screen.getByTestId('filter-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Work' }));
+    expect(props.onToggleFilterCategory).toHaveBeenCalledWith('work');
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterNone }));
+    expect(props.onToggleFilterNoCategory).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterArchived }));
+    expect(props.onToggleFilterArchived).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
+    expect(props.onEditCategories).toHaveBeenCalled();
   });
 
   it('wraps titles to 2 lines, or 3 with large text', async () => {

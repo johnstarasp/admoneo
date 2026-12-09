@@ -1,5 +1,6 @@
 import type { IconSpec } from '@/components/icons';
 import type { ChecklistItem } from '@/domain/notes';
+import { space } from '@/theme';
 
 /** Icons a category can use, keyed by the string stored on the category. */
 export const CATEGORY_ICONS: Record<string, IconSpec> = {
@@ -61,9 +62,8 @@ export const NOTE_TITLE_LINES = 2;
 export const NOTE_TITLE_LINES_LARGE = 3;
 /** The category colour bar on a row's leading edge, in points. */
 export const CATEGORY_BAR_WIDTH = 4;
-/** Category icons on rows and chips, in points at the default text size. */
+/** Category icons on rows and the filter button, in points at the default text size. */
 export const ROW_ICON_SIZE = 16;
-export const CHIP_ICON_SIZE = 15;
 /** The drag handle's glyph, in points. */
 export const DRAG_ICON_SIZE = 20;
 
@@ -129,3 +129,14 @@ export const NOTE_KEYBOARD_OFFSET = 24;
  * item, for at most this long (ms).
  */
 export const RETURN_CARRY_MS = 1000;
+
+/** Space between the filter button (the end of the list header) and the first note. */
+export const FILTER_LIST_GAP = space.md;
+/** The filter button's glyphs (category icon, chevron), and the filter sheet's row icons, in points. */
+export const FILTER_ICON_SIZE = 16;
+export const FILTER_OPTION_ICON_SIZE = 20;
+/** The filter button's label takes this many lines (more with large text, instead of cutting it short). */
+export const FILTER_LABEL_LINES = 1;
+export const FILTER_LABEL_LINES_LARGE = 2;
+/** From this many ticked filters the button says "3 filters" instead of listing names. */
+export const FILTER_LABEL_NAMES_MAX = 2;

@@ -76,9 +76,9 @@ describe('useNotesViewModel', () => {
 
   it('turns drag off under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ ...ALL_NOTES, archived: true }));
+    await act(async () => result.current.toggleFilterArchived());
     expect(result.current.canDrag).toBe(false);
-    await act(async () => result.current.setFilter(ALL_NOTES));
+    await act(async () => result.current.clearFilter());
     expect(result.current.canDrag).toBe(true);
   });
 
@@ -95,7 +95,7 @@ describe('useNotesViewModel', () => {
 
   it('shows only archived notes under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ ...ALL_NOTES, archived: true }));
+    await act(async () => result.current.toggleFilterArchived());
     expect(ids(result.current.rest)).toEqual(['a1']);
     expect(ids(result.current.pinned)).toEqual([]);
   });
@@ -109,11 +109,44 @@ describe('useNotesViewModel', () => {
     expect(second.result.current.showNoneFilter).toBe(true);
   });
 
-  it('falls back to All when the filtered category disappears', async () => {
+  it('drops a ticked category that disappears', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['gone'] }));
+    await act(async () => result.current.toggleFilterCategory('gone'));
     expect(result.current.filter).toEqual(ALL_NOTES);
     expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2']);
+  });
+
+  it('combines several ticked categories, and No category / Archived with them', async () => {
+    mockNotes.listNotes.mockResolvedValue([...NOTES, makeNote({ id: 'x', position: 9 })]);
+    const { result } = await loaded();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    await act(async () => result.current.toggleFilterCategory('home'));
+    expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2']);
+    await act(async () => result.current.toggleFilterNoCategory());
+    expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2', 'x']);
+    await act(async () => result.current.toggleFilterCategory('home'));
+    await act(async () => result.current.toggleFilterCategory('work'));
+    await act(async () => result.current.toggleFilterArchived());
+    expect(ids(result.current.rest)).toEqual(['a1']);
+    expect(result.current.canDrag).toBe(false);
+  });
+
+  it('opens and closes the filter sheet', async () => {
+    const { result } = await loaded();
+    expect(result.current.filterSheetOpen).toBe(false);
+    await act(async () => result.current.openFilterSheet());
+    expect(result.current.filterSheetOpen).toBe(true);
+    await act(async () => result.current.closeFilterSheet());
+    expect(result.current.filterSheetOpen).toBe(false);
+  });
+
+  it('starts a new note in the one ticked category only', async () => {
+    const { result } = await loaded();
+    expect(result.current.newNoteCategoryId).toBeNull();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    expect(result.current.newNoteCategoryId).toBe('work');
+    await act(async () => result.current.toggleFilterCategory('home'));
+    expect(result.current.newNoteCategoryId).toBeNull();
   });
 
   it('shows the tip once a note exists, until it is dismissed (persisted)', async () => {
@@ -133,7 +166,7 @@ describe('useNotesViewModel', () => {
 
   it('with the Work filter, moving the 2nd visible note to 1st anchors on the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['work'] }));
+    await act(async () => result.current.toggleFilterCategory('work'));
     expect(ids(result.current.rest)).toEqual(['w1', 'w2']);
     await act(async () => result.current.onMove('rest', 1, 0));
     // w2 lands directly above w1: between h0 (hidden, above w1 in the full order) and w1.
@@ -143,7 +176,7 @@ describe('useNotesViewModel', () => {
 
   it('moving a note to the visible bottom anchors below its visible neighbour in the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['work'] }));
+    await act(async () => result.current.toggleFilterCategory('work'));
     await act(async () => result.current.onMove('rest', 0, 1));
     // w1 lands directly below w2; the archived a1 follows w2 in the full position order.
     expect(mockNotes.move).toHaveBeenCalledWith('w1', 'rest', 'w2', 'a1');

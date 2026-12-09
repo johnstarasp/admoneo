@@ -1,0 +1,101 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { ALL_NOTES } from '@/domain/notes';
+import { initI18n } from '@/i18n';
+import en from '@/i18n/locales/en.json';
+import { ThemeProvider } from '@/theme';
+import { makeCategory } from '@test/support/fixtures';
+
+import { FilterSheet } from '../components/FilterSheet';
+
+jest.mock('expo-symbols', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
+});
+
+const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+const categories = [makeCategory({ id: 'w', name: 'Work' }), makeCategory({ id: 'g', name: 'Groceries' })];
+
+type Props = ComponentProps<typeof FilterSheet>;
+const baseProps = (over: Partial<Props> = {}): Props => ({
+  visible: true,
+  categories,
+  filter: ALL_NOTES,
+  showNoCategory: true,
+  onToggleCategory: jest.fn(),
+  onToggleNoCategory: jest.fn(),
+  onToggleArchived: jest.fn(),
+  onClear: jest.fn(),
+  onEditCategories: jest.fn(),
+  onClose: jest.fn(),
+  ...over,
+});
+const renderSheet = (props: Props) =>
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider preference="light">
+        <FilterSheet {...props} />
+      </ThemeProvider>
+    </SafeAreaProvider>,
+  );
+
+describe('FilterSheet', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('lists All notes, each category, No category, Archived and Edit categories', async () => {
+    await renderSheet(baseProps());
+    expect(screen.getByText(en.notes.filter.title)).toBeTruthy();
+    for (const name of [en.notes.filterAll, 'Work', 'Groceries', en.notes.filterNone, en.notes.filterArchived]) {
+      expect(screen.getByRole('checkbox', { name })).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: en.notes.editCategories })).toBeTruthy();
+  });
+
+  it('hides No category unless asked', async () => {
+    await renderSheet(baseProps({ showNoCategory: false }));
+    expect(screen.queryByRole('checkbox', { name: en.notes.filterNone })).toBeNull();
+  });
+
+  it('is not shown while closed', async () => {
+    await renderSheet(baseProps({ visible: false }));
+    expect(screen.queryByTestId('filter-sheet')).toBeNull();
+  });
+
+  it('marks All notes when nothing is ticked, and ticked rows when something is', async () => {
+    const { unmount } = await renderSheet(baseProps());
+    expect(screen.getByRole('checkbox', { name: en.notes.filterAll })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Work' })).not.toBeChecked();
+    await unmount();
+    await renderSheet(baseProps({ filter: { categoryIds: ['w'], noCategory: true, archived: true } }));
+    expect(screen.getByRole('checkbox', { name: 'Work' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: en.notes.filterNone })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: en.notes.filterArchived })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Groceries' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: en.notes.filterAll })).not.toBeChecked();
+  });
+
+  it('toggles a row and stays open', async () => {
+    const props = baseProps();
+    await renderSheet(props);
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Work' }));
+    expect(props.onToggleCategory).toHaveBeenCalledWith('w');
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterNone }));
+    expect(props.onToggleNoCategory).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterArchived }));
+    expect(props.onToggleArchived).toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it('clears, closes and edits categories from their rows', async () => {
+    const props = baseProps();
+    await renderSheet(props);
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterAll }));
+    expect(props.onClear).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: en.actions.done }));
+    expect(props.onClose).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
+    expect(props.onEditCategories).toHaveBeenCalled();
+  });
+});
