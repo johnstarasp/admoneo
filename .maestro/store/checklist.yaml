@@ -1,0 +1,58 @@
+appId: com.johnstarasp.reminderapp
+# Adds a pinned grocery checklist (category Groceries, two items ticked). env: TITLE, I1..I5, CATEGORY
+---
+- tapOn: "Add note|Προσθήκη σημείωσης"
+- extendedWaitUntil:
+    visible: "Category: .*|Κατηγορία: .*"
+    timeout: 5000
+- inputText: ${TITLE}
+- tapOn: "More actions|Περισσότερες ενέργειες"
+- tapOn: "Convert to checklist|Μετατροπή σε λίστα"
+- extendedWaitUntil:
+    visible: "Add item|Προσθήκη στοιχείου"
+    timeout: 5000
+- pressKey: Enter
+- inputText: ${I1}
+- pressKey: Enter
+- inputText: ${I2}
+- pressKey: Enter
+- inputText: ${I3}
+- pressKey: Enter
+- inputText: ${I4}
+- pressKey: Enter
+- inputText: ${I5}
+- tapOn: "Category: .*|Κατηγορία: .*"
+- extendedWaitUntil:
+    visible: "Choose a category|Επίλεξε κατηγορία"
+    timeout: 5000
+- tapOn: ${CATEGORY}
+- waitForAnimationToEnd
+- tapOn: "Save|Αποθήκευση"
+- extendedWaitUntil:
+    notVisible: "Category: .*|Κατηγορία: .*"
+    timeout: 5000
+- waitForAnimationToEnd
+- tapOn:
+    text: "Got it|Εντάξει"
+    optional: true
+- tapOn: "${TITLE}.*"
+- extendedWaitUntil:
+    visible: "Add item|Προσθήκη στοιχείου"
+    timeout: 5000
+- tapOn:
+    text: "Done|Έγινε"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    text: ${I1}
+    index: 0
+- waitForAnimationToEnd
+- tapOn:
+    text: ${I2}
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Pin|Καρφίτσωμα"
+- extendedWaitUntil:
+    visible: "Unpin|Ξεκαρφίτσωμα"
+    timeout: 5000
+- runFlow: ../e2e/sub/go-notes-back.yaml

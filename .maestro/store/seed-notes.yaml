@@ -1,0 +1,33 @@
+appId: com.johnstarasp.reminderapp
+name: Store screenshots - seed sample notes in the current language
+# env: TITLE1..TITLE5, BODY2..BODY5, ITEM1..ITEM5 (the checklist's items), CAT_G/CAT_W/CAT_P/CAT_I (category row text)
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Got it|Εντάξει"
+    optional: true
+- runFlow:
+    file: note.yaml
+    env: { TITLE: "${TITLE5}", BODY: "${BODY5}", CATEGORY: "${CAT_I}", PIN: "" }
+- runFlow:
+    file: note.yaml
+    env: { TITLE: "${TITLE4}", BODY: "${BODY4}", CATEGORY: "${CAT_P}", PIN: "" }
+- runFlow:
+    file: note.yaml
+    env: { TITLE: "${TITLE3}", BODY: "${BODY3}", CATEGORY: "${CAT_W}", PIN: "" }
+- runFlow:
+    file: note.yaml
+    env: { TITLE: "${TITLE2}", BODY: "${BODY2}", CATEGORY: "${CAT_P}", PIN: "yes" }
+- runFlow:
+    file: checklist.yaml
+    env: { TITLE: "${TITLE1}", I1: "${ITEM1}", I2: "${ITEM2}", I3: "${ITEM3}", I4: "${ITEM4}", I5: "${ITEM5}", CATEGORY: "${CAT_G}" }
+- waitForAnimationToEnd
+- takeScreenshot: seed-notes-debug
+- runFlow: ../e2e/sub/go-home-tab.yaml

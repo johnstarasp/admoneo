@@ -1,6 +1,7 @@
 appId: com.johnstarasp.reminderapp
 name: "Store screenshots in the current language"
-# env: P (output prefix), NEWTITLE, DETAIL (title regex of a repeating reminder)
+# env: P (output prefix), NEWTITLE, DETAIL (title regex of a repeating reminder), CHECKLIST (title regex of the grocery checklist),
+#      FILTER1, FILTER2 (category rows to tick in the Notes filter sheet)
 ---
 - launchApp
 - extendedWaitUntil:
@@ -26,18 +27,60 @@ name: "Store screenshots in the current language"
     text: "(?i)discard|(?i)απ[οό]ρριψη"
     optional: true
 - waitForAnimationToEnd
+# Notes list
+- tapOn: "Notes|Σημειώσεις"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Got it|Εντάξει"
+    optional: true
+- tapOn:
+    text: "Close|Κλείσιμο"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-3-notes
+# A checklist note, open
+- tapOn: ${CHECKLIST}
+- extendedWaitUntil:
+    visible: "Add item|Προσθήκη στοιχείου"
+    timeout: 5000
+- tapOn:
+    text: "Done|Έγινε"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-4-checklist
+- runFlow: ../e2e/sub/go-notes-back.yaml
+# Filter sheet with two categories ticked
+- tapOn: "Filter: .*|Φίλτρο: .*"
+- extendedWaitUntil:
+    visible: "Edit categories|Επεξεργασία κατηγοριών"
+    timeout: 5000
+- tapOn: ${FILTER1}
+- tapOn: ${FILTER2}
+- waitForAnimationToEnd
+- takeScreenshot: ${P}-5-filter
+- tapOn: "Done|Έγινε"
+- waitForAnimationToEnd
+# Clear the filter again
+- tapOn: "Filter: .*|Φίλτρο: .*"
+- extendedWaitUntil:
+    visible: "Edit categories|Επεξεργασία κατηγοριών"
+    timeout: 5000
+- tapOn: "All notes|Όλες οι σημειώσεις"
+- tapOn: "Done|Έγινε"
+- waitForAnimationToEnd
+- runFlow: ../e2e/sub/go-home-tab.yaml
 # Detail of a repeating reminder
 - tapOn: ${DETAIL}
 - waitForAnimationToEnd
-- takeScreenshot: ${P}-3-detail
+- takeScreenshot: ${P}-6-detail
 - runFlow: ../e2e/sub/go-back.yaml
 - waitForAnimationToEnd
 # History
 - tapOn: "History|Ιστορικό"
 - waitForAnimationToEnd
-- takeScreenshot: ${P}-4-history
+- takeScreenshot: ${P}-7-history
 # Settings
 - tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
-- takeScreenshot: ${P}-5-settings
+- takeScreenshot: ${P}-8-settings
 - runFlow: ../e2e/sub/go-home-tab.yaml
