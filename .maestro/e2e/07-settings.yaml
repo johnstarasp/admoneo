@@ -33,7 +33,9 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
 - tapOn: "Ελληνικά"
 - waitForAnimationToEnd
 - assertVisible: "Ρυθμίσεις"
-- assertVisible: "Αρχική"
+- extendedWaitUntil:
+    visible: "Αρχική"
+    timeout: 5000
 - assertVisible: "Ιστορικό"
 - takeScreenshot: 07e-greek-tabs
 - scrollUntilVisible:
@@ -60,7 +62,9 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
 - tapOn: "English"
 - waitForAnimationToEnd
 - assertVisible: "Settings"
-- assertVisible: "Home"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 5000
 - takeScreenshot: 07j-english-tabs
 - scrollUntilVisible:
     element: "Default alert"

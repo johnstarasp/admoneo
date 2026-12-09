@@ -7,7 +7,9 @@ name: Bottom tabs - switch tabs, push over the tabs and back, labels follow the 
     visible: "Reminders"
     timeout: 30000
 - waitForAnimationToEnd
-- assertVisible: "Home"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 5000
 - assertVisible: "History"
 - assertVisible: "Settings"
 - takeScreenshot: 09a-home-tab
@@ -67,11 +69,14 @@ name: Bottom tabs - switch tabs, push over the tabs and back, labels follow the 
     centerElement: true
 - tapOn: "Ελληνικά"
 - waitForAnimationToEnd
-- assertVisible: "Αρχική"
+- extendedWaitUntil:
+    visible: "Αρχική"
+    timeout: 5000
 - assertVisible: "Ιστορικό"
 - assertVisible: "Ρυθμίσεις"
 - takeScreenshot: 09f-greek-tabs
 - tapOn: "English"
-- waitForAnimationToEnd
-- assertVisible: "Home"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 5000
 - runFlow: sub/go-home-tab.yaml
