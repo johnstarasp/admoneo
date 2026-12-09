@@ -33,7 +33,7 @@ export const NoteHeader = memo(({ action, onDone, onMore, onCancel, onSave, canS
         options={{
           // At large text, Cancel and Save leave no room for "New note": it would be cut mid-word, so it goes.
           ...(isLarge ? { title: '' } : null),
-          headerLeft: () => <HeaderTextButton label={t('actions.cancel')} onPress={onCancel} />,
+          headerLeft: () => <HeaderTextButton label={t('actions.cancel')} onPress={onCancel} leading />,
           headerRight: () => <NewNoteHeaderActions canSave={canSave} onSave={onSave} onMore={onMore} />,
         }}
       />
