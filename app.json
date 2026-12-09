@@ -15,7 +15,8 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "appleTeamId": "D22778AS8L"
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
