@@ -7,7 +7,8 @@ const UNSET = Symbol('unset');
 
 /**
  * Saves `value` `delayMs` after its last change, never per keystroke. `flush()` saves a pending change at
- * once (and cancels the timer); so do the app going to the background and unmounting. The first non-null
+ * once (and cancels the timer); so do the app going to the background and unmounting. `flush()` rejects when
+ * the save fails, and the text stays pending so it is tried again. The first non-null
  * value is taken as already stored: `null` means "not loaded yet" and is never saved.
  */
 export const useAutosave = <T,>(
@@ -23,16 +24,35 @@ export const useAutosave = <T,>(
     saveRef.current = save;
   });
 
+  const inflight = useRef<Promise<void> | null>(null);
+
   const flush = useCallback(async () => {
     if (timer.current !== null) {
       clearTimeout(timer.current);
       timer.current = null;
     }
+    // A save already in flight: wait for it rather than return early. Its outcome decides what is still
+    // pending (a failure restores `saved`, so the same text is retried below). Writes after that rely on
+    // NoteService running them one at a time, in order.
+    while (inflight.current) await inflight.current.catch(() => undefined);
     const next = latest.current;
     if (next === UNSET || Object.is(next, saved.current)) return;
+    const previous = saved.current;
     saved.current = next;
-    await saveRef.current(next);
+    const run = saveRef.current(next);
+    inflight.current = run;
+    try {
+      await run;
+    } catch (e) {
+      // Not stored: the next flush or timer tries again, and the caller hears of it (leave must not drop the note).
+      if (Object.is(saved.current, next)) saved.current = previous;
+      throw e;
+    } finally {
+      if (inflight.current === run) inflight.current = null;
+    }
   }, []);
+  /** For callers that cannot act on a failure (timer, background, unmount): the save already reported it. */
+  const flushQuietly = useCallback(() => void flush().catch(() => undefined), [flush]);
 
   useEffect(() => {
     if (value === null) return;
@@ -43,18 +63,18 @@ export const useAutosave = <T,>(
     }
     if (Object.is(value, saved.current)) return;
     if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), delayMs);
-  }, [value, delayMs, flush]);
+    timer.current = setTimeout(flushQuietly, delayMs);
+  }, [value, delayMs, flushQuietly]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') void flush();
+      if (state === 'background') flushQuietly();
     });
     return () => {
       sub.remove();
-      void flush();
+      flushQuietly();
     };
-  }, [flush]);
+  }, [flushQuietly]);
 
   return { flush };
 };

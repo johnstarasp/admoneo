@@ -11,10 +11,14 @@ import { makeCategory } from '@test/support/fixtures';
 
 import { NoteScreen } from '../NoteScreen';
 
-// Renders the header's right side in place, so the test can see the Done button.
+// Renders the header's right side in place, so the test can see the Done button; counts header updates.
+let mockHeaderRenders = 0;
 jest.mock('expo-router', () => ({
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => options?.headerRight?.() ?? null,
+    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => {
+      mockHeaderRenders += 1;
+      return options?.headerRight?.() ?? null;
+    },
   },
 }));
 jest.mock('expo-symbols', () => {
@@ -87,6 +91,21 @@ describe('NoteScreen', () => {
     await renderScreen(props);
     await fireEvent.press(screen.getByText(en.actions.done));
     expect(props.onDone).toHaveBeenCalled();
+  });
+
+  it('does not update the header options while typing', async () => {
+    const props = baseProps({ keyboardVisible: true });
+    const view = await renderScreen(props);
+    const before = mockHeaderRenders;
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <NoteScreen {...props} title="Groceries!" body="Milk\nEggs\nBread" />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByDisplayValue('Groceries!')).toBeTruthy();
+    expect(mockHeaderRenders).toBe(before);
   });
 
   it("shows the chosen category's colour, icon and name", async () => {

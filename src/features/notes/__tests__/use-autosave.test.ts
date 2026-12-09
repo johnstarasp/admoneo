@@ -74,4 +74,52 @@ describe('useAutosave', () => {
     await act(async () => unmount());
     expect(save).toHaveBeenCalledWith({ title: 'Bread', body: '' });
   });
+
+  it('retries a failed save on the next flush, and flush reports the failure', async () => {
+    const { save, rerender, result } = await setup();
+    save.mockRejectedValueOnce(new Error('disk full'));
+    await rerender({ value: { title: 'Milk', body: '' } });
+    let error: unknown = null;
+    await act(async () => {
+      await result.current.flush().catch((e: unknown) => {
+        error = e;
+      });
+    });
+    expect(error).toEqual(new Error('disk full'));
+    await act(() => result.current.flush());
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith({ title: 'Milk', body: '' });
+  });
+
+  it('retries a failed timer save on the next flush', async () => {
+    const { save, rerender, result } = await setup();
+    save.mockRejectedValueOnce(new Error('disk full'));
+    await rerender({ value: { title: 'Milk', body: '' } });
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(() => result.current.flush());
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('flush waits for a save in flight, and retries it if it fails', async () => {
+    const { save, rerender, result } = await setup();
+    let fail: (e: Error) => void = () => undefined;
+    save.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+    await rerender({ value: { title: 'Milk', body: '' } });
+    await act(async () => jest.advanceTimersByTime(500)); // the timer's save is now in flight
+    let flushed = false;
+    let flushing: Promise<void> = Promise.resolve();
+    await act(async () => {
+      flushing = result.current.flush().then(() => {
+        flushed = true;
+      });
+    });
+    expect(flushed).toBe(false);
+    await act(async () => {
+      fail(new Error('disk full'));
+      await flushing;
+    });
+    expect(flushed).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
 });

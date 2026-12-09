@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
+import { notifyChanged } from '@/data/changes';
 import type { Note, NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import { loggedEvents } from '@test/support/analytics-guard';
@@ -75,12 +76,55 @@ describe('useNoteViewModel', () => {
     expect(mockNotes.save).not.toHaveBeenCalled();
   });
 
-  it('saves the typed text before leaving, then checks for empty', async () => {
+  it('saves the typed text before leaving, and checks for empty only once the save has finished', async () => {
+    let finishSave: () => void = () => undefined;
+    mockNotes.save.mockImplementationOnce(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const { result } = await loaded('n1');
+    await act(async () => result.current.setTitle('Milk'));
+    let left: Promise<void> = Promise.resolve();
+    await act(async () => {
+      left = result.current.leave();
+    });
+    expect(mockNotes.save).toHaveBeenCalledWith('n1', { title: 'Milk', body: '' });
+    expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
+    await act(async () => {
+      finishSave();
+      await left;
+    });
+    expect(mockNotes.deleteIfEmpty).toHaveBeenCalledWith('n1');
+  });
+
+  it('does not drop the note on leaving when saving the typed text failed', async () => {
+    mockNotes.save.mockRejectedValueOnce(new Error('disk full'));
     const { result } = await loaded('n1');
     await act(async () => result.current.setTitle('Milk'));
     await act(() => result.current.leave());
     expect(mockNotes.save).toHaveBeenCalledWith('n1', { title: 'Milk', body: '' });
-    expect(mockNotes.save.mock.invocationCallOrder[0]).toBeLessThan(mockNotes.deleteIfEmpty.mock.invocationCallOrder[0]);
+    expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['leaving a blank note (deleteIfEmpty)', 'n1'],
+    ['Delete', 'n2'],
+  ])('keeps showing the note after %s removes it, while the screen slides away', async (_case, id) => {
+    const { result } = await loaded(id);
+    // The note disappears from the next query result, as after a tombstone and notifyChanged.
+    mockNotes.listNotes.mockResolvedValue([]);
+    if (id === 'n1') {
+      mockNotes.deleteIfEmpty.mockImplementationOnce(async () => {
+        notifyChanged();
+        return true;
+      });
+      await act(() => result.current.leave());
+    } else {
+      mockNotes.remove.mockImplementationOnce(async () => notifyChanged());
+      await act(async () => result.current.deleteNote());
+      await pressAlertButton('Delete');
+    }
+    await waitFor(() => expect(mockNotes.listNotes).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(result.current.status).toBe('ready');
+    expect(result.current.title).toBe(id === 'n1' ? '' : 'Groceries');
   });
 
   it('Archive from the editor archives and pops back', async () => {

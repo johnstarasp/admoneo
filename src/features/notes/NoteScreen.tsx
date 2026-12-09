@@ -1,4 +1,3 @@
-import { Stack } from 'expo-router';
 import type { ComponentRef, RefObject } from 'react';
 import { TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -9,8 +8,8 @@ import { useTheme } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
 import { CategoryPickerContainer } from './components/CategoryPickerContainer';
-import { DoneHeaderButton } from './components/DoneHeaderButton';
 import { NoteActions } from './components/NoteActions';
+import { NoteHeader } from './components/NoteHeader';
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from './constants';
 import { styles } from './NoteScreen.styles';
 
@@ -23,7 +22,7 @@ type NoteScreenProps = {
   onSubmitTitle: () => void;
   onChangeTitle: (title: string) => void;
   onChangeBody: (body: string) => void;
-  /** The header shows Done while the keyboard is up. */
+  /** The header shows Done while the keyboard is up. `onDone` should be stable, so typing does not reset the header. */
   keyboardVisible: boolean;
   onDone: () => void;
   categories: NoteCategory[];
@@ -60,7 +59,7 @@ export const NoteScreen = ({
   const { colors, typography } = useTheme();
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ headerRight: keyboardVisible ? () => <DoneHeaderButton onPress={onDone} /> : undefined }} />
+      <NoteHeader keyboardVisible={keyboardVisible} onDone={onDone} />
       <KeyboardAwareScrollView
         style={styles.fill}
         contentContainerStyle={styles.content}

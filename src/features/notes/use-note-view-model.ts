@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { useLiveQuery } from '@/data/use-live-query';
-import { displayTitle, type NoteCategory } from '@/domain/notes';
+import { displayTitle, type Note, type NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
@@ -50,7 +50,12 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     return { note: notes.find((n) => n.id === id) ?? null, categories };
   }, [service, id]);
   const { data, error } = useLiveQuery(load);
-  const note = data?.note ?? null;
+  // Once shown, the note stays: leaving (deleteIfEmpty) or Delete removes it while the screen is still sliding
+  // away, and the reload must not flash "not found" there.
+  const [shown, setShown] = useState<Note | null>(null);
+  const loadedNote = data?.note ?? null;
+  if (loadedNote && loadedNote !== shown) setShown(loadedNote);
+  const note = loadedNote ?? shown;
 
   // The fields keep their own text: the stored note seeds them once and later reloads never overwrite typing.
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -60,11 +65,18 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     setIsNew(note.title.trim() === '' && note.body.trim() === '');
   }
 
+  // Reports a failed save and passes it on, so autosave keeps the text pending and leave keeps the note.
   const save = useCallback(
-    (value: Draft) => service.save(id, { title: value.title, body: value.body }).catch(report('note.save')),
+    (value: Draft) =>
+      service.save(id, { title: value.title, body: value.body }).catch((e: unknown) => {
+        report('note.save')(e);
+        throw e;
+      }),
     [service, id],
   );
-  const { flush } = useAutosave(draft, save);
+  const { flush: flushOrThrow } = useAutosave(draft, save);
+  /** Never rejects: a failure was reported and the text stays pending. */
+  const flush = useCallback(() => flushOrThrow().catch(() => undefined), [flushOrThrow]);
 
   const setTitle = useCallback((title: string) => setDraft((d) => ({ title, body: d?.body ?? '' })), []);
   const setBody = useCallback((body: string) => setDraft((d) => ({ title: d?.title ?? '', body })), []);
@@ -111,9 +123,14 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   }, [heading, t, flush, service, id]);
 
   const leave = useCallback(async () => {
-    await flush();
+    try {
+      await flushOrThrow();
+    } catch {
+      // The typed text is not stored: the note may look empty in the database, so keep it.
+      return;
+    }
     await service.deleteIfEmpty(id).catch(report('note.deleteIfEmpty'));
-  }, [flush, service, id]);
+  }, [flushOrThrow, service, id]);
 
   const status = note ? 'ready' : data !== undefined || error !== null ? 'notFound' : 'loading';
 
