@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/theme';
 import { makeNote } from '@test/support/fixtures';
 import { listHolding } from '@test/support/reorderable-list-mock';
 
+import { DRAG_HANDLE_STRIP_WIDTH } from '../constants';
 import { NotesScreenContainer } from '../NotesScreenContainer';
 
 const mockNotes = {
@@ -47,6 +48,11 @@ describe('NotesScreenContainer', () => {
       </GestureHandlerRootView>,
     );
     await waitFor(() => expect(rowOrder()).toEqual(['note-row-a', 'note-row-b', 'note-row-c']));
+    // The list drags only from the handles' strip, so a swipe on a row scrolls the page.
+    expect((listHolding('c').panGesture as { config: { hitSlop: unknown } }).config.hitSlop).toEqual({
+      right: 0,
+      width: DRAG_HANDLE_STRIP_WIDTH,
+    });
 
     await act(async () => listHolding('c').onReorder({ from: 2, to: 0 }));
 

@@ -38,10 +38,12 @@ const milk = makeNote({ id: 'g1', title: 'Milk', categoryId: 'groc' });
 const pinnedNote = makeNote({ id: 'p1', title: 'Wifi password', pinned: true, pinnedPosition: 1 });
 
 type Props = ComponentProps<typeof NotesScreen>;
+const dragPans = { pinned: { tag: 'pinned-pan' }, rest: { tag: 'rest-pan' } } as unknown as Props['dragPans'];
 
 const baseProps = (over: Partial<Props> = {}): Props => ({
   sort: 'newest',
   canDrag: false,
+  dragPans,
   pinned: [],
   rest: [report, milk],
   categories,
@@ -173,6 +175,12 @@ describe('NotesScreen', () => {
     await renderScreen(props);
     await fireEvent.press(screen.getByRole('button', { name: en.notes.addNote }));
     expect(props.onAdd).toHaveBeenCalled();
+  });
+
+  it('in My order, gives each list its own drag pan (the handle-only one from the container)', async () => {
+    await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] }));
+    expect(listHolding('p1').panGesture).toBe(dragPans.pinned);
+    expect(listHolding('g1').panGesture).toBe(dragPans.rest);
   });
 
   it('reports a drop in My order with its section and indexes', async () => {

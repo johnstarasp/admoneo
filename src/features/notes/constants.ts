@@ -72,6 +72,12 @@ export const SECTION_TITLE_KEYS = { pinned: 'notes.pinned', others: 'notes.other
 export const FAB_CLEARANCE = 96;
 /** How long the drag handle is held before the row lifts, in ms. */
 export const DRAG_DELAY_MS = 150;
+/**
+ * A reorderable list's pan (which moves the lifted row) only starts in this strip along the rows' right edge,
+ * where the handles are, so a swipe or a long press anywhere else on a row stays the page's / the row's.
+ * Covers the handle at the largest text size (padding 2 × 12 + icon 20 × 2).
+ */
+export const DRAG_HANDLE_STRIP_WIDTH = 64;
 /** The header sort button's glyph, in points. */
 export const SORT_ICON_SIZE = 20;
 

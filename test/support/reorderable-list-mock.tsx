@@ -11,6 +11,7 @@ type ListProps = {
   renderItem: (info: { item: unknown; index: number }) => ReactElement;
   keyExtractor: (item: unknown) => string;
   onReorder: (e: { from: number; to: number }) => void;
+  panGesture?: unknown;
 };
 
 /** The props of every list render, in order (find one with `listHolding`). */

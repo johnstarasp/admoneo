@@ -1,3 +1,4 @@
+import { useHandleDragPan } from '../use-handle-drag-pan';
 import { CategoriesScreen } from './CategoriesScreen';
 import { CategoryEditorContainer } from './CategoryEditorContainer';
 import { useCategoriesViewModel } from './use-categories-view-model';
@@ -6,6 +7,7 @@ import { useCategoriesViewModel } from './use-categories-view-model';
 export const CategoriesScreenContainer = () => {
   const vm = useCategoriesViewModel();
   const { editor } = vm;
+  const dragPan = useHandleDragPan();
   const sheet = editor ? (
     <CategoryEditorContainer
       key={editor.kind === 'edit' ? editor.category.id : 'new'}
@@ -17,6 +19,7 @@ export const CategoriesScreenContainer = () => {
     <CategoriesScreen
       categories={vm.categories}
       isLoaded={vm.isLoaded}
+      dragPan={dragPan}
       editor={sheet}
       onMove={vm.onMove}
       onMoveStep={vm.onMoveStep}

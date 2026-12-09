@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { RefObject } from 'react';
 import { Platform, View } from 'react-native';
+import type { PanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
@@ -22,6 +23,7 @@ import { styles } from './NotesScreen.styles';
 type NotesScreenProps = {
   sort: NotesSort;
   canDrag: boolean;
+  dragPans: { pinned: PanGesture; rest: PanGesture };
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
@@ -51,6 +53,7 @@ type NotesScreenProps = {
 export const NotesScreen = ({
   sort,
   canDrag,
+  dragPans,
   pinned,
   rest,
   categories,
@@ -119,7 +122,7 @@ export const NotesScreen = ({
             : undefined,
         }}
       />
-      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
+      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} dragPans={dragPans} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
       <AddButtonContainer
         onPress={onAdd}
         accessibilityLabel={t('notes.addNote')}

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { SearchBarCommands } from 'react-native-screens';
 
 import { useT } from '@/i18n';
@@ -8,6 +8,7 @@ import { emptyTexts } from './empty-texts';
 import { showSortSheet } from './note-actions';
 import { openCategories } from './notes-navigation';
 import { NotesScreen } from './NotesScreen';
+import { useHandleDragPan } from './use-handle-drag-pan';
 import { useNotesViewModel } from './use-notes-view-model';
 
 /** The Notes tab's behaviour: the view model, the sort sheet, search blur and the empty-state texts. */
@@ -20,6 +21,9 @@ export const NotesScreenContainer = () => {
   const onSearchButtonPress = useCallback(() => searchBarRef.current?.blur(), []);
   const onClearSearch = useCallback(() => setQuery(''), [setQuery]);
   const onSortPress = useCallback(() => showSortSheet(sort, t, setSort), [sort, t, setSort]);
+  const pinnedPan = useHandleDragPan();
+  const restPan = useHandleDragPan();
+  const dragPans = useMemo(() => ({ pinned: pinnedPan, rest: restPan }), [pinnedPan, restPan]);
   const { isEnlarged } = useTextScale();
   const searchPlaceholder = t(isEnlarged ? 'notes.searchPlaceholderShort' : 'notes.searchPlaceholder');
   const empty = vm.isEmpty ? emptyTexts(vm.hasNotes, vm.filter, vm.query.trim() !== '', t) : null;
@@ -28,6 +32,7 @@ export const NotesScreenContainer = () => {
     <NotesScreen
       sort={sort}
       canDrag={vm.canDrag}
+      dragPans={dragPans}
       pinned={vm.pinned}
       rest={vm.rest}
       categories={vm.categories}

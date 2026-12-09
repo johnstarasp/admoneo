@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/theme';
 import { makeCategory } from '@test/support/fixtures';
 import { listHolding } from '@test/support/reorderable-list-mock';
 
+import { DRAG_HANDLE_STRIP_WIDTH } from '../../constants';
 import { CategoriesScreenContainer } from '../CategoriesScreenContainer';
 
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
@@ -51,6 +52,16 @@ describe('CategoriesScreenContainer', () => {
     mockNotes.listCategories.mockResolvedValue([]);
     await renderScreen();
     expect(await screen.findByText(en.categories.emptyTitle)).toBeTruthy();
+  });
+
+  it('drags only from the handles: the list pan starts in the handle strip, so swipes on a row scroll', async () => {
+    mockNotes.listCategories.mockResolvedValue([makeCategory({ id: 'a', name: 'A', position: 1 })]);
+    await renderScreen();
+    await screen.findByText('A');
+    expect((listHolding('a').panGesture as { config: { hitSlop: unknown } }).config.hitSlop).toEqual({
+      right: 0,
+      width: DRAG_HANDLE_STRIP_WIDTH,
+    });
   });
 
   it('a drop on the list calls moveCategory', async () => {

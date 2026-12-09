@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
+import type { PanGesture } from 'react-native-gesture-handler';
 import {
   NestedReorderableList,
   ScrollViewContainer,
@@ -21,6 +22,8 @@ import { NewCategoryButton } from './NewCategoryButton';
 type CategoriesScreenProps = {
   categories: NoteCategory[];
   isLoaded: boolean;
+  /** The list's drag pan (limited to the handles, so a swipe on a row scrolls), from the container. */
+  dragPan: PanGesture;
   /** The editor sheet, when open. */
   editor: ReactNode;
   onMove: (fromIndex: number, toIndex: number) => void;
@@ -32,7 +35,7 @@ type CategoriesScreenProps = {
 const keyOf = (c: NoteCategory) => c.id;
 
 /** The categories list: draggable rows (tap to edit), "+ New category" at the end, and an empty state. */
-export const CategoriesScreen = ({ categories, isLoaded, editor, onMove, onMoveStep, onOpen, onAdd }: CategoriesScreenProps) => {
+export const CategoriesScreen = ({ categories, isLoaded, dragPan, editor, onMove, onMoveStep, onOpen, onAdd }: CategoriesScreenProps) => {
   const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -52,6 +55,7 @@ export const CategoriesScreen = ({ categories, isLoaded, editor, onMove, onMoveS
           data={categories}
           keyExtractor={keyOf}
           onReorder={onReorder}
+          panGesture={dragPan}
           renderItem={({ item, index }) => (
             <CategoryListRowContainer
               category={item}

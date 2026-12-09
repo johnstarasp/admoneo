@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { PanGesture } from 'react-native-gesture-handler';
 import type { StyleProp, ViewStyle } from 'react-native';
 import {
   NestedReorderableList,
@@ -20,6 +21,8 @@ type ManualNotesListProps = {
   rest: Note[];
   categories: NoteCategory[];
   canDrag: boolean;
+  /** Each list's drag pan (limited to the handles), from the container. */
+  dragPans: { pinned: PanGesture; rest: PanGesture };
   header: ReactElement;
   empty: ReactElement | null;
   contentContainerStyle: StyleProp<ViewStyle>;
@@ -31,12 +34,16 @@ type ManualNotesListProps = {
 
 const keyOf = (note: Note) => note.id;
 
-/** My order: Pinned and the rest are each reorderable within themselves, inside one scroll view. */
+/**
+ * My order: Pinned and the rest are each reorderable within themselves, inside one scroll view. Their drag pans
+ * only start on the handles, so a swipe on a row scrolls the page and a long press opens the row's menu.
+ */
 export const ManualNotesList = ({
   pinned,
   rest,
   categories,
   canDrag,
+  dragPans,
   header,
   empty,
   contentContainerStyle,
@@ -78,6 +85,7 @@ export const ManualNotesList = ({
             keyExtractor={keyOf}
             onReorder={onReorderPinned}
             dragEnabled={canDrag}
+            panGesture={dragPans.pinned}
           />
           {rest.length > 0 ? <SectionHeader title={t(SECTION_TITLE_KEYS.others)} /> : null}
         </>
@@ -88,6 +96,7 @@ export const ManualNotesList = ({
         keyExtractor={keyOf}
         onReorder={onReorderRest}
         dragEnabled={canDrag}
+        panGesture={dragPans.rest}
       />
       {pinned.length === 0 && rest.length === 0 ? empty : null}
     </ScrollViewContainer>
