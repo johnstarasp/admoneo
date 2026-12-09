@@ -6,9 +6,9 @@ Contact: see the support URL.
 
 ---
 name: Admoneo
-subtitle: Alarms that remind you
-promotional_text: Set a reminder in a few taps and let it ring like a real alarm. Tick it off in one tap. Works offline, with no account and no ads.
-keywords: reminder,alarm,remind me,to do,todo,task,snooze,repeat,daily,memory,alert,routine,forget
+subtitle: Reminders, alarms and notes
+promotional_text: Reminders that ring like a real alarm, plus notes and checklists in one calm app. Works offline, with no account and no ads.
+keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo
 support_url: https://johnstarasp.github.io/admoneo/
 privacy_url: https://johnstarasp.github.io/admoneo/privacy/
 description: |
@@ -24,17 +24,20 @@ description: |
   Remind me once, every day, on weekdays, every week, every month, or every few days. Done on a repeating reminder ticks off only that time; the next one is already set.
 
   SEE WHAT'S NEXT
-  Home shows what's next, then Today, Tomorrow and Later. Mark a reminder done with one tap or a swipe. Admoneo also counts how often you snoozed it.
+  Home shows what's next, then Today, Tomorrow and Later, with your pinned notes on top. Mark a reminder done with one tap or a swipe. Admoneo also counts how often you snoozed it.
 
   HISTORY
   Look back over the last 90 days: what you did, what you missed, and what you skipped. Search and filter to find a reminder fast.
+
+  NOTES AND CHECKLISTS
+  Keep notes and checklists next to your reminders. Sort them into coloured categories, pin the important ones to Home, archive what's finished and find anything with search. Tick items off a shopping list, and turn any note into a reminder with one tap.
 
   MADE TO FEEL CALM
   Light and dark themes, and full English and Greek.
 
   WORKS WITHOUT AN ACCOUNT
-  Your reminders live on your phone and work offline. If you want, sign in with Apple or Google to back them up and keep them in sync on your devices. You can delete your account and backup at any time from Settings.
+  Your reminders and notes live on your phone and work offline. If you want, sign in with Apple or Google to back up your reminders and keep them in sync on your devices; notes stay on this phone for now. You can delete your account and backup at any time from Settings.
 
   PRIVATE BY DESIGN
-  No ads. No tracking. Your data is not sold. Anonymous usage and crash reports are off until you turn them on, and your reminder titles and notes are never sent.
+  No ads. No tracking. Your data is not sold. Anonymous usage and crash reports are off until you turn them on, and your reminder and note text is never sent.
 ---
