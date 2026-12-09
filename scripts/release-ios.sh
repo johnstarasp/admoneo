@@ -122,7 +122,7 @@ if ! xcodebuild -exportArchive -archivePath "$OUT/Admoneo.xcarchive" -exportOpti
 fi
 
 if [[ $UPLOAD == 0 ]]; then
-  echo "Exported to $OUT/export (not uploaded). app.json is restored."
+  echo "Exported to $OUT/export (not uploaded)."
   exit 0
 fi
 
