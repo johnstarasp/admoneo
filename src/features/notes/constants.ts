@@ -143,3 +143,5 @@ export const FILTER_LABEL_NAMES_MAX = 2;
 
 /** A header text button that cannot be pressed yet (Save on an empty new note). */
 export const HEADER_BUTTON_DISABLED_OPACITY = 0.45;
+/** Cancel and Save in a new note's header stop growing here: at the biggest text size in Greek, Save did not fit beside Cancel and More and vanished. */
+export const HEADER_TEXT_MAX_FONT_SCALE = 1.3;

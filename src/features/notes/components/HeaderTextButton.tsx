@@ -2,8 +2,8 @@ import { memo } from 'react';
 
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
-import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
+import { HEADER_TEXT_MAX_FONT_SCALE } from '../constants';
 import { styles } from './HeaderTextButton.styles';
 
 type HeaderTextButtonProps = {
@@ -27,7 +27,7 @@ export const HeaderTextButton = memo(({ label, onPress, disabled = false, emphas
       variant={emphasis ? 'headline' : 'body'}
       color="tint"
       numberOfLines={1}
-      maxFontSizeMultiplier={TEXT_SCALE_CAPS.title}>
+      maxFontSizeMultiplier={HEADER_TEXT_MAX_FONT_SCALE}>
       {label}
     </Text>
   </Pressable>
