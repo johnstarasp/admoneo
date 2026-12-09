@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
-import type { NotesSort } from '@/domain/notes';
+import { ALL_NOTES, type NotesSort } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
@@ -46,8 +46,9 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   dragPans,
   pinned: [],
   rest: [report, milk],
+  upcomingNoteIds: new Set<string>(),
   categories,
-  filter: { kind: 'all' },
+  filter: ALL_NOTES,
   showNoneFilter: false,
   showTip: false,
   empty: null,
@@ -57,7 +58,14 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onChangeQuery: jest.fn(),
   onSearchButtonPress: jest.fn(),
   onClearSearch: jest.fn(),
-  onChangeFilter: jest.fn(),
+  filterLabel: { text: en.notes.filterAll },
+  filterSheetOpen: false,
+  onOpenFilter: jest.fn(),
+  onCloseFilter: jest.fn(),
+  onToggleFilterCategory: jest.fn(),
+  onToggleFilterNoCategory: jest.fn(),
+  onToggleFilterArchived: jest.fn(),
+  onClearFilter: jest.fn(),
   onEditCategories: jest.fn(),
   onDismissTip: jest.fn(),
   onOpenNote: jest.fn(),
@@ -126,6 +134,16 @@ describe('NotesScreen', () => {
     expect(screen.queryAllByLabelText(en.notes.reorder)).toHaveLength(0);
   });
 
+  it('shows checklist progress and the reminder mark, both in the row label', async () => {
+    const items = Array.from({ length: 8 }, (_, i) => ({ id: `i${i}`, text: `item ${i}`, done: i < 3 }));
+    const list = makeNote({ id: 'c1', kind: 'checklist', title: 'Trip', items });
+    await renderScreen(baseProps({ rest: [list, milk], upcomingNoteIds: new Set(['c1']) }));
+    expect(screen.getByText('3/8')).toBeTruthy();
+    expect(within(screen.getByTestId('note-row-c1')).getByTestId('symbol-alarm.fill')).toBeTruthy();
+    expect(within(screen.getByTestId('note-row-g1')).queryByTestId('symbol-alarm.fill')).toBeNull();
+    expect(screen.getByLabelText(/Trip.*3 of 8 done.*reminder set/)).toBeTruthy();
+  });
+
   it('opens a note on press and reports a long press', async () => {
     const props = baseProps();
     await renderScreen(props);
@@ -143,23 +161,27 @@ describe('NotesScreen', () => {
     expect(props.onDismissTip).toHaveBeenCalled();
   });
 
-  it('lists the filter chips and reports a choice and Edit categories', async () => {
-    const props = baseProps({ showNoneFilter: true });
+  it('shows one filter button that opens the sheet, and no chips', async () => {
+    const props = baseProps({ filterLabel: { text: 'Work', icon: 'archive' } });
     await renderScreen(props);
-    for (const label of [en.notes.filterAll, 'Work', 'Shop', en.notes.filterNone, en.notes.filterArchived]) {
-      expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    }
-    await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ kind: 'category', id: 'work' });
-    await fireEvent.press(screen.getByRole('button', { name: en.notes.filterArchived }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ kind: 'archived' });
-    await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
-    expect(props.onEditCategories).toHaveBeenCalled();
+    expect(screen.queryByTestId('filter-sheet')).toBeNull();
+    expect(screen.queryByRole('button', { name: en.notes.filterArchived })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Filter: Work' }));
+    expect(props.onOpenFilter).toHaveBeenCalled();
   });
 
-  it('hides the No category chip unless asked', async () => {
-    await renderScreen(baseProps());
-    expect(screen.queryByRole('button', { name: en.notes.filterNone })).toBeNull();
+  it('shows the filter sheet when open and wires its rows', async () => {
+    const props = baseProps({ filterSheetOpen: true, showNoneFilter: true });
+    await renderScreen(props);
+    expect(screen.getByTestId('filter-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Work' }));
+    expect(props.onToggleFilterCategory).toHaveBeenCalledWith('work');
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterNone }));
+    expect(props.onToggleFilterNoCategory).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('checkbox', { name: en.notes.filterArchived }));
+    expect(props.onToggleFilterArchived).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
+    expect(props.onEditCategories).toHaveBeenCalled();
   });
 
   it('wraps titles to 2 lines, or 3 with large text', async () => {

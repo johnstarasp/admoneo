@@ -12,11 +12,15 @@ import { useTextScale } from '@/theme/useTextScale';
 
 import { ActionButton } from './components/ActionButton';
 import { DetailHistoryRow, type DetailHistoryRowData } from './components/DetailHistoryRow';
+import { FromNoteRow } from './components/FromNoteRow';
 import { Label } from './components/Label';
 import { styles } from './ReminderDetailScreen.styles';
 
 type ReminderDetailScreenProps = {
   reminder: Reminder;
+  /** The title of the note this reminder was made from; null hides the row. */
+  fromNoteTitle: string | null;
+  onOpenNote: () => void;
   scheduleLabel: string;
   pending: Occurrence | null;
   /** The pending occurrence's day and time. */
@@ -39,6 +43,8 @@ type ReminderDetailScreenProps = {
 /** Reminder detail: what, when, how it alerts, the pending occurrence and recent history. */
 export const ReminderDetailScreen = ({
   reminder,
+  fromNoteTitle,
+  onOpenNote,
   scheduleLabel,
   pending,
   pendingWhen,
@@ -117,6 +123,7 @@ export const ReminderDetailScreen = ({
             {t(`home.alertKind.${reminder.alertMode}`)}
           </Text>
         </View>
+        {fromNoteTitle !== null ? <FromNoteRow title={fromNoteTitle} onPress={onOpenNote} /> : null}
         {isStopped ? (
           <View style={styles.fact} accessible accessibilityLabel={`${t('detail.stopped')}. ${t('detail.stoppedHint')}`}>
             <Icon name="repeat" size={18} color="textMuted" />

@@ -2,7 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
-import { arrangeNotes, displayTitle, type Note, type NoteCategory, type NotesFilter, type NotesSort } from '@/domain/notes';
+import {
+  ALL_NOTES,
+  arrangeNotes,
+  categoryForNewNote,
+  displayTitle,
+  prunedFilter,
+  toggleArchived,
+  toggleCategory,
+  toggleNoCategory,
+  type Note,
+  type NoteCategory,
+  type NotesFilter,
+  type NotesSort,
+} from '@/domain/notes';
 import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
@@ -11,7 +24,7 @@ import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
 import { confirmDeleteNote, showNoteActions } from './note-actions';
-import { openNote } from './notes-navigation';
+import { openNewNote, openNewReminderFromNote, openNote } from './notes-navigation';
 
 export type NotesViewModel = {
   pinned: Note[];
@@ -21,7 +34,15 @@ export type NotesViewModel = {
   sort: NotesSort;
   setSort: (sort: NotesSort) => void;
   filter: NotesFilter;
-  setFilter: (filter: NotesFilter) => void;
+  filterSheetOpen: boolean;
+  openFilterSheet: () => void;
+  closeFilterSheet: () => void;
+  toggleFilterCategory: (id: string) => void;
+  toggleFilterNoCategory: () => void;
+  toggleFilterArchived: () => void;
+  clearFilter: () => void;
+  /** The category a new note starts in (the one ticked category), or null. */
+  newNoteCategoryId: string | null;
   query: string;
   setQuery: (query: string) => void;
   /** "Press and hold a note…": once a note exists, until dismissed. */
@@ -33,7 +54,7 @@ export type NotesViewModel = {
   isEmpty: boolean;
   /** Any note at all (archived included). */
   hasNotes: boolean;
-  /** The "No category" chip: some live note has no (valid) category, or it is the active filter. */
+  /** The "No category" row: some live note has no (valid) category, or it is the active filter. */
   showNoneFilter: boolean;
   /** Drag to reorder: only in My order, and not while searching. */
   canDrag: boolean;
@@ -42,13 +63,16 @@ export type NotesViewModel = {
   /** Move up (-1) or down (+1) one place within its section (the rows' accessibility actions). Stable identity. */
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   openNote: (id: string) => void;
-  addNote: () => Promise<void>;
+  /** Notes with an upcoming reminder, by id. */
+  upcomingNoteIds: ReadonlySet<string>;
+  /** Opens a new text note, stored only when Save is pressed, in `newNoteCategoryId`. */
+  addNote: () => void;
   onLongPress: (note: Note) => void;
 };
 
-const ALL: NotesFilter = { kind: 'all' };
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
 const EMPTY: Loaded = { notes: [], categories: [] };
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** A section's order as just dropped (visible list) and as it will be stored (full order), by note id. */
 type SectionOrder = { visible: string[]; full: string[] };
@@ -87,10 +111,11 @@ const fullOrder = (notes: Note[], section: NoteSection): Note[] =>
 const report = (op: string) => (e: unknown) => telemetry.captureException(e, { op });
 
 export const useNotesViewModel = (): NotesViewModel => {
-  const { notes: service } = useServices();
+  const { notes: service, service: reminders } = useServices();
   const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
-  const [chosenFilter, setFilter] = useState<NotesFilter>(ALL);
+  const [chosenFilter, setChosenFilter] = useState<NotesFilter>(ALL_NOTES);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -98,6 +123,8 @@ export const useNotesViewModel = (): NotesViewModel => {
     return { notes, categories };
   }, [service]);
   const { data, error } = useLiveQuery(load);
+  const loadUpcoming = useCallback(() => reminders.loadNoteIdsWithUpcoming(), [reminders]);
+  const { data: upcomingNoteIds = NO_IDS } = useLiveQuery(loadUpcoming);
   const isLoaded = data !== undefined || error !== null;
   const { notes, categories: allCategories } = data ?? EMPTY;
 
@@ -106,8 +133,8 @@ export const useNotesViewModel = (): NotesViewModel => {
     [allCategories],
   );
   const validIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories]);
-  // A category that was deleted meanwhile falls back to All.
-  const filter = chosenFilter.kind === 'category' && data && !validIds.has(chosenFilter.id) ? ALL : chosenFilter;
+  // A category that was deleted meanwhile is dropped from the filter.
+  const filter = data ? prunedFilter(chosenFilter, validIds) : chosenFilter;
 
   const arranged = useMemo(
     () => arrangeNotes(notes, { sort, filter, query, validCategoryIds: validIds }),
@@ -121,9 +148,16 @@ export const useNotesViewModel = (): NotesViewModel => {
 
   const hasNotes = notes.length > 0;
   const showNoneFilter =
-    filter.kind === 'none' ||
+    filter.noCategory ||
     notes.some((n) => !n.archived && n.deletedAt === null && (n.categoryId === null || !validIds.has(n.categoryId)));
-  const canDrag = sort === 'manual' && query.trim() === '' && filter.kind !== 'archived';
+  const canDrag = sort === 'manual' && query.trim() === '' && !filter.archived;
+
+  const openFilterSheet = useCallback(() => setFilterSheetOpen(true), []);
+  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), []);
+  const toggleFilterCategory = useCallback((id: string) => setChosenFilter((f) => toggleCategory(f, id)), []);
+  const toggleFilterNoCategory = useCallback(() => setChosenFilter(toggleNoCategory), []);
+  const toggleFilterArchived = useCallback(() => setChosenFilter(toggleArchived), []);
+  const clearFilter = useCallback(() => setChosenFilter(ALL_NOTES), []);
 
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);
@@ -169,15 +203,8 @@ export const useNotesViewModel = (): NotesViewModel => {
     [],
   );
 
-  const addNote = useCallback(async () => {
-    try {
-      const note = await service.create('text');
-      analytics.event('note_created', { kind: 'text' });
-      openNote(note.id);
-    } catch (e) {
-      report('notes.create')(e);
-    }
-  }, [service]);
+  const newNoteCategoryId = categoryForNewNote(filter);
+  const addNote = useCallback(() => openNewNote(newNoteCategoryId), [newNoteCategoryId]);
 
   const onLongPress = useCallback(
     (note: Note) => {
@@ -187,6 +214,7 @@ export const useNotesViewModel = (): NotesViewModel => {
           service.pin(note.id, !note.pinned).catch(report('notes.pin'));
           if (!note.pinned) analytics.event('note_pinned');
         },
+        onMakeReminder: () => openNewReminderFromNote(note.id),
         onToggleArchive: () => {
           service.archive(note.id, !note.archived).catch(report('notes.archive'));
           if (!note.archived) analytics.event('note_archived');
@@ -207,7 +235,14 @@ export const useNotesViewModel = (): NotesViewModel => {
     sort,
     setSort,
     filter,
-    setFilter,
+    filterSheetOpen,
+    openFilterSheet,
+    closeFilterSheet,
+    toggleFilterCategory,
+    toggleFilterNoCategory,
+    toggleFilterArchived,
+    clearFilter,
+    newNoteCategoryId,
     query,
     setQuery,
     showTip: isLoaded && hasNotes && !notesTipDismissed,
@@ -220,6 +255,7 @@ export const useNotesViewModel = (): NotesViewModel => {
     onMove,
     onMoveStep,
     openNote,
+    upcomingNoteIds,
     addNote,
     onLongPress,
   };

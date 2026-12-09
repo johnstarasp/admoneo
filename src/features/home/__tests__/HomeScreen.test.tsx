@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -6,17 +6,19 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getHeaderMarkRect, NO_RECT, setHeaderMarkRect } from '@/components/launch/launch-store';
 import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
+import type { Note } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 import { loggedEvents } from '@test/support/analytics-guard';
-import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HomeScreenContainer as HomeScreen } from '../HomeScreenContainer';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
 const mockCountCreated = jest.fn(() => Promise.resolve(0));
+const mockListNotes = jest.fn<Promise<Note[]>, []>(() => Promise.resolve([]));
 const mockServices = {
   service: {
     loadHomeItems: () => mockLoad(),
@@ -24,6 +26,7 @@ const mockServices = {
     countCreated: () => mockCountCreated(),
   },
   scheduler: {},
+  notes: { listNotes: () => mockListNotes(), listCategories: () => Promise.resolve([]) },
   auth: { current: () => null, subscribe: () => () => undefined },
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
@@ -55,6 +58,19 @@ jest.mock('../components/ReminderRowContainer', () => {
   };
 });
 
+// The default test window has fontScale 2 (large text); a test may set the default text size instead.
+let mockFontScale: number | null = null;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
+  const actual = jest.requireActual('react-native/Libraries/Utilities/useWindowDimensions').default;
+  return {
+    __esModule: true,
+    default: () => {
+      const dims = actual();
+      return mockFontScale === null ? dims : { ...dims, fontScale: mockFontScale };
+    },
+  };
+});
+
 const HOUR = 3_600_000;
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
@@ -81,6 +97,8 @@ describe('HomeScreen', () => {
     Storage.clear();
     updateSettings({});
     mockCountCreated.mockResolvedValue(0);
+    mockListNotes.mockResolvedValue([]);
+    mockFontScale = null;
     mockPush.mockClear();
   });
 
@@ -244,6 +262,18 @@ describe('HomeScreen', () => {
       await fireEvent.press(await screen.findByRole('button', { name: en.signInCard.dismiss }));
       expect(screen.queryByText(en.signInCard.title)).toBeNull();
       expect(getSettings().signInNudge.dismissCount).toBe(1);
+    });
+
+    it('shows only one pinned note while it shows, and three once dismissed (default text size)', async () => {
+      mockFontScale = 1;
+      mockListNotes.mockResolvedValue(
+        ['a', 'b', 'c', 'd'].map((id, i) => makeNote({ id, title: `Note ${id}`, pinned: true, pinnedPosition: i })),
+      );
+      await renderHome();
+      expect(await screen.findByText(en.signInCard.title)).toBeTruthy();
+      await waitFor(() => expect(screen.queryAllByTestId(/^pinned-note-/)).toHaveLength(1));
+      await fireEvent.press(screen.getByRole('button', { name: en.signInCard.dismiss }));
+      await waitFor(() => expect(screen.queryAllByTestId(/^pinned-note-/)).toHaveLength(3));
     });
 
     it('is not shown while the consent card is', async () => {

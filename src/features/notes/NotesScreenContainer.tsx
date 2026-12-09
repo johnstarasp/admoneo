@@ -5,6 +5,7 @@ import { useT } from '@/i18n';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { emptyTexts } from './empty-texts';
+import { filterLabel } from './filter-label';
 import { showSortSheet } from './note-actions';
 import { openCategories } from './notes-navigation';
 import { NotesScreen } from './NotesScreen';
@@ -26,6 +27,13 @@ export const NotesScreenContainer = () => {
   const dragPans = useMemo(() => ({ pinned: pinnedPan, rest: restPan }), [pinnedPan, restPan]);
   const { isEnlarged } = useTextScale();
   const searchPlaceholder = t(isEnlarged ? 'notes.searchPlaceholderShort' : 'notes.searchPlaceholder');
+  const { categories, filter, closeFilterSheet } = vm;
+  const label = useMemo(() => filterLabel(filter, categories, t), [filter, categories, t]);
+  // The sheet closes first, so the categories screen opens on the Notes tab and not under a sheet.
+  const onEditCategories = useCallback(() => {
+    closeFilterSheet();
+    openCategories();
+  }, [closeFilterSheet]);
   const empty = vm.isEmpty ? emptyTexts(vm.hasNotes, vm.filter, vm.query.trim() !== '', t) : null;
 
   return (
@@ -36,8 +44,11 @@ export const NotesScreenContainer = () => {
       pinned={vm.pinned}
       rest={vm.rest}
       categories={vm.categories}
+      upcomingNoteIds={vm.upcomingNoteIds}
       filter={vm.filter}
       showNoneFilter={vm.showNoneFilter}
+      filterLabel={label}
+      filterSheetOpen={vm.filterSheetOpen}
       showTip={vm.showTip}
       empty={empty}
       query={vm.query}
@@ -46,8 +57,13 @@ export const NotesScreenContainer = () => {
       onChangeQuery={setQuery}
       onSearchButtonPress={onSearchButtonPress}
       onClearSearch={onClearSearch}
-      onChangeFilter={vm.setFilter}
-      onEditCategories={openCategories}
+      onOpenFilter={vm.openFilterSheet}
+      onCloseFilter={closeFilterSheet}
+      onToggleFilterCategory={vm.toggleFilterCategory}
+      onToggleFilterNoCategory={vm.toggleFilterNoCategory}
+      onToggleFilterArchived={vm.toggleFilterArchived}
+      onClearFilter={vm.clearFilter}
+      onEditCategories={onEditCategories}
       onDismissTip={vm.dismissTip}
       onOpenNote={vm.openNote}
       onLongPressNote={vm.onLongPress}

@@ -55,11 +55,29 @@ export type NoteCategory = {
 };
 
 export type NotesSort = 'manual' | 'newest' | 'oldest';
-export type NotesFilter =
-  | { kind: 'all' }
-  | { kind: 'category'; id: string }
-  | { kind: 'none' }
-  | { kind: 'archived' };
+/** Ticked categories, "No category" and "Archived" combine; nothing ticked means every active note. */
+export type NotesFilter = { categoryIds: string[]; noCategory: boolean; archived: boolean };
+
+export const ALL_NOTES: NotesFilter = { categoryIds: [], noCategory: false, archived: false };
+
+export const isAllNotes = (f: NotesFilter): boolean => f.categoryIds.length === 0 && !f.noCategory && !f.archived;
+
+export const toggleCategory = (f: NotesFilter, id: string): NotesFilter => ({
+  ...f,
+  categoryIds: f.categoryIds.includes(id) ? f.categoryIds.filter((x) => x !== id) : [...f.categoryIds, id],
+});
+
+export const toggleNoCategory = (f: NotesFilter): NotesFilter => ({ ...f, noCategory: !f.noCategory });
+
+export const toggleArchived = (f: NotesFilter): NotesFilter => ({ ...f, archived: !f.archived });
+
+/** The filter without category ids that are no longer valid (the same object when nothing changed). */
+export const prunedFilter = (f: NotesFilter, validIds: ReadonlySet<string>): NotesFilter =>
+  f.categoryIds.every((id) => validIds.has(id)) ? f : { ...f, categoryIds: f.categoryIds.filter((id) => validIds.has(id)) };
+
+/** The category a new note starts in: the one ticked category, when it is the only choice. */
+export const categoryForNewNote = (f: NotesFilter): string | null =>
+  f.categoryIds.length === 1 && !f.noCategory ? f.categoryIds[0] : null;
 
 type Searchable = Pick<Note, 'title' | 'body' | 'items'>;
 type SearchableNote = Searchable & { searchText?: string };
@@ -73,23 +91,18 @@ export const searchTextOf = (note: Searchable): string =>
 
 const words = (s: string): string[] => s.split(/\s+/).filter(Boolean);
 
+/** Every query word must appear somewhere in the note, also in the middle of a word ("mail" finds "email"). */
 const matchesQuery = (note: SearchableNote, queryWords: string[]): boolean => {
   if (queryWords.length === 0) return true;
-  const noteWords = words(note.searchText ?? searchTextOf(note));
-  return queryWords.every((q) => noteWords.some((w) => w.startsWith(q)));
+  const text = note.searchText ?? searchTextOf(note);
+  return queryWords.every((q) => text.includes(q));
 };
 
 const matchesFilter = (n: Note, filter: NotesFilter, valid: ReadonlySet<string>): boolean => {
-  if (filter.kind === 'archived') return n.archived;
-  if (n.archived) return false;
-  switch (filter.kind) {
-    case 'all':
-      return true;
-    case 'category':
-      return n.categoryId === filter.id;
-    case 'none':
-      return n.categoryId === null || !valid.has(n.categoryId);
-  }
+  if (n.archived !== filter.archived) return false;
+  if (filter.categoryIds.length === 0 && !filter.noCategory) return true;
+  const hasNoCategory = n.categoryId === null || !valid.has(n.categoryId);
+  return (n.categoryId !== null && filter.categoryIds.includes(n.categoryId)) || (filter.noCategory && hasNoCategory);
 };
 
 const byId = (a: Note, b: Note): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -147,8 +160,28 @@ export const displayTitle = (note: Searchable): string => {
   return note.items.map((i) => i.text.trim()).find(Boolean) ?? '';
 };
 
-/** One line of context under the title: the first body line not used as the title, else the first item. */
-export const previewLine = (note: Searchable): string => {
+/** True when nothing is written: no title, no body and no item text. */
+export const isEmptyNote = (note: Searchable): boolean =>
+  !note.title.trim() && !note.body.trim() && note.items.every((i) => !i.text.trim());
+
+/** Non-blank items, counted against those ticked. */
+export const checklistProgress = (items: ChecklistItem[]): { done: number; total: number } => {
+  const filled = items.filter((i) => i.text.trim());
+  return { done: filled.filter((i) => i.done).length, total: filled.length };
+};
+
+/**
+ * One line of context under the title. A checklist shows its open items; a text note shows the first
+ * body line not used as the title, else the first item.
+ */
+export const previewLine = (note: Searchable & { kind?: NoteKind }): string => {
+  if (note.kind === 'checklist') {
+    return note.items
+      .filter((i) => !i.done)
+      .map((i) => i.text.trim())
+      .filter(Boolean)
+      .join(', ');
+  }
   const lines = bodyLines(note.body);
   const line = note.title.trim() ? lines[0] : lines[1];
   if (line) return line;

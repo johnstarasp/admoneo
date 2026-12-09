@@ -18,6 +18,7 @@ export const AppStack = () => {
       <Stack.Screen name="reminder/new" options={sheetOptions} />
       <Stack.Screen name="reminder/[id]/index" />
       <Stack.Screen name="reminder/[id]/edit" options={sheetOptions} />
+      <Stack.Screen name="note/new" />
       <Stack.Screen name="note/[id]" />
       <Stack.Screen name="categories" />
     </Stack>

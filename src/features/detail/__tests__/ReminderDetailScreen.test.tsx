@@ -3,10 +3,13 @@ import { changeLanguage } from 'i18next';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { router } from 'expo-router';
+
+import type { Note } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
-import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { ReminderDetailScreenContainer as ReminderDetailScreen } from '../ReminderDetailScreenContainer';
 
@@ -21,7 +24,10 @@ const mockService = {
   stopRepeating: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
   deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
 };
-jest.mock('@/services/app-services', () => ({ useServices: () => ({ service: mockService, scheduler: {} }) }));
+const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>(() => Promise.resolve(null)) };
+jest.mock('@/services/app-services', () => ({
+  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: {} }),
+}));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 jest.mock('@/features/shared/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() } }));
@@ -41,11 +47,11 @@ function occ(day: number, partial: Partial<Occurrence>): Occurrence {
 
 const PENDING_ID = `r1@${new Date(2026, 11, 3, 9, 0).getTime()}`;
 
-async function renderDetail(focusOccurrenceId?: string) {
+async function renderDetail(focusOccurrenceId?: string, fromNoteId?: string) {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
-        <ReminderDetailScreen reminderId="r1" focusOccurrenceId={focusOccurrenceId} />
+        <ReminderDetailScreen reminderId="r1" focusOccurrenceId={focusOccurrenceId} fromNoteId={fromNoteId} />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -57,6 +63,7 @@ describe('ReminderDetailScreen', () => {
     jest.clearAllMocks();
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     mockService.get.mockResolvedValue(repeat);
+    mockNotes.getNote.mockResolvedValue(null);
     mockService.loadReminderOccurrences.mockResolvedValue([
       occ(-2, { status: 'done', completedAt: new Date(2026, 11, 1, 18, 12).getTime(), snoozeCount: 2 }),
       occ(-1, { status: 'missed' }),
@@ -173,5 +180,39 @@ describe('ReminderDetailScreen', () => {
     expect(await screen.findByText('Reminder not found')).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText('Go back'));
     expect(jest.requireMock<{ router: { back: jest.Mock } }>('expo-router').router.back).toHaveBeenCalled();
+  });
+
+  it('shows "From note" for a reminder made from a note, and opens that note', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+    mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+    await renderDetail();
+    const row = await screen.findByRole('button', { name: 'From note: Groceries' });
+    await fireEvent.press(row);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'n1' } });
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('"From note" goes back instead of opening a second editor when the detail was opened from that note', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+    mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+    await renderDetail(undefined, 'n1');
+    await fireEvent.press(await screen.findByRole('button', { name: 'From note: Groceries' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('"From note" opens the note when the detail was opened from a different note', async () => {
+    mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+    mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+    await renderDetail(undefined, 'n2');
+    await fireEvent.press(await screen.findByRole('button', { name: 'From note: Groceries' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'n1' } });
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('has no "From note" row without a linked note, or when that note is gone', async () => {
+    await renderDetail();
+    expect(await screen.findByText('Water plants')).toBeOnTheScreen();
+    expect(screen.queryByText(/From note/)).toBeNull();
   });
 });

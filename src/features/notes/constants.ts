@@ -1,4 +1,6 @@
 import type { IconSpec } from '@/components/icons';
+import type { ChecklistItem } from '@/domain/notes';
+import { space } from '@/theme';
 
 /** Icons a category can use, keyed by the string stored on the category. */
 export const CATEGORY_ICONS: Record<string, IconSpec> = {
@@ -60,9 +62,8 @@ export const NOTE_TITLE_LINES = 2;
 export const NOTE_TITLE_LINES_LARGE = 3;
 /** The category colour bar on a row's leading edge, in points. */
 export const CATEGORY_BAR_WIDTH = 4;
-/** Category icons on rows and chips, in points at the default text size. */
+/** Category icons on rows and the filter button, in points at the default text size. */
 export const ROW_ICON_SIZE = 16;
-export const CHIP_ICON_SIZE = 15;
 /** The drag handle's glyph, in points. */
 export const DRAG_ICON_SIZE = 20;
 
@@ -95,3 +96,52 @@ export const EDITOR_CATEGORY_ICON_SIZE = 18;
 export const EDITOR_ACTION_ICON_SIZE = 22;
 /** The editor action labels shrink to this share of their size before a long word ("Ξεκαρφίτσωμα") would split. */
 export const EDITOR_ACTION_LABEL_MIN_SCALE = 0.5;
+/** A note without items (a text note, or one still loading): one shared list, so it never reads as changed. */
+export const EMPTY_ITEMS: ChecklistItem[] = [];
+/** A checklist item's accessibility actions (VoiceOver / TalkBack rotor), by action name. */
+export const ITEM_ACTIONS = { up: 'moveUp', down: 'moveDown', delete: 'delete' } as const;
+/** A checklist item's box, and the header More glyph, in points at the default text size. */
+export const CHECKBOX_ICON_SIZE = 22;
+export const MORE_ICON_SIZE = 22;
+/** A requested item focus waits up to this many frames for the item's field to mount. */
+export const FOCUS_RETRY_FRAMES = 10;
+/** A note's Reminders section: each reminder state's label key and colour. */
+export const NOTE_REMINDER_STATE_LABELS = {
+  upcoming: 'notes.reminderUpcoming',
+  done: 'notes.reminderDone',
+  missed: 'notes.reminderMissed',
+  stopped: 'notes.reminderStopped',
+  none: 'notes.reminderNone',
+} as const;
+export const NOTE_REMINDER_STATE_COLORS = {
+  upcoming: 'tint',
+  done: 'done',
+  missed: 'overdue',
+  stopped: 'textMuted',
+  none: 'textMuted',
+} as const;
+
+/** Space kept between the focused field (title, body or a checklist item) and the top of the keyboard, in points. */
+export const NOTE_KEYBOARD_OFFSET = 24;
+
+/**
+ * After a Return on a checklist item, keys typed on that item before focus reaches the new item move to the new
+ * item, for at most this long (ms).
+ */
+export const RETURN_CARRY_MS = 1000;
+
+/** Space between the filter button (the end of the list header) and the first note. */
+export const FILTER_LIST_GAP = space.md;
+/** The filter button's glyphs (category icon, chevron), and the filter sheet's row icons, in points. */
+export const FILTER_ICON_SIZE = 16;
+export const FILTER_OPTION_ICON_SIZE = 20;
+/** The filter button's label takes this many lines (more with large text, instead of cutting it short). */
+export const FILTER_LABEL_LINES = 1;
+export const FILTER_LABEL_LINES_LARGE = 2;
+/** From this many ticked filters the button says "3 filters" instead of listing names. */
+export const FILTER_LABEL_NAMES_MAX = 2;
+
+/** A header text button that cannot be pressed yet (Save on an empty new note). */
+export const HEADER_BUTTON_DISABLED_OPACITY = 0.45;
+/** Cancel and Save in a new note's header stop growing here: at the biggest text size in Greek, Save did not fit beside Cancel and More and vanished. */
+export const HEADER_TEXT_MAX_FONT_SCALE = 1.3;

@@ -4,9 +4,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
+import { categoryColor } from '@/theme/category-colors';
 
 import { categoryIconSpec } from '../../constants';
+import { NAME_MAX_FONT_SCALE } from '../constants';
 import { CategoryListRow } from '../CategoryListRow';
+
+jest.mock('expo-symbols', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    SymbolView: (props: { name: { ios: string }; tintColor: string }) => (
+      <View testID={`symbol-${props.name.ios}`} tintColor={props.tintColor} />
+    ),
+  };
+});
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -42,15 +53,29 @@ describe('CategoryListRow', () => {
     mockFontScale = 1;
   });
 
-  it('shows the name beside the colour dot and icon at normal text size', async () => {
+  it('shows no colour dot', async () => {
     await renderRow();
-    expect(layoutOf().flexDirection).toBe('row');
+    expect(screen.queryByTestId('category-dot')).toBeNull();
   });
 
-  it('gives the name its own full-width line at large text, so a long word is not split', async () => {
-    mockFontScale = 2;
+  it('tints the icon with the category colour', async () => {
     await renderRow();
-    expect(layoutOf().flexDirection).toBe('column');
-    expect(StyleSheet.flatten(screen.getByText('Προσωπικά').props.style).alignSelf).toBe('stretch');
+    const icon = screen.getByTestId(`symbol-${categoryIconSpec('person').ios}`);
+    expect(icon.props.tintColor).toBe(categoryColor('blue', 'light'));
+  });
+
+  it('stops the name growing at accessibility sizes, so a long Greek word wraps between words, not mid-word', async () => {
+    await renderRow();
+    expect(screen.getByText('Προσωπικά').props.maxFontSizeMultiplier).toBe(NAME_MAX_FONT_SCALE);
+    expect(NAME_MAX_FONT_SCALE).toBeLessThanOrEqual(1.5);
+  });
+
+  it.each([1, 2])('puts the icon and the name on one row, centred, at font scale %d', async (scale) => {
+    mockFontScale = scale;
+    await renderRow();
+    const layout = layoutOf();
+    expect(layout.flexDirection).toBe('row');
+    expect(layout.alignItems).toBe('center');
+    expect(screen.getByText('Προσωπικά')).toBeTruthy();
   });
 });

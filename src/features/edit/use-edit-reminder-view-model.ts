@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getSettings, updateSettings } from '@/data/settings';
+import { reminderPrefillFrom } from '@/domain/checklist';
+import type { Note } from '@/domain/notes';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
 import { nextTimes, startOfMinute } from '@/domain/recurrence';
 import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes, Weekday } from '@/domain/types';
@@ -43,6 +45,8 @@ const MINUTE = 60_000;
 
 export type EditReminderViewModel = {
   isEdit: boolean;
+  /** A new reminder whose form was filled from a note (the note loaded). */
+  isPrefilled: boolean;
   status: EditStatus;
   title: string;
   setTitle: (v: string) => void;
@@ -214,12 +218,18 @@ function formKey(f: FormFields): string {
   return JSON.stringify([f.title, f.note, f.when, f.alertMode, repeat, f.snoozeMinutes]);
 }
 
-export function useEditReminderViewModel(reminderId?: string): EditReminderViewModel {
-  const { service } = useServices();
+/**
+ * @param reminderId edit this reminder; omitted for a new one.
+ * @param noteId a new reminder made from this note: the form opens with the note's title and text (as
+ *   untouched) and the saved reminder links to it. A missing or deleted note gives a plain Add sheet.
+ */
+export function useEditReminderViewModel(reminderId?: string, noteId?: string): EditReminderViewModel {
+  const { service, notes } = useServices();
   const t = useT();
   const { lang, uses24h } = useLocale();
   const now = useNow(MINUTE);
   const isEdit = reminderId !== undefined;
+  const fromNote = !isEdit && noteId !== undefined;
 
   // AlarmKit itself, not the permission: a user who was never asked still sees Alarm / Both.
   const [alertModeOptions] = useState<AlertMode[]>(() =>
@@ -229,7 +239,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     () => alertModeOptions.length > 1 && getAlarmAvailability() === 'denied',
   );
 
-  const [status, setStatus] = useState<EditStatus>(isEdit ? 'loading' : 'ready');
+  const [status, setStatus] = useState<EditStatus>(isEdit || fromNote ? 'loading' : 'ready');
   const [title, setTitleRaw] = useState('');
   // The title field wraps at large text sizes (multiline), so a paste could bring line breaks; titles stay one line.
   const setTitle = useCallback((v: string) => setTitleRaw(v.replace(/\r?\n/g, ' ')), []);
@@ -241,7 +251,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   const [snoozeMinutes, setSnoozeMinutes] = useState<SnoozeMinutes>(() => getSettings().defaultSnoozeMinutes);
   /** The form as it opened: a new reminder's defaults now, an edited reminder's values once loaded. */
   const [baseline, setBaseline] = useState<string | null>(() =>
-    isEdit ? null : formKey({ title: '', note: '', when: null, alertMode, repeat: null, snoozeMinutes }),
+    isEdit || fromNote ? null : formKey({ title: '', note: '', when: null, alertMode, repeat: null, snoozeMinutes }),
   );
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -249,6 +259,8 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
   const [notificationsOff, setNotificationsOff] = useState(false);
 
   const [loaded, setLoaded] = useState<Loaded>({ when: null, rule: null, original: null });
+  /** The note this new reminder links to, once it has loaded (a missing note links to nothing). */
+  const [linkedNoteId, setLinkedNoteId] = useState<string | null>(null);
   const savingRef = useRef(false);
   const knownDenied = useRef(false);
 
@@ -295,6 +307,35 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
       active = false;
     };
   }, [reminderId, service]);
+
+  // From a note: read it once and prefill; the prefilled form is the baseline, so it counts as untouched.
+  // The defaults the baseline needs are read once, as they were when the sheet opened.
+  const openDefaults = useRef({ alertMode, snoozeMinutes });
+  useEffect(() => {
+    if (isEdit || noteId === undefined) return;
+    let active = true;
+    const fill = (note: Note | null) => {
+      if (!active) return;
+      const prefill = note ? reminderPrefillFrom(note) : { title: '', note: null };
+      const title = prefill.title.replace(/\r?\n/g, ' '); // titles stay one line, as typed ones do
+      setTitleRaw(title);
+      setNote(prefill.note ?? '');
+      setLinkedNoteId(note ? note.id : null);
+      setBaseline(formKey({ title, note: prefill.note ?? '', when: null, repeat: null, ...openDefaults.current }));
+      setStatus('ready');
+    };
+    notes
+      .getNote(noteId)
+      .then(fill)
+      .catch((e: unknown) => {
+        // Database read boundary: open a plain Add sheet instead.
+        telemetry.captureException(e, { op: 'edit.loadNote' });
+        fill(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEdit, noteId, notes]);
 
   // Show the "notifications are off" hint up front when the user already said no.
   useEffect(() => {
@@ -426,6 +467,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
         alertMode,
         schedule,
         snoozeMinutes,
+        ...(linkedNoteId === null ? {} : { noteId: linkedNoteId }),
       };
       const result = reminderId === undefined ? await service.create(draft) : await service.update(reminderId, draft);
       if (!result.ok) {
@@ -435,6 +477,7 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
       setSaved(true);
       abandoned.current.saved = true; // the sheet may close before the next render
       trackSave(draft, quickKey, loaded.original);
+      if (draft.noteId) analytics.event('note_to_reminder');
       if (alertModeOptions.length > 1) updateSettings({ lastAlertMode: alertMode });
       if (alarmPermission === 'denied') setAlarmsDenied(true);
       if (permission === 'denied') {
@@ -467,10 +510,12 @@ export function useEditReminderViewModel(reminderId?: string): EditReminderViewM
     whenUnchanged,
     quickKey,
     loaded.original,
+    linkedNoteId,
   ]);
 
   return {
     isEdit,
+    isPrefilled: linkedNoteId !== null,
     status,
     title,
     setTitle,

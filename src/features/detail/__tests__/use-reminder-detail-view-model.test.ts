@@ -1,10 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { notifyChanged } from '@/data/changes';
+import type { Note } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 import { initI18n } from '@/i18n';
+import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
-import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { useReminderDetailViewModel } from '../use-reminder-detail-view-model';
 
@@ -19,8 +21,9 @@ const mockService = {
   stopRepeating: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
   deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
 };
+const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>(() => Promise.resolve(null)) };
 jest.mock('@/services/app-services', () => ({
-  useServices: () => ({ service: mockService, scheduler: {} }),
+  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: {} }),
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 
@@ -40,6 +43,7 @@ describe('useReminderDetailViewModel', () => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     jest.clearAllMocks();
     mockService.get.mockResolvedValue(repeat);
+    mockNotes.getNote.mockResolvedValue(null);
   });
   afterEach(() => jest.useRealTimers());
 
@@ -155,5 +159,46 @@ describe('useReminderDetailViewModel', () => {
     const { result } = await renderVm([]);
     await act(async () => result.current.onDeleteReminder());
     expect(loggedEvents()).toEqual([['reminder_deleted', { repeat: 0 }]]);
+  });
+
+  describe('fromNote', () => {
+    it('is null for a reminder not made from a note, without reading any note', async () => {
+      const { result } = await renderVm([]);
+      expect(result.current.fromNote).toBeNull();
+      expect(mockNotes.getNote).not.toHaveBeenCalled();
+    });
+
+    it('names the linked note (its display title), also when the note is archived', async () => {
+      mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+      mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: '', body: '\n  Buy milk\nEggs', archived: true }));
+      const { result } = await renderVm([]);
+      expect(mockNotes.getNote).toHaveBeenCalledWith('n1');
+      expect(result.current.fromNote).toEqual({ id: 'n1', title: 'Buy milk' });
+    });
+
+    it('a failed note read still shows the reminder, without a From note row, and is reported', async () => {
+      const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+      mockNotes.getNote.mockRejectedValue(new Error('db'));
+      const { result } = await renderVm([]);
+      expect(result.current.reminder?.id).toBe('r1');
+      expect(result.current.fromNote).toBeNull();
+      expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'detail.fromNote' });
+      capture.mockRestore();
+    });
+
+    it('updates live and becomes null once the note is removed', async () => {
+      mockService.get.mockResolvedValue({ ...repeat, noteId: 'n1' });
+      mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Groceries' }));
+      const { result } = await renderVm([]);
+      expect(result.current.fromNote).toEqual({ id: 'n1', title: 'Groceries' });
+      mockNotes.getNote.mockResolvedValue(makeNote({ id: 'n1', title: 'Shopping' }));
+      await act(async () => notifyChanged());
+      await waitFor(() => expect(result.current.fromNote).toEqual({ id: 'n1', title: 'Shopping' }));
+      mockNotes.getNote.mockResolvedValue(null);
+      await act(async () => notifyChanged());
+      await waitFor(() => expect(result.current.fromNote).toBeNull());
+      expect(result.current.reminder?.id).toBe('r1');
+    });
   });
 });

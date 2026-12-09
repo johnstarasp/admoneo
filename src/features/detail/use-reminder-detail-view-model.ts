@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLiveQuery } from '@/data/use-live-query';
 import { useNow } from '@/hooks/use-now';
 import { nextPendingBySlot } from '@/domain/next-occurrence';
+import { displayTitle } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 import type { DeleteIntent } from '@/features/home/use-home-view-model';
 import { useT } from '@/i18n';
@@ -19,6 +20,8 @@ export type ReminderDetailViewModel = {
   /** False until the first load resolves, so not-found never flashes. */
   isLoaded: boolean;
   reminder: Reminder | null;
+  /** The note this reminder was made from; null when none, or when that note is missing or deleted. */
+  fromNote: FromNote | null;
   scheduleLabel: string;
   /** Last 20 non-pending occurrences, newest first. */
   recent: Occurrence[];
@@ -37,14 +40,16 @@ export type ReminderDetailViewModel = {
   onDeleteReminder: () => void;
 };
 
-type Detail = { reminder: Reminder | null; occurrences: Occurrence[] };
+export type FromNote = { id: string; title: string };
+
+type Detail = { reminder: Reminder | null; occurrences: Occurrence[]; fromNote: FromNote | null };
 
 /**
  * @param onGone called when a reminder that was on screen no longer exists (e.g. deleted here),
  *   so the screen can navigate back.
  */
 export function useReminderDetailViewModel(id: string, onGone?: () => void): ReminderDetailViewModel {
-  const { service } = useServices();
+  const { service, notes } = useServices();
   const t = useT();
   const { lang, uses24h } = useLocale();
   const now = useNow(60_000);
@@ -52,8 +57,18 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
   const load = useCallback(async (): Promise<Detail> => {
     const reminder = await service.get(id);
     const occurrences = reminder ? await service.loadReminderOccurrences(id) : [];
-    return { reminder, occurrences };
-  }, [service, id]);
+    // A link to a deleted note reads as no link; an archived note still counts. A failed read only
+    // hides the row: the reminder still shows.
+    const noteId = reminder?.noteId ?? null;
+    const note = noteId
+      ? await notes.getNote(noteId).catch((e: unknown) => {
+          telemetry.captureException(e, { op: 'detail.fromNote' });
+          return null;
+        })
+      : null;
+    const fromNote = note ? { id: note.id, title: displayTitle(note) } : null;
+    return { reminder, occurrences, fromNote };
+  }, [service, notes, id]);
   const { data } = useLiveQuery(load);
 
   const reminder = data?.reminder ?? null;
@@ -115,6 +130,7 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
   return {
     isLoaded,
     reminder,
+    fromNote: data?.fromNote ?? null,
     scheduleLabel: label,
     recent,
     pending,

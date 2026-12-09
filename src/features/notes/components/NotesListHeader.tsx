@@ -1,10 +1,10 @@
 import { Platform, TextInput, View } from 'react-native';
 
-import type { NoteCategory, NotesFilter } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 
-import { FilterChips } from './FilterChips';
+import type { FilterLabel } from '../filter-label';
+import { FilterButton } from './FilterButton';
 import { styles } from './NotesListHeader.styles';
 import { NotesTipCard } from './NotesTipCard';
 
@@ -14,25 +14,19 @@ export type NotesListHeaderProps = {
   query: string;
   searchPlaceholder: string;
   onChangeQuery: (query: string) => void;
-  categories: NoteCategory[];
-  filter: NotesFilter;
-  showNoneFilter: boolean;
-  onChangeFilter: (filter: NotesFilter) => void;
-  onEditCategories: () => void;
+  filterLabel: FilterLabel;
+  onOpenFilter: () => void;
 };
 
-/** Above the notes: the tip, the search field (Android; iOS searches in the header) and the filter chips. */
+/** Above the notes: the tip, the search field (Android; iOS searches in the header) and the filter button. */
 export const NotesListHeader = ({
   showTip,
   onDismissTip,
   query,
   searchPlaceholder,
   onChangeQuery,
-  categories,
-  filter,
-  showNoneFilter,
-  onChangeFilter,
-  onEditCategories,
+  filterLabel,
+  onOpenFilter,
 }: NotesListHeaderProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
@@ -52,13 +46,7 @@ export const NotesListHeader = ({
           style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
         />
       )}
-      <FilterChips
-        categories={categories}
-        filter={filter}
-        showNone={showNoneFilter}
-        onChange={onChangeFilter}
-        onEditCategories={onEditCategories}
-      />
+      <FilterButton label={filterLabel.text} icon={filterLabel.icon} color={filterLabel.color} onPress={onOpenFilter} />
     </View>
   );
 };

@@ -86,6 +86,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       db,
       notes: new NoteRepository(db),
       categories: new NoteCategoryRepository(db),
+      unlinkNote: (noteId) => service.unlinkNote(noteId),
       clock: Date.now,
     });
     const auth = createAuthService();

@@ -21,6 +21,10 @@ type NoteRowProps = {
   /** The category's colour and icon, or null for a note without a category. */
   color: CategoryColor | null;
   icon: IconSpec | null;
+  /** Done / total of a checklist's items, or null (a text note, or no items yet). */
+  progress: { done: number; total: number } | null;
+  /** The note has an upcoming reminder: a small alarm mark. */
+  hasUpcomingReminder: boolean;
   a11yLabel: string;
   /** More actions, and Move up / down while dragging is on. */
   accessibilityActions: AccessibilityActionInfo[];
@@ -38,6 +42,8 @@ export const NoteRow = ({
   preview,
   color,
   icon,
+  progress,
+  hasUpcomingReminder,
   a11yLabel,
   accessibilityActions,
   onAccessibilityAction,
@@ -68,6 +74,16 @@ export const NoteRow = ({
           <Text variant="headline" numberOfLines={isLarge ? NOTE_TITLE_LINES_LARGE : NOTE_TITLE_LINES} style={styles.title}>
             {title}
           </Text>
+          {progress ? (
+            <Text variant="callout" color="textMuted" style={styles.progress}>
+              {`${progress.done}/${progress.total}`}
+            </Text>
+          ) : null}
+          {hasUpcomingReminder ? (
+            <View style={styles.icon}>
+              <Icon name="alarm" size={ROW_ICON_SIZE} color="textMuted" />
+            </View>
+          ) : null}
         </View>
         {preview ? (
           <Text variant="callout" color="textMuted" numberOfLines={1}>

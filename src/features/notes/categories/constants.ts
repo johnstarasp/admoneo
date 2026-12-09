@@ -19,7 +19,8 @@ export const SWATCH_SIZE = 44;
 export const ICON_CELL_SIZE = 48;
 export const ICON_GLYPH_SIZE = 24;
 export const LIST_ICON_SIZE = 22;
-export const LIST_DOT_SIZE = 14;
+/** A category name stops growing here: at the biggest text sizes a long Greek word would not fit beside the icon and the drag handle, and broke mid-word. */
+export const NAME_MAX_FONT_SCALE = 1.5;
 export const SWATCH_CHECK_SIZE = 20;
 /** The border of the chosen icon cell. */
 export const SELECTED_BORDER_WIDTH = 2;

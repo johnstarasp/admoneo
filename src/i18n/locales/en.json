@@ -7,6 +7,9 @@
     "yesterday": "Yesterday",
     "later": "Later",
     "nextUp": "Next up",
+    "pinnedNotes": "Pinned notes",
+    "seeAllNotes": "See all notes",
+    "pinnedNoteA11y": "{{title}}, pinned note",
     "emptyTitle": "All clear",
     "emptyBody": "Nothing to remember right now. Add a reminder and we’ll nudge you at the right time.",
     "done": "done",
@@ -206,6 +209,7 @@
     "reminder": "Reminder",
     "notes": "Notes",
     "note": "Note",
+    "newNote": "New note",
     "categories": "Categories"
   },
   "errors": {
@@ -231,7 +235,8 @@
     "stopConfirmMessageNoNext": "It won’t repeat any more.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "From your alarm",
-    "fromAlarmDoneHint": "Marks this reminder done and silences its alarm."
+    "fromAlarmDoneHint": "Marks this reminder done and silences its alarm.",
+    "fromNote": "From note: {{title}}"
   },
   "consent": {
     "title": "Help improve the app?",
@@ -372,10 +377,15 @@
     "untitled": "Untitled",
     "searchPlaceholder": "Search notes",
     "searchPlaceholderShort": "Search",
-    "filters": "Filter notes",
-    "filterAll": "All",
+    "filterAll": "All notes",
     "filterNone": "No category",
     "filterArchived": "Archived",
+    "filter": {
+      "title": "Filter",
+      "count_one": "{{count}} filter",
+      "count_other": "{{count}} filters",
+      "button": "Filter: {{label}}"
+    },
     "editCategories": "Edit categories",
     "tip": "Press and hold a note to pin, archive or delete it.",
     "gotIt": "Got it",
@@ -398,6 +408,13 @@
     "addNote": "Add note",
     "reorder": "Reorder",
     "pinnedNote": "pinned",
+    "discardNewTitle": "Discard this note?",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "makeReminder": "Make reminder",
+    "reminderAction": "Reminder",
+    "reminderSet": "reminder set",
+    "progressA11y": "{{done}} of {{total}} done",
     "moreActions": "More actions",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -407,6 +424,23 @@
     "titlePlaceholder": "Title",
     "bodyPlaceholder": "Note",
     "notFoundTitle": "Note not found",
-    "notFoundBody": "It may have been deleted."
+    "notFoundBody": "It may have been deleted.",
+    "item": "List item",
+    "addItem": "Add item",
+    "untickAll": "Untick all",
+    "convertToChecklist": "Convert to checklist",
+    "convertToText": "Convert to text",
+    "convertToTextTitle": "Convert to text?",
+    "convertToTextMessage": "Ticks will be lost.",
+    "convert": "Convert",
+    "tooLongForChecklistTitle": "Too long for a checklist",
+    "tooLongForChecklistMessage": "This note has too much text to turn into a checklist.",
+    "reminders": "Reminders",
+    "reminderUpcoming": "Upcoming",
+    "reminderDone": "Done",
+    "reminderMissed": "Missed",
+    "reminderStopped": "Stopped",
+    "reminderNone": "Not scheduled",
+    "reminderStateAt": "{{state}} · {{when}}"
   }
 }

@@ -20,12 +20,28 @@ type Row = {
   search_text: string;
 };
 
+const isItem = (x: unknown): x is ChecklistItem => {
+  if (typeof x !== 'object' || x === null) return false;
+  const o = x as Record<string, unknown>;
+  return typeof o.id === 'string' && typeof o.text === 'string' && typeof o.done === 'boolean';
+};
+
+/** Corrupt `items_json` reads as no items, and malformed entries are dropped, instead of breaking every list. */
+const parseItems = (json: string): ChecklistItem[] => {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.filter(isItem) : [];
+  } catch {
+    return [];
+  }
+};
+
 const fromRow = (r: Row): Note => ({
   id: r.id,
   kind: r.kind as NoteKind,
   title: r.title,
   body: r.body,
-  items: JSON.parse(r.items_json) as ChecklistItem[],
+  items: parseItems(r.items_json),
   categoryId: r.category_id,
   pinned: r.pinned === 1,
   archived: r.archived === 1,

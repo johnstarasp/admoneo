@@ -1,0 +1,81 @@
+appId: com.johnstarasp.reminderapp
+name: Notes polish tour - list with the filter button, filter sheet with two ticked, Categories, new note, discard prompt
+# Not part of the suite. Run after notes-polish-setup.yaml. env: TAG (screenshot prefix), LANG (English|Ελληνικά|keep).
+# Text size and appearance are set outside with `xcrun simctl ui <udid> content_size|appearance ...`.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 30000
+- waitForAnimationToEnd
+# LANG=keep leaves the language alone (the Settings rows do not fit the Maestro taps at accessibility-extra-large).
+- runFlow:
+    when:
+      true: ${LANG != 'keep'}
+    file: sub/set-theme-lang.yaml
+    env:
+      THEME: "System default|Προεπιλογή συστήματος"
+      LANG: ${LANG}
+- tapOn: "Notes|Σημειώσεις"
+- tapOn:
+    text: "Got it|Εντάξει"
+    optional: true
+- extendedWaitUntil:
+    visible: "Filter: .*|Φίλτρο: .*"
+    timeout: 10000
+- takeScreenshot: ${TAG}-1-list
+# The filter sheet: two ticked.
+- tapOn: "Filter: .*|Φίλτρο: .*"
+- extendedWaitUntil:
+    visible: "Edit categories|Επεξεργασία κατηγοριών|Done|Έγινε"
+    timeout: 5000
+- tapOn: "Groceries|Ψώνια"
+- tapOn: "Work|Δουλειά"
+- takeScreenshot: ${TAG}-2-filter-sheet
+# Nine categories: the sheet scrolls down to Edit categories, and Done stays in the header.
+- scrollUntilVisible:
+    element: "Edit categories|Επεξεργασία κατηγοριών"
+    direction: DOWN
+- takeScreenshot: ${TAG}-3-filter-sheet-bottom
+- tapOn: "Done|Έγινε"
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-4-list-two-filters
+# Edit categories from the sheet: it closes and the Categories screen opens.
+- tapOn: "Filter: .*|Φίλτρο: .*"
+- scrollUntilVisible:
+    element: "Edit categories|Επεξεργασία κατηγοριών"
+    direction: DOWN
+- tapOn: "Edit categories|Επεξεργασία κατηγοριών"
+# (At accessibility-extra-large "New category" is below the fold, so wait for the screen title instead.)
+- extendedWaitUntil:
+    visible: "Categories|Κατηγορίες"
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: ${TAG}-5-categories
+- scrollUntilVisible:
+    element: "Οικογενειακές.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${TAG}-6-categories-long-name
+- runFlow: sub/go-notes-back.yaml
+# Put the filter back to All notes.
+- tapOn: "Filter: .*|Φίλτρο: .*"
+- tapOn: "All notes|Όλες οι σημειώσεις"
+- tapOn: "Done|Έγινε"
+- waitForAnimationToEnd
+# A new note and the discard prompt.
+- tapOn: "Add note|Προσθήκη σημείωσης"
+- extendedWaitUntil:
+    visible: "Category: .*|Κατηγορία: .*"
+    timeout: 5000
+- inputText: "Draft"
+- takeScreenshot: ${TAG}-7-new-note
+- tapOn: "Cancel|Ακύρωση"
+- extendedWaitUntil:
+    visible: "Keep editing|Συνέχεια επεξεργασίας"
+    timeout: 5000
+- takeScreenshot: ${TAG}-8-discard
+- tapOn: "Keep editing|Συνέχεια επεξεργασίας"
+- tapOn: "Cancel|Ακύρωση"
+- tapOn: "Discard|Απόρριψη"
+- waitForAnimationToEnd

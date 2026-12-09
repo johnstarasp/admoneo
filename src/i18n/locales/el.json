@@ -7,6 +7,9 @@
     "yesterday": "Χθες",
     "later": "Αργότερα",
     "nextUp": "Επόμενο",
+    "pinnedNotes": "Καρφιτσωμένες",
+    "seeAllNotes": "Όλες οι σημειώσεις",
+    "pinnedNoteA11y": "{{title}}, καρφιτσωμένη σημείωση",
     "emptyTitle": "Όλα εντάξει",
     "emptyBody": "Δεν έχεις τίποτα να θυμηθείς τώρα. Πρόσθεσε μια υπενθύμιση και θα σε ειδοποιήσουμε την κατάλληλη στιγμή.",
     "done": "έγινε",
@@ -206,6 +209,7 @@
     "reminder": "Υπενθύμιση",
     "notes": "Σημειώσεις",
     "note": "Σημείωση",
+    "newNote": "Νέα σημείωση",
     "categories": "Κατηγορίες"
   },
   "errors": {
@@ -231,7 +235,8 @@
     "stopConfirmMessageNoNext": "Δεν θα επαναλαμβάνεται πια.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "Από το ξυπνητήρι σας",
-    "fromAlarmDoneHint": "Σημειώνει την υπενθύμιση ως ολοκληρωμένη και σταματά το ξυπνητήρι της."
+    "fromAlarmDoneHint": "Σημειώνει την υπενθύμιση ως ολοκληρωμένη και σταματά το ξυπνητήρι της.",
+    "fromNote": "Από σημείωση: {{title}}"
   },
   "consent": {
     "title": "Μας βοηθάς να βελτιώσουμε την εφαρμογή;",
@@ -372,10 +377,15 @@
     "untitled": "Χωρίς τίτλο",
     "searchPlaceholder": "Αναζήτηση σημειώσεων",
     "searchPlaceholderShort": "Αναζήτηση",
-    "filters": "Φιλτράρισμα σημειώσεων",
-    "filterAll": "Όλες",
+    "filterAll": "Όλες οι σημειώσεις",
     "filterNone": "Χωρίς κατηγορία",
     "filterArchived": "Αρχειοθετημένες",
+    "filter": {
+      "title": "Φίλτρο",
+      "count_one": "{{count}} φίλτρο",
+      "count_other": "{{count}} φίλτρα",
+      "button": "Φίλτρο: {{label}}"
+    },
     "editCategories": "Επεξεργασία κατηγοριών",
     "tip": "Πάτα παρατεταμένα μια σημείωση για να την καρφιτσώσεις, να την αρχειοθετήσεις ή να τη διαγράψεις.",
     "gotIt": "Εντάξει",
@@ -398,6 +408,13 @@
     "addNote": "Προσθήκη σημείωσης",
     "reorder": "Αλλαγή σειράς",
     "pinnedNote": "καρφιτσωμένη",
+    "discardNewTitle": "Να απορριφθεί η σημείωση;",
+    "keepEditing": "Συνέχεια επεξεργασίας",
+    "discard": "Απόρριψη",
+    "makeReminder": "Δημιουργία υπενθύμισης",
+    "reminderAction": "Υπενθύμιση",
+    "reminderSet": "έχει υπενθύμιση",
+    "progressA11y": "{{done}} από {{total}} ολοκληρωμένα",
     "moreActions": "Περισσότερες ενέργειες",
     "moveUp": "Μετακίνηση πάνω",
     "moveDown": "Μετακίνηση κάτω",
@@ -407,6 +424,23 @@
     "titlePlaceholder": "Τίτλος",
     "bodyPlaceholder": "Σημείωση",
     "notFoundTitle": "Η σημείωση δεν βρέθηκε",
-    "notFoundBody": "Μπορεί να έχει διαγραφεί."
+    "notFoundBody": "Μπορεί να έχει διαγραφεί.",
+    "item": "Στοιχείο λίστας",
+    "addItem": "Προσθήκη στοιχείου",
+    "untickAll": "Ξετσεκάρισμα όλων",
+    "convertToChecklist": "Μετατροπή σε λίστα",
+    "convertToText": "Μετατροπή σε κείμενο",
+    "convertToTextTitle": "Μετατροπή σε κείμενο;",
+    "convertToTextMessage": "Τα τσεκαρίσματα θα χαθούν.",
+    "convert": "Μετατροπή",
+    "tooLongForChecklistTitle": "Πολύ μεγάλη για λίστα",
+    "tooLongForChecklistMessage": "Αυτή η σημείωση έχει πολύ κείμενο για να γίνει λίστα.",
+    "reminders": "Υπενθυμίσεις",
+    "reminderUpcoming": "Επόμενη",
+    "reminderDone": "Έγινε",
+    "reminderMissed": "Χάθηκε",
+    "reminderStopped": "Σταμάτησε",
+    "reminderNone": "Δεν έχει προγραμματιστεί",
+    "reminderStateAt": "{{state}} · {{when}}"
   }
 }

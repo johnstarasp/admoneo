@@ -19,6 +19,7 @@ const reminder = (schedule: Schedule, over: Partial<Reminder> = {}): Reminder =>
   createdAt: 0,
   updatedAt: 0,
   deletedAt: null,
+  noteId: null,
   ...over,
 });
 const occ = (reminderId: string, scheduledAt: number, over: Partial<Occurrence> = {}): Occurrence => ({

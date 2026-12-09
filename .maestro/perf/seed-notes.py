@@ -7,11 +7,13 @@ Usage: .maestro/perf/seed-notes.py <path/to/reminders.db> [count=120]
   running this, and relaunch afterwards.
 - iOS simulator: xcrun simctl get_app_container <udid> com.johnstarasp.reminderapp data, then
   find <that dir> -name reminders.db
-- Notes are text notes with mixed English / Greek titles of varying length, spread over the default
-  categories (some without one), created over the past days. The first 10 are pinned.
+- Notes have mixed English / Greek titles of varying length, spread over the default categories (some
+  without one), created over the past days. The first 10 are pinned. Every third note is a checklist of
+  3-10 items (some ticked, so the list shows progress); the rest are text notes.
 - New notes go after any notes already there (positions continue from the largest one).
 - search_text mirrors normalizeForSearch / searchTextOf in src/domain/notes.ts.
 """
+import json
 import sqlite3
 import sys
 import time
@@ -54,6 +56,31 @@ BODIES = [
     'Τρίτη 10:30 — να πάρω μαζί τις εξετάσεις.',
     'Short.',
 ]
+ITEMS = [
+    'Milk',
+    'Γάλα',
+    'Passport and ID',
+    'Φορτιστής κινητού',
+    'Sunscreen',
+    'Ψωμί ολικής',
+    'Call the bank about the card that expired last month',
+    'Εισιτήρια',
+    'Batteries (AA)',
+    'Να πάρω τα ρούχα από το καθαριστήριο πριν κλείσει',
+    'Toothpaste',
+    'Ντομάτες',
+]
+CHECKLIST_EVERY = 3  # every third note is a checklist
+
+
+def checklist_items(i: int) -> list:
+    """3-10 items, about a third of them ticked (open first, then done, as the app stores them)."""
+    count = 3 + (i * 7) % 8
+    items = [
+        {'id': str(uuid.uuid4()), 'text': ITEMS[(i + k) % len(ITEMS)], 'done': k % 3 == 2}
+        for k in range(count)
+    ]
+    return [it for it in items if not it['done']] + [it for it in items if it['done']]
 
 
 def normalize_for_search(text: str) -> str:
@@ -81,21 +108,23 @@ def main() -> None:
     for i in range(count):
         n = i + 1
         title = f'{TITLES[i % len(TITLES)]} {n}'
-        body = BODIES[i % len(BODIES)]
+        checklist = i % CHECKLIST_EVERY == CHECKLIST_EVERY - 1
+        items = checklist_items(i) if checklist else []
+        body = '' if checklist else BODIES[i % len(BODIES)]
         pinned = i < PINNED
         created = now - (count - i) * DAY_MS // 3  # spread over the past ~count/3 days, oldest first
         rows.append((
             str(uuid.uuid4()),
-            'text',
+            'checklist' if checklist else 'text',
             title,
             body,
-            '[]',
+            json.dumps(items, ensure_ascii=False),
             CATEGORIES[i % len(CATEGORIES)],
             1 if pinned else 0,
             0,
             max_pos + n,
             max_pinned + n if pinned else None,
-            normalize_for_search(' '.join([title, body])),
+            normalize_for_search(' '.join([title, body, *(it['text'] for it in items)])),
             created,
             created,
             None,
@@ -109,7 +138,8 @@ def main() -> None:
         )
     total = con.execute('SELECT COUNT(*) FROM notes WHERE deleted_at IS NULL').fetchone()[0]
     con.close()
-    print(f'seeded {count} notes ({min(count, PINNED)} pinned); {total} notes in {db_path}')
+    checklists = sum(1 for r in rows if r[1] == 'checklist')
+    print(f'seeded {count} notes ({min(count, PINNED)} pinned, {checklists} checklists); {total} notes in {db_path}')
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { styles } from './DiagnosticsConsentCard.styles';
 
@@ -17,6 +18,7 @@ export const DiagnosticsConsentCard = memo(({
 }) => {
   const t = useT();
   const { colors } = useTheme();
+  const { isLarge } = useTextScale();
   return (
     <Card style={styles.card}>
       <View style={styles.text}>
@@ -27,7 +29,7 @@ export const DiagnosticsConsentCard = memo(({
           {t('consent.body')}
         </Text>
       </View>
-      <View style={styles.actions}>
+      <View testID="consent-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
         <Pressable onPress={() => onAnswer(false)} accessibilityLabel={t('consent.no')} style={styles.button}>
           <Text variant="headline" color="textMuted">
             {t('consent.no')}

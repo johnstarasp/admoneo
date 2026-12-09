@@ -27,6 +27,13 @@ describe('reminder docs', () => {
     expect(fromReminderDoc(r.id, toReminderDoc(r))).toEqual(r);
   });
 
+  it('leaves the note link out of the doc and reads remote docs as unlinked', () => {
+    const r = makeReminder({ noteId: 'n1' });
+    const d = toReminderDoc(r);
+    expect(d).not.toHaveProperty('noteId');
+    expect(fromReminderDoc(r.id, { ...d, noteId: 'remote' })?.noteId).toBeNull();
+  });
+
   const doc = toReminderDoc(makeReminder());
   const weekly = (days: unknown[]) => ({
     type: 'repeat',

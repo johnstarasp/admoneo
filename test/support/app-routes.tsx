@@ -10,7 +10,7 @@ const stub = () => null;
 
 type Screens = Partial<
   Record<
-    'home' | 'notes' | 'history' | 'settings' | 'newReminder' | 'reminder' | 'editReminder' | 'note' | 'categories',
+    'home' | 'notes' | 'history' | 'settings' | 'newReminder' | 'reminder' | 'editReminder' | 'newNote' | 'note' | 'categories',
     ComponentType
   >
 >;
@@ -29,6 +29,7 @@ export const appRoutes = (screens: Screens = {}) => ({
   'reminder/new': screens.newReminder ?? stub,
   'reminder/[id]/index': screens.reminder ?? stub,
   'reminder/[id]/edit': screens.editReminder ?? stub,
+  'note/new': screens.newNote ?? stub,
   'note/[id]': screens.note ?? stub,
   categories: screens.categories ?? stub,
 });

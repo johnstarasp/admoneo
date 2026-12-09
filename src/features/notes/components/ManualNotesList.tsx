@@ -20,6 +20,7 @@ type ManualNotesListProps = {
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
+  upcomingNoteIds: ReadonlySet<string>;
   canDrag: boolean;
   /** Each list's drag pan (limited to the handles), from the container. */
   dragPans: { pinned: PanGesture; rest: PanGesture };
@@ -42,6 +43,7 @@ export const ManualNotesList = ({
   pinned,
   rest,
   categories,
+  upcomingNoteIds,
   canDrag,
   dragPans,
   header,
@@ -59,6 +61,7 @@ export const ManualNotesList = ({
       note={item}
       category={item.categoryId ? byId.get(item.categoryId) : undefined}
       canDrag={canDrag}
+      hasUpcomingReminder={upcomingNoteIds.has(item.id)}
       section={section}
       isFirst={index === 0}
       isLast={index === count - 1}

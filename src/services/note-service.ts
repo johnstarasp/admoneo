@@ -4,9 +4,11 @@ import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { NoteCategoryRepository } from '@/data/note-category-repository';
 import type { NoteRepository } from '@/data/note-repository';
+import { itemsToText, textToItems } from '@/domain/checklist';
 import { newId } from '@/domain/ids';
 import {
   categoryDisplayName,
+  isEmptyNote,
   needsRenumber,
   normalizeForSearch,
   positionBetween,
@@ -17,15 +19,23 @@ import {
   type NoteKind,
 } from '@/domain/notes';
 
+import { telemetry } from './telemetry';
+
 export type NoteServiceDeps = {
   db: Db;
   notes: NoteRepository;
   categories: NoteCategoryRepository;
+  /** Clears the link on the note's reminders (ReminderService.unlinkNote). */
+  unlinkNote: (noteId: string) => Promise<void>;
   clock: () => number;
 };
 
 export type NoteSection = 'pinned' | 'rest';
-export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'categoryId'>>;
+/** `tooLong`: the text needs more checklist items than a checklist holds, so nothing was changed. */
+export type SetKindResult = 'ok' | 'tooLong';
+/** What Save stores for a new note. */
+export type NewNote = Pick<Note, 'kind' | 'title' | 'body' | 'items' | 'categoryId'>;
+export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'items' | 'categoryId'>>;
 export type CategoryDraft = { name: string; color: CategoryColor; icon: CategoryIcon };
 export type CategoryPatch = Partial<Pick<NoteCategory, 'name' | 'color' | 'icon'>>;
 
@@ -35,18 +45,19 @@ export class NoteService {
 
   constructor(private readonly deps: NoteServiceDeps) {}
 
-  create(kind: NoteKind): Promise<Note> {
+  /** Stores a new note, written in full and once, at the top of My order (a new note is saved only by Save). */
+  createWith(input: NewNote): Promise<Note> {
     return this.write(async () => {
       const now = this.deps.clock();
       const all = await this.deps.notes.listAll();
       const first = all.length === 0 ? null : Math.min(...all.map((n) => n.position));
       const note: Note = {
         id: newId(),
-        kind,
-        title: '',
-        body: '',
-        items: [],
-        categoryId: null,
+        kind: input.kind,
+        title: input.title,
+        body: input.body,
+        items: input.items,
+        categoryId: input.categoryId,
         pinned: false,
         archived: false,
         position: positionBetween(null, first),
@@ -69,8 +80,7 @@ export class NoteService {
     return this.write(async () => {
       const note = await this.deps.notes.get(id);
       if (!note) return false;
-      const empty = note.title.trim() === '' && note.body.trim() === '' && note.items.every((i) => i.text.trim() === '');
-      if (!empty) return false;
+      if (!isEmptyNote(note)) return false;
       await this.deps.notes.tombstone(id, this.deps.clock());
       return true;
     });
@@ -93,10 +103,46 @@ export class NoteService {
     return this.update(id, (n) => (archived ? { archived, pinned: false, pinnedPosition: null } : { archived }));
   }
 
-  remove(id: string): Promise<void> {
-    return this.write(async () => {
+  /**
+   * Text ↔ checklist: lines become items (a long line several) and items become lines, so no text is
+   * lost. Text that needs more items than a checklist holds is refused (`tooLong`) and left as it is.
+   * Same kind or missing note: no-op.
+   */
+  setKind(id: string, kind: NoteKind): Promise<SetKindResult> {
+    return this.write(async (): Promise<SetKindResult> => {
+      const note = await this.deps.notes.get(id);
+      if (!note || note.kind === kind) return 'ok';
+      let converted: Partial<Note>;
+      if (kind === 'checklist') {
+        const items = textToItems(note.body, newId);
+        if (items === null) return 'tooLong';
+        converted = { kind, items, body: '' };
+      } else {
+        converted = { kind, body: itemsToText(note.items), items: [] };
+      }
+      await this.deps.notes.upsert({ ...note, ...converted, updatedAt: this.deps.clock() });
+      return 'ok';
+    });
+  }
+
+  /** The note, or null when it is missing or deleted. */
+  getNote(id: string): Promise<Note | null> {
+    return this.deps.notes.get(id);
+  }
+
+  /**
+   * Tombstones the note, then unlinks its reminders (which otherwise stay as they are). A failed
+   * unlink is only reported: a link to a deleted note reads as no link.
+   */
+  async remove(id: string): Promise<void> {
+    await this.write(async () => {
       await this.deps.notes.tombstone(id, this.deps.clock());
     });
+    try {
+      await this.deps.unlinkNote(id);
+    } catch (e: unknown) {
+      telemetry.captureException(e, { op: 'notes.unlink' });
+    }
   }
 
   /** `beforeId` ends up directly above the note (null = top), `afterId` directly below (null = bottom). */

@@ -13,6 +13,7 @@ export function makeReminder(partial: Partial<Reminder> = {}): Reminder {
     createdAt: 1,
     updatedAt: 1,
     deletedAt: null,
+    noteId: null,
     ...partial,
   };
 }

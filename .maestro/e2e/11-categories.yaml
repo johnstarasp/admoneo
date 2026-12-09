@@ -10,13 +10,8 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
     timeout: 5000
 - tapOn: "Notes|Σημειώσεις"
 - waitForAnimationToEnd
-- runFlow:
-    file: sub/notes-chip.yaml
-    env:
-      CHIP: "Edit categories"
-- extendedWaitUntil:
-    visible: "New category"
-    timeout: 5000
+# Edit categories is a row of the filter sheet: the sheet closes and the Categories screen opens.
+- runFlow: sub/notes-edit-categories.yaml
 - assertVisible: "General"
 - assertVisible: "Ideas"
 - takeScreenshot: 11a-categories
@@ -102,7 +97,7 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
     notVisible: "Edit category"
     timeout: 5000
 - takeScreenshot: 11e-after-edits
-# A note in Travel.
+# Notes in Travel, in Groceries and in no category (each is saved with Save).
 - runFlow: sub/go-notes-back.yaml
 - tapOn: "Add note"
 - extendedWaitUntil:
@@ -117,18 +112,39 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
 - extendedWaitUntil:
     visible: "Category: Travel"
     timeout: 5000
-- runFlow: sub/go-notes-back.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Flight times, Travel"
     timeout: 5000
-# Delete Travel: confirm, its note moves to No category.
 - runFlow:
-    file: sub/notes-chip.yaml
+    file: sub/new-note.yaml
     env:
-      CHIP: "Edit categories"
+      TITLE: "Loose thought"
+- assertVisible: "Weekly shopping, Groceries.*"
+# Tick two categories: notes from both show, the other one does not; the button names both.
+- runFlow: sub/notes-filter-open.yaml
+- tapOn: "Groceries"
+- tapOn: "Travel"
+- takeScreenshot: 11h-two-ticked
+- tapOn: "Done"
+- waitForAnimationToEnd
+- assertVisible: "Filter: .*, .*"
+- assertVisible: "Weekly shopping.*"
+- assertVisible: "Flight times.*"
+- assertNotVisible: "Loose thought.*"
+- takeScreenshot: 11i-two-categories
+- runFlow:
+    file: sub/notes-filter.yaml
+    env:
+      ITEM: "All notes"
 - extendedWaitUntil:
-    visible: "Travel"
+    visible: "Loose thought.*"
     timeout: 5000
+# Delete Travel: confirm, its note moves to No category.
+- runFlow: sub/notes-edit-categories.yaml
 - tapOn: "Travel"
 - extendedWaitUntil:
     visible: "Edit category"
@@ -164,13 +180,14 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
     timeout: 5000
 - assertNotVisible: "Flight times, Travel"
 - runFlow:
-    file: sub/notes-chip.yaml
+    file: sub/notes-filter.yaml
     env:
-      CHIP: "No category"
+      ITEM: "No category"
 - assertVisible: "Flight times"
+- assertVisible: "Loose thought"
+- assertNotVisible: "Weekly shopping.*"
 - takeScreenshot: 11g-moved-to-no-category
 - runFlow:
-    file: sub/notes-chip.yaml
+    file: sub/notes-filter.yaml
     env:
-      CHIP: "All"
-      DIR: RIGHT
+      ITEM: "All notes"

@@ -4,7 +4,7 @@ import { ActionSheetIOS, Alert } from 'react-native';
 
 import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
-import type { Note, NoteCategory } from '@/domain/notes';
+import { ALL_NOTES, type Note, type NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
@@ -15,13 +15,14 @@ import { useNotesViewModel } from '../use-notes-view-model';
 const mockNotes = {
   listNotes: jest.fn<Promise<Note[]>, []>(),
   listCategories: jest.fn<Promise<NoteCategory[]>, []>(),
-  create: jest.fn(),
+  createWith: jest.fn(),
   move: jest.fn(() => Promise.resolve()),
   pin: jest.fn(() => Promise.resolve()),
   archive: jest.fn(() => Promise.resolve()),
   remove: jest.fn(() => Promise.resolve()),
 };
-jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
+const mockReminders = { loadNoteIdsWithUpcoming: jest.fn<Promise<Set<string>>, []>() };
+jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes, service: mockReminders }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
 const work = makeCategory({ id: 'work', name: 'Work', color: 'orange', position: 1 });
@@ -51,6 +52,7 @@ describe('useNotesViewModel', () => {
     mockNotes.move.mockImplementation(() => Promise.resolve());
     updateSettings({ notesSort: 'manual', notesTipDismissed: false });
     mockNotes.listNotes.mockResolvedValue(NOTES);
+    mockReminders.loadNoteIdsWithUpcoming.mockResolvedValue(new Set(['w1']));
     mockNotes.listCategories.mockResolvedValue([work, home]);
   });
 
@@ -74,9 +76,9 @@ describe('useNotesViewModel', () => {
 
   it('turns drag off under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'archived' }));
+    await act(async () => result.current.toggleFilterArchived());
     expect(result.current.canDrag).toBe(false);
-    await act(async () => result.current.setFilter({ kind: 'all' }));
+    await act(async () => result.current.clearFilter());
     expect(result.current.canDrag).toBe(true);
   });
 
@@ -93,7 +95,7 @@ describe('useNotesViewModel', () => {
 
   it('shows only archived notes under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'archived' }));
+    await act(async () => result.current.toggleFilterArchived());
     expect(ids(result.current.rest)).toEqual(['a1']);
     expect(ids(result.current.pinned)).toEqual([]);
   });
@@ -107,11 +109,44 @@ describe('useNotesViewModel', () => {
     expect(second.result.current.showNoneFilter).toBe(true);
   });
 
-  it('falls back to All when the filtered category disappears', async () => {
+  it('drops a ticked category that disappears', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'gone' }));
-    expect(result.current.filter).toEqual({ kind: 'all' });
+    await act(async () => result.current.toggleFilterCategory('gone'));
+    expect(result.current.filter).toEqual(ALL_NOTES);
     expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2']);
+  });
+
+  it('combines several ticked categories, and No category / Archived with them', async () => {
+    mockNotes.listNotes.mockResolvedValue([...NOTES, makeNote({ id: 'x', position: 9 })]);
+    const { result } = await loaded();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    await act(async () => result.current.toggleFilterCategory('home'));
+    expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2']);
+    await act(async () => result.current.toggleFilterNoCategory());
+    expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2', 'x']);
+    await act(async () => result.current.toggleFilterCategory('home'));
+    await act(async () => result.current.toggleFilterCategory('work'));
+    await act(async () => result.current.toggleFilterArchived());
+    expect(ids(result.current.rest)).toEqual(['a1']);
+    expect(result.current.canDrag).toBe(false);
+  });
+
+  it('opens and closes the filter sheet', async () => {
+    const { result } = await loaded();
+    expect(result.current.filterSheetOpen).toBe(false);
+    await act(async () => result.current.openFilterSheet());
+    expect(result.current.filterSheetOpen).toBe(true);
+    await act(async () => result.current.closeFilterSheet());
+    expect(result.current.filterSheetOpen).toBe(false);
+  });
+
+  it('starts a new note in the one ticked category only', async () => {
+    const { result } = await loaded();
+    expect(result.current.newNoteCategoryId).toBeNull();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    expect(result.current.newNoteCategoryId).toBe('work');
+    await act(async () => result.current.toggleFilterCategory('home'));
+    expect(result.current.newNoteCategoryId).toBeNull();
   });
 
   it('shows the tip once a note exists, until it is dismissed (persisted)', async () => {
@@ -131,7 +166,7 @@ describe('useNotesViewModel', () => {
 
   it('with the Work filter, moving the 2nd visible note to 1st anchors on the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'work' }));
+    await act(async () => result.current.toggleFilterCategory('work'));
     expect(ids(result.current.rest)).toEqual(['w1', 'w2']);
     await act(async () => result.current.onMove('rest', 1, 0));
     // w2 lands directly above w1: between h0 (hidden, above w1 in the full order) and w1.
@@ -141,7 +176,7 @@ describe('useNotesViewModel', () => {
 
   it('moving a note to the visible bottom anchors below its visible neighbour in the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'work' }));
+    await act(async () => result.current.toggleFilterCategory('work'));
     await act(async () => result.current.onMove('rest', 0, 1));
     // w1 lands directly below w2; the archived a1 follows w2 in the full position order.
     expect(mockNotes.move).toHaveBeenCalledWith('w1', 'rest', 'w2', 'a1');
@@ -220,13 +255,31 @@ describe('useNotesViewModel', () => {
     expect(mockNotes.move).not.toHaveBeenCalled();
   });
 
-  it('adds a text note and opens it', async () => {
-    mockNotes.create.mockResolvedValue(makeNote({ id: 'new' }));
+  describe('add note', () => {
+    it('opens a new, unsaved text note at once: no chooser, nothing created, nothing logged yet', async () => {
+      const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const { result } = await loaded();
+      await act(async () => result.current.addNote());
+      expect(sheet).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      expect(mockNotes.createWith).not.toHaveBeenCalled();
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/new', params: {} });
+      expect(loggedEvents()).toEqual([]);
+    });
+
+    it('passes the category of the one ticked category filter', async () => {
+      const { result } = await loaded();
+      await act(async () => result.current.toggleFilterCategory('work'));
+      await act(async () => result.current.addNote());
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/new', params: { categoryId: 'work' } });
+    });
+  });
+
+  it('exposes the notes with an upcoming reminder', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.addNote());
-    expect(mockNotes.create).toHaveBeenCalledWith('text');
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'new' } });
-    expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+    await waitFor(() => expect(result.current.upcomingNoteIds.has('w1')).toBe(true));
+    expect(result.current.upcomingNoteIds.has('h0')).toBe(false);
   });
 
   it('opens a note', async () => {
@@ -248,6 +301,7 @@ describe('useNotesViewModel', () => {
       result.current.onLongPress(NOTES[1]);
       expect(spy.mock.calls[0][0].options).toEqual([
         en.notes.pin,
+        en.notes.makeReminder,
         en.notes.archive,
         en.actions.delete,
         en.actions.cancel,
@@ -271,6 +325,14 @@ describe('useNotesViewModel', () => {
       expect(loggedEvents()).toEqual([['note_archived', undefined]]);
     });
 
+    it('Make reminder opens a new reminder linked to the note', async () => {
+      const spy = sheet();
+      const { result } = await loaded();
+      result.current.onLongPress(NOTES[1]);
+      await act(async () => choose(spy, en.notes.makeReminder));
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'w1' } });
+    });
+
     it('offers only Unarchive, Delete and Cancel for an archived note', async () => {
       const spy = sheet();
       const { result } = await loaded();
@@ -291,6 +353,29 @@ describe('useNotesViewModel', () => {
       const buttons = alert.mock.calls[0][2] ?? [];
       await act(async () => buttons.find((b) => b.style === 'destructive')?.onPress?.());
       expect(mockNotes.remove).toHaveBeenCalledWith('w1');
+    });
+  });
+
+  describe('long press (Android alert)', () => {
+    it('keeps to three buttons: Pin, Make reminder, More actions, then Archive and Delete', async () => {
+      const platform = jest.requireActual<typeof import('react-native')>('react-native').Platform;
+      const original = platform.OS;
+      platform.OS = 'android';
+      try {
+        const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+        const { result } = await loaded();
+        result.current.onLongPress(NOTES[1]);
+        const first = alert.mock.calls[0][2] ?? [];
+        expect(first.map((b) => b.text)).toEqual([en.notes.pin, en.notes.makeReminder, en.notes.moreActions]);
+        first[2].onPress?.();
+        expect((alert.mock.calls[1][2] ?? []).map((b) => b.text)).toEqual([
+          en.actions.cancel,
+          en.notes.archive,
+          en.actions.delete,
+        ]);
+      } finally {
+        platform.OS = original;
+      }
     });
   });
 });

@@ -1,5 +1,6 @@
 import { createNodeDb } from '@test/support/node-db';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { insertLegacyReminder } from '@test/support/legacy-reminder';
 
 import { migrate } from '@/data/db/migrations';
 import type { Db } from '@/data/db/types';
@@ -28,7 +29,7 @@ describe('migrate', () => {
     await old.execAsync(
       'DROP TABLE notes; DROP TABLE note_categories; ALTER TABLE reminders DROP COLUMN note_id; DROP TABLE applied_actions; ALTER TABLE occurrences DROP COLUMN planned_tz; PRAGMA user_version = 1',
     );
-    await new ReminderRepository(old).upsert(makeReminder());
+    await insertLegacyReminder(old, makeReminder());
     await migrate(old);
     expect(await new ReminderRepository(old).get('r1')).toEqual(makeReminder());
     const repo = new AppliedActionRepository(old);
@@ -42,7 +43,7 @@ describe('migrate v2 → v3', () => {
     // A v2 schema as shipped: occurrences without planned_tz.
     await migrate(old);
     await old.execAsync('DROP TABLE notes; DROP TABLE note_categories; ALTER TABLE reminders DROP COLUMN note_id; ALTER TABLE occurrences DROP COLUMN planned_tz; PRAGMA user_version = 2');
-    await new ReminderRepository(old).upsert(makeReminder());
+    await insertLegacyReminder(old, makeReminder());
     await old.runAsync(
       `INSERT INTO occurrences (id, reminder_id, scheduled_at, fire_at, status, snooze_count, completed_at, updated_at, deleted_at)
        VALUES ('o1', 'r1', 1000000, 1600000, 'done', 2, 1700000, 5, NULL)`,

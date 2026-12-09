@@ -44,6 +44,7 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   note_archived: {},
   notes_reordered: {},
   category_created: {},
+  note_to_reminder: {},
 };
 
 export const SCREEN_NAMES: readonly string[] = [

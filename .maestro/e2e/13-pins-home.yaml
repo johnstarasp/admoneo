@@ -1,0 +1,102 @@
+appId: com.johnstarasp.reminderapp
+name: Home pins - four pinned notes show as three plus See all; a pin opens its note; See all opens Notes
+# Starts from a clean state (the consent card is answered; no sign-in card yet, so Home shows up to three pins).
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+# A reminder, so Home has a Next up card under the pins.
+- runFlow:
+    file: sub/add-reminder.yaml
+    env:
+      TITLE: "Water the plants"
+      CHIP: "In 30 min"
+      MODE: "Notification"
+      REPEAT: "Never"
+- assertNotVisible: "Pinned notes"
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+- runFlow:
+    file: sub/new-pinned-note.yaml
+    env:
+      TITLE: "Gate code"
+- runFlow:
+    file: sub/new-pinned-note.yaml
+    env:
+      TITLE: "Wi-Fi password"
+- runFlow:
+    file: sub/new-pinned-note.yaml
+    env:
+      TITLE: "Book list"
+- runFlow:
+    file: sub/new-pinned-note.yaml
+    env:
+      TITLE: "Gift ideas"
+- takeScreenshot: 13a-notes-four-pinned
+# Home: three pins (the first three of the Notes list's order), See all, and Next up still on screen.
+- runFlow: sub/go-home-tab.yaml
+- extendedWaitUntil:
+    visible: "Pinned notes"
+    timeout: 5000
+- assertVisible: "See all notes"
+- assertVisible: "Gate code, pinned note"
+- assertVisible: "Wi-Fi password, pinned note"
+- assertVisible: "Book list, pinned note"
+- assertNotVisible: "Gift ideas, pinned note"
+- assertVisible: "Next up: Water the plants.*"
+- takeScreenshot: 13b-home-pins
+# A pin opens its note.
+- tapOn: "Book list, pinned note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- assertVisible: "Book list"
+- assertVisible: "Unpin"
+- takeScreenshot: 13c-pin-opened-note
+- runFlow: sub/go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "Pinned notes"
+    timeout: 5000
+# See all lands on the Notes tab.
+- tapOn: "See all notes"
+- extendedWaitUntil:
+    visible: "Add note"
+    timeout: 5000
+- tapOn:
+    text: "Got it"
+    optional: true
+# On the SE the native search bar can take focus when the tab opens; its Close (x) puts the keyboard down.
+- tapOn:
+    text: "Close|Κλείσιμο"
+    optional: true
+- assertVisible: "Gate code, pinned"
+- assertVisible: "Pinned"
+- takeScreenshot: 13d-see-all-notes
+# Unpinning the first on Notes leaves exactly three: the fourth moves up and See all goes away.
+- longPressOn: "Gate code, pinned"
+- runFlow:
+    file: sub/note-menu-action.yaml
+    env:
+      ACTION: "Unpin"
+- extendedWaitUntil:
+    visible: "Gate code"
+    timeout: 5000
+- runFlow: sub/go-home-tab.yaml
+- extendedWaitUntil:
+    visible: "Gift ideas, pinned note"
+    timeout: 5000
+- assertNotVisible: "See all notes"
+- assertNotVisible: "Gate code, pinned note"
+- takeScreenshot: 13e-home-three-pins

@@ -13,11 +13,13 @@ import type { NoteSection } from '@/services/note-service';
 import { space, useTheme } from '@/theme';
 
 import { ManualNotesList } from './components/ManualNotesList';
+import { FilterSheet } from './components/FilterSheet';
 import { NotesEmptyState } from './components/NotesEmptyState';
 import { NotesListHeader } from './components/NotesListHeader';
 import { SortedNotesList } from './components/SortedNotesList';
 import { SortMenuButton } from './components/SortMenuButton';
 import { FAB_CLEARANCE } from './constants';
+import type { FilterLabel } from './filter-label';
 import { styles } from './NotesScreen.styles';
 
 type NotesScreenProps = {
@@ -27,8 +29,12 @@ type NotesScreenProps = {
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
+  /** Ids of notes with an upcoming reminder. */
+  upcomingNoteIds: ReadonlySet<string>;
   filter: NotesFilter;
   showNoneFilter: boolean;
+  filterLabel: FilterLabel;
+  filterSheetOpen: boolean;
   showTip: boolean;
   /** The empty state's texts, or null while there are notes to show. */
   empty: { title: string; body: string | null } | null;
@@ -38,7 +44,12 @@ type NotesScreenProps = {
   onChangeQuery: (query: string) => void;
   onSearchButtonPress: () => void;
   onClearSearch: () => void;
-  onChangeFilter: (filter: NotesFilter) => void;
+  onOpenFilter: () => void;
+  onCloseFilter: () => void;
+  onToggleFilterCategory: (id: string) => void;
+  onToggleFilterNoCategory: () => void;
+  onToggleFilterArchived: () => void;
+  onClearFilter: () => void;
   onEditCategories: () => void;
   onDismissTip: () => void;
   onOpenNote: (id: string) => void;
@@ -49,7 +60,7 @@ type NotesScreenProps = {
   onSortPress: () => void;
 };
 
-/** The Notes tab: tip, search, filter chips, Pinned then the rest (draggable in My order), and the + button. */
+/** The Notes tab: tip, search, the filter button and sheet, Pinned then the rest (draggable in My order), and the + button. */
 export const NotesScreen = ({
   sort,
   canDrag,
@@ -57,8 +68,11 @@ export const NotesScreen = ({
   pinned,
   rest,
   categories,
+  upcomingNoteIds,
   filter,
   showNoneFilter,
+  filterLabel,
+  filterSheetOpen,
   showTip,
   empty,
   query,
@@ -67,7 +81,12 @@ export const NotesScreen = ({
   onChangeQuery,
   onSearchButtonPress,
   onClearSearch,
-  onChangeFilter,
+  onOpenFilter,
+  onCloseFilter,
+  onToggleFilterCategory,
+  onToggleFilterNoCategory,
+  onToggleFilterArchived,
+  onClearFilter,
   onEditCategories,
   onDismissTip,
   onOpenNote,
@@ -89,11 +108,8 @@ export const NotesScreen = ({
       query={query}
       searchPlaceholder={searchPlaceholder}
       onChangeQuery={onChangeQuery}
-      categories={categories}
-      filter={filter}
-      showNoneFilter={showNoneFilter}
-      onChangeFilter={onChangeFilter}
-      onEditCategories={onEditCategories}
+      filterLabel={filterLabel}
+      onOpenFilter={onOpenFilter}
     />
   );
   const emptyState = empty ? <NotesEmptyState title={empty.title} body={empty.body} /> : null;
@@ -102,14 +118,14 @@ export const NotesScreen = ({
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,
     paddingHorizontal: space.lg,
   };
-  const rows = { pinned, rest, categories, header, empty: emptyState, contentContainerStyle, onOpenNote, onLongPressNote };
+  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, onLongPressNote };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
           headerRight: () => <SortMenuButton onPress={onSortPress} />,
-          // iOS searches in the native header bar; Android has a field above the chips.
+          // iOS searches in the native header bar; Android has a field above the filter button.
           headerSearchBarOptions: isIos
             ? {
                 ref: searchBarRef,
@@ -123,6 +139,18 @@ export const NotesScreen = ({
         }}
       />
       {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} dragPans={dragPans} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
+      <FilterSheet
+        visible={filterSheetOpen}
+        categories={categories}
+        filter={filter}
+        showNoCategory={showNoneFilter}
+        onToggleCategory={onToggleFilterCategory}
+        onToggleNoCategory={onToggleFilterNoCategory}
+        onToggleArchived={onToggleFilterArchived}
+        onClear={onClearFilter}
+        onEditCategories={onEditCategories}
+        onClose={onCloseFilter}
+      />
       <AddButtonContainer
         onPress={onAdd}
         accessibilityLabel={t('notes.addNote')}

@@ -129,4 +129,15 @@ describe('useAutosave', () => {
     expect(flushed).toBe(true);
     expect(save).toHaveBeenCalledTimes(2);
   });
+  it('markSaved takes a value as already stored: it is not saved again', async () => {
+    const { save, rerender, result } = await setup();
+    await rerender({ value: { title: 'a', body: '' } });
+    const stored = { title: 'b', body: '' };
+    await act(async () => result.current.markSaved(stored));
+    await rerender({ value: stored });
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(save).not.toHaveBeenCalled();
+    await act(() => result.current.flush());
+    expect(save).not.toHaveBeenCalled();
+  });
 });

@@ -1,26 +1,32 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
-import type { TextInput } from 'react-native';
+import { Text, type TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
-import { categoryColor } from '@/theme/category-colors';
 import { makeCategory } from '@test/support/fixtures';
 
+import { NOTE_KEYBOARD_OFFSET } from '../constants';
 import { NoteScreen } from '../NoteScreen';
 
-// Renders the header's right side in place, so the test can see the Done button; counts header updates.
+// Renders the header's sides in place, so the test can see Done, Cancel and Save; counts header updates.
 let mockHeaderRenders = 0;
 jest.mock('expo-router', () => ({
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => {
+    Screen: ({ options }: { options?: { headerLeft?: () => ReactNode; headerRight?: () => ReactNode } }) => {
       mockHeaderRenders += 1;
-      return options?.headerRight?.() ?? null;
+      return (
+        <>
+          {options?.headerLeft?.() ?? null}
+          {options?.headerRight?.() ?? null}
+        </>
+      );
     },
   },
 }));
+jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 jest.mock('expo-symbols', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
@@ -41,8 +47,15 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onSubmitTitle: jest.fn(),
   onChangeTitle: jest.fn(),
   onChangeBody: jest.fn(),
-  keyboardVisible: false,
+  headerAction: 'more',
   onDone: jest.fn(),
+  onCancel: jest.fn(),
+  onSave: jest.fn(),
+  canSave: false,
+  showActions: true,
+  onMore: jest.fn(),
+  checklist: null,
+  bodyEditable: true,
   categories: [work, groceries],
   category: work,
   onChangeCategory: jest.fn(),
@@ -51,6 +64,8 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onTogglePin: jest.fn(),
   onToggleArchive: jest.fn(),
   onDelete: jest.fn(),
+  onMakeReminder: jest.fn(),
+  reminders: null,
   ...over,
 });
 
@@ -95,18 +110,57 @@ describe('NoteScreen', () => {
     expect(props.onSubmitTitle).toHaveBeenCalled();
   });
 
-  it('shows Done only while the keyboard is visible; Done reports a press', async () => {
-    await renderScreen(baseProps({ keyboardVisible: false }));
-    expect(screen.queryByText(en.actions.done)).toBeNull();
-
-    const props = baseProps({ keyboardVisible: true });
+  it('shows Done in the header instead of More when asked; Done reports a press', async () => {
+    const props = baseProps({ headerAction: 'done' });
     await renderScreen(props);
+    expect(screen.queryByRole('button', { name: en.notes.moreActions })).toBeNull();
     await fireEvent.press(screen.getByText(en.actions.done));
     expect(props.onDone).toHaveBeenCalled();
   });
 
+  it('shows More in the header otherwise; More reports a press', async () => {
+    const props = baseProps({ headerAction: 'more' });
+    await renderScreen(props);
+    expect(screen.queryByText(en.actions.done)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+    expect(props.onMore).toHaveBeenCalled();
+  });
+
+  it('keeps the focused field a little above the keyboard, not flush against it', async () => {
+    await renderScreen(baseProps());
+    expect(screen.getByTestId('note-scroll').props.bottomOffset).toBe(NOTE_KEYBOARD_OFFSET);
+    expect(NOTE_KEYBOARD_OFFSET).toBeGreaterThanOrEqual(24);
+  });
+
+  it('keeps the same scroll view component for text and checklist, so a convert never swaps it', async () => {
+    const view = await renderScreen(baseProps());
+    const scroller = () => screen.getByTestId('note-scroll').props.ScrollViewComponent;
+    const forText = scroller();
+    expect(forText).toBeDefined();
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <NoteScreen {...baseProps({ checklist: <Text>list</Text> })} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(scroller()).toBe(forText);
+  });
+
+  it('makes the body read-only while a convert is running', async () => {
+    await renderScreen(baseProps({ bodyEditable: false }));
+    expect(screen.getByLabelText(en.notes.bodyPlaceholder).props.editable).toBe(false);
+  });
+
+  it('shows the checklist instead of the body for a checklist note', async () => {
+    await renderScreen(baseProps({ checklist: <Text testID="checklist-slot">list</Text> }));
+    expect(screen.getByTestId('checklist-slot')).toBeTruthy();
+    expect(screen.queryByLabelText(en.notes.bodyPlaceholder)).toBeNull();
+    expect(screen.getByDisplayValue('Groceries')).toBeTruthy();
+  });
+
   it('does not update the header options while typing', async () => {
-    const props = baseProps({ keyboardVisible: true });
+    const props = baseProps({ headerAction: 'done' });
     const view = await renderScreen(props);
     const before = mockHeaderRenders;
     await view.rerender(
@@ -125,7 +179,7 @@ describe('NoteScreen', () => {
     const row = screen.getByTestId('note-category-row');
     expect(within(row).getByText('Work')).toBeTruthy();
     expect(within(row).getByTestId('symbol-briefcase.fill')).toBeTruthy();
-    expect(within(row).getByTestId('note-category-dot')).toHaveStyle({ backgroundColor: categoryColor('orange', 'light') });
+    expect(within(row).queryByTestId('note-category-dot')).toBeNull();
   });
 
   it('shows "No category" when there is none', async () => {
@@ -174,10 +228,53 @@ describe('NoteScreen', () => {
     expect(screen.getByRole('button', { name: en.notes.unpin })).toBeTruthy();
   });
 
+  it('offers Make reminder for a live note, with a short visible label', async () => {
+    const props = baseProps();
+    await renderScreen(props);
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.makeReminder }));
+    expect(props.onMakeReminder).toHaveBeenCalled();
+    expect(screen.getByText(en.notes.reminderAction)).toBeTruthy();
+  });
+
+  it('hides Make reminder for an archived note (Ruling 5)', async () => {
+    await renderScreen(baseProps({ archived: true }));
+    expect(screen.queryByRole('button', { name: en.notes.makeReminder })).toBeNull();
+    expect(screen.getByRole('button', { name: en.notes.unarchive })).toBeTruthy();
+  });
+
+  it("shows the note's Reminders section below the body", async () => {
+    await renderScreen(baseProps({ reminders: <Text testID="reminders-slot">rows</Text> }));
+    expect(screen.getByTestId('reminders-slot')).toBeTruthy();
+  });
+
   it('offers Unarchive and no Pin for an archived note', async () => {
     await renderScreen(baseProps({ archived: true }));
     expect(screen.getByRole('button', { name: en.notes.unarchive })).toBeTruthy();
     expect(screen.queryByRole('button', { name: en.notes.pin })).toBeNull();
     expect(screen.queryByRole('button', { name: en.notes.unpin })).toBeNull();
+  });
+
+  describe('a new note', () => {
+    const newNote = (over: Partial<Props> = {}) =>
+      baseProps({ headerAction: 'save', showActions: false, title: '', body: '', ...over });
+
+    it('has Cancel, More and a disabled Save while empty, and no bottom actions', async () => {
+      const props = newNote();
+      await renderScreen(props);
+      expect(screen.getByRole('button', { name: en.actions.save })).toBeDisabled();
+      expect(screen.getByRole('button', { name: en.notes.moreActions })).toBeTruthy();
+      for (const name of [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete]) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.cancel }));
+      expect(props.onCancel).toHaveBeenCalled();
+    });
+
+    it('Save reports a press once it can save', async () => {
+      const props = newNote({ canSave: true, title: 'Shop' });
+      await renderScreen(props);
+      await fireEvent.press(screen.getByRole('button', { name: en.actions.save }));
+      expect(props.onSave).toHaveBeenCalled();
+    });
   });
 });

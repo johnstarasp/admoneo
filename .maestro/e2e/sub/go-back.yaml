@@ -1,11 +1,11 @@
 appId: com.johnstarasp.reminderapp
-# Back to Home: iOS header back button (titled with Home's title), Android system back.
+# Back to Home: iOS header back button (titled with the tab it came from; the tab navigator may say Notes after a visit there), Android system back.
 ---
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn: "Reminders|Υπενθυμίσεις|Go back|Πίσω"
+      - tapOn: "Reminders|Υπενθυμίσεις|Notes|Σημειώσεις|Go back|Πίσω"
 - runFlow:
     when:
       platform: Android

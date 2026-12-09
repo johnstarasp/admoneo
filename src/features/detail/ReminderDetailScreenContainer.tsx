@@ -10,12 +10,17 @@ import { useLocale } from '@/i18n/use-locale';
 import { space, useTheme } from '@/theme';
 
 import { DetailNotFound } from './components/DetailNotFound';
-import { editReminder, goBack } from './detail-navigation';
+import { editReminder, goBack, openNote } from './detail-navigation';
 import { ReminderDetailScreen } from './ReminderDetailScreen';
 import { styles } from './ReminderDetailScreen.styles';
 import { useReminderDetailViewModel } from './use-reminder-detail-view-model';
 
-type ReminderDetailScreenContainerProps = { reminderId: string; focusOccurrenceId?: string };
+type ReminderDetailScreenContainerProps = {
+  reminderId: string;
+  focusOccurrenceId?: string;
+  /** The note whose screen opened this detail (route `?fromNoteId=`); "From note" goes back to it. */
+  fromNoteId?: string;
+};
 
 /**
  * Reminder detail's behaviour: the view model, haptics and confirms around each action, and the
@@ -26,12 +31,16 @@ type ReminderDetailScreenContainerProps = { reminderId: string; focusOccurrenceI
  * highlighted card with a full-width Done, scrolled into view and given screen-reader focus;
  * otherwise (already done, skipped, ...) the screen is the normal detail.
  */
-export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }: ReminderDetailScreenContainerProps) => {
+export const ReminderDetailScreenContainer = ({
+  reminderId,
+  focusOccurrenceId,
+  fromNoteId: openedFromNoteId,
+}: ReminderDetailScreenContainerProps) => {
   const vm = useReminderDetailViewModel(reminderId, goBack);
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
-  const { reminder, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
+  const { reminder, fromNote, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
   const dayAt = useCallback(
     (ms: number) => t('detail.dayAt', { day: formatDayHeader(ms, lang), time: formatTime(ms, lang, uses24h) }),
     [t, lang, uses24h],
@@ -66,6 +75,10 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
     }
   }, [reminder, onDelete, onSkip, onDeleteReminder, t]);
   const edit = useCallback(() => editReminder(reminderId), [reminderId]);
+  const fromNoteId = fromNote?.id ?? null;
+  const openFromNote = useCallback(() => {
+    if (fromNoteId) openNote(fromNoteId, openedFromNoteId);
+  }, [fromNoteId, openedFromNoteId]);
 
   if (!vm.isLoaded) return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
   if (!reminder) return <DetailNotFound onBack={goBack} />;
@@ -80,6 +93,8 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
   return (
     <ReminderDetailScreen
       reminder={reminder}
+      fromNoteTitle={fromNote ? fromNote.title || t('notes.untitled') : null}
+      onOpenNote={openFromNote}
       scheduleLabel={vm.scheduleLabel}
       pending={pending}
       pendingWhen={pending ? dayAt(pending.fireAt) : ''}

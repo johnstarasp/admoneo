@@ -1,0 +1,7 @@
+appId: com.johnstarasp.reminderapp
+# Open the filter sheet from the button under the search bar ("Filter: <what is ticked>").
+---
+- tapOn: "Filter: .*"
+- extendedWaitUntil:
+    visible: "Edit categories"
+    timeout: 5000

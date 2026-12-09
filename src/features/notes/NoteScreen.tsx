@@ -1,4 +1,4 @@
-import type { ComponentRef, RefObject } from 'react';
+import type { ComponentRef, ReactElement, RefObject } from 'react';
 import { TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
@@ -7,10 +7,11 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
+import { ChecklistScrollView } from './checklist-scroll-view';
 import { CategoryPickerContainer } from './components/CategoryPickerContainer';
 import { NoteActions } from './components/NoteActions';
 import { NoteHeader } from './components/NoteHeader';
-import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from './constants';
+import { NOTE_BODY_MAX_LENGTH, NOTE_KEYBOARD_OFFSET, NOTE_TITLE_MAX_LENGTH } from './constants';
 import { styles } from './NoteScreen.styles';
 
 type NoteScreenProps = {
@@ -22,9 +23,26 @@ type NoteScreenProps = {
   onSubmitTitle: () => void;
   onChangeTitle: (title: string) => void;
   onChangeBody: (body: string) => void;
-  /** The header shows Done while the keyboard is up. `onDone` should be stable, so typing does not reset the header. */
-  keyboardVisible: boolean;
+  /**
+   * The header: Done or More for a stored note, Cancel / More / Save for a new one. The handlers should be
+   * stable, so typing does not reset the header.
+   */
+  headerAction: 'done' | 'more' | 'save';
   onDone: () => void;
+  /** A new note: leave without saving (asks first when something was typed). */
+  onCancel: () => void;
+  /** A new note: store it and close. */
+  onSave: () => void;
+  /** A new note has something in it: Save is enabled. */
+  canSave: boolean;
+  /** Pin / Make reminder / Archive / Delete along the bottom; a new note has none until saved. */
+  showActions: boolean;
+  /** More: the note's menu (convert text ↔ checklist). */
+  onMore: () => void;
+  /** A checklist note's items editor, shown instead of the body; null for a text note. */
+  checklist: ReactElement | null;
+  /** False while a convert runs: the body is read-only. */
+  bodyEditable: boolean;
   categories: NoteCategory[];
   category: NoteCategory | null;
   onChangeCategory: (id: string | null) => void;
@@ -33,9 +51,15 @@ type NoteScreenProps = {
   onTogglePin: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
+  onMakeReminder: () => void;
+  /** The note's Reminders section (reminders made from it), below the body; null for none. */
+  reminders: ReactElement | null;
 };
 
-/** The text note editor: title, category line and body, with Pin / Archive / Delete along the bottom. */
+/**
+ * The note editor: title, category line, the body (text or checklist) and the reminders made from the note,
+ * with Pin / Make reminder / Archive / Delete along the bottom (once the note is stored).
+ */
 export const NoteScreen = ({
   title,
   body,
@@ -44,8 +68,15 @@ export const NoteScreen = ({
   onSubmitTitle,
   onChangeTitle,
   onChangeBody,
-  keyboardVisible,
+  headerAction,
   onDone,
+  onCancel,
+  onSave,
+  canSave,
+  showActions,
+  onMore,
+  checklist,
+  bodyEditable,
   categories,
   category,
   onChangeCategory,
@@ -54,15 +85,29 @@ export const NoteScreen = ({
   onTogglePin,
   onToggleArchive,
   onDelete,
+  onMakeReminder,
+  reminders,
 }: NoteScreenProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <NoteHeader keyboardVisible={keyboardVisible} onDone={onDone} />
+      <NoteHeader
+        action={headerAction}
+        onDone={onDone}
+        onMore={onMore}
+        onCancel={onCancel}
+        onSave={onSave}
+        canSave={canSave}
+      />
       <KeyboardAwareScrollView
+        testID="note-scroll"
+        // A checklist's reorderable list needs this scroll container around it. Always the same one: the keyboard
+        // controller tracks the first scroll view it sees, so it must never be swapped on a convert.
+        ScrollViewComponent={ChecklistScrollView}
         style={styles.fill}
         contentContainerStyle={styles.content}
+        bottomOffset={NOTE_KEYBOARD_OFFSET}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
         <TextInput
@@ -78,32 +123,39 @@ export const NoteScreen = ({
           multiline
           scrollEnabled={false}
           returnKeyType="next"
-          submitBehavior="submit" // keep the keyboard up while focus moves to the body
+          submitBehavior="submit" // keep the keyboard up while focus moves to the body or the first item
           onSubmitEditing={onSubmitTitle}
           style={[typography.headline, styles.input, { color: colors.text }]}
         />
         <CategoryPickerContainer categories={categories} category={category} onChange={onChangeCategory} />
-        <TextInput
-          ref={bodyRef}
-          value={body}
-          onChangeText={onChangeBody}
-          placeholder={t('notes.bodyPlaceholder')}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel={t('notes.bodyPlaceholder')}
-          multiline
-          scrollEnabled={false}
-          maxLength={NOTE_BODY_MAX_LENGTH}
-          maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
-          style={[typography.body, styles.input, styles.body, { color: colors.text }]}
-        />
+        {checklist ?? (
+          <TextInput
+            ref={bodyRef}
+            value={body}
+            editable={bodyEditable}
+            onChangeText={onChangeBody}
+            placeholder={t('notes.bodyPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={t('notes.bodyPlaceholder')}
+            multiline
+            scrollEnabled={false}
+            maxLength={NOTE_BODY_MAX_LENGTH}
+            maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
+            style={[typography.body, styles.input, styles.body, { color: colors.text }]}
+          />
+        )}
+        {reminders}
       </KeyboardAwareScrollView>
-      <NoteActions
-        pinned={pinned}
-        archived={archived}
-        onTogglePin={onTogglePin}
-        onToggleArchive={onToggleArchive}
-        onDelete={onDelete}
-      />
+      {showActions ? (
+        <NoteActions
+          pinned={pinned}
+          archived={archived}
+          onTogglePin={onTogglePin}
+          onToggleArchive={onToggleArchive}
+          onDelete={onDelete}
+          onMakeReminder={onMakeReminder}
+        />
+      ) : null}
     </View>
   );
 };

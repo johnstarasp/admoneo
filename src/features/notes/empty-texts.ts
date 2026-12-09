@@ -11,6 +11,6 @@ export const emptyTexts = (
 ): { title: string; body: string | null } => {
   if (!hasNotes) return { title: t('notes.emptyTitle'), body: t('notes.emptyBody') };
   if (searching) return { title: t('notes.emptySearch'), body: t('notes.emptySearchBody') };
-  if (filter.kind === 'archived') return { title: t('notes.emptyArchived'), body: null };
+  if (filter.archived) return { title: t('notes.emptyArchived'), body: null };
   return { title: t('notes.emptyFilter'), body: null };
 };
