@@ -146,4 +146,10 @@ describe('ChecklistEditor', () => {
     await renderEditor(baseProps({ openItems: [{ id: 'x', text: '', done: false }], doneItems: [] }));
     expect(screen.getByRole('checkbox', { name: en.notes.item })).toBeTruthy();
   });
+
+  it('keeps the open items in the note scroll view (the list does not scroll itself), so a focused item is lifted above the keyboard', async () => {
+    // The keyboard controller lifts an input only inside the nearest scrollable scroll view around it.
+    await renderEditor(baseProps());
+    expect((listHolding('a') as { scrollEnabled?: boolean }).scrollEnabled).toBe(false);
+  });
 });

@@ -76,6 +76,9 @@ export const ChecklistEditor = ({
         keyExtractor={keyOf}
         onReorder={onReorder}
         panGesture={dragPan}
+        // Not a scroll view of its own: the keyboard controller lifts a focused item only when the nearest
+        // scrollable scroll view around it is the note's KeyboardAwareScrollView.
+        scrollEnabled={false}
         keyboardShouldPersistTaps="handled"
       />
       <Pressable onPress={onAddItem} accessibilityLabel={t('notes.addItem')} style={styles.addRow}>
