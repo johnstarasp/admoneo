@@ -120,3 +120,6 @@ export const NOTE_REMINDER_STATE_COLORS = {
   stopped: 'textMuted',
   none: 'textMuted',
 } as const;
+
+/** Space kept between the focused field (title, body or a checklist item) and the top of the keyboard, in points. */
+export const NOTE_KEYBOARD_OFFSET = 24;

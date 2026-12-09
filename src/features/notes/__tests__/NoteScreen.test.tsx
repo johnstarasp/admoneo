@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory } from '@test/support/fixtures';
 
+import { NOTE_KEYBOARD_OFFSET } from '../constants';
 import { NoteScreen } from '../NoteScreen';
 
 // Renders the header's right side in place, so the test can see the Done button; counts header updates.
@@ -115,6 +116,12 @@ describe('NoteScreen', () => {
     expect(screen.queryByText(en.actions.done)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
     expect(props.onMore).toHaveBeenCalled();
+  });
+
+  it('keeps the focused field a little above the keyboard, not flush against it', async () => {
+    await renderScreen(baseProps());
+    expect(screen.getByTestId('note-scroll').props.bottomOffset).toBe(NOTE_KEYBOARD_OFFSET);
+    expect(NOTE_KEYBOARD_OFFSET).toBeGreaterThanOrEqual(24);
   });
 
   it('keeps the same scroll view component for text and checklist, so a convert never swaps it', async () => {

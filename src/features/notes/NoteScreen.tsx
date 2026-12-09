@@ -11,7 +11,7 @@ import { ChecklistScrollView } from './checklist-scroll-view';
 import { CategoryPickerContainer } from './components/CategoryPickerContainer';
 import { NoteActions } from './components/NoteActions';
 import { NoteHeader } from './components/NoteHeader';
-import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from './constants';
+import { NOTE_BODY_MAX_LENGTH, NOTE_KEYBOARD_OFFSET, NOTE_TITLE_MAX_LENGTH } from './constants';
 import { styles } from './NoteScreen.styles';
 
 type NoteScreenProps = {
@@ -85,6 +85,7 @@ export const NoteScreen = ({
         ScrollViewComponent={ChecklistScrollView}
         style={styles.fill}
         contentContainerStyle={styles.content}
+        bottomOffset={NOTE_KEYBOARD_OFFSET}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
         <TextInput
