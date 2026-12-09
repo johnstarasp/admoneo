@@ -11,7 +11,7 @@ import { categoryColor } from '@/theme/category-colors';
 
 import { DRAG_DELAY_MS, DRAG_ICON_SIZE } from '../constants';
 import { styles } from './CategoryListRow.styles';
-import { LIST_ICON_SIZE } from './constants';
+import { LIST_ICON_SIZE, NAME_MAX_FONT_SCALE } from './constants';
 
 type CategoryListRowProps = {
   testID: string;
@@ -52,7 +52,7 @@ export const CategoryListRow = ({
         testID="category-row-main"
         style={styles.main}>
         <Icon name={icon} size={LIST_ICON_SIZE} tint={tint} />
-        <Text variant="headline" style={styles.name}>
+        <Text variant="headline" maxFontSizeMultiplier={NAME_MAX_FONT_SCALE} style={styles.name}>
           {name}
         </Text>
       </Pressable>

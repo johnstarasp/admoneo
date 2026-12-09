@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 
 import { categoryIconSpec } from '../../constants';
+import { NAME_MAX_FONT_SCALE } from '../constants';
 import { CategoryListRow } from '../CategoryListRow';
 
 jest.mock('expo-symbols', () => {
@@ -61,6 +62,12 @@ describe('CategoryListRow', () => {
     await renderRow();
     const icon = screen.getByTestId(`symbol-${categoryIconSpec('person').ios}`);
     expect(icon.props.tintColor).toBe(categoryColor('blue', 'light'));
+  });
+
+  it('stops the name growing at accessibility sizes, so a long Greek word wraps between words, not mid-word', async () => {
+    await renderRow();
+    expect(screen.getByText('Προσωπικά').props.maxFontSizeMultiplier).toBe(NAME_MAX_FONT_SCALE);
+    expect(NAME_MAX_FONT_SCALE).toBeLessThanOrEqual(1.5);
   });
 
   it.each([1, 2])('puts the icon and the name on one row, centred, at font scale %d', async (scale) => {
