@@ -4,6 +4,10 @@ appId: com.johnstarasp.reminderapp
 ---
 - tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd
+# The Settings tab keeps its scroll position: start from the top.
+- scrollUntilVisible:
+    element: "ACCOUNT|ΛΟΓΑΡΙΑΣΜΟΣ|Account|Λογαριασμός"
+    direction: UP
 - tapOn:
     text: ${THEME}
     index: 0

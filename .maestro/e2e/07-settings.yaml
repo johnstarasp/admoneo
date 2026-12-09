@@ -80,11 +80,18 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
     element: "Privacy policy"
     direction: DOWN
     centerElement: true
+# The list now ends right above the tab bar: bring the diagnostics switch clear of the header first.
+- scrollUntilVisible:
+    element: "Helps fix bugs.*"
+    direction: UP
+    centerElement: true
 - tapOn: "0"
 - takeScreenshot: 07l-privacy-on
 - tapOn: "1"
 - takeScreenshot: 07m-privacy-off
-- assertVisible: "Version.*"
+- scrollUntilVisible:
+    element: "Version.*"
+    direction: DOWN
 # Notifications row (On: plain row; Off: opens settings). The name card sits between it and Version.
 - scrollUntilVisible:
     element: "Notifications, .*"

@@ -82,6 +82,8 @@ name: Bottom tabs - switch tabs, push over the tabs and back, labels follow the 
     visible: "Search reminders"
     timeout: 5000
 - tapOn: "Home|Αρχική"
-- extendedWaitUntil:
-    visible: "Reminders"
-    timeout: 5000
+- waitForAnimationToEnd
+# The Home tab keeps its scroll position: back to the top for the title.
+- scrollUntilVisible:
+    element: "Reminders"
+    direction: UP
