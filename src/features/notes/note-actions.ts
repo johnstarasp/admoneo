@@ -8,13 +8,14 @@ import { SORT_OPTIONS } from './constants';
 
 export type NoteActionHandlers = {
   onTogglePin: () => void;
+  onMakeReminder: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
 };
 
 /**
- * A note's long-press actions: Pin / Unpin, Archive, Delete, Cancel; an archived note offers only
- * Unarchive, Delete, Cancel (it cannot be pinned). iOS: action sheet. Android: a native alert, which holds
+ * A note's long-press actions: Pin / Unpin, Make reminder, Archive, Delete, Cancel; an archived note offers only
+ * Unarchive, Delete, Cancel (it can be neither pinned nor given a reminder). iOS: action sheet. Android: a native alert, which holds
  * at most three buttons, so Cancel there is a tap outside or Back.
  */
 export const showNoteActions = (note: Note, heading: string, t: TFunction, handlers: NoteActionHandlers): void => {
@@ -25,6 +26,7 @@ export const showNoteActions = (note: Note, heading: string, t: TFunction, handl
       ]
     : [
         { label: t(note.pinned ? 'notes.unpin' : 'notes.pin'), run: handlers.onTogglePin, destructive: false },
+        { label: t('notes.makeReminder'), run: handlers.onMakeReminder, destructive: false },
         { label: t('notes.archive'), run: handlers.onToggleArchive, destructive: false },
         { label: t('actions.delete'), run: handlers.onDelete, destructive: true },
       ];
@@ -40,15 +42,52 @@ export const showNoteActions = (note: Note, heading: string, t: TFunction, handl
     );
     return;
   }
-  const buttons = actions.map((a) => ({
+  showAndroidActions(heading, actions, t, note.archived);
+};
+
+type Action = { label: string; run: () => void; destructive: boolean };
+
+/** An Android alert holds three buttons: more actions than that go behind a "More actions" button. */
+const showAndroidActions = (heading: string, actions: Action[], t: TFunction, withCancel: boolean): void => {
+  const toButton = (a: Action) => ({
     text: a.label,
     onPress: a.run,
     style: a.destructive ? ('destructive' as const) : ('default' as const),
-  }));
+  });
+  if (actions.length > 3) {
+    const more = { text: t('notes.moreActions'), onPress: () => showAndroidActions(heading, actions.slice(2), t, true) };
+    showAlert(heading, undefined, [...actions.slice(0, 2).map(toButton), more], { cancelable: true });
+    return;
+  }
   // Only two actions: room for an explicit Cancel as well.
-  showAlert(heading, undefined, note.archived ? [{ text: t('actions.cancel'), style: 'cancel' }, ...buttons] : buttons, {
+  const buttons = actions.map(toButton);
+  showAlert(heading, undefined, withCancel ? [{ text: t('actions.cancel'), style: 'cancel' }, ...buttons] : buttons, {
     cancelable: true,
   });
+};
+
+/** What kind of note to create: Text or Checklist (iOS action sheet; Android alert, Cancel is a tap outside). */
+export const showNewNoteChooser = (t: TFunction, onChoose: (kind: 'text' | 'checklist') => void): void => {
+  const kinds = [
+    { label: t('notes.typeText'), kind: 'text' as const },
+    { label: t('notes.typeChecklist'), kind: 'checklist' as const },
+  ];
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: t('notes.newNote'), options: [...kinds.map((k) => k.label), t('actions.cancel')], cancelButtonIndex: kinds.length },
+      (index) => {
+        const choice = kinds[index];
+        if (choice) onChoose(choice.kind);
+      },
+    );
+    return;
+  }
+  showAlert(
+    t('notes.newNote'),
+    undefined,
+    kinds.map((k) => ({ text: k.label, onPress: () => onChoose(k.kind) })),
+    { cancelable: true },
+  );
 };
 
 /** Native confirm before deleting a note. */

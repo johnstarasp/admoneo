@@ -46,6 +46,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   dragPans,
   pinned: [],
   rest: [report, milk],
+  upcomingNoteIds: new Set<string>(),
   categories,
   filter: { kind: 'all' },
   showNoneFilter: false,
@@ -124,6 +125,16 @@ describe('NotesScreen', () => {
     expect(screen.getAllByLabelText(en.notes.reorder)).toHaveLength(2);
     await renderScreen(baseProps({ sort: 'manual', canDrag: false }));
     expect(screen.queryAllByLabelText(en.notes.reorder)).toHaveLength(0);
+  });
+
+  it('shows checklist progress and the reminder mark, both in the row label', async () => {
+    const items = Array.from({ length: 8 }, (_, i) => ({ id: `i${i}`, text: `item ${i}`, done: i < 3 }));
+    const list = makeNote({ id: 'c1', kind: 'checklist', title: 'Trip', items });
+    await renderScreen(baseProps({ rest: [list, milk], upcomingNoteIds: new Set(['c1']) }));
+    expect(screen.getByText('3/8')).toBeTruthy();
+    expect(within(screen.getByTestId('note-row-c1')).getByTestId('symbol-alarm.fill')).toBeTruthy();
+    expect(within(screen.getByTestId('note-row-g1')).queryByTestId('symbol-alarm.fill')).toBeNull();
+    expect(screen.getByLabelText(/Trip.*3 of 8 done.*reminder set/)).toBeTruthy();
   });
 
   it('opens a note on press and reports a long press', async () => {

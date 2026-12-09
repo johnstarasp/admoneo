@@ -10,8 +10,8 @@ import type { NoteSection } from '@/services/note-service';
 import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
-import { confirmDeleteNote, showNoteActions } from './note-actions';
-import { openNote } from './notes-navigation';
+import { confirmDeleteNote, showNewNoteChooser, showNoteActions } from './note-actions';
+import { openNewReminderFromNote, openNote } from './notes-navigation';
 
 export type NotesViewModel = {
   pinned: Note[];
@@ -42,13 +42,17 @@ export type NotesViewModel = {
   /** Move up (-1) or down (+1) one place within its section (the rows' accessibility actions). Stable identity. */
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   openNote: (id: string) => void;
-  addNote: () => Promise<void>;
+  /** Notes with an upcoming reminder, by id. */
+  upcomingNoteIds: ReadonlySet<string>;
+  /** Asks Text or Checklist, then creates the note and opens it. */
+  addNote: () => void;
   onLongPress: (note: Note) => void;
 };
 
 const ALL: NotesFilter = { kind: 'all' };
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
 const EMPTY: Loaded = { notes: [], categories: [] };
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /** A section's order as just dropped (visible list) and as it will be stored (full order), by note id. */
 type SectionOrder = { visible: string[]; full: string[] };
@@ -87,7 +91,7 @@ const fullOrder = (notes: Note[], section: NoteSection): Note[] =>
 const report = (op: string) => (e: unknown) => telemetry.captureException(e, { op });
 
 export const useNotesViewModel = (): NotesViewModel => {
-  const { notes: service } = useServices();
+  const { notes: service, service: reminders } = useServices();
   const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
   const [chosenFilter, setFilter] = useState<NotesFilter>(ALL);
@@ -98,6 +102,8 @@ export const useNotesViewModel = (): NotesViewModel => {
     return { notes, categories };
   }, [service]);
   const { data, error } = useLiveQuery(load);
+  const loadUpcoming = useCallback(() => reminders.loadNoteIdsWithUpcoming(), [reminders]);
+  const { data: upcomingNoteIds = NO_IDS } = useLiveQuery(loadUpcoming);
   const isLoaded = data !== undefined || error !== null;
   const { notes, categories: allCategories } = data ?? EMPTY;
 
@@ -169,15 +175,19 @@ export const useNotesViewModel = (): NotesViewModel => {
     [],
   );
 
-  const addNote = useCallback(async () => {
-    try {
-      const note = await service.create('text');
-      analytics.event('note_created', { kind: 'text' });
-      openNote(note.id);
-    } catch (e) {
-      report('notes.create')(e);
-    }
-  }, [service]);
+  const create = useCallback(
+    async (kind: 'text' | 'checklist') => {
+      try {
+        const note = await service.create(kind);
+        analytics.event('note_created', { kind });
+        openNote(note.id);
+      } catch (e) {
+        report('notes.create')(e);
+      }
+    },
+    [service],
+  );
+  const addNote = useCallback(() => showNewNoteChooser(t, (kind) => void create(kind)), [t, create]);
 
   const onLongPress = useCallback(
     (note: Note) => {
@@ -187,6 +197,7 @@ export const useNotesViewModel = (): NotesViewModel => {
           service.pin(note.id, !note.pinned).catch(report('notes.pin'));
           if (!note.pinned) analytics.event('note_pinned');
         },
+        onMakeReminder: () => openNewReminderFromNote(note.id),
         onToggleArchive: () => {
           service.archive(note.id, !note.archived).catch(report('notes.archive'));
           if (!note.archived) analytics.event('note_archived');
@@ -220,6 +231,7 @@ export const useNotesViewModel = (): NotesViewModel => {
     onMove,
     onMoveStep,
     openNote,
+    upcomingNoteIds,
     addNote,
     onLongPress,
   };

@@ -11,6 +11,7 @@ type DraggableNoteRowContainerProps = {
   note: Note;
   category: NoteCategory | undefined;
   canDrag: boolean;
+  hasUpcomingReminder: boolean;
   section: NoteSection;
   isFirst: boolean;
   isLast: boolean;
@@ -37,6 +38,7 @@ const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainer
   a.note.updatedAt === b.note.updatedAt &&
   sameCategory(a.category, b.category) &&
   a.canDrag === b.canDrag &&
+  a.hasUpcomingReminder === b.hasUpcomingReminder &&
   a.section === b.section &&
   a.isFirst === b.isFirst &&
   a.isLast === b.isLast &&

@@ -36,6 +36,7 @@ export const NotesScreenContainer = () => {
       pinned={vm.pinned}
       rest={vm.rest}
       categories={vm.categories}
+      upcomingNoteIds={vm.upcomingNoteIds}
       filter={vm.filter}
       showNoneFilter={vm.showNoneFilter}
       showTip={vm.showTip}

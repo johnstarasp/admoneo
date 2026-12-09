@@ -11,5 +11,6 @@ export const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   icon: { paddingTop: 2 },
   title: { flex: 1 },
+  progress: { paddingTop: 2 },
   handle: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
 });

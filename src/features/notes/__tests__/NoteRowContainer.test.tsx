@@ -26,6 +26,7 @@ const props = (over: Partial<NoteRowContainerProps> = {}): NoteRowContainerProps
   category: makeCategory({ id: 'c1', name: 'Shop', color: 'green', icon: 'cart' }),
   onOpen,
   onLongPress,
+  hasUpcomingReminder: false,
   section: 'rest',
   isFirst: true,
   isLast: false,
@@ -47,6 +48,7 @@ describe('NoteRowContainer memo', () => {
   it.each<[string, Partial<NoteRowContainerProps>]>([
     ['the note changed', { note: makeNote({ id: 'n1', title: 'Oat milk', categoryId: 'c1', updatedAt: 6 }) }],
     ['the category look changed', { category: makeCategory({ id: 'c1', name: 'Shop', color: 'red', icon: 'cart' }) }],
+    ['its reminder mark changed', { hasUpcomingReminder: true }],
     ['its place changed', { isLast: true }],
     ['dragging was turned off', { onMoveStep: undefined }],
   ])('re-renders when %s', async (_why, over) => {

@@ -27,6 +27,8 @@ type NotesScreenProps = {
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
+  /** Ids of notes with an upcoming reminder. */
+  upcomingNoteIds: ReadonlySet<string>;
   filter: NotesFilter;
   showNoneFilter: boolean;
   showTip: boolean;
@@ -57,6 +59,7 @@ export const NotesScreen = ({
   pinned,
   rest,
   categories,
+  upcomingNoteIds,
   filter,
   showNoneFilter,
   showTip,
@@ -102,7 +105,7 @@ export const NotesScreen = ({
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,
     paddingHorizontal: space.lg,
   };
-  const rows = { pinned, rest, categories, header, empty: emptyState, contentContainerStyle, onOpenNote, onLongPressNote };
+  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, onLongPressNote };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>

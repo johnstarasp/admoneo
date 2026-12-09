@@ -21,7 +21,8 @@ const mockNotes = {
   archive: jest.fn(() => Promise.resolve()),
   remove: jest.fn(() => Promise.resolve()),
 };
-jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
+const mockReminders = { loadNoteIdsWithUpcoming: jest.fn<Promise<Set<string>>, []>() };
+jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes, service: mockReminders }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
 const work = makeCategory({ id: 'work', name: 'Work', color: 'orange', position: 1 });
@@ -51,6 +52,7 @@ describe('useNotesViewModel', () => {
     mockNotes.move.mockImplementation(() => Promise.resolve());
     updateSettings({ notesSort: 'manual', notesTipDismissed: false });
     mockNotes.listNotes.mockResolvedValue(NOTES);
+    mockReminders.loadNoteIdsWithUpcoming.mockResolvedValue(new Set(['w1']));
     mockNotes.listCategories.mockResolvedValue([work, home]);
   });
 
@@ -220,13 +222,46 @@ describe('useNotesViewModel', () => {
     expect(mockNotes.move).not.toHaveBeenCalled();
   });
 
-  it('adds a text note and opens it', async () => {
-    mockNotes.create.mockResolvedValue(makeNote({ id: 'new' }));
+  describe('add note chooser', () => {
+    const chooser = () => jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+
+    it('asks for Text or Checklist, then creates a text note and opens it', async () => {
+      const spy = chooser();
+      mockNotes.create.mockResolvedValue(makeNote({ id: 'new' }));
+      const { result } = await loaded();
+      await act(async () => result.current.addNote());
+      expect(spy.mock.calls[0][0].options).toEqual([en.notes.typeText, en.notes.typeChecklist, en.actions.cancel]);
+      expect(mockNotes.create).not.toHaveBeenCalled();
+      await act(async () => spy.mock.calls[0][1](0));
+      expect(mockNotes.create).toHaveBeenCalledWith('text');
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'new' } });
+      expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+    });
+
+    it('creates a checklist note and opens it', async () => {
+      const spy = chooser();
+      mockNotes.create.mockResolvedValue(makeNote({ id: 'cl' }));
+      const { result } = await loaded();
+      await act(async () => result.current.addNote());
+      await act(async () => spy.mock.calls[0][1](1));
+      expect(mockNotes.create).toHaveBeenCalledWith('checklist');
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'cl' } });
+      expect(loggedEvents()).toEqual([['note_created', { kind: 'checklist' }]]);
+    });
+
+    it('creates nothing on Cancel', async () => {
+      const spy = chooser();
+      const { result } = await loaded();
+      await act(async () => result.current.addNote());
+      await act(async () => spy.mock.calls[0][1](2));
+      expect(mockNotes.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('exposes the notes with an upcoming reminder', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.addNote());
-    expect(mockNotes.create).toHaveBeenCalledWith('text');
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'new' } });
-    expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+    await waitFor(() => expect(result.current.upcomingNoteIds.has('w1')).toBe(true));
+    expect(result.current.upcomingNoteIds.has('h0')).toBe(false);
   });
 
   it('opens a note', async () => {
@@ -248,6 +283,7 @@ describe('useNotesViewModel', () => {
       result.current.onLongPress(NOTES[1]);
       expect(spy.mock.calls[0][0].options).toEqual([
         en.notes.pin,
+        en.notes.makeReminder,
         en.notes.archive,
         en.actions.delete,
         en.actions.cancel,
@@ -271,6 +307,14 @@ describe('useNotesViewModel', () => {
       expect(loggedEvents()).toEqual([['note_archived', undefined]]);
     });
 
+    it('Make reminder opens a new reminder linked to the note', async () => {
+      const spy = sheet();
+      const { result } = await loaded();
+      result.current.onLongPress(NOTES[1]);
+      await act(async () => choose(spy, en.notes.makeReminder));
+      expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'w1' } });
+    });
+
     it('offers only Unarchive, Delete and Cancel for an archived note', async () => {
       const spy = sheet();
       const { result } = await loaded();
@@ -291,6 +335,29 @@ describe('useNotesViewModel', () => {
       const buttons = alert.mock.calls[0][2] ?? [];
       await act(async () => buttons.find((b) => b.style === 'destructive')?.onPress?.());
       expect(mockNotes.remove).toHaveBeenCalledWith('w1');
+    });
+  });
+
+  describe('long press (Android alert)', () => {
+    it('keeps to three buttons: Pin, Make reminder, More actions, then Archive and Delete', async () => {
+      const platform = jest.requireActual<typeof import('react-native')>('react-native').Platform;
+      const original = platform.OS;
+      platform.OS = 'android';
+      try {
+        const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+        const { result } = await loaded();
+        result.current.onLongPress(NOTES[1]);
+        const first = alert.mock.calls[0][2] ?? [];
+        expect(first.map((b) => b.text)).toEqual([en.notes.pin, en.notes.makeReminder, en.notes.moreActions]);
+        first[2].onPress?.();
+        expect((alert.mock.calls[1][2] ?? []).map((b) => b.text)).toEqual([
+          en.actions.cancel,
+          en.notes.archive,
+          en.actions.delete,
+        ]);
+      } finally {
+        platform.OS = original;
+      }
     });
   });
 });

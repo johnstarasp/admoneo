@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import type { AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 
-import { categoryDisplayName, displayTitle, previewLine, type Note, type NoteCategory } from '@/domain/notes';
+import { categoryDisplayName, checklistProgress, displayTitle, previewLine, type Note, type NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
 import type { NoteSection } from '@/services/note-service';
 
@@ -12,6 +12,8 @@ import { sameCategory } from './note-row-props';
 export type NoteRowContainerProps = {
   note: Note;
   category: NoteCategory | undefined;
+  /** The note has an upcoming reminder. */
+  hasUpcomingReminder: boolean;
   onOpen: (id: string) => void;
   onLongPress: (note: Note) => void;
   onDragStart?: () => void;
@@ -26,6 +28,7 @@ export type NoteRowContainerProps = {
 const NoteRowContainerView = ({
   note,
   category,
+  hasUpcomingReminder,
   onOpen,
   onLongPress,
   onDragStart,
@@ -37,7 +40,15 @@ const NoteRowContainerView = ({
   const t = useT();
   const title = displayTitle(note) || t('notes.untitled');
   const categoryName = category ? categoryDisplayName(category, t) : '';
-  const a11yLabel = [title, categoryName, note.pinned && !note.archived ? t('notes.pinnedNote') : '']
+  const { done, total } = checklistProgress(note.items);
+  const progress = note.kind === 'checklist' && total > 0 ? { done, total } : null;
+  const a11yLabel = [
+    title,
+    categoryName,
+    progress ? t('notes.progressA11y', progress) : '',
+    note.pinned && !note.archived ? t('notes.pinnedNote') : '',
+    hasUpcomingReminder ? t('notes.reminderSet') : '',
+  ]
     .filter(Boolean)
     .join(', ');
   const open = useCallback(() => onOpen(note.id), [onOpen, note.id]);
@@ -66,6 +77,8 @@ const NoteRowContainerView = ({
       preview={previewLine(note)}
       color={category?.color ?? null}
       icon={category ? categoryIconSpec(category.icon) : null}
+      progress={progress}
+      hasUpcomingReminder={hasUpcomingReminder}
       a11yLabel={a11yLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
@@ -84,6 +97,7 @@ const sameRow = (a: NoteRowContainerProps, b: NoteRowContainerProps): boolean =>
   a.note.id === b.note.id &&
   a.note.updatedAt === b.note.updatedAt &&
   sameCategory(a.category, b.category) &&
+  a.hasUpcomingReminder === b.hasUpcomingReminder &&
   a.onOpen === b.onOpen &&
   a.onLongPress === b.onLongPress &&
   a.onDragStart === b.onDragStart &&

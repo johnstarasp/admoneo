@@ -14,6 +14,7 @@ type SortedNotesListProps = {
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
+  upcomingNoteIds: ReadonlySet<string>;
   header: ReactElement;
   empty: ReactElement | null;
   contentContainerStyle: StyleProp<ViewStyle>;
@@ -26,6 +27,7 @@ export const SortedNotesList = ({
   pinned,
   rest,
   categories,
+  upcomingNoteIds,
   header,
   empty,
   contentContainerStyle,
@@ -41,6 +43,7 @@ export const SortedNotesList = ({
       <NoteRowContainer
         note={item.note}
         category={item.note.categoryId ? byId.get(item.note.categoryId) : undefined}
+        hasUpcomingReminder={upcomingNoteIds.has(item.note.id)}
         onOpen={onOpenNote}
         onLongPress={onLongPressNote}
       />
@@ -49,6 +52,7 @@ export const SortedNotesList = ({
     <FlashList
       data={flattenNotes(pinned, rest)}
       renderItem={renderItem}
+      extraData={upcomingNoteIds}
       keyExtractor={notesKeyOf}
       getItemType={notesTypeOf}
       ListHeaderComponent={header}
