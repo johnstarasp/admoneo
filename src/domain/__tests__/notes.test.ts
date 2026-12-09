@@ -3,7 +3,9 @@ import type { TFunction } from 'i18next';
 import {
   arrangeNotes,
   categoryDisplayName,
+  checklistProgress,
   displayTitle,
+  isEmptyNote,
   needsRenumber,
   normalizeForSearch,
   positionBetween,
@@ -190,5 +192,20 @@ describe('DEFAULT_CATEGORIES', () => {
       'default-work',
       'default-ideas',
     ]);
+  });
+});
+
+describe('isEmptyNote / checklist preview', () => {
+  const it1 = (text: string, done = false) => ({ id: text || 'blank', text, done });
+  it('is empty only when title, body and every item are blank', () => {
+    expect(isEmptyNote({ title: ' ', body: '\n', items: [it1('  ')] })).toBe(true);
+    expect(isEmptyNote({ title: '', body: '', items: [it1('  '), it1('Milk')] })).toBe(false);
+  });
+  it('previews a checklist as its open items', () => {
+    const n = note('c', { kind: 'checklist', title: 'T', items: [it1('Milk'), it1('Old', true), it1('Eggs')] });
+    expect(previewLine(n)).toBe('Milk, Eggs');
+  });
+  it('counts progress over non-blank items', () => {
+    expect(checklistProgress([it1('a', true), it1(''), it1('b')])).toEqual({ done: 1, total: 2 });
   });
 });

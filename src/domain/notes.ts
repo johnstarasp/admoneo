@@ -147,8 +147,28 @@ export const displayTitle = (note: Searchable): string => {
   return note.items.map((i) => i.text.trim()).find(Boolean) ?? '';
 };
 
-/** One line of context under the title: the first body line not used as the title, else the first item. */
-export const previewLine = (note: Searchable): string => {
+/** True when nothing is written: no title, no body and no item text. */
+export const isEmptyNote = (note: Searchable): boolean =>
+  !note.title.trim() && !note.body.trim() && note.items.every((i) => !i.text.trim());
+
+/** Non-blank items, counted against those ticked. */
+export const checklistProgress = (items: ChecklistItem[]): { done: number; total: number } => {
+  const filled = items.filter((i) => i.text.trim());
+  return { done: filled.filter((i) => i.done).length, total: filled.length };
+};
+
+/**
+ * One line of context under the title. A checklist shows its open items; a text note shows the first
+ * body line not used as the title, else the first item.
+ */
+export const previewLine = (note: Searchable & { kind?: NoteKind }): string => {
+  if (note.kind === 'checklist') {
+    return note.items
+      .filter((i) => !i.done)
+      .map((i) => i.text.trim())
+      .filter(Boolean)
+      .join(', ');
+  }
   const lines = bodyLines(note.body);
   const line = note.title.trim() ? lines[0] : lines[1];
   if (line) return line;
