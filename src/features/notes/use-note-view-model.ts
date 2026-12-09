@@ -165,9 +165,30 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   // Return pressed again before focus has moved to the item it just added still comes from the same item: the
   // next item then goes after the one just added, so quick presses add items in order (Review Focus 4).
   const addChain = useRef<{ from: string; last: string } | null>(null);
-  const addItemAfter = useCallback(
-    (afterId: string | null) => {
-      if (switching.current !== 'off' || itemsRef.current.length + pendingAdds.current >= MAX_ITEMS) return;
+  // A Return and the newline the same key press may also type (a hardware keyboard, Android) must add one item.
+  // Each one marks the item it came from until the next tick, with the item it added; the other then adds none.
+  const returnedBySubmit = useRef(new Map<string, string>());
+  const returnedByNewline = useRef(new Map<string, string>());
+  const tickTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const markForTick = (marks: Map<string, string>, itemId: string, created: string) => {
+    marks.set(itemId, created);
+    const timer = setTimeout(() => {
+      tickTimers.current.delete(timer);
+      if (marks.get(itemId) === created) marks.delete(itemId);
+    }, 0);
+    tickTimers.current.add(timer);
+  };
+  useEffect(() => {
+    const timers = tickTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+  /** Adds an empty item after `afterId` (or at the end of the open items) and focuses it; its id, or null if full. */
+  const addAfter = useCallback(
+    (afterId: string | null): string | null => {
+      if (switching.current !== 'off' || itemsRef.current.length + pendingAdds.current >= MAX_ITEMS) return null;
       pendingAdds.current += 1;
       const created = newId();
       const chain = addChain.current;
@@ -175,8 +196,21 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
       addChain.current = afterId === null ? null : { from: afterId, last: created };
       update((d) => ({ ...d, items: checklist.addItemAfter(d.items, anchor, created) }));
       setFocusItemId(created);
+      return created;
     },
     [update],
+  );
+  const addItemAfter = useCallback(
+    (afterId: string | null) => {
+      if (afterId !== null && returnedByNewline.current.has(afterId)) {
+        // This key press already added its item through the newline it typed.
+        returnedByNewline.current.delete(afterId);
+        return;
+      }
+      const created = addAfter(afterId);
+      if (afterId !== null && created !== null) markForTick(returnedBySubmit.current, afterId, created);
+    },
+    [addAfter],
   );
   const itemFocused = useCallback((itemId: string) => {
     if (addChain.current && addChain.current.last !== itemId) addChain.current = null;
@@ -193,10 +227,8 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
       timers.clear();
     };
   }, []);
-  const editItem = useCallback(
+  const setItemText = useCallback(
     (itemId: string, text: string) => {
-      if (switching.current !== 'off') return;
-      addChain.current = null;
       const item = itemsRef.current.find((i) => i.id === itemId);
       const before = item ? textOf(item) : '';
       if (text === '' && before !== '') {
@@ -209,6 +241,38 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
       update((d) => ({ ...d, items: checklist.editItem(d.items, itemId, text) }));
     },
     [update],
+  );
+  const editItem = useCallback(
+    (itemId: string, text: string) => {
+      if (switching.current !== 'off') return;
+      addChain.current = null;
+      const breakAt = text.search(/\r?\n/);
+      if (breakAt < 0) {
+        setItemText(itemId, text);
+        return;
+      }
+      // An item is one line: a newline (hardware Return, paste) splits it like one Return at that point.
+      setItemText(itemId, text.slice(0, breakAt));
+      const rest = text
+        .slice(breakAt)
+        .replace(/^\r?\n/, '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(' ');
+      const bySubmit = returnedBySubmit.current.get(itemId);
+      let created: string | null;
+      if (bySubmit !== undefined) {
+        // The same key press already added an item through its submit: the rest goes there.
+        returnedBySubmit.current.delete(itemId);
+        created = bySubmit;
+      } else {
+        created = addAfter(itemId);
+        if (created !== null) markForTick(returnedByNewline.current, itemId, created);
+      }
+      if (created !== null && rest) setItemText(created, rest);
+    },
+    [addAfter, setItemText],
   );
   const deleteItem = useCallback(
     (itemId: string) => update((d) => ({ ...d, items: checklist.removeItem(d.items, itemId) })),

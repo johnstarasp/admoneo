@@ -496,6 +496,66 @@ describe('useNoteViewModel', () => {
       });
     });
 
+    describe('a newline typed or pasted into an item (a hardware Return, or a paste) acts as one Return', () => {
+      beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      });
+      afterEach(() => jest.useRealTimers());
+      const tick = () => act(async () => jest.advanceTimersByTime(16));
+      const texts = (items: { id: string; text: string }[]) => items.map((i) => `${i.id}:${i.text}`);
+
+      it('a newline in a change alone adds one item after it and focuses it', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('b', 'Eggs\n'));
+        expect(texts(result.current.items)).toEqual(['a:Milk', 'b:Eggs', 'new1:', 'c:Bread']);
+        expect(result.current.focusItemId).toBe('new1');
+      });
+
+      it('a newline inside the text keeps the part before it and moves the part after it to the new item', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('b', 'Eg\ngs'));
+        expect(texts(result.current.items)).toEqual(['a:Milk', 'b:Eg', 'new1:gs', 'c:Bread']);
+      });
+
+      it('a newline and a submit from the same key press (same tick) add one item, in either order', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => {
+          result.current.editItem('b', 'Eggs\n');
+          result.current.addItemAfter('b');
+        });
+        expect(texts(result.current.items)).toEqual(['a:Milk', 'b:Eggs', 'new1:', 'c:Bread']);
+        await tick();
+        await act(async () => {
+          result.current.addItemAfter('a');
+          result.current.editItem('a', 'Mi\nlk');
+        });
+        expect(texts(result.current.items)).toEqual(['a:Mi', 'new2:lk', 'b:Eggs', 'new1:', 'c:Bread']);
+        expect(result.current.focusItemId).toBe('new2');
+      });
+
+      it('a submit in a later tick is another Return and adds another item (after the one just added)', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('b', 'Eggs\n'));
+        await tick();
+        await act(async () => result.current.addItemAfter('b'));
+        expect(ids(result.current.items)).toEqual(['a', 'b', 'new1', 'new2', 'c']);
+      });
+
+      it('pasting "a\\nb" into an empty item gives items "a" and "b"', async () => {
+        mockStored = [{ ...list, items: [{ id: 'e', text: '', done: false }] }];
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('e', 'a\nb'));
+        expect(texts(result.current.items)).toEqual(['e:a', 'new1:b']);
+      });
+
+      it('more lines after the first go into the new item on one line', async () => {
+        mockStored = [{ ...list, items: [{ id: 'e', text: '', done: false }] }];
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('e', 'a\nb\r\nc'));
+        expect(texts(result.current.items)).toEqual(['e:a', 'new1:b c']);
+      });
+    });
+
     it('backspace focuses the previous item as shown (same group), not as stored', async () => {
       mockStored = [
         {
