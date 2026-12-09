@@ -12,7 +12,7 @@ import { listBottomPadding } from '@/components/list-bottom-padding';
 import { Text } from '@/components/Text';
 import type { NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
-import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
+import { space, useTheme, DRAG_SCROLL_INSETS, NO_SCROLL_BARS } from '@/theme';
 
 import { styles } from './CategoriesScreen.styles';
 import { CategoryListRowContainer } from './CategoryListRowContainer';
@@ -43,9 +43,8 @@ export const CategoriesScreen = ({ categories, isLoaded, dragPan, editor, onMove
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => onMove(from, to);
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ScrollViewContainer {...NO_SCROLL_BARS}
+      <ScrollViewContainer {...NO_SCROLL_BARS} {...DRAG_SCROLL_INSETS}
         keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingTop: space.md,
           paddingHorizontal: space.lg,

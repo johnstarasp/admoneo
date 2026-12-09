@@ -205,6 +205,13 @@ describe('NotesScreen', () => {
     expect(listHolding('g1').panGesture).toBe(dragPans.rest);
   });
 
+  it('in My order, keeps the page under the header while a row is lifted (insets do not follow scrollEnabled)', async () => {
+    // The drag turns the page's scrolling off; with "automatic" insets iOS then drops the header's top inset and
+    // the list jumps up under the search header, leaving the lifted row a thin strip.
+    await renderScreen(baseProps({ sort: 'manual', canDrag: true }));
+    expect(screen.getByTestId('notes-list').props.contentInsetAdjustmentBehavior).toBe('always');
+  });
+
   it('reports a drop in My order with its section and indexes', async () => {
     const props = baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] });
     await renderScreen(props);
