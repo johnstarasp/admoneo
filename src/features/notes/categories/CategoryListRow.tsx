@@ -8,7 +8,6 @@ import type { CategoryColor } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
-import { useTextScale } from '@/theme/useTextScale';
 
 import { DRAG_DELAY_MS, DRAG_ICON_SIZE } from '../constants';
 import { styles } from './CategoryListRow.styles';
@@ -27,8 +26,7 @@ type CategoryListRowProps = {
 };
 
 /**
- * One category in the manage list: colour swatch, icon, name (wraps), and a drag handle. Tap to edit. At large
- * text the name gets its own full-width line, so a long word is not split.
+ * One category in the manage list: coloured icon, name (wraps, centred against the icon), and a drag handle. Tap to edit.
  */
 export const CategoryListRow = ({
   testID,
@@ -42,7 +40,6 @@ export const CategoryListRow = ({
 }: CategoryListRowProps) => {
   const t = useT();
   const { colors, scheme, shadows } = useTheme();
-  const { isLarge } = useTextScale();
   const tint = categoryColor(color, scheme);
   return (
     <View testID={testID} style={[styles.card, { backgroundColor: colors.card }, shadows.card]}>
@@ -53,12 +50,9 @@ export const CategoryListRow = ({
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
         testID="category-row-main"
-        style={[styles.main, isLarge ? styles.mainStacked : null]}>
-        <View style={styles.marks}>
-          <View style={[styles.dot, { backgroundColor: tint }]} />
-          <Icon name={icon} size={LIST_ICON_SIZE} tint={tint} />
-        </View>
-        <Text variant="headline" style={[styles.name, isLarge ? styles.nameStacked : null]}>
+        style={styles.main}>
+        <Icon name={icon} size={LIST_ICON_SIZE} tint={tint} />
+        <Text variant="headline" style={styles.name}>
           {name}
         </Text>
       </Pressable>

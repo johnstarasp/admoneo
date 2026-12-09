@@ -19,7 +19,6 @@ export const SWATCH_SIZE = 44;
 export const ICON_CELL_SIZE = 48;
 export const ICON_GLYPH_SIZE = 24;
 export const LIST_ICON_SIZE = 22;
-export const LIST_DOT_SIZE = 14;
 export const SWATCH_CHECK_SIZE = 20;
 /** The border of the chosen icon cell. */
 export const SELECTED_BORDER_WIDTH = 2;

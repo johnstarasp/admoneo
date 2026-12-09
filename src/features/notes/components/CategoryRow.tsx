@@ -1,5 +1,3 @@
-import { View } from 'react-native';
-
 import type { IconSpec } from '@/components/icons';
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
@@ -20,7 +18,7 @@ type CategoryRowProps = {
   onPress: () => void;
 };
 
-/** The editor's category line under the title: colour dot, icon and name (or "No category"); opens the list. */
+/** The editor's category line under the title: coloured icon and name (or "No category"); opens the list. */
 export const CategoryRow = ({ label, color, icon, onPress }: CategoryRowProps) => {
   const t = useT();
   const { scheme } = useTheme();
@@ -32,7 +30,6 @@ export const CategoryRow = ({ label, color, icon, onPress }: CategoryRowProps) =
       accessibilityLabel={`${t('notes.category')}: ${label}`}
       accessibilityHint={t('notes.chooseCategory')}
       style={styles.row}>
-      {tint ? <View testID="note-category-dot" style={[styles.dot, { backgroundColor: tint }]} /> : null}
       <Icon name={icon ?? 'tag'} size={EDITOR_CATEGORY_ICON_SIZE} tint={tint} color="textMuted" />
       <Text variant="callout" color={tint ? 'text' : 'textMuted'} style={styles.label}>
         {label}

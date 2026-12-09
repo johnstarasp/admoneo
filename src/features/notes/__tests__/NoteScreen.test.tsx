@@ -6,7 +6,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
-import { categoryColor } from '@/theme/category-colors';
 import { makeCategory } from '@test/support/fixtures';
 
 import { NOTE_KEYBOARD_OFFSET } from '../constants';
@@ -171,7 +170,7 @@ describe('NoteScreen', () => {
     const row = screen.getByTestId('note-category-row');
     expect(within(row).getByText('Work')).toBeTruthy();
     expect(within(row).getByTestId('symbol-briefcase.fill')).toBeTruthy();
-    expect(within(row).getByTestId('note-category-dot')).toHaveStyle({ backgroundColor: categoryColor('orange', 'light') });
+    expect(within(row).queryByTestId('note-category-dot')).toBeNull();
   });
 
   it('shows "No category" when there is none', async () => {
