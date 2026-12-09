@@ -1,6 +1,7 @@
-import { ScrollView, Switch, View } from 'react-native';
+import { Platform, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { listBottomPadding } from '@/components/list-bottom-padding';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { SnoozeMinutes } from '@/domain/types';
@@ -8,7 +9,7 @@ import { AlertModePickerContainer } from '@/features/edit/components/AlertModePi
 import { Chip } from '@/features/edit/components/Chip';
 import { SNOOZE_OPTIONS } from '@/features/edit/constants';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSectionContainer } from './components/AccountSectionContainer';
@@ -46,7 +47,7 @@ export const SettingsScreen = ({
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
+      contentContainerStyle={[styles.content, { paddingBottom: listBottomPadding(Platform.OS, insets.bottom) }]}>
       <Section title={t('settings.account')}>
         <AccountSectionContainer account={vm.account} />
       </Section>

@@ -5,6 +5,7 @@ import { Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import { listBottomPadding } from '@/components/list-bottom-padding';
 import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import { openReminder } from '@/features/home/home-navigation';
@@ -104,7 +105,7 @@ export const HistoryScreen = ({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + space.xl, paddingHorizontal: space.lg }}
+        contentContainerStyle={{ paddingTop: space.md, paddingBottom: listBottomPadding(Platform.OS, insets.bottom), paddingHorizontal: space.lg }}
       />
     </View>
   );
