@@ -38,11 +38,6 @@ export type NoteViewModel = {
   isNewNote: boolean;
   /** A new note with something in it, not saved yet: Save is enabled (and leaving asks first). */
   canSave: boolean;
-  /**
-   * Save looks enabled: a new note with something in it. Unlike `canSave` it stays true once saved, so the header
-   * is not changed while Save closes the screen (a header update during the pop crashed Android now and then).
-   */
-  saveEnabled: boolean;
   /** Stores the new note with its kind, text and category, then closes. Once only; a failure stays on screen. */
   saveNew: () => Promise<void>;
   /** The note was empty (no title, text or filled item) when the editor opened: the title takes focus. */
@@ -466,8 +461,7 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
   });
   const isEmpty = draft === null || isEmptyNote(draft);
   const [saved, setSaved] = useState(false);
-  const saveEnabled = isNewNote && !isEmpty;
-  const canSave = saveEnabled && !saved;
+  const canSave = isNewNote && !saved && !isEmpty;
   const savingNew = useRef(false);
   const saveNew = useCallback(async () => {
     const draft = latestDraft.current;
@@ -567,7 +561,6 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     status,
     isNewNote,
     canSave,
-    saveEnabled,
     saveNew,
     isNew,
     kind,
