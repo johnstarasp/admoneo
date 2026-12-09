@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ALL_NOTES } from '@/domain/notes';
@@ -51,6 +52,28 @@ describe('FilterSheet', () => {
       expect(screen.getByRole('checkbox', { name })).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: en.notes.editCategories })).toBeTruthy();
+  });
+
+  it('sets Edit categories apart with a hairline separator after the filters', async () => {
+    await renderSheet(baseProps());
+    const separator = screen.getByTestId('filter-sheet-separator');
+    expect(separator).toHaveStyle({ height: StyleSheet.hairlineWidth });
+    // In reading order: Archived, the separator, then Edit categories.
+    const order: string[] = [];
+    const walk = (node: unknown): void => {
+      if (typeof node === 'string') order.push(node);
+      else if (Array.isArray(node)) node.forEach(walk);
+      else if (node !== null && typeof node === 'object' && 'props' in node) {
+        const { props, children } = node as { props: { testID?: string }; children: unknown };
+        if (props.testID) order.push(props.testID);
+        walk(children);
+      }
+    };
+    walk(screen.toJSON());
+    const at = (needle: string) => order.indexOf(needle);
+    expect(at(en.notes.filterArchived)).toBeGreaterThan(-1);
+    expect(at(en.notes.filterArchived)).toBeLessThan(at('filter-sheet-separator'));
+    expect(at('filter-sheet-separator')).toBeLessThan(at(en.notes.editCategories));
   });
 
   it('hides No category unless asked', async () => {

@@ -57,6 +57,11 @@ export const FilterSheet = ({
       ? [<FilterOption key="none" label={t('notes.filterNone')} icon="tag" checked={filter.noCategory} onPress={onToggleNoCategory} />]
       : []),
     <FilterOption key="archived" label={t('notes.filterArchived')} icon="archive" checked={filter.archived} onPress={onToggleArchived} />,
+    <View
+      key="separator"
+      testID="filter-sheet-separator"
+      style={[styles.separator, { backgroundColor: colors.separator }]}
+    />,
     <FilterOption key="edit" label={t('notes.editCategories')} icon="edit" onPress={onEditCategories} />,
   ];
   return (

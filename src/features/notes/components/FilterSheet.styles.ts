@@ -14,4 +14,6 @@ export const styles = StyleSheet.create({
   },
   title: { flexShrink: 1 },
   done: { justifyContent: 'center', alignItems: 'flex-end' },
+  /** Sets Edit categories apart from the filters above it. */
+  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: space.lg, marginVertical: space.sm },
 });
