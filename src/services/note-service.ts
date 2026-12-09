@@ -120,7 +120,7 @@ export class NoteService {
       const now = this.deps.clock();
       await this.deps.db.withTransactionAsync(async () => {
         await this.deps.notes.tombstone(id, now);
-        await this.deps.reminders.clearNoteLink(id, now);
+        await this.deps.reminders.clearNoteLink(id);
       });
     });
   }

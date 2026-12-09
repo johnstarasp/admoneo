@@ -29,17 +29,38 @@ describe('ReminderRepository note links', () => {
     expect(await reminders.get('r1')).toMatchObject({ title: 'Edited', noteId: 'n1', updatedAt: 5 });
   });
 
-  it('clearNoteLink nulls exactly that note links, bumps updated_at and queues them for sync', async () => {
-    await reminders.upsert(makeReminder({ id: 'a', noteId: 'n1' }));
+  const flag = async () =>
+    (await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags WHERE id = 1'))
+      ?.applying_remote;
+
+  it('clearNoteLink nulls exactly that note links, locally only: updated_at kept, nothing queued', async () => {
+    await reminders.upsert(makeReminder({ id: 'a', noteId: 'n1', updatedAt: 7 }));
     await reminders.upsert(makeReminder({ id: 'b', noteId: 'n2' }));
     await reminders.upsert(makeReminder({ id: 'c', noteId: 'n1', deletedAt: 3, updatedAt: 3 }));
     const sync = new SyncRepository(db);
     await sync.ack(await sync.pendingOutbox(100));
-    await reminders.clearNoteLink('n1', 50);
-    expect(await reminders.get('a')).toMatchObject({ noteId: null, updatedAt: 50 });
+    await db.withTransactionAsync(() => reminders.clearNoteLink('n1'));
+    expect(await reminders.get('a')).toMatchObject({ noteId: null, updatedAt: 7 });
     expect(await reminders.get('b')).toMatchObject({ noteId: 'n2', updatedAt: 1 });
-    expect(await reminders.getIncludingDeleted('c')).toMatchObject({ noteId: null });
-    expect((await sync.pendingOutbox(100)).map((e) => e.id).sort()).toEqual(['a', 'c']);
+    expect(await reminders.getIncludingDeleted('c')).toMatchObject({ noteId: null, updatedAt: 3 });
+    expect(await sync.pendingOutbox(100)).toEqual([]);
+    expect(await flag()).toBe(0);
+
+    // A later normal edit is queued as before.
+    await reminders.upsert(makeReminder({ id: 'a', title: 'Edited', updatedAt: 9 }));
+    expect((await sync.pendingOutbox(100)).map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('clearNoteLink resets the applying_remote flag when the update throws', async () => {
+    await reminders.upsert(makeReminder({ id: 'a', noteId: 'n1' }));
+    const run = db.runAsync.bind(db);
+    jest.spyOn(db, 'runAsync').mockImplementation(async (sql: string, ...params: unknown[]) => {
+      if (sql.startsWith('UPDATE reminders SET note_id')) throw new Error('boom');
+      return run(sql, ...(params as never[]));
+    });
+    await expect(db.withTransactionAsync(() => reminders.clearNoteLink('n1'))).rejects.toThrow('boom');
+    expect(await flag()).toBe(0);
+    expect((await reminders.get('a'))?.noteId).toBe('n1');
   });
 
   it('listByNote returns the non-deleted reminders of a note', async () => {

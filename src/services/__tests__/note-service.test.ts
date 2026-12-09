@@ -8,6 +8,7 @@ import { NoteCategoryRepository } from '@/data/note-category-repository';
 import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
+import { SyncRepository } from '@/data/sync-repository';
 import { NoteService } from '@/services/note-service';
 
 import el from '@/i18n/locales/el.json';
@@ -187,11 +188,10 @@ describe('NoteService', () => {
   });
 
   it('setKind to the same kind changes nothing', async () => {
-    const { service, changed } = await setup();
+    const { service } = await setup();
     const n = await service.create('text');
     await service.save(n.id, { body: 'a' });
     const before = await service.getNote(n.id);
-    changed.mockClear();
     await service.setKind(n.id, 'text');
     expect(await service.getNote(n.id)).toEqual(before);
   });
@@ -213,11 +213,25 @@ describe('NoteService', () => {
     const pending = makeOccurrence({ id: 'o1', reminderId: 'r1' });
     await occurrences.upsertMany([pending]);
     await service.remove(n.id);
-    const r1 = (await reminders.get('r1'))!;
-    expect(r1).toEqual({ ...makeReminder({ id: 'r1' }), noteId: null, updatedAt: r1.updatedAt });
-    expect(r1.updatedAt).toBeGreaterThan(1);
+    expect(await reminders.get('r1')).toEqual(makeReminder({ id: 'r1' }));
     expect((await reminders.get('r2'))?.noteId).toBe('other');
     expect(await occurrences.listForReminder('r1')).toEqual([pending]);
+  });
+
+  it('remove unlinks locally only: no outbox entry, updated_at kept, flag reset; later edits still queue', async () => {
+    const { db, service, reminders } = await setup();
+    const sync = new SyncRepository(db);
+    const n = await service.create('text');
+    await reminders.upsert(makeReminder({ id: 'r1', noteId: n.id, updatedAt: 5 }));
+    await sync.ack(await sync.pendingOutbox(100));
+    await service.remove(n.id);
+    expect(await service.getNote(n.id)).toBeNull();
+    expect(await reminders.get('r1')).toMatchObject({ noteId: null, updatedAt: 5 });
+    expect(await sync.pendingOutbox(100)).toEqual([]);
+    const flag = await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags WHERE id = 1');
+    expect(flag?.applying_remote).toBe(0);
+    await reminders.upsert(makeReminder({ id: 'r1', title: 'Edited', updatedAt: 6 }));
+    expect((await sync.pendingOutbox(100)).map((e) => e.id)).toEqual(['r1']);
   });
 
   it('remove tombstones the note and clears links in one transaction', async () => {

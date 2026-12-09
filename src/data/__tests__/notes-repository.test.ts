@@ -83,6 +83,14 @@ describe('NoteRepository', () => {
     expect((await notes.listAll()).map((n) => n.items)).toEqual([[], []]);
   });
 
+  it('drops malformed checklist entries and keeps the valid ones', async () => {
+    await notes.upsert(makeNote({ id: 'a' }));
+    await db.runAsync(
+      `UPDATE notes SET items_json = '[1, {"id":"a","text":"ok","done":false}, {"text":5}, null, {"id":"b","text":"x","done":"no"}]' WHERE id = 'a'`,
+    );
+    expect((await notes.get('a'))?.items).toEqual([{ id: 'a', text: 'ok', done: false }]);
+  });
+
   it('returns the stored search text on the loaded note', async () => {
     await notes.upsert(makeNote({ title: 'Café' }));
     expect((await notes.get('n1'))?.searchText).toBe('cafe  milk eggs');
