@@ -9,7 +9,7 @@ import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
-import { RETURN_CARRY_MS } from '../constants';
+import { RETURN_CARRY_MS, SAVE_CLOSE_DELAY_MS } from '../constants';
 import { useNoteViewModel } from '../use-note-view-model';
 
 let mockStored: Note[] = [];
@@ -808,21 +808,29 @@ describe('useNoteViewModel', () => {
       expect(result.current.canSave).toBe(true);
     });
 
-    it('Save creates the note once with the draft and category, logs note_created, and goes back', async () => {
-      const { result } = await fresh('work');
-      await act(async () => result.current.setTitle('Shop'));
-      await act(async () => result.current.setBody('Milk'));
-      expect(loggedEvents()).toEqual([]);
-      await act(async () => {
-        void result.current.saveNew();
-        void result.current.saveNew();
-      });
-      expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
-      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: 'Milk', items: [], categoryId: 'work' });
-      expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
-      expect(router.back).toHaveBeenCalledTimes(1);
-      expect(result.current.canSave).toBe(false);
-      expect(mockNotes.save).not.toHaveBeenCalled();
+    it('Save creates the note once with the draft and category, logs note_created, and goes back after a short pause', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        const { result } = await fresh('work');
+        await act(async () => result.current.setTitle('Shop'));
+        await act(async () => result.current.setBody('Milk'));
+        expect(loggedEvents()).toEqual([]);
+        await act(async () => {
+          void result.current.saveNew();
+          void result.current.saveNew();
+        });
+        expect(mockNotes.createWith).toHaveBeenCalledTimes(1);
+        expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: 'Milk', items: [], categoryId: 'work' });
+        expect(loggedEvents()).toEqual([['note_created', { kind: 'text' }]]);
+        expect(result.current.canSave).toBe(false);
+        // The list updates behind the editor first; closing in the same frame crashed Android.
+        expect(router.back).not.toHaveBeenCalled();
+        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
+        expect(router.back).toHaveBeenCalledTimes(1);
+        expect(mockNotes.save).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('Save stores the category chosen on the screen', async () => {
@@ -836,16 +844,23 @@ describe('useNoteViewModel', () => {
     });
 
     it('a failed Save is reported, stays on screen and can be tried again', async () => {
-      mockNotes.createWith.mockRejectedValueOnce(new Error('disk full'));
-      const { result } = await fresh();
-      await act(async () => result.current.setTitle('Shop'));
-      await act(() => result.current.saveNew());
-      expect(router.back).not.toHaveBeenCalled();
-      expect(result.current.canSave).toBe(true);
-      expect(loggedEvents()).toEqual([]);
-      await act(() => result.current.saveNew());
-      expect(mockNotes.createWith).toHaveBeenCalledTimes(2);
-      expect(router.back).toHaveBeenCalledTimes(1);
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        mockNotes.createWith.mockRejectedValueOnce(new Error('disk full'));
+        const { result } = await fresh();
+        await act(async () => result.current.setTitle('Shop'));
+        await act(() => result.current.saveNew());
+        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
+        expect(router.back).not.toHaveBeenCalled();
+        expect(result.current.canSave).toBe(true);
+        expect(loggedEvents()).toEqual([]);
+        await act(() => result.current.saveNew());
+        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
+        expect(mockNotes.createWith).toHaveBeenCalledTimes(2);
+        expect(router.back).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('Save does nothing for an empty draft', async () => {

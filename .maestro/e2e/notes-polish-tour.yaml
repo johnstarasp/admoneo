@@ -50,6 +50,7 @@ name: Notes polish tour - list with the filter button, filter sheet with two tic
 - extendedWaitUntil:
     visible: "Categories|Κατηγορίες"
     timeout: 5000
+- waitForAnimationToEnd
 - takeScreenshot: ${TAG}-5-categories
 - scrollUntilVisible:
     element: "Οικογενειακές.*"

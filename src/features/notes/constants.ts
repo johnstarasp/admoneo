@@ -145,3 +145,6 @@ export const FILTER_LABEL_NAMES_MAX = 2;
 export const HEADER_BUTTON_DISABLED_OPACITY = 0.45;
 /** Cancel and Save in a new note's header stop growing here: at the biggest text size in Greek, Save did not fit beside Cancel and More and vanished. */
 export const HEADER_TEXT_MAX_FONT_SCALE = 1.3;
+
+/** After Save stores a new note the editor waits this long before closing, so the list update behind it and the close do not land in the same frame (that crashed Android in react-native-screens). */
+export const SAVE_CLOSE_DELAY_MS = 300;

@@ -11,6 +11,7 @@ import type { NoteReminder } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeNote, makeReminder } from '@test/support/fixtures';
 
+import { SAVE_CLOSE_DELAY_MS } from '../constants';
 import { NoteScreenContainer } from '../NoteScreenContainer';
 import type { NoteSource } from '../use-note-view-model';
 
@@ -201,14 +202,20 @@ describe('NoteScreenContainer', () => {
     });
 
     it('Save stores the note and goes back to the list', async () => {
-      await renderNew('work');
-      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
-      await fireEvent.press(saveButton());
-      expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: '', items: [], categoryId: 'work' });
-      expect(router.back).toHaveBeenCalledTimes(1);
-      // The guard is off by the time Save closes the screen.
-      expect(latestPrevention().prevent).toBe(false);
-      expect(mockNotes.save).not.toHaveBeenCalled();
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        await renderNew('work');
+        await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+        await fireEvent.press(saveButton());
+        expect(mockNotes.createWith).toHaveBeenCalledWith({ kind: 'text', title: 'Shop', body: '', items: [], categoryId: 'work' });
+        await act(async () => jest.advanceTimersByTime(SAVE_CLOSE_DELAY_MS));
+        expect(router.back).toHaveBeenCalledTimes(1);
+        // The guard is off by the time Save closes the screen.
+        expect(latestPrevention().prevent).toBe(false);
+        expect(mockNotes.save).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('puts the keyboard down before Save stores and closes the note (closing with it up crashed Android)', async () => {

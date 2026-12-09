@@ -18,7 +18,7 @@ import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
-import { EMPTY_ITEMS, RETURN_CARRY_MS } from './constants';
+import { EMPTY_ITEMS, RETURN_CARRY_MS, SAVE_CLOSE_DELAY_MS } from './constants';
 import { confirmConvertToText, confirmDeleteNote, showTooLongForChecklist } from './note-actions';
 import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
@@ -485,7 +485,9 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
   }, [canSave, service, kind, newCategoryId]);
   // Closes only once `saved` has rendered: the container's discard guard is off by then, so it lets this through.
   useEffect(() => {
-    if (saved) closeNote();
+    if (!saved) return;
+    const timer = setTimeout(closeNote, SAVE_CLOSE_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [saved]);
 
   /** A new note converts on screen, nothing is stored: the same conversion as NoteService.setKind. */
