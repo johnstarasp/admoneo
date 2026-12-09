@@ -40,9 +40,15 @@ type NoteScreenProps = {
   onTogglePin: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
+  onMakeReminder: () => void;
+  /** The note's Reminders section (reminders made from it), below the body; null for none. */
+  reminders: ReactElement | null;
 };
 
-/** The note editor: title, category line and the body (text or checklist), with Pin / Archive / Delete along the bottom. */
+/**
+ * The note editor: title, category line, the body (text or checklist) and the reminders made from the note,
+ * with Pin / Make reminder / Archive / Delete along the bottom.
+ */
 export const NoteScreen = ({
   title,
   body,
@@ -64,6 +70,8 @@ export const NoteScreen = ({
   onTogglePin,
   onToggleArchive,
   onDelete,
+  onMakeReminder,
+  reminders,
 }: NoteScreenProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
@@ -113,6 +121,7 @@ export const NoteScreen = ({
             style={[typography.body, styles.input, styles.body, { color: colors.text }]}
           />
         )}
+        {reminders}
       </KeyboardAwareScrollView>
       <NoteActions
         pinned={pinned}
@@ -120,6 +129,7 @@ export const NoteScreen = ({
         onTogglePin={onTogglePin}
         onToggleArchive={onToggleArchive}
         onDelete={onDelete}
+        onMakeReminder={onMakeReminder}
       />
     </View>
   );

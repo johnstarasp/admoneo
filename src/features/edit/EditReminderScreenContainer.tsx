@@ -37,8 +37,14 @@ import { useFocusAfterTransition } from './use-focus-after-transition';
  * The add / edit sheet's behaviour: the view model, the discard guard, the date picker (inline on iOS,
  * dialogs on Android) and revealing it, keyboard and footer measurements, and what to say after saving.
  */
-export const EditReminderScreenContainer = ({ reminderId }: { reminderId?: string }) => {
-  const vm = useEditReminderViewModel(reminderId);
+type EditReminderScreenContainerProps = {
+  reminderId?: string;
+  /** A new reminder made from this note (prefilled, and linked to it). */
+  noteId?: string;
+};
+
+export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminderScreenContainerProps) => {
+  const vm = useEditReminderViewModel(reminderId, noteId);
   const t = useT();
   const { uses24h } = useLocale();
   const { colors } = useTheme();
@@ -62,7 +68,8 @@ export const EditReminderScreenContainer = ({ reminderId }: { reminderId?: strin
   /** The user chose Discard: stop guarding so the repeated close goes through. */
   const [discarded, setDiscarded] = useState(false);
 
-  useFocusAfterTransition(titleRef, !vm.isEdit);
+  // A new reminder's title, once the form is there (a note's prefill loads first).
+  useFocusAfterTransition(titleRef, !vm.isEdit && vm.status === 'ready');
 
   // Cancel, swipe down, header back and Android back all ask first when something was changed.
   const disablePrevention = usePreventRemove(vm.isDirty && !discarded, ({ repeat }) => {

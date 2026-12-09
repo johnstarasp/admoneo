@@ -10,7 +10,7 @@ import { useLocale } from '@/i18n/use-locale';
 import { space, useTheme } from '@/theme';
 
 import { DetailNotFound } from './components/DetailNotFound';
-import { editReminder, goBack } from './detail-navigation';
+import { editReminder, goBack, openNote } from './detail-navigation';
 import { ReminderDetailScreen } from './ReminderDetailScreen';
 import { styles } from './ReminderDetailScreen.styles';
 import { useReminderDetailViewModel } from './use-reminder-detail-view-model';
@@ -31,7 +31,7 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { colors } = useTheme();
-  const { reminder, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
+  const { reminder, fromNote, pending, stopKeeps, onDone, onSkip, onStopRepeating, onDelete, onDeleteReminder } = vm;
   const dayAt = useCallback(
     (ms: number) => t('detail.dayAt', { day: formatDayHeader(ms, lang), time: formatTime(ms, lang, uses24h) }),
     [t, lang, uses24h],
@@ -66,6 +66,10 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
     }
   }, [reminder, onDelete, onSkip, onDeleteReminder, t]);
   const edit = useCallback(() => editReminder(reminderId), [reminderId]);
+  const fromNoteId = fromNote?.id ?? null;
+  const openFromNote = useCallback(() => {
+    if (fromNoteId) openNote(fromNoteId);
+  }, [fromNoteId]);
 
   if (!vm.isLoaded) return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
   if (!reminder) return <DetailNotFound onBack={goBack} />;
@@ -80,6 +84,8 @@ export const ReminderDetailScreenContainer = ({ reminderId, focusOccurrenceId }:
   return (
     <ReminderDetailScreen
       reminder={reminder}
+      fromNoteTitle={fromNote ? fromNote.title || t('notes.untitled') : null}
+      onOpenNote={openFromNote}
       scheduleLabel={vm.scheduleLabel}
       pending={pending}
       pendingWhen={pending ? dayAt(pending.fireAt) : ''}

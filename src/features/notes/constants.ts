@@ -105,3 +105,18 @@ export const CHECKBOX_ICON_SIZE = 22;
 export const MORE_ICON_SIZE = 22;
 /** A requested item focus waits up to this many frames for the item's field to mount. */
 export const FOCUS_RETRY_FRAMES = 10;
+/** A note's Reminders section: each reminder state's label key and colour. */
+export const NOTE_REMINDER_STATE_LABELS = {
+  upcoming: 'notes.reminderUpcoming',
+  done: 'notes.reminderDone',
+  missed: 'notes.reminderMissed',
+  stopped: 'notes.reminderStopped',
+  none: 'notes.reminderNone',
+} as const;
+export const NOTE_REMINDER_STATE_COLORS = {
+  upcoming: 'tint',
+  done: 'done',
+  missed: 'overdue',
+  stopped: 'textMuted',
+  none: 'textMuted',
+} as const;

@@ -19,7 +19,7 @@ import { telemetry } from '@/services/telemetry';
 
 import { EMPTY_ITEMS } from './constants';
 import { confirmConvertToText, confirmDeleteNote } from './note-actions';
-import { closeNote } from './notes-navigation';
+import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
 
 type Draft = { title: string; body: string; items: ChecklistItem[] };
@@ -72,6 +72,8 @@ export type NoteViewModel = {
   toggleArchive: () => Promise<void>;
   /** Asks first, then deletes and closes. */
   deleteNote: () => void;
+  /** Saves typed text, then opens the Add sheet prefilled from this note. */
+  makeReminder: () => Promise<void>;
   /** Saves typed text now (blur, background). */
   flush: () => Promise<void>;
   /** Leaving the editor: saves typed text, then drops the note if it is still empty. */
@@ -283,6 +285,12 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     });
   }, [heading, t, flush, service, id]);
 
+  // Saved first, so the Add sheet reads what is on screen.
+  const makeReminder = useCallback(async () => {
+    await flush();
+    openNewReminderFromNote(id);
+  }, [flush, id]);
+
   const leave = useCallback(async () => {
     try {
       await flushOrThrow();
@@ -363,6 +371,7 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     togglePin,
     toggleArchive,
     deleteNote,
+    makeReminder,
     flush,
     leave,
   };

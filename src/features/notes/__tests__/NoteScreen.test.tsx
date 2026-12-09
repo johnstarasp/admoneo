@@ -55,6 +55,8 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onTogglePin: jest.fn(),
   onToggleArchive: jest.fn(),
   onDelete: jest.fn(),
+  onMakeReminder: jest.fn(),
+  reminders: null,
   ...over,
 });
 
@@ -209,6 +211,25 @@ describe('NoteScreen', () => {
   it('offers Unpin for a pinned note', async () => {
     await renderScreen(baseProps({ pinned: true }));
     expect(screen.getByRole('button', { name: en.notes.unpin })).toBeTruthy();
+  });
+
+  it('offers Make reminder for a live note, with a short visible label', async () => {
+    const props = baseProps();
+    await renderScreen(props);
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.makeReminder }));
+    expect(props.onMakeReminder).toHaveBeenCalled();
+    expect(screen.getByText(en.notes.reminderAction)).toBeTruthy();
+  });
+
+  it('hides Make reminder for an archived note (Ruling 5)', async () => {
+    await renderScreen(baseProps({ archived: true }));
+    expect(screen.queryByRole('button', { name: en.notes.makeReminder })).toBeNull();
+    expect(screen.getByRole('button', { name: en.notes.unarchive })).toBeTruthy();
+  });
+
+  it("shows the note's Reminders section below the body", async () => {
+    await renderScreen(baseProps({ reminders: <Text testID="reminders-slot">rows</Text> }));
+    expect(screen.getByTestId('reminders-slot')).toBeTruthy();
   });
 
   it('offers Unarchive and no Pin for an archived note', async () => {

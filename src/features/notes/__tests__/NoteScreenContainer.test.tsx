@@ -7,8 +7,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Note } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
+import type { NoteReminder } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
-import { makeNote } from '@test/support/fixtures';
+import { makeNote, makeReminder } from '@test/support/fixtures';
 
 import { NoteScreenContainer } from '../NoteScreenContainer';
 
@@ -21,7 +22,8 @@ const mockNotes = {
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
 };
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
-jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
+const mockService = { loadNoteReminders: jest.fn<Promise<NoteReminder[]>, [string]>(() => Promise.resolve([])) };
+jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes, service: mockService }) }));
 
 const mockListeners = new Map<string, () => void>();
 const mockNavigation = {
@@ -118,5 +120,17 @@ describe('NoteScreenContainer', () => {
     expect(options.options).toEqual([en.notes.convertToChecklist, en.actions.cancel]);
     await act(async () => choose(0));
     expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+  });
+
+  it("lists the note's reminders and Make reminder opens the Add sheet for this note", async () => {
+    mockStored = [makeNote({ id: 'n1', title: 'Groceries' })];
+    mockService.loadNoteReminders.mockResolvedValueOnce([
+      { reminder: makeReminder({ id: 'r1', title: 'Buy milk' }), state: { kind: 'stopped', at: null } },
+    ]);
+    await renderContainer('n1');
+    expect(await screen.findByText('Buy milk')).toBeTruthy();
+    expect(mockService.loadNoteReminders).toHaveBeenCalledWith('n1');
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.makeReminder }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'n1' } });
   });
 });

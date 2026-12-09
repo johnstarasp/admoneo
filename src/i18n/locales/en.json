@@ -231,7 +231,8 @@
     "stopConfirmMessageNoNext": "It won’t repeat any more.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "From your alarm",
-    "fromAlarmDoneHint": "Marks this reminder done and silences its alarm."
+    "fromAlarmDoneHint": "Marks this reminder done and silences its alarm.",
+    "fromNote": "From note: {{title}}"
   },
   "consent": {
     "title": "Help improve the app?",
@@ -402,6 +403,7 @@
     "typeText": "Text",
     "typeChecklist": "Checklist",
     "makeReminder": "Make reminder",
+    "reminderAction": "Reminder",
     "reminderSet": "reminder set",
     "progressA11y": "{{done}} of {{total}} done",
     "moreActions": "More actions",
@@ -421,6 +423,13 @@
     "convertToText": "Convert to text",
     "convertToTextTitle": "Convert to text?",
     "convertToTextMessage": "Ticks will be lost.",
-    "convert": "Convert"
+    "convert": "Convert",
+    "reminders": "Reminders",
+    "reminderUpcoming": "Upcoming",
+    "reminderDone": "Done",
+    "reminderMissed": "Missed",
+    "reminderStopped": "Stopped",
+    "reminderNone": "Not scheduled",
+    "reminderStateAt": "{{state}} · {{when}}"
   }
 }

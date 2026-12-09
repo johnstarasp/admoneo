@@ -150,6 +150,15 @@ describe('useNoteViewModel', () => {
     expect(router.back).not.toHaveBeenCalled();
   });
 
+  it('Make reminder saves the typed text first, then opens the Add sheet for this note', async () => {
+    const { result } = await loaded('n2');
+    await act(async () => result.current.setTitle('Groceries!'));
+    await act(() => result.current.makeReminder());
+    expect(mockNotes.save).toHaveBeenCalledWith('n2', expect.objectContaining({ title: 'Groceries!' }));
+    expect(mockNotes.save.mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(router.push).mock.invocationCallOrder[0]);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'n2' } });
+  });
+
   it('Pin pins and logs note_pinned', async () => {
     const { result } = await loaded('n2');
     await act(async () => result.current.togglePin());

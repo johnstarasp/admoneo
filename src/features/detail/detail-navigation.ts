@@ -6,4 +6,6 @@ export const goBack = (): void => {
   else router.replace('/');
 };
 
+export const openNote = (id: string) => router.push({ pathname: '/note/[id]', params: { id } });
+
 export const editReminder = (id: string) => router.push({ pathname: '/reminder/[id]/edit', params: { id } });

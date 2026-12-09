@@ -9,6 +9,7 @@ import { useTheme } from '@/theme';
 
 import { ChecklistEditorContainer } from './components/ChecklistEditorContainer';
 import { NoteNotFound } from './components/NoteNotFound';
+import { NoteRemindersSectionContainer } from './components/NoteRemindersSectionContainer';
 import { showNoteMoreActions } from './note-actions';
 import { closeNote } from './notes-navigation';
 import { NoteScreen } from './NoteScreen';
@@ -58,6 +59,8 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
   const onDone = useCallback(() => Keyboard.dismiss(), []);
   const onFocusTitle = useCallback(() => titleRef.current?.focus(), []);
   const onMore = useCallback(() => showNoteMoreActions(kind, t, switchKind), [kind, t, switchKind]);
+  const { makeReminder } = vm;
+  const onMakeReminder = useCallback(() => void makeReminder(), [makeReminder]);
 
   if (vm.status === 'notFound') return <NoteNotFound onBack={closeNote} />;
   if (vm.status === 'loading') return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
@@ -103,6 +106,8 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
       onTogglePin={vm.togglePin}
       onToggleArchive={vm.toggleArchive}
       onDelete={vm.deleteNote}
+      onMakeReminder={onMakeReminder}
+      reminders={<NoteRemindersSectionContainer noteId={noteId} />}
     />
   );
 };

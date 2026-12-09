@@ -3,12 +3,13 @@ import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
 import { getSettings, updateSettings } from '@/data/settings';
+import type { Note } from '@/domain/notes';
 import { nextTimes } from '@/domain/recurrence';
 import type { Reminder, Result } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import type { ReminderDraft } from '@/services/reminder-service';
 import { loggedEvents } from '@test/support/analytics-guard';
-import { makeReminder } from '@test/support/fixtures';
+import { makeNote, makeReminder } from '@test/support/fixtures';
 
 import { useEditReminderViewModel } from '../use-edit-reminder-view-model';
 
@@ -21,10 +22,11 @@ const mockService = {
   update: jest.fn<Promise<Result<Reminder, 'emptyTitle' | 'notFound'>>, [string, ReminderDraft]>(),
   get: jest.fn<Promise<Reminder | null>, [string]>(),
 };
+const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>() };
 const mockScheduler = { isAlarmSupported: jest.fn(() => true), apply: jest.fn() };
 
 jest.mock('@/services/app-services', () => ({
-  useServices: () => ({ service: mockService, scheduler: mockScheduler }),
+  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: mockScheduler }),
 }));
 jest.mock('@/services/notification-permissions', () => ({
   getNotificationPermission: jest.fn(() => Promise.resolve('undetermined')),
@@ -48,8 +50,8 @@ const alarms = jest.requireMock<{
   ensureAlarmPermission: jest.Mock;
 }>('@/services/alarm-permissions');
 
-async function renderVm(reminderId?: string) {
-  const hook = await renderHook(() => useEditReminderViewModel(reminderId));
+async function renderVm(reminderId?: string, noteId?: string) {
+  const hook = await renderHook(() => useEditReminderViewModel(reminderId, noteId));
   await waitFor(() => expect(hook.result.current.status).toBe('ready'));
   return hook;
 }
@@ -504,6 +506,94 @@ describe('useEditReminderViewModel', () => {
     mockService.get.mockResolvedValue(null);
     const { result } = await renderHook(() => useEditReminderViewModel('gone'));
     await waitFor(() => expect(result.current.status).toBe('notFound'));
+  });
+
+  describe('from a note', () => {
+    const groceries = makeNote({
+      id: 'n7',
+      kind: 'checklist',
+      title: 'Groceries',
+      items: [
+        { id: 'a', text: 'Milk', done: false },
+        { id: 'b', text: 'Eggs', done: true },
+        { id: 'c', text: 'Bread', done: false },
+      ],
+    });
+
+    it('waits for the note, then prefills the title and note from it', async () => {
+      let resolve: (n: Note) => void = () => undefined;
+      mockNotes.getNote.mockReturnValue(new Promise<Note>((r) => (resolve = r)));
+      const hook = await renderHook(() => useEditReminderViewModel(undefined, 'n7'));
+      expect(hook.result.current.status).toBe('loading');
+      await act(async () => resolve(groceries));
+      await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+      expect(mockNotes.getNote).toHaveBeenCalledWith('n7');
+      expect(hook.result.current.isEdit).toBe(false);
+      expect(hook.result.current.title).toBe('Groceries');
+      expect(hook.result.current.note).toBe('• Milk\n• Bread');
+    });
+
+    it('counts the prefilled sheet as untouched: Cancel right away asks nothing and creates nothing', async () => {
+      mockNotes.getNote.mockResolvedValue(groceries);
+      const { result, unmount } = await renderVm(undefined, 'n7');
+      expect(result.current.isDirty).toBe(false);
+      await act(async () => result.current.setTitle('Groceries!'));
+      expect(result.current.isDirty).toBe(true);
+      await act(async () => result.current.setTitle('Groceries'));
+      expect(result.current.isDirty).toBe(false);
+      await unmount();
+      expect(mockService.create).not.toHaveBeenCalled();
+      expect(loggedEvents().filter(([n]) => n === 'note_to_reminder')).toEqual([]);
+    });
+
+    it('saves a reminder linked to the note and tracks note_to_reminder', async () => {
+      mockNotes.getNote.mockResolvedValue(groceries);
+      const { result } = await renderVm(undefined, 'n7');
+      await act(async () => result.current.selectQuickTime('in1h'));
+      await act(async () => {
+        await result.current.save();
+      });
+      expect(mockService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Groceries', note: '• Milk\n• Bread', noteId: 'n7' }),
+      );
+      expect(loggedEvents()).toEqual([
+        ['quick_time_chip', { chip: 'in1h' }],
+        ['reminder_created', { alert_mode: 'notification', repeat_kind: 'none', time_source: 'in1h', has_note: 1 }],
+        ['note_added', { sheet: 'new' }],
+        ['note_to_reminder', undefined],
+      ]);
+    });
+
+    it('does not track note_to_reminder when the save fails', async () => {
+      mockNotes.getNote.mockResolvedValue(groceries);
+      mockService.create.mockRejectedValueOnce(new Error('db'));
+      const { result } = await renderVm(undefined, 'n7');
+      await act(async () => result.current.selectQuickTime('in1h'));
+      await act(async () => {
+        await result.current.save();
+      });
+      expect(loggedEvents().filter(([n]) => n === 'note_to_reminder')).toEqual([]);
+    });
+
+    it('a missing or deleted note opens a plain empty Add sheet that links to nothing', async () => {
+      mockNotes.getNote.mockResolvedValue(null);
+      const { result } = await renderVm(undefined, 'gone');
+      expect(result.current.title).toBe('');
+      expect(result.current.note).toBe('');
+      expect(result.current.isDirty).toBe(false);
+      await act(async () => result.current.setTitle('Call'));
+      await act(async () => result.current.selectQuickTime('in1h'));
+      await act(async () => {
+        await result.current.save();
+      });
+      expect(mockService.create.mock.calls[0][0].noteId ?? null).toBeNull();
+      expect(loggedEvents().filter(([n]) => n === 'note_to_reminder')).toEqual([]);
+    });
+
+    it('a plain Add sheet does not read any note', async () => {
+      await renderVm();
+      expect(mockNotes.getNote).not.toHaveBeenCalled();
+    });
   });
 
   describe('analytics', () => {

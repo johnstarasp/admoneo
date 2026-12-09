@@ -63,6 +63,8 @@ export type EventParams = {
   note_archived: undefined;
   notes_reordered: undefined;
   category_created: undefined;
+  /** A reminder was saved from a note's Make reminder. */
+  note_to_reminder: undefined;
   /** A sync run failed; no row counts. */
   sync_failed: undefined;
 };

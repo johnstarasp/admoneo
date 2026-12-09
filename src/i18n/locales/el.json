@@ -231,7 +231,8 @@
     "stopConfirmMessageNoNext": "Δεν θα επαναλαμβάνεται πια.",
     "dayAt": "{{day}}, {{time}}",
     "fromAlarm": "Από το ξυπνητήρι σας",
-    "fromAlarmDoneHint": "Σημειώνει την υπενθύμιση ως ολοκληρωμένη και σταματά το ξυπνητήρι της."
+    "fromAlarmDoneHint": "Σημειώνει την υπενθύμιση ως ολοκληρωμένη και σταματά το ξυπνητήρι της.",
+    "fromNote": "Από σημείωση: {{title}}"
   },
   "consent": {
     "title": "Μας βοηθάς να βελτιώσουμε την εφαρμογή;",
@@ -402,6 +403,7 @@
     "typeText": "Κείμενο",
     "typeChecklist": "Λίστα",
     "makeReminder": "Δημιουργία υπενθύμισης",
+    "reminderAction": "Υπενθύμιση",
     "reminderSet": "έχει υπενθύμιση",
     "progressA11y": "{{done}} από {{total}} ολοκληρωμένα",
     "moreActions": "Περισσότερες ενέργειες",
@@ -421,6 +423,13 @@
     "convertToText": "Μετατροπή σε κείμενο",
     "convertToTextTitle": "Μετατροπή σε κείμενο;",
     "convertToTextMessage": "Τα τσεκαρίσματα θα χαθούν.",
-    "convert": "Μετατροπή"
+    "convert": "Μετατροπή",
+    "reminders": "Υπενθυμίσεις",
+    "reminderUpcoming": "Προγραμματισμένη",
+    "reminderDone": "Έγινε",
+    "reminderMissed": "Χάθηκε",
+    "reminderStopped": "Σταμάτησε",
+    "reminderNone": "Χωρίς ώρα",
+    "reminderStateAt": "{{state}} · {{when}}"
   }
 }
