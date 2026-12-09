@@ -13,6 +13,8 @@ const SRC = join(__dirname, '..', '..');
  */
 const DYNAMIC_PREFIXES = [
   'categories.defaults.', // `categories.defaults.${defaultKey}`
+  'categories.colors.', // `categories.colors.${token}`
+  'categories.icons.', // `categories.icons.${key}`
   'home.alertKind.', // `home.alertKind.${mode}`
   'home.repeatMeta.', // `home.repeatMeta.${rule.kind}`
   'edit.quick.', // `edit.quick.${q.key}`

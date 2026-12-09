@@ -43,6 +43,7 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   note_pinned: {},
   note_archived: {},
   notes_reordered: {},
+  category_created: {},
 };
 
 export const SCREEN_NAMES: readonly string[] = [
@@ -54,6 +55,7 @@ export const SCREEN_NAMES: readonly string[] = [
   'reminder_detail',
   'reminder_edit',
   'note',
+  'categories',
 ];
 
 function allowed(rule: Allowed, value: unknown): boolean {

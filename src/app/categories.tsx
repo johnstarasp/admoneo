@@ -1,3 +1,3 @@
-import { CategoriesPlaceholder } from '@/features/notes/placeholder/CategoriesPlaceholder';
+import { CategoriesScreenContainer } from '@/features/notes/categories/CategoriesScreenContainer';
 
-export default CategoriesPlaceholder;
+export default CategoriesScreenContainer;
