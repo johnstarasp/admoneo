@@ -1,5 +1,5 @@
 appId: com.johnstarasp.reminderapp
-name: Notes - create, type, autosave and relaunch, category, pin, search without accents, filter, sort, archive, delete
+name: Notes - create with Save, cancel and discard, autosave and relaunch, category, pin, search without accents, filter, sort, archive, delete
 # Starts from a clean state (runs after 01-09; the later flows do not need their reminders).
 # Works on iOS and Android (sub/go-notes-back.yaml handles each platform's back).
 ---
@@ -21,20 +21,44 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
     visible: "No notes yet"
     timeout: 5000
 - takeScreenshot: 10a-notes-empty
-# + asks Text or Checklist (12-checklist covers checklists). An empty note is deleted on leaving.
+# + opens a new text note at once. Cancel on an empty note closes without asking, and nothing is stored.
 - tapOn: "Add note"
-- tapOn: "Text"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
-- runFlow: sub/go-notes-back.yaml
+- takeScreenshot: 10a2-new-note-empty
+- tapOn: "Cancel"
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
 - assertNotVisible: "Untitled.*"
-# Create: the title has focus; Return moves on to the body.
+# Cancel with text asks first: Keep editing stays, Discard closes and stores nothing.
 - tapOn: "Add note"
-- tapOn: "Text"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: "Throwaway"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this note\\?"
+    timeout: 5000
+- takeScreenshot: 10a3-discard-prompt
+- tapOn: "Keep editing"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- assertVisible: "Throwaway"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this note\\?"
+    timeout: 5000
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+- assertNotVisible: "Throwaway.*"
+# Create: the title has focus; Return moves on to the body. Nothing is stored until Save.
+- tapOn: "Add note"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
@@ -42,7 +66,33 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
 - pressKey: Enter
 - inputText: "Milk, eggs and bread"
 - takeScreenshot: 10b-editor-typed
-# Autosave: 500 ms after the last keystroke, without leaving. Wait 2 s, kill the app and relaunch.
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Weekly shopping.*"
+    timeout: 5000
+- takeScreenshot: 10c-saved-in-list
+# Kill the app and relaunch: the saved note is there.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "Weekly shopping.*"
+    timeout: 5000
+- tapOn:
+    text: "Got it"
+    optional: true
+# An existing note autosaves: add text, wait 2 s, kill the app and relaunch.
+- tapOn: "Weekly shopping.*"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- tapOn: "Milk, eggs and bread"
+- inputText: " and butter"
 - extendedWaitUntil:
     visible: "never-shown-wait-2s"
     timeout: 2000
@@ -55,19 +105,17 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "Notes|Σημειώσεις"
+- tapOn: "Weekly shopping.*"
 - extendedWaitUntil:
-    visible: "Weekly shopping.*"
+    visible: "Category: No category"
     timeout: 5000
-- takeScreenshot: 10c-after-relaunch
-- tapOn:
-    text: "Got it"
-    optional: true
+- assertVisible: ".*butter.*"
+- takeScreenshot: 10c2-autosave-after-relaunch
 # Category pick and pin, from the editor.
 - tapOn: "Weekly shopping.*"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
-- assertVisible: "Milk, eggs and bread"
 - tapOn: "Category: No category"
 - extendedWaitUntil:
     visible: "Choose a category"
@@ -89,14 +137,13 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
 - assertVisible: "Pinned"
 # A second note, Greek title with accents, no category.
 - tapOn: "Add note"
-- tapOn: "Text"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
 - inputText: "Καφές με φίλους"
 - pressKey: Enter
 - inputText: "Πέμπτη στις 6"
-- runFlow: sub/go-notes-back.yaml
+- tapOn: "Save"
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
@@ -117,14 +164,21 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
 - extendedWaitUntil:
     visible: "Weekly shopping.*"
     timeout: 5000
-# Filter by category.
+# Filter by category: the button under the search bar opens the sheet; a row ticks and the sheet stays open.
+- runFlow: sub/notes-filter-open.yaml
+- takeScreenshot: 10g2-filter-sheet
 - tapOn: "Groceries"
+- tapOn: "Done"
 - extendedWaitUntil:
     notVisible: "Καφές με φίλους"
     timeout: 5000
 - assertVisible: "Weekly shopping.*"
+- assertVisible: "Filter: Groceries"
 - takeScreenshot: 10h-filter-groceries
-- tapOn: "All"
+- runFlow:
+    file: sub/notes-filter.yaml
+    env:
+      ITEM: "All notes"
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
@@ -148,9 +202,9 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
     notVisible: "Καφές με φίλους"
     timeout: 5000
 - runFlow:
-    file: sub/notes-chip.yaml
+    file: sub/notes-filter.yaml
     env:
-      CHIP: "Archived"
+      ITEM: "Archived"
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
@@ -164,10 +218,9 @@ name: Notes - create, type, autosave and relaunch, category, pin, search without
     visible: "No archived notes"
     timeout: 5000
 - runFlow:
-    file: sub/notes-chip.yaml
+    file: sub/notes-filter.yaml
     env:
-      CHIP: "All"
-      DIR: RIGHT
+      ITEM: "All notes"
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000

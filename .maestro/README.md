@@ -11,6 +11,8 @@ Run them against a **release** build installed on a simulator or emulator. Alway
 | `store/` | Seeds realistic reminders and takes the App Store screenshots | `.maestro/store/run-shots.sh <sim-udid> [en\|el]` |
 | `e2e-android/` | Android smoke flow and adb helpers | see `e2e-android/README.txt` |
 
+Notes flows: `+` opens a new text note at once (no Text/Checklist chooser); a new note is stored only when you press Save (`e2e/sub/new-note.yaml`), and Cancel with text asks "Discard this note?". Checklists start with `+`, More actions, Convert to checklist. The Pin / Archive / Delete bar appears only on a saved note, so `e2e/sub/new-pinned-note.yaml` saves, reopens, then pins. Filters are one button under the search bar that opens a sheet (`e2e/sub/notes-filter.yaml` ticks one row and closes with Done; `notes-filter-open.yaml` opens it for several ticks; `notes-edit-categories.yaml` opens the Categories screen from its last row).
+
 Android flows never press a hardware Enter in a checklist (React Native's multiline field submits on key down and key up there, so one Enter adds two items): they tap "Add item" instead. After a long press on a note, use `e2e/sub/note-menu-action.yaml`: Android's menu keeps Archive and Delete behind "More actions".
 
 Screenshots and logs go to `.superpowers/qa/<label>/<flow>/`, which is gitignored. Every line of the suite must end in `rc=0` before a release.

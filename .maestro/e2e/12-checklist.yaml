@@ -20,17 +20,22 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
-# Create: + asks Text or Checklist.
+# Create: + opens a text note; More actions > Convert to checklist makes it a checklist. Save closes it.
 - tapOn: "Add note"
 - extendedWaitUntil:
-    visible: "Checklist"
+    visible: "Category: No category"
     timeout: 5000
-- takeScreenshot: 12a-chooser
-- tapOn: "Checklist"
+- inputText: "Packing list"
+- tapOn: "More actions"
+- extendedWaitUntil:
+    visible: "Convert to checklist"
+    timeout: 5000
+- assertNotVisible: "Convert to text"
+- takeScreenshot: 12a-new-note-more
+- tapOn: "Convert to checklist"
 - extendedWaitUntil:
     visible: "Add item"
     timeout: 5000
-- inputText: "Packing list"
 - runFlow:
     when:
       platform: iOS
@@ -53,7 +58,22 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
       - tapOn: "Add item"
       - inputText: "Sunscreen"
 - takeScreenshot: 12b-three-items
-- tapOn: "Done"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Packing list, 0 of 3 done.*"
+    timeout: 5000
+- takeScreenshot: 12b2-saved-in-list
+- tapOn:
+    text: "Got it"
+    optional: true
+# Open the saved checklist again (an existing note autosaves).
+- tapOn: "Packing list.*"
+- extendedWaitUntil:
+    visible: "Add item"
+    timeout: 5000
+- tapOn:
+    text: "Done"
+    optional: true
 - waitForAnimationToEnd
 - assertVisible: "Passport"
 - assertVisible: "Charger"

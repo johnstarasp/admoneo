@@ -1,0 +1,73 @@
+appId: com.johnstarasp.reminderapp
+name: Notes polish setup - nine categories (one with a long Greek name) and three notes, for notes-polish-tour.yaml
+# Not part of the suite. Run once from a clean state, in English; the tour then runs at each text size, language and theme.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+# Four more categories on top of the five defaults.
+- runFlow: sub/notes-edit-categories.yaml
+- repeat:
+    times: 4
+    commands:
+      - evalScript: ${output.n = (output.n || 0) + 1}
+      - tapOn: "New category"
+      - extendedWaitUntil:
+          visible: "Category name"
+          timeout: 5000
+      - tapOn: "Category name"
+      - inputText: ${['Travel', 'Fitness', 'Recipes', 'Οικογενειακές υποχρεώσεις και ραντεβού'][output.n - 1]}
+      - pressKey: Enter
+      - scrollUntilVisible:
+          element: "Save"
+          direction: DOWN
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+- runFlow: sub/go-notes-back.yaml
+# Notes: Groceries, Work, none.
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: "Weekly shopping"
+- tapOn: "Category: No category"
+- extendedWaitUntil:
+    visible: "Choose a category"
+    timeout: 5000
+- tapOn: "Groceries"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Weekly shopping.*"
+    timeout: 5000
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: "Team agenda"
+- tapOn: "Category: No category"
+- extendedWaitUntil:
+    visible: "Choose a category"
+    timeout: 5000
+- tapOn: "Work"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Team agenda.*"
+    timeout: 5000
+- runFlow:
+    file: sub/new-note.yaml
+    env:
+      TITLE: "Loose thought"

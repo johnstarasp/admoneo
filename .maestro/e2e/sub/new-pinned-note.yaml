@@ -1,14 +1,24 @@
 appId: com.johnstarasp.reminderapp
-# From the Notes tab: create a text note titled TITLE, pin it in the editor and go back to the list.
+# From the Notes tab: create a text note titled TITLE, Save it, open it again, pin it and go back to the list.
+# (A new note has no Pin until it is saved.)
 ---
-- tapOn: "Add note"
-- tapOn: "Text"
+- runFlow:
+    file: new-note.yaml
+    env:
+      TITLE: ${TITLE}
+# The new row can sit under the tab bar on a small phone: bring it to the middle first.
+- scrollUntilVisible:
+    element: "${TITLE}.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "${TITLE}.*"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
-- inputText: ${TITLE}
-# The keyboard covers the bottom actions: close it with the header Done first.
-- tapOn: "Done"
+# If the keyboard covers the bottom actions, close it with the header Done first.
+- tapOn:
+    text: "Done"
+    optional: true
 - waitForAnimationToEnd
 - tapOn: "Pin"
 - extendedWaitUntil:

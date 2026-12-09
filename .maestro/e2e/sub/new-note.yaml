@@ -1,0 +1,12 @@
+appId: com.johnstarasp.reminderapp
+# From the Notes tab: + opens a new text note at once; type TITLE and press Save, which closes to the list.
+---
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: ${TITLE}
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "${TITLE}.*"
+    timeout: 5000

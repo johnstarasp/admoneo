@@ -20,14 +20,13 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
     visible: "No notes yet"
     timeout: 5000
 - tapOn: "Add note"
-- tapOn: "Text"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
 - inputText: "Call the plumber"
 - pressKey: Enter
 - inputText: "Ask about the boiler"
-- runFlow: sub/go-notes-back.yaml
+- tapOn: "Save"
 - extendedWaitUntil:
     visible: "Call the plumber.*"
     timeout: 5000
