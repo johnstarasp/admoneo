@@ -380,24 +380,85 @@ describe('useNoteViewModel', () => {
       }
     });
 
-    it('Android order: Backspace after the change that emptied the item keeps it; the next Backspace removes it', async () => {
-      const { result } = await loaded('c1');
-      await act(async () => result.current.editItem('b', ''));
-      await act(async () => result.current.removeItemIfEmpty('b'));
-      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
-      await act(async () => result.current.removeItemIfEmpty('b'));
-      expect(ids(result.current.items)).toEqual(['a', 'c']);
-      expect(result.current.focusItemId).toBe('a');
+    describe('backspace removes an item only when it was empty before the key', () => {
+      beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+        mockStored = [{ ...list, items: [list.items[0], { id: 'b', text: 'ab', done: false }, list.items[2]] }];
+      });
+      afterEach(() => jest.useRealTimers());
+      const tick = () => act(async () => jest.advanceTimersByTime(16));
+
+      it('Android order (change, then key), "ab": two Backspaces keep the item, a third removes it', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => {
+          result.current.editItem('b', 'a');
+          result.current.removeItemIfEmpty('b');
+        });
+        await tick();
+        await act(async () => {
+          result.current.editItem('b', '');
+          result.current.removeItemIfEmpty('b');
+        });
+        await tick();
+        expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+        await act(async () => result.current.removeItemIfEmpty('b'));
+        expect(ids(result.current.items)).toEqual(['a', 'c']);
+        expect(result.current.focusItemId).toBe('a');
+      });
+
+      it('iOS order (key, then change), "ab": two Backspaces keep the item, a third removes it', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => {
+          result.current.removeItemIfEmpty('b');
+          result.current.editItem('b', 'a');
+        });
+        await tick();
+        await act(async () => {
+          result.current.removeItemIfEmpty('b');
+          result.current.editItem('b', '');
+        });
+        await tick();
+        expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+        await act(async () => result.current.removeItemIfEmpty('b'));
+        expect(ids(result.current.items)).toEqual(['a', 'c']);
+      });
+
+      it('an item emptied with no key (cut, dictation) is removed by one later Backspace', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.editItem('b', ''));
+        await tick();
+        await act(async () => result.current.removeItemIfEmpty('b'));
+        expect(ids(result.current.items)).toEqual(['a', 'c']);
+      });
+
+      it('a no-op Backspace at the start of the item, then select-all and Backspace, keeps the item', async () => {
+        const { result } = await loaded('c1');
+        await act(async () => result.current.removeItemIfEmpty('b'));
+        await tick();
+        await act(async () => {
+          result.current.editItem('b', '');
+          result.current.removeItemIfEmpty('b');
+        });
+        await tick();
+        expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      });
     });
 
-    it('iOS order: Backspace before the change that empties the item, then Backspace on the empty item removes it', async () => {
+    it('backspace focuses the previous item as shown (same group), not as stored', async () => {
+      mockStored = [
+        {
+          ...list,
+          items: [
+            { id: 'oa', text: 'A', done: false },
+            { id: 'db', text: 'B', done: true },
+            { id: 'oc', text: '', done: false },
+          ],
+        },
+      ];
       const { result } = await loaded('c1');
-      await act(async () => result.current.editItem('b', 'E'));
-      await act(async () => result.current.removeItemIfEmpty('b'));
-      await act(async () => result.current.editItem('b', ''));
-      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
-      await act(async () => result.current.removeItemIfEmpty('b'));
-      expect(ids(result.current.items)).toEqual(['a', 'c']);
+      await act(async () => result.current.removeItemIfEmpty('oc'));
+      expect(ids(result.current.items)).toEqual(['oa', 'db']);
+      expect(result.current.focusItemId).toBe('oa');
     });
 
     it('backspace on an empty first item removes it and moves focus to the title', async () => {

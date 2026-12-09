@@ -179,18 +179,29 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
     if (addChain.current && addChain.current.last !== itemId) addChain.current = null;
   }, []);
   // Backspace removes an item only when it was already empty before that key. iOS reports the key before the
-  // change it makes; Android may report it after the change that emptied the item, and that key must not count.
-  const backspaceBeforeChange = useRef(new Set<string>());
-  const emptiedByChange = useRef(new Set<string>());
+  // change it makes (the text is still there, so nothing happens); Android may report it right after the change
+  // that emptied the item, in the same tick. An item emptied by a change is "just emptied" until the next tick,
+  // and a Backspace then is that change's own key. Cut or dictation leave nothing behind once the tick passes.
+  const justEmptied = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = justEmptied.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
   const editItem = useCallback(
     (itemId: string, text: string) => {
       if (switching.current !== 'off') return;
       addChain.current = null;
       const item = itemsRef.current.find((i) => i.id === itemId);
       const before = item ? textOf(item) : '';
-      if (text === '' && before !== '' && !backspaceBeforeChange.current.has(itemId)) emptiedByChange.current.add(itemId);
-      if (text !== '') emptiedByChange.current.delete(itemId);
-      backspaceBeforeChange.current.delete(itemId);
+      if (text === '' && before !== '') {
+        const marks = justEmptied.current;
+        const previous = marks.get(itemId);
+        if (previous !== undefined) clearTimeout(previous);
+        marks.set(itemId, setTimeout(() => marks.delete(itemId), 0));
+      }
       typedText.current.set(itemId, text);
       update((d) => ({ ...d, items: checklist.editItem(d.items, itemId, text) }));
     },
@@ -203,21 +214,14 @@ export const useNoteViewModel = (id: string): NoteViewModel => {
   const removeItemIfEmpty = useCallback(
     (itemId: string) => {
       if (switching.current !== 'off') return;
-      const items = itemsRef.current;
-      const index = items.findIndex((i) => i.id === itemId);
-      if (index < 0) return;
-      const item = items[index];
-      if (textOf(item) !== '') {
-        // This key is about to empty the item (iOS order): its change does not count as emptied by a change.
-        backspaceBeforeChange.current.add(itemId);
-        return;
-      }
-      if (emptiedByChange.current.delete(itemId)) return; // the key that emptied it (Android order)
+      const item = itemsRef.current.find((i) => i.id === itemId);
+      if (!item || textOf(item) !== '' || justEmptied.current.has(itemId)) return;
       addChain.current = null;
       update((d) => ({ ...d, items: d.items.filter((i) => !(i.id === itemId && i.text === '')) }));
-      // Focus stays within the item's group (open or done); the first of a group hands it to the title.
-      const previous = items[index - 1];
-      if (previous && previous.done === item.done) setFocusItemId(previous.id);
+      // Focus goes to the item shown above it in its group (open or done); the first of a group hands it to the title.
+      const group = itemsRef.current.filter((i) => i.done === item.done);
+      const previous = group[group.findIndex((i) => i.id === itemId) - 1];
+      if (previous) setFocusItemId(previous.id);
       else setFocusTitleRequested(true);
     },
     [update],
