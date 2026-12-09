@@ -31,7 +31,7 @@ export const ADD_BUTTON_SIZE = 60;
 
 /** Pinned notes shown on Home: a short card, so "Next up" stays above the fold on an iPhone SE. */
 export const PINNED_NOTES_LIMIT = 3;
-/** At large text sizes each row is much taller: one pinned note only. */
+/** At large text sizes, or while another card shows above, one pinned note only. */
 export const PINNED_NOTES_LIMIT_LARGE = 1;
 /** The category colour dot and the pin icon beside each pinned note's title. */
 export const PINNED_DOT = 10;

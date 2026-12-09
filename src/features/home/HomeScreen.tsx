@@ -81,7 +81,8 @@ export const HomeScreen = ({
       {showConsentCard ? <DiagnosticsConsentCard onAnswer={onAnswerConsent} /> : null}
       {/* Switches to the Settings tab, which opens with Account at the top. */}
       {showSignInCard ? <SignInCard onSignIn={openSettings} onDismiss={onDismissSignInCard} /> : null}
-      <PinnedNotesCardContainer />
+      {/* Another card above takes room: fewer pins, so Next up stays above the fold on a small phone. */}
+      <PinnedNotesCardContainer compact={showConsentCard || showSignInCard} />
       {nextUp ? (
         <NextUpCardContainer
           item={nextUp}

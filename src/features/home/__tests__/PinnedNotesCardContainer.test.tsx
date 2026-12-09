@@ -25,10 +25,10 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 const pinned = (id: string, title: string, pinnedPosition: number, extra: Partial<Note> = {}) =>
   makeNote({ id, title, pinned: true, pinnedPosition, ...extra });
 
-const renderCard = () =>
+const renderCard = (compact = false) =>
   render(
     <ThemeProvider preference="light">
-      <PinnedNotesCardContainer />
+      <PinnedNotesCardContainer compact={compact} />
     </ThemeProvider>,
   );
 
@@ -63,6 +63,13 @@ describe('PinnedNotesCardContainer', () => {
     mockFontScale = 2;
     mockNotes.listNotes.mockResolvedValue(fourPinned());
     await renderCard();
+    await waitFor(() => expect(rowTitles()).toEqual(['pinned-note-a']));
+    expect(screen.getByText('See all notes')).toBeTruthy();
+  });
+
+  it('shows 1 pinned note and See all at the default text size while another Home card shows (compact)', async () => {
+    mockNotes.listNotes.mockResolvedValue(fourPinned());
+    await renderCard(true);
     await waitFor(() => expect(rowTitles()).toEqual(['pinned-note-a']));
     expect(screen.getByText('See all notes')).toBeTruthy();
   });

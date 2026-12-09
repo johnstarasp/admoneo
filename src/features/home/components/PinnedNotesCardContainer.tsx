@@ -13,8 +13,13 @@ import { PinnedNotesCard, type PinnedNoteItem } from './PinnedNotesCard';
 
 const seeAllNotes = () => router.navigate('/notes');
 
+type PinnedNotesCardContainerProps = {
+  /** Another Home card (consent, sign-in) shows above: as few pins as at large text. */
+  compact: boolean;
+};
+
 /** Loads the pinned notes (never archived ones) and shows the first few on Home; nothing when none is pinned. */
-export const PinnedNotesCardContainer = () => {
+export const PinnedNotesCardContainer = ({ compact }: PinnedNotesCardContainerProps) => {
   const t = useT();
   const { notes: service } = useServices();
   const { isLarge } = useTextScale();
@@ -23,7 +28,7 @@ export const PinnedNotesCardContainer = () => {
     [service],
   );
   const { data } = useLiveQuery(load);
-  const limit = isLarge ? PINNED_NOTES_LIMIT_LARGE : PINNED_NOTES_LIMIT;
+  const limit = isLarge || compact ? PINNED_NOTES_LIMIT_LARGE : PINNED_NOTES_LIMIT;
 
   const pinned = useMemo((): PinnedNoteItem[] => {
     if (!data) return [];
