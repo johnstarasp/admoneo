@@ -245,7 +245,7 @@ To make room, the app moves to four bottom tabs: **Home · Notes · History · S
   - `position` (My order; a sortable key so one move rewrites one row, e.g. fractional/lexical ranks, builder's choice)
   - `pinnedPosition`, `createdAt`, `updatedAt`, `deletedAt`
 - `reminders` gets a nullable `noteId`.
-- **Outbox triggers** for `notes` and `note_categories`, the same as for reminders.
+- **Outbox:** `sync_outbox` only accepts `reminder` and `occurrence` (a CHECK constraint), so v5 adds no note triggers. Plan 10 rebuilds the outbox with the new kinds, adds the triggers and queues every existing note and category once. *(Builder's ruling while planning step 2.)*
 - **Indexes** for the list queries: archived and position, archived and createdAt, categoryId.
 - **Search** uses a LIKE over a normalized (lower-case, accent-stripped) search column kept up to date on write. FTS is not needed at this size.
 
@@ -267,7 +267,7 @@ To make room, the app moves to four bottom tabs: **Home · Notes · History · S
 
 - **Firestore:** add the `notes` and `noteCategories` collections under `users/{uid}`, and update `firestore.rules` and its emulator tests. The `items` field is validated as a list of at most 500 entries.
 - **The sync engine and the remote store** gain both collections, and the reminder document gains `noteId`, with rules and tests updated to allow it. A `noteId` pointing at a note that doesn't exist (yet, or any more) reads as "no link", which covers a note deleted on another device before the reminder arrives.
-- **Notes made before sync ships:** the v5 triggers queue every note and category change in `sync_outbox` from plan 2 on. The sync engine leaves unknown collections in the outbox untouched until plan 4 teaches it about them. Plan 4 also adds a migration that queues every existing note and category once, so nothing created earlier is missed. The rules stay the same: last write wins by `updatedAt`, with tombstones.
+- **Notes made before sync ships:** plan 10's migration rebuilds the outbox for the new kinds and queues every existing note and category once, so nothing created earlier is missed. The rules stay the same: last write wins by `updatedAt`, with tombstones.
 - **Privacy:** add notes and categories to the "what the backup holds" lists in `site/privacy` (EN + EL) and in `store/privacy-answers.md`.
   - The App Store "Other User Content" answer is already **Yes**, so nothing changes in App Privacy.
 
