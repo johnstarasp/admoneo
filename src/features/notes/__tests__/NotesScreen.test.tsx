@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef, type ComponentProps } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
@@ -7,14 +8,22 @@ import type { SearchBarCommands } from 'react-native-screens';
 import { ALL_NOTES, type NotesSort } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
-import { ThemeProvider } from '@/theme';
+import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 import { listHolding } from '@test/support/reorderable-list-mock';
 
 import { NotesScreen } from '../NotesScreen';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+let mockScreenOptions: { headerSearchBarOptions?: Record<string, unknown> } | undefined;
+jest.mock('expo-router', () => ({
+  Stack: {
+    Screen: ({ options }: { options: { headerSearchBarOptions?: Record<string, unknown> } }) => {
+      mockScreenOptions = options;
+      return null;
+    },
+  },
+}));
 jest.mock('expo-symbols', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
@@ -77,11 +86,11 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   ...over,
 });
 
-const renderScreen = (props: Props) =>
+const renderScreen = (props: Props, preference: ThemePreference = 'light') =>
   render(
     <GestureHandlerRootView>
       <SafeAreaProvider initialMetrics={metrics}>
-        <ThemeProvider preference="light">
+        <ThemeProvider preference={preference}>
           <NotesScreen {...props} />
         </ThemeProvider>
       </SafeAreaProvider>
@@ -210,6 +219,29 @@ describe('NotesScreen', () => {
     // the list jumps up under the search header, leaving the lifted row a thin strip.
     await renderScreen(baseProps({ sort: 'manual', canDrag: true }));
     expect(screen.getByTestId('notes-list').props.contentInsetAdjustmentBehavior).toBe('always');
+  });
+
+  it('iOS dark: the native search bar sits on a solid theme field, so its placeholder and magnifier stay readable', async () => {
+    await renderScreen(baseProps(), 'dark');
+    const dark = getColors('dark', { platform: 'ios', highContrast: false });
+    expect(mockScreenOptions?.headerSearchBarOptions).toMatchObject({
+      barTintColor: dark.searchField,
+      textColor: dark.text,
+      tintColor: dark.tint,
+    });
+  });
+
+  it('Android dark: the search field uses the bright search placeholder on the search field colour', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await renderScreen(baseProps(), 'dark');
+      const dark = getColors('dark', { platform: 'android', highContrast: false });
+      const search = screen.getByLabelText(en.notes.searchPlaceholder);
+      expect(search.props.placeholderTextColor).toBe(dark.searchPlaceholder);
+      expect(search).toHaveStyle({ backgroundColor: dark.searchField });
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('reports a drop in My order with its section and indexes', async () => {

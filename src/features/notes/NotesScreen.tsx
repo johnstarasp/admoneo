@@ -10,7 +10,7 @@ import type { Note, NoteCategory, NotesFilter, NotesSort } from '@/domain/notes'
 import { AddButtonContainer } from '@/features/home/components/AddButtonContainer';
 import { useT } from '@/i18n';
 import type { NoteSection } from '@/services/note-service';
-import { space, useTheme } from '@/theme';
+import { searchBarColors, space, useTheme } from '@/theme';
 
 import { ManualNotesList } from './components/ManualNotesList';
 import { FilterSheet } from './components/FilterSheet';
@@ -130,6 +130,7 @@ export const NotesScreen = ({
             ? {
                 ref: searchBarRef,
                 placeholder: searchPlaceholder,
+                ...searchBarColors(colors),
                 autoCapitalize: 'none',
                 onChangeText: (e) => onChangeQuery(e.nativeEvent.text),
                 onSearchButtonPress,

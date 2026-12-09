@@ -24,7 +24,9 @@ export type ColorRole =
   | 'chipNotificationBg'
   | 'chipRepeatBg'
   | 'switchThumb'
-  | 'switchTrackOff';
+  | 'switchTrackOff'
+  | 'searchField'
+  | 'searchPlaceholder';
 
 export type ColorOptions = { platform: 'ios' | 'android'; highContrast: boolean };
 
@@ -42,6 +44,9 @@ export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole,
   const textMuted = dark
     ? hc ? n.textMuted.darkHighContrast : n.textMuted.dark
     : hc ? n.textMuted.lightHighContrast : n.textMuted.light;
+  const searchPlaceholder = dark
+    ? hc ? n.searchPlaceholder.darkHighContrast : n.searchPlaceholder.dark
+    : hc ? n.searchPlaceholder.lightHighContrast : n.searchPlaceholder.light;
   const separator = dark
     ? hc ? n.separator.darkHighContrast : n.separator.dark
     : hc ? n.separator.lightHighContrast : n.separator.light;
@@ -69,5 +74,7 @@ export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole,
     chipRepeatBg: p.chipRepeatBg[s],
     switchThumb: n.white,
     switchTrackOff: n.switchTrackOff[s],
+    searchField: p.searchField[opts.platform][s],
+    searchPlaceholder,
   };
 }

@@ -5,7 +5,7 @@ const ROLES: ColorRole[] = [
   'tint', 'onTint', 'background', 'card', 'cardPressed', 'text', 'textMuted', 'separator',
   'alarm', 'notification', 'repeat', 'done', 'overdue', 'heroBackground', 'onHero',
   'onHeroMuted', 'heroAction', 'chipAlarmBg', 'chipNotificationBg', 'chipRepeatBg',
-  'switchThumb', 'switchTrackOff',
+  'switchThumb', 'switchTrackOff', 'searchField', 'searchPlaceholder',
 ];
 
 const HEX = /^#[0-9A-F]{6}$/;
@@ -68,6 +68,25 @@ describe('getColors', () => {
         });
       }
     });
+  });
+
+  it('keeps the search placeholder and magnifier readable on the search field (>=4.5:1), light and dark', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const platform of ['ios', 'android'] as const) {
+        for (const highContrast of [false, true]) {
+          const c = getColors(scheme, { platform, highContrast });
+          expect(contrastRatio(c.searchPlaceholder, c.searchField)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('in dark mode makes the search placeholder brighter than other muted text, and the field a solid lifted surface', () => {
+    for (const platform of ['ios', 'android'] as const) {
+      const c = getColors('dark', { platform, highContrast: false });
+      expect(contrastRatio(c.searchPlaceholder, c.searchField)).toBeGreaterThan(contrastRatio(c.textMuted, c.searchField));
+      expect(c.searchField).toBe(c.cardPressed);
+    }
   });
 
   it('keeps the switch thumb distinguishable from the off track (>=3:1)', () => {

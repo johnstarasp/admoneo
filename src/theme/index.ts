@@ -6,6 +6,7 @@ export { motion } from './motion';
 export { radii } from './radii';
 export { shadows } from './shadows';
 export { DRAG_SCROLL_INSETS, NO_SCROLL_BARS } from './scroll';
+export { searchBarColors } from './search-bar';
 export { space } from './spacing';
 export { typography, type TypographyVariant } from './typography';
 export { ThemeProvider, useTheme, type Theme, type ThemePreference } from './ThemeProvider';

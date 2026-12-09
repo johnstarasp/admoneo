@@ -25,6 +25,8 @@ export type PaletteValues = {
   readonly chipAlarmBg: Pair;
   readonly chipNotificationBg: Pair;
   readonly chipRepeatBg: Pair;
+  /** Search field fill: white on iOS (as the native bar), lavender on Android (as before); a lifted solid surface in dark. */
+  readonly searchField: { readonly ios: Pair; readonly android: Pair };
 };
 
 /** Shared neutrals. */
@@ -40,6 +42,13 @@ export const neutrals = {
     lightHighContrast: '#48484A',
     dark: '#AEAEB2',
     darkHighContrast: '#D1D1D6',
+  },
+  /** Search placeholder (and the field's magnifier): brighter than textMuted in dark so an empty field reads clearly. */
+  searchPlaceholder: {
+    light: '#5A5A5F',
+    lightHighContrast: '#48484A',
+    dark: '#C7C7CC',
+    darkHighContrast: '#E5E5EA',
   },
   separator: {
     light: '#C6C6C8',
@@ -72,6 +81,7 @@ export const palette: PaletteValues = {
   chipAlarmBg: { light: '#FFE5E3', dark: '#3D1B19' },
   chipNotificationBg: { light: '#E6E6FF', dark: '#2A2750' },
   chipRepeatBg: { light: '#EFE3F7', dark: '#36264A' },
+  searchField: { ios: { light: '#FFFFFF', dark: '#2A2740' }, android: { light: '#E6E6FF', dark: '#2A2740' } },
 };
 
 /**
