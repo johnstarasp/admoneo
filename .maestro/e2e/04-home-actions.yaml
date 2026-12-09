@@ -81,11 +81,11 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
 # Repeating reminder: Skip this one / Delete reminder
 # (Today's occurrence is done -> plain "Delete reminder?" confirm; the open one in Tomorrow asks skip/delete)
 - scrollUntilVisible:
-    element: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    element: "Take vitamins, .+, repeats every day, alert: Notification"
     direction: DOWN
     centerElement: true
 - swipe:
-    from: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    from: "Take vitamins, .+, repeats every day, alert: Notification"
     direction: LEFT
     duration: 700
 - waitForAnimationToEnd

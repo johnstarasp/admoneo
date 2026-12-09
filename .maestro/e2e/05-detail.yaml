@@ -8,10 +8,10 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
     timeout: 30000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+    element: "Take vitamins, .+, repeats every day, alert: Notification"
     direction: DOWN
     centerElement: true
-- tapOn: "Take vitamins, [^,]+, repeats every day, alert: Notification"
+- tapOn: "Take vitamins, .+, repeats every day, alert: Notification"
 - extendedWaitUntil:
     visible: "Reminder"
     timeout: 5000
