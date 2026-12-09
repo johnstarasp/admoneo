@@ -4,9 +4,12 @@ import { Keyboard, View, type TextInput } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 
 import { useFocusAfterTransition } from '@/features/edit/use-focus-after-transition';
+import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 
+import { ChecklistEditorContainer } from './components/ChecklistEditorContainer';
 import { NoteNotFound } from './components/NoteNotFound';
+import { showNoteMoreActions } from './note-actions';
 import { closeNote } from './notes-navigation';
 import { NoteScreen } from './NoteScreen';
 import { styles } from './NoteScreen.styles';
@@ -16,10 +19,12 @@ type NoteScreenContainerProps = { noteId: string };
 
 /**
  * The note editor's behaviour: the view model, saving on blur / leaving (and dropping a note left empty),
- * title focus for a new note, and Done in the header while the keyboard is up.
+ * title focus for a new note, the checklist editor for a checklist, and the header's Done (keyboard up) or
+ * More (keyboard down; converts text ↔ checklist).
  */
 export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
   const vm = useNoteViewModel(noteId);
+  const t = useT();
   const { colors } = useTheme();
   const navigation = useNavigation();
   const keyboardVisible = useKeyboardState((s) => s.isVisible);
@@ -44,8 +49,14 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
     };
   }, [navigation]);
 
-  const onSubmitTitle = useCallback(() => bodyRef.current?.focus(), []);
+  // Return on the title: on to the body, or to a checklist's first open item (a new one when there is none).
+  const { kind, focusFirstItem, switchKind } = vm;
+  const onSubmitTitle = useCallback(() => {
+    if (kind === 'checklist') focusFirstItem();
+    else bodyRef.current?.focus();
+  }, [kind, focusFirstItem]);
   const onDone = useCallback(() => Keyboard.dismiss(), []);
+  const onMore = useCallback(() => showNoteMoreActions(kind, t, switchKind), [kind, t, switchKind]);
 
   if (vm.status === 'notFound') return <NoteNotFound onBack={closeNote} />;
   if (vm.status === 'loading') return <View style={[styles.fill, { backgroundColor: colors.background }]} />;
@@ -59,8 +70,26 @@ export const NoteScreenContainer = ({ noteId }: NoteScreenContainerProps) => {
       onSubmitTitle={onSubmitTitle}
       onChangeTitle={vm.setTitle}
       onChangeBody={vm.setBody}
-      keyboardVisible={keyboardVisible}
+      headerAction={keyboardVisible ? 'done' : 'more'}
       onDone={onDone}
+      onMore={onMore}
+      checklist={
+        kind === 'checklist' ? (
+          <ChecklistEditorContainer
+            items={vm.items}
+            focusItemId={vm.focusItemId}
+            onFocusHandled={vm.focusHandled}
+            onAddItemAfter={vm.addItemAfter}
+            onEditItem={vm.editItem}
+            onDeleteItem={vm.deleteItem}
+            onRemoveItemIfEmpty={vm.removeItemIfEmpty}
+            onToggleItem={vm.toggleItem}
+            onMoveOpenItem={vm.moveOpenItem}
+            onUntickAll={vm.untickAll}
+            onItemFocused={vm.itemFocused}
+          />
+        ) : null
+      }
       categories={vm.categories}
       category={vm.category}
       onChangeCategory={vm.setCategory}

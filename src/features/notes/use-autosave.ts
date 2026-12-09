@@ -7,7 +7,8 @@ const UNSET = Symbol('unset');
 
 /**
  * Saves `value` `delayMs` after its last change, never per keystroke. `flush()` saves a pending change at
- * once (and cancels the timer); so do the app going to the background and unmounting. `flush()` rejects when
+ * once (and cancels the timer); so do the app going to the background and unmounting. `markSaved()` takes a
+ * value loaded back from storage as saved. `flush()` rejects when
  * the save fails, and the text stays pending so it is tried again. The first non-null
  * value is taken as already stored: `null` means "not loaded yet" and is never saved.
  */
@@ -15,7 +16,7 @@ export const useAutosave = <T,>(
   value: T | null,
   save: (value: T) => Promise<void>,
   delayMs: number = AUTOSAVE_DELAY_MS,
-): { flush: () => Promise<void> } => {
+): { flush: () => Promise<void>; markSaved: (value: T) => void } => {
   const latest = useRef<T | typeof UNSET>(UNSET);
   const saved = useRef<T | typeof UNSET>(UNSET);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,6 +55,16 @@ export const useAutosave = <T,>(
   /** For callers that cannot act on a failure (timer, background, unmount): the save already reported it. */
   const flushQuietly = useCallback(() => void flush().catch(() => undefined), [flush]);
 
+  /** Takes `stored` as what is already saved (a value loaded back from storage): it is not written again. */
+  const markSaved = useCallback((stored: T) => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    latest.current = stored;
+    saved.current = stored;
+  }, []);
+
   useEffect(() => {
     if (value === null) return;
     latest.current = value;
@@ -76,5 +87,5 @@ export const useAutosave = <T,>(
     };
   }, [flushQuietly]);
 
-  return { flush };
+  return { flush, markSaved };
 };

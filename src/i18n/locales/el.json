@@ -413,6 +413,14 @@
     "titlePlaceholder": "Τίτλος",
     "bodyPlaceholder": "Σημείωση",
     "notFoundTitle": "Η σημείωση δεν βρέθηκε",
-    "notFoundBody": "Μπορεί να έχει διαγραφεί."
+    "notFoundBody": "Μπορεί να έχει διαγραφεί.",
+    "item": "Στοιχείο λίστας",
+    "addItem": "Προσθήκη στοιχείου",
+    "untickAll": "Ξετσεκάρισμα όλων",
+    "convertToChecklist": "Μετατροπή σε λίστα",
+    "convertToText": "Μετατροπή σε κείμενο",
+    "convertToTextTitle": "Μετατροπή σε κείμενο;",
+    "convertToTextMessage": "Τα τσεκαρίσματα θα χαθούν.",
+    "convert": "Μετατροπή"
   }
 }

@@ -1,4 +1,5 @@
 import type { IconSpec } from '@/components/icons';
+import type { ChecklistItem } from '@/domain/notes';
 
 /** Icons a category can use, keyed by the string stored on the category. */
 export const CATEGORY_ICONS: Record<string, IconSpec> = {
@@ -95,3 +96,12 @@ export const EDITOR_CATEGORY_ICON_SIZE = 18;
 export const EDITOR_ACTION_ICON_SIZE = 22;
 /** The editor action labels shrink to this share of their size before a long word ("Ξεκαρφίτσωμα") would split. */
 export const EDITOR_ACTION_LABEL_MIN_SCALE = 0.5;
+/** A note without items (a text note, or one still loading): one shared list, so it never reads as changed. */
+export const EMPTY_ITEMS: ChecklistItem[] = [];
+/** A checklist item's accessibility actions (VoiceOver / TalkBack rotor), by action name. */
+export const ITEM_ACTIONS = { up: 'moveUp', down: 'moveDown', delete: 'delete' } as const;
+/** A checklist item's box, and the header More glyph, in points at the default text size. */
+export const CHECKBOX_ICON_SIZE = 22;
+export const MORE_ICON_SIZE = 22;
+/** A requested item focus waits up to this many frames for the item's field to mount. */
+export const FOCUS_RETRY_FRAMES = 10;

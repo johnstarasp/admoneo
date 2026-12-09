@@ -25,6 +25,9 @@ export const ICONS = {
   drag: { ios: 'line.3.horizontal', android: 'drag_indicator' },
   sort: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },
   edit: { ios: 'pencil', android: 'edit' },
+  checkbox: { ios: 'square', android: 'check_box_outline_blank' },
+  'checkbox-checked': { ios: 'checkmark.square.fill', android: 'check_box' },
+  more: { ios: 'ellipsis.circle', android: 'more_horiz' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
-import type { TextInput } from 'react-native';
+import { Text, type TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
     },
   },
 }));
+jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 jest.mock('expo-symbols', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
@@ -41,8 +42,10 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onSubmitTitle: jest.fn(),
   onChangeTitle: jest.fn(),
   onChangeBody: jest.fn(),
-  keyboardVisible: false,
+  headerAction: 'more',
   onDone: jest.fn(),
+  onMore: jest.fn(),
+  checklist: null,
   categories: [work, groceries],
   category: work,
   onChangeCategory: jest.fn(),
@@ -95,18 +98,31 @@ describe('NoteScreen', () => {
     expect(props.onSubmitTitle).toHaveBeenCalled();
   });
 
-  it('shows Done only while the keyboard is visible; Done reports a press', async () => {
-    await renderScreen(baseProps({ keyboardVisible: false }));
-    expect(screen.queryByText(en.actions.done)).toBeNull();
-
-    const props = baseProps({ keyboardVisible: true });
+  it('shows Done in the header instead of More when asked; Done reports a press', async () => {
+    const props = baseProps({ headerAction: 'done' });
     await renderScreen(props);
+    expect(screen.queryByRole('button', { name: en.notes.moreActions })).toBeNull();
     await fireEvent.press(screen.getByText(en.actions.done));
     expect(props.onDone).toHaveBeenCalled();
   });
 
+  it('shows More in the header otherwise; More reports a press', async () => {
+    const props = baseProps({ headerAction: 'more' });
+    await renderScreen(props);
+    expect(screen.queryByText(en.actions.done)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+    expect(props.onMore).toHaveBeenCalled();
+  });
+
+  it('shows the checklist instead of the body for a checklist note', async () => {
+    await renderScreen(baseProps({ checklist: <Text testID="checklist-slot">list</Text> }));
+    expect(screen.getByTestId('checklist-slot')).toBeTruthy();
+    expect(screen.queryByLabelText(en.notes.bodyPlaceholder)).toBeNull();
+    expect(screen.getByDisplayValue('Groceries')).toBeTruthy();
+  });
+
   it('does not update the header options while typing', async () => {
-    const props = baseProps({ keyboardVisible: true });
+    const props = baseProps({ headerAction: 'done' });
     const view = await renderScreen(props);
     const before = mockHeaderRenders;
     await view.rerender(

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { ActionSheetIOS, Platform } from 'react-native';
 
-import type { Note, NotesSort } from '@/domain/notes';
+import type { Note, NoteKind, NotesSort } from '@/domain/notes';
 import { showAlert } from '@/features/shared/native-alert';
 
 import { SORT_OPTIONS } from './constants';
@@ -122,4 +122,30 @@ export const showSortSheet = (current: NotesSort, t: TFunction, onChoose: (sort:
     SORT_OPTIONS.map((o, i) => ({ text: labels[i], onPress: () => onChoose(o.value) })),
     { cancelable: true },
   );
+};
+
+/**
+ * The editor's More (⋯) menu: Convert to checklist / Convert to text. iOS: action sheet. Android: a native
+ * alert (Cancel is a tap outside or Back).
+ */
+export const showNoteMoreActions = (kind: NoteKind, t: TFunction, onConvert: () => void): void => {
+  const label = t(kind === 'checklist' ? 'notes.convertToText' : 'notes.convertToChecklist');
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: [label, t('actions.cancel')], cancelButtonIndex: 1 },
+      (index) => {
+        if (index === 0) onConvert();
+      },
+    );
+    return;
+  }
+  showAlert(t('notes.moreActions'), undefined, [{ text: label, onPress: onConvert }], { cancelable: true });
+};
+
+/** Native confirm before a checklist with ticked items becomes text (the ticks are lost). */
+export const confirmConvertToText = (t: TFunction, onConvert: () => void): void => {
+  showAlert(t('notes.convertToTextTitle'), t('notes.convertToTextMessage'), [
+    { text: t('actions.cancel'), style: 'cancel' },
+    { text: t('notes.convert'), onPress: onConvert },
+  ]);
 };

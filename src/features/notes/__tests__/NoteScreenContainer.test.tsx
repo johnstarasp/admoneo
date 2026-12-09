@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { ActionSheetIOS } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Note } from '@/domain/notes';
@@ -10,12 +12,15 @@ import { makeNote } from '@test/support/fixtures';
 
 import { NoteScreenContainer } from '../NoteScreenContainer';
 
+let mockStored: Note[] = [];
 const mockNotes = {
-  listNotes: jest.fn<Promise<Note[]>, []>(),
+  getNote: jest.fn((id: string) => Promise.resolve(mockStored.find((n) => n.id === id) ?? null)),
+  setKind: jest.fn(() => Promise.resolve()),
   listCategories: jest.fn(() => Promise.resolve([])),
   save: jest.fn(() => Promise.resolve()),
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
 };
+jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
 
 const mockListeners = new Map<string, () => void>();
@@ -27,7 +32,10 @@ const mockNavigation = {
 };
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn() },
-  Stack: { Screen: () => null },
+  // Renders the header's right side in place, so the test can press More.
+  Stack: {
+    Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) => options?.headerRight?.() ?? null,
+  },
   useNavigation: () => mockNavigation,
 }));
 
@@ -49,7 +57,7 @@ describe('NoteScreenContainer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockListeners.clear();
-    mockNotes.listNotes.mockResolvedValue([makeNote({ id: 'n1', title: '', body: '' })]);
+    mockStored = [makeNote({ id: 'n1', title: '', body: '' })];
   });
 
   it('saves typed text on blur', async () => {
@@ -86,5 +94,29 @@ describe('NoteScreenContainer', () => {
     expect(await screen.findByText(en.notes.notFoundTitle)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: en.a11y.back }));
     expect(router.back).toHaveBeenCalled();
+  });
+  it('shows a checklist note as its items, and Return on the title adds the first item to an empty list', async () => {
+    mockStored = [makeNote({ id: 'c1', kind: 'checklist', title: 'Shop', items: [] })];
+    await renderContainer('c1');
+    const title = await screen.findByDisplayValue('Shop');
+    expect(screen.queryByLabelText(en.notes.bodyPlaceholder)).toBeNull();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    await fireEvent(title, 'submitEditing');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await fireEvent.changeText(screen.getByDisplayValue(''), 'Milk');
+    await fire('blur');
+    expect(mockNotes.save).toHaveBeenCalledWith('c1', { title: 'Shop', items: [expect.objectContaining({ text: 'Milk', done: false })] });
+  });
+
+  it('More offers Convert to checklist for a text note, and converting calls setKind', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+    mockStored = [makeNote({ id: 'n2', title: 'Shop', body: 'Milk' })];
+    await renderContainer('n2');
+    await screen.findByDisplayValue('Shop');
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+    const [options, choose] = sheet.mock.calls[0];
+    expect(options.options).toEqual([en.notes.convertToChecklist, en.actions.cancel]);
+    await act(async () => choose(0));
+    expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
   });
 });

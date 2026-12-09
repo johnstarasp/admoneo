@@ -413,6 +413,14 @@
     "titlePlaceholder": "Title",
     "bodyPlaceholder": "Note",
     "notFoundTitle": "Note not found",
-    "notFoundBody": "It may have been deleted."
+    "notFoundBody": "It may have been deleted.",
+    "item": "List item",
+    "addItem": "Add item",
+    "untickAll": "Untick all",
+    "convertToChecklist": "Convert to checklist",
+    "convertToText": "Convert to text",
+    "convertToTextTitle": "Convert to text?",
+    "convertToTextMessage": "Ticks will be lost.",
+    "convert": "Convert"
   }
 }

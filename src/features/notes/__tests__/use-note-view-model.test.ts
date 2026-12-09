@@ -5,13 +5,16 @@ import { Alert } from 'react-native';
 import { notifyChanged } from '@/data/changes';
 import type { Note, NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
+import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
 import { useNoteViewModel } from '../use-note-view-model';
 
+let mockStored: Note[] = [];
 const mockNotes = {
-  listNotes: jest.fn<Promise<Note[]>, []>(),
+  getNote: jest.fn((id: string) => Promise.resolve(mockStored.find((n) => n.id === id) ?? null)),
+  setKind: jest.fn((_id: string, _kind: 'text' | 'checklist') => Promise.resolve()),
   listCategories: jest.fn<Promise<NoteCategory[]>, []>(),
   save: jest.fn(() => Promise.resolve()),
   deleteIfEmpty: jest.fn(() => Promise.resolve(true)),
@@ -21,6 +24,8 @@ const mockNotes = {
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+let mockIdCount = 0;
+jest.mock('@/domain/ids', () => ({ newId: () => `new${++mockIdCount}` }));
 
 const work = makeCategory({ id: 'work', name: 'Work', position: 2 });
 const home = makeCategory({ id: 'home', name: 'Home', position: 1 });
@@ -47,7 +52,8 @@ describe('useNoteViewModel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    mockNotes.listNotes.mockResolvedValue([fresh, existing]);
+    mockStored = [fresh, existing];
+    mockIdCount = 0;
     mockNotes.listCategories.mockResolvedValue([work, home, gone]);
   });
 
@@ -109,7 +115,7 @@ describe('useNoteViewModel', () => {
   ])('keeps showing the note after %s removes it, while the screen slides away', async (_case, id) => {
     const { result } = await loaded(id);
     // The note disappears from the next query result, as after a tombstone and notifyChanged.
-    mockNotes.listNotes.mockResolvedValue([]);
+    mockStored = [];
     if (id === 'n1') {
       mockNotes.deleteIfEmpty.mockImplementationOnce(async () => {
         notifyChanged();
@@ -121,7 +127,7 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.deleteNote());
       await pressAlertButton('Delete');
     }
-    await waitFor(() => expect(mockNotes.listNotes).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockNotes.getNote).toHaveBeenCalledTimes(2));
     await act(async () => undefined);
     expect(result.current.status).toBe('ready');
     expect(result.current.title).toBe(id === 'n1' ? '' : 'Groceries');
@@ -136,7 +142,7 @@ describe('useNoteViewModel', () => {
   });
 
   it('Unarchive stays in the editor', async () => {
-    mockNotes.listNotes.mockResolvedValue([{ ...existing, archived: true }]);
+    mockStored = [{ ...existing, archived: true }];
     const { result } = await loaded('n2');
     expect(result.current.archived).toBe(true);
     await act(() => result.current.toggleArchive());
@@ -178,8 +184,172 @@ describe('useNoteViewModel', () => {
   });
 
   it('a deleted category reads as no category', async () => {
-    mockNotes.listNotes.mockResolvedValue([{ ...existing, categoryId: 'gone' }]);
+    mockStored = [{ ...existing, categoryId: 'gone' }];
     const { result } = await loaded('n2');
     expect(result.current.category).toBeNull();
+  });
+  describe('checklist', () => {
+    const list = makeNote({
+      id: 'c1',
+      kind: 'checklist',
+      title: 'Shop',
+      items: [
+        { id: 'a', text: 'Milk', done: false },
+        { id: 'b', text: 'Eggs', done: false },
+        { id: 'c', text: 'Bread', done: true },
+      ],
+    });
+    const blank = makeNote({ id: 'c2', kind: 'checklist', title: '', items: [] });
+    const ids = (items: { id: string }[]) => items.map((i) => i.id);
+
+    beforeEach(() => {
+      mockStored = [list, blank];
+    });
+
+    it('loads the items and the kind', async () => {
+      const { result } = await loaded('c1');
+      expect(result.current.kind).toBe('checklist');
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('Return pressed three times on one item adds three items in order and focuses the last (Review Focus 4)', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => {
+        result.current.addItemAfter('a');
+        result.current.addItemAfter('a');
+        result.current.addItemAfter('a');
+      });
+      expect(ids(result.current.items)).toEqual(['a', 'new1', 'new2', 'new3', 'b', 'c']);
+      expect(result.current.focusItemId).toBe('new3');
+    });
+
+    it('saves all the new items in one autosave, 500 ms after the last change', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        const { result } = await loaded('c1');
+        await act(async () => {
+          result.current.addItemAfter('a');
+          result.current.addItemAfter('a');
+          result.current.addItemAfter('a');
+        });
+        expect(mockNotes.save).not.toHaveBeenCalled();
+        await act(async () => jest.advanceTimersByTime(500));
+        expect(mockNotes.save).toHaveBeenCalledTimes(1);
+        const saved = (mockNotes.save.mock.calls[0] as unknown[])[1] as { items: { id: string }[] };
+        expect(ids(saved.items)).toEqual(['a', 'new1', 'new2', 'new3', 'b', 'c']);
+        expect(saved).not.toHaveProperty('body');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('a Return on the new item adds after that item', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.addItemAfter('a'));
+      await act(async () => result.current.itemFocused('new1'));
+      await act(async () => result.current.addItemAfter('new1'));
+      expect(ids(result.current.items)).toEqual(['a', 'new1', 'new2', 'b', 'c']);
+    });
+
+    it('backspace on an empty item removes it and focuses the previous one', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.addItemAfter('a'));
+      await act(async () => result.current.focusHandled());
+      await act(async () => result.current.removeItemIfEmpty('new1'));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      expect(result.current.focusItemId).toBe('a');
+    });
+
+    it('backspace on an item with text keeps it', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.removeItemIfEmpty('b'));
+      expect(ids(result.current.items)).toEqual(['a', 'b', 'c']);
+      expect(result.current.focusItemId).toBeNull();
+    });
+
+    it('ticking moves the item to the end of the done group; unticking to the end of the open group (Ruling 3)', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.toggleItem('a'));
+      expect(result.current.items.map((i) => [i.id, i.done])).toEqual([
+        ['b', false],
+        ['c', true],
+        ['a', true],
+      ]);
+      await act(async () => result.current.toggleItem('c'));
+      expect(ids(result.current.items)).toEqual(['b', 'c', 'a']);
+      await act(async () => result.current.untickAll());
+      expect(result.current.items.every((i) => !i.done)).toBe(true);
+    });
+
+    it('edits, moves and deletes items', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.editItem('a', 'Oat milk'));
+      await act(async () => result.current.moveOpenItem(0, 1));
+      expect(result.current.items.map((i) => i.text)).toEqual(['Eggs', 'Oat milk', 'Bread']);
+      await act(async () => result.current.deleteItem('b'));
+      expect(ids(result.current.items)).toEqual(['a', 'c']);
+    });
+
+    it('Return on the title focuses the first open item, or adds one to an empty list', async () => {
+      const a = await loaded('c1');
+      await act(async () => a.result.current.focusFirstItem());
+      expect(a.result.current.focusItemId).toBe('a');
+      const b = await loaded('c2');
+      await act(async () => b.result.current.focusFirstItem());
+      expect(ids(b.result.current.items)).toEqual(['new1']);
+      expect(b.result.current.focusItemId).toBe('new1');
+    });
+
+    it('switching a checklist with a ticked item to text asks first, and Cancel changes nothing', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.switchKind());
+      expect(Alert.alert).toHaveBeenCalledWith(en.notes.convertToTextTitle, en.notes.convertToTextMessage, expect.any(Array));
+      await pressAlertButton(en.actions.cancel);
+      expect(mockNotes.setKind).not.toHaveBeenCalled();
+      expect(result.current.kind).toBe('checklist');
+    });
+
+    it('confirming the switch saves the draft first, converts, and loads the converted note', async () => {
+      const { result } = await loaded('c1');
+      await act(async () => result.current.editItem('a', 'Oat milk'));
+      mockNotes.setKind.mockImplementationOnce(async () => {
+        mockStored = [{ ...list, kind: 'text', items: [], body: 'Oat milk\nEggs\nBread' }];
+      });
+      await act(async () => result.current.switchKind());
+      await pressAlertButton(en.notes.convert);
+      expect(mockNotes.save).toHaveBeenCalledWith('c1', { title: 'Shop', items: expect.any(Array) });
+      expect(mockNotes.save.mock.invocationCallOrder[0]).toBeLessThan(mockNotes.setKind.mock.invocationCallOrder[0]);
+      expect(mockNotes.setKind).toHaveBeenCalledWith('c1', 'text');
+      expect(result.current.kind).toBe('text');
+      expect(result.current.body).toBe('Oat milk\nEggs\nBread');
+    });
+
+    it('switches at once when nothing is ticked, and text switches to checklist at once', async () => {
+      mockStored = [{ ...list, items: list.items.map((i) => ({ ...i, done: false })) }, existing];
+      const a = await loaded('c1');
+      await act(async () => a.result.current.switchKind());
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(mockNotes.setKind).toHaveBeenCalledWith('c1', 'text');
+      const b = await loaded('n2');
+      mockNotes.setKind.mockImplementationOnce(async () => {
+        mockStored = [{ ...existing, kind: 'checklist', body: '', items: [{ id: 'm', text: 'Milk', done: false }] }];
+      });
+      await act(async () => b.result.current.switchKind());
+      expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+      expect(b.result.current.kind).toBe('checklist');
+      expect(ids(b.result.current.items)).toEqual(['m']);
+      // The loaded result is already stored: nothing is saved again.
+      expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('leaving a checklist whose items are all blank deletes the note', async () => {
+      const { result } = await loaded('c2');
+      expect(result.current.isNew).toBe(true);
+      await act(async () => result.current.addItemAfter(null));
+      await act(async () => result.current.editItem('new1', '   '));
+      await act(() => result.current.leave());
+      expect(mockNotes.save).toHaveBeenCalledWith('c2', { title: '', items: [{ id: 'new1', text: '   ', done: false }] });
+      expect(mockNotes.deleteIfEmpty).toHaveBeenCalledWith('c2');
+    });
   });
 });

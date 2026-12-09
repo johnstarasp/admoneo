@@ -1,4 +1,4 @@
-import type { ComponentRef, RefObject } from 'react';
+import type { ComponentRef, ReactElement, RefObject } from 'react';
 import { TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
+import { ChecklistScrollView } from './checklist-scroll-view';
 import { CategoryPickerContainer } from './components/CategoryPickerContainer';
 import { NoteActions } from './components/NoteActions';
 import { NoteHeader } from './components/NoteHeader';
@@ -22,9 +23,13 @@ type NoteScreenProps = {
   onSubmitTitle: () => void;
   onChangeTitle: (title: string) => void;
   onChangeBody: (body: string) => void;
-  /** The header shows Done while the keyboard is up. `onDone` should be stable, so typing does not reset the header. */
-  keyboardVisible: boolean;
+  /** The header's right button. `onDone` and `onMore` should be stable, so typing does not reset the header. */
+  headerAction: 'done' | 'more';
   onDone: () => void;
+  /** More: the note's menu (convert text ↔ checklist). */
+  onMore: () => void;
+  /** A checklist note's items editor, shown instead of the body; null for a text note. */
+  checklist: ReactElement | null;
   categories: NoteCategory[];
   category: NoteCategory | null;
   onChangeCategory: (id: string | null) => void;
@@ -35,7 +40,7 @@ type NoteScreenProps = {
   onDelete: () => void;
 };
 
-/** The text note editor: title, category line and body, with Pin / Archive / Delete along the bottom. */
+/** The note editor: title, category line and the body (text or checklist), with Pin / Archive / Delete along the bottom. */
 export const NoteScreen = ({
   title,
   body,
@@ -44,8 +49,10 @@ export const NoteScreen = ({
   onSubmitTitle,
   onChangeTitle,
   onChangeBody,
-  keyboardVisible,
+  headerAction,
   onDone,
+  onMore,
+  checklist,
   categories,
   category,
   onChangeCategory,
@@ -59,8 +66,10 @@ export const NoteScreen = ({
   const { colors, typography } = useTheme();
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <NoteHeader keyboardVisible={keyboardVisible} onDone={onDone} />
+      <NoteHeader action={headerAction} onDone={onDone} onMore={onMore} />
       <KeyboardAwareScrollView
+        // A checklist's reorderable list needs its own scroll container around it.
+        ScrollViewComponent={checklist ? ChecklistScrollView : undefined}
         style={styles.fill}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -78,24 +87,26 @@ export const NoteScreen = ({
           multiline
           scrollEnabled={false}
           returnKeyType="next"
-          submitBehavior="submit" // keep the keyboard up while focus moves to the body
+          submitBehavior="submit" // keep the keyboard up while focus moves to the body or the first item
           onSubmitEditing={onSubmitTitle}
           style={[typography.headline, styles.input, { color: colors.text }]}
         />
         <CategoryPickerContainer categories={categories} category={category} onChange={onChangeCategory} />
-        <TextInput
-          ref={bodyRef}
-          value={body}
-          onChangeText={onChangeBody}
-          placeholder={t('notes.bodyPlaceholder')}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel={t('notes.bodyPlaceholder')}
-          multiline
-          scrollEnabled={false}
-          maxLength={NOTE_BODY_MAX_LENGTH}
-          maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
-          style={[typography.body, styles.input, styles.body, { color: colors.text }]}
-        />
+        {checklist ?? (
+          <TextInput
+            ref={bodyRef}
+            value={body}
+            onChangeText={onChangeBody}
+            placeholder={t('notes.bodyPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={t('notes.bodyPlaceholder')}
+            multiline
+            scrollEnabled={false}
+            maxLength={NOTE_BODY_MAX_LENGTH}
+            maxFontSizeMultiplier={TEXT_SCALE_CAPS.body}
+            style={[typography.body, styles.input, styles.body, { color: colors.text }]}
+          />
+        )}
       </KeyboardAwareScrollView>
       <NoteActions
         pinned={pinned}
