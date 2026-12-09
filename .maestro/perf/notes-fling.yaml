@@ -1,0 +1,59 @@
+appId: com.johnstarasp.reminderapp
+name: Notes - fling the seeded list (120 notes) in My order and Newest first
+# Seed first (.maestro/perf/seed-notes.py). env SORT: "My order" | "Newest first"; SHOTS=yes takes a screenshot
+# after each fling (mid-momentum) to look for blank rows; leave it off while measuring frames.
+# Frames are measured outside Maestro (a temporary rAF probe in the JS bundle, read from the simulator log).
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- waitForAnimationToEnd
+- tapOn: "Sort notes"
+- tapOn:
+    text: ${SORT}
+    optional: true
+- tapOn:
+    text: "Cancel"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Search notes|Search"
+    direction: UP
+- takeScreenshot: fling-00-top
+- repeat:
+    times: 12
+    commands:
+      - swipe:
+          start: 50%, 80%
+          end: 50%, 25%
+          duration: 120
+      - evalScript: ${output.n = (output.n || 0) + 1}
+      - runFlow:
+          when:
+            true: ${SHOTS == 'yes'}
+          commands:
+            - takeScreenshot: fling-down-${output.n}
+- repeat:
+    times: 12
+    commands:
+      - swipe:
+          start: 50%, 25%
+          end: 50%, 80%
+          duration: 120
+      - evalScript: ${output.n = (output.n || 0) + 1}
+      - runFlow:
+          when:
+            true: ${SHOTS == 'yes'}
+          commands:
+            - takeScreenshot: fling-up-${output.n}
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 75%
+          end: 50%, 35%
+          duration: 600

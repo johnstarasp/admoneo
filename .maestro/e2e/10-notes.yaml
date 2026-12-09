@@ -1,0 +1,184 @@
+appId: com.johnstarasp.reminderapp
+name: Notes - create, type, autosave and relaunch, category, pin, search without accents, filter, sort, archive, delete
+# Starts from a clean state (runs after 01-09; the later flows do not need their reminders).
+# Works on iOS and Android (sub/go-notes-back.yaml handles each platform's back).
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+- takeScreenshot: 10a-notes-empty
+# An empty note is deleted on leaving.
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- runFlow: sub/go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+- assertNotVisible: "Untitled.*"
+# Create: the title has focus; Return moves on to the body.
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: "Weekly shopping"
+- pressKey: Enter
+- inputText: "Milk, eggs and bread"
+- takeScreenshot: 10b-editor-typed
+# Autosave: 500 ms after the last keystroke, without leaving. Wait 2 s, kill the app and relaunch.
+- extendedWaitUntil:
+    visible: "never-shown-wait-2s"
+    timeout: 2000
+    optional: true
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "Weekly shopping.*"
+    timeout: 5000
+- takeScreenshot: 10c-after-relaunch
+- tapOn:
+    text: "Got it"
+    optional: true
+# Category pick and pin, from the editor.
+- tapOn: "Weekly shopping.*"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- assertVisible: "Milk, eggs and bread"
+- tapOn: "Category: No category"
+- extendedWaitUntil:
+    visible: "Choose a category"
+    timeout: 5000
+- takeScreenshot: 10d-category-picker
+- tapOn: "Groceries.*"
+- extendedWaitUntil:
+    visible: "Category: Groceries"
+    timeout: 5000
+- tapOn: "Pin"
+- extendedWaitUntil:
+    visible: "Unpin"
+    timeout: 5000
+- takeScreenshot: 10e-editor-pinned
+- runFlow: sub/go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "Weekly shopping, Groceries, pinned"
+    timeout: 5000
+- assertVisible: "Pinned"
+# A second note, Greek title with accents, no category.
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: "Καφές με φίλους"
+- pressKey: Enter
+- inputText: "Πέμπτη στις 6"
+- runFlow: sub/go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "Καφές με φίλους"
+    timeout: 5000
+- takeScreenshot: 10f-two-notes
+# Search without accents finds the accented title.
+- runFlow: sub/notes-search.yaml
+- inputText: "καφε"
+- extendedWaitUntil:
+    visible: "Καφές με φίλους"
+    timeout: 5000
+- assertNotVisible: "Weekly shopping.*"
+- takeScreenshot: 10g-search-no-accents
+- inputText: "zz"
+- extendedWaitUntil:
+    visible: "No matches"
+    timeout: 5000
+- runFlow: sub/notes-search-cancel.yaml
+- extendedWaitUntil:
+    visible: "Weekly shopping.*"
+    timeout: 5000
+# Filter by category.
+- tapOn: "Groceries"
+- extendedWaitUntil:
+    notVisible: "Καφές με φίλους"
+    timeout: 5000
+- assertVisible: "Weekly shopping.*"
+- takeScreenshot: 10h-filter-groceries
+- tapOn: "All"
+- extendedWaitUntil:
+    visible: "Καφές με φίλους"
+    timeout: 5000
+# Sort: Newest first, then back to My order.
+- tapOn: "Sort notes"
+- tapOn: "Newest first"
+- waitForAnimationToEnd
+- assertVisible: "Καφές με φίλους"
+- assertVisible: "Weekly shopping.*"
+- takeScreenshot: 10i-sort-newest
+- tapOn: "Sort notes"
+- tapOn: "My order"
+- waitForAnimationToEnd
+# Archive from the long-press menu; the note shows under Archived; unarchive it.
+- longPressOn: "Καφές με φίλους"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    notVisible: "Καφές με φίλους"
+    timeout: 5000
+- runFlow:
+    file: sub/notes-chip.yaml
+    env:
+      CHIP: "Archived"
+- extendedWaitUntil:
+    visible: "Καφές με φίλους"
+    timeout: 5000
+- takeScreenshot: 10j-archived
+- longPressOn: "Καφές με φίλους"
+- tapOn: "Unarchive"
+- extendedWaitUntil:
+    visible: "No archived notes"
+    timeout: 5000
+- runFlow:
+    file: sub/notes-chip.yaml
+    env:
+      CHIP: "All"
+      DIR: RIGHT
+- extendedWaitUntil:
+    visible: "Καφές με φίλους"
+    timeout: 5000
+# Delete from the editor, with the confirm.
+- tapOn: "Καφές με φίλους"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete note?"
+    timeout: 5000
+- takeScreenshot: 10k-delete-confirm
+# The alert's Delete: the editor's own Delete (bottom row, next to Archive) is in the tree too on iOS.
+- runFlow:
+    file: sub/confirm-alert-delete.yaml
+    env:
+      ABOVE: "Archive"
+- extendedWaitUntil:
+    notVisible: "Καφές με φίλους"
+    timeout: 5000
+- assertVisible: "Weekly shopping.*"
+- takeScreenshot: 10l-after-delete

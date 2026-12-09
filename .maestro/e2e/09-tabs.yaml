@@ -9,6 +9,12 @@ name: Bottom tabs - switch tabs, push over the tabs and back, labels follow the 
 - waitForAnimationToEnd
 - takeScreenshot: 09a-home-tab
 # Switch tabs
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "Add note"
+    timeout: 5000
+- assertVisible: "Sort notes"
+- takeScreenshot: 09a2-notes-tab
 - tapOn: "History|Ιστορικό"
 - extendedWaitUntil:
     visible: "Search reminders"
