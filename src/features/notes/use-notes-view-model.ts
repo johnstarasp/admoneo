@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
-import { arrangeNotes, displayTitle, type Note, type NoteCategory, type NotesFilter, type NotesSort } from '@/domain/notes';
+import { ALL_NOTES, arrangeNotes, prunedFilter, displayTitle, type Note, type NoteCategory, type NotesFilter, type NotesSort } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
@@ -49,7 +49,6 @@ export type NotesViewModel = {
   onLongPress: (note: Note) => void;
 };
 
-const ALL: NotesFilter = { kind: 'all' };
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
 const EMPTY: Loaded = { notes: [], categories: [] };
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -94,7 +93,7 @@ export const useNotesViewModel = (): NotesViewModel => {
   const { notes: service, service: reminders } = useServices();
   const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
-  const [chosenFilter, setFilter] = useState<NotesFilter>(ALL);
+  const [chosenFilter, setFilter] = useState<NotesFilter>(ALL_NOTES);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -113,7 +112,7 @@ export const useNotesViewModel = (): NotesViewModel => {
   );
   const validIds = useMemo(() => new Set(categories.map((c) => c.id)), [categories]);
   // A category that was deleted meanwhile falls back to All.
-  const filter = chosenFilter.kind === 'category' && data && !validIds.has(chosenFilter.id) ? ALL : chosenFilter;
+  const filter = data ? prunedFilter(chosenFilter, validIds) : chosenFilter;
 
   const arranged = useMemo(
     () => arrangeNotes(notes, { sort, filter, query, validCategoryIds: validIds }),
@@ -127,9 +126,9 @@ export const useNotesViewModel = (): NotesViewModel => {
 
   const hasNotes = notes.length > 0;
   const showNoneFilter =
-    filter.kind === 'none' ||
+    filter.noCategory ||
     notes.some((n) => !n.archived && n.deletedAt === null && (n.categoryId === null || !validIds.has(n.categoryId)));
-  const canDrag = sort === 'manual' && query.trim() === '' && filter.kind !== 'archived';
+  const canDrag = sort === 'manual' && query.trim() === '' && !filter.archived;
 
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);

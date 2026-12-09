@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
 import { useLiveQuery } from '@/data/use-live-query';
-import { arrangeNotes, displayTitle } from '@/domain/notes';
+import { ALL_NOTES, arrangeNotes, displayTitle } from '@/domain/notes';
 import { openNote } from '@/features/notes/notes-navigation';
 import { useT } from '@/i18n';
 import { useServices } from '@/services/app-services';
@@ -35,7 +35,7 @@ export const PinnedNotesCardContainer = ({ compact }: PinnedNotesCardContainerPr
     const [notes, categories] = data;
     const colors = new Map(categories.map((c) => [c.id, c.color]));
     const validCategoryIds = new Set(colors.keys());
-    return arrangeNotes(notes, { sort: 'manual', filter: { kind: 'all' }, query: '', validCategoryIds }).pinned.map(
+    return arrangeNotes(notes, { sort: 'manual', filter: ALL_NOTES, query: '', validCategoryIds }).pinned.map(
       (note) => ({
         id: note.id,
         title: displayTitle(note) || t('notes.untitled'),

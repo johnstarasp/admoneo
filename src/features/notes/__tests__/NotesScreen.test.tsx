@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
-import type { NotesSort } from '@/domain/notes';
+import { ALL_NOTES, type NotesSort } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
@@ -48,7 +48,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   rest: [report, milk],
   upcomingNoteIds: new Set<string>(),
   categories,
-  filter: { kind: 'all' },
+  filter: ALL_NOTES,
   showNoneFilter: false,
   showTip: false,
   empty: null,
@@ -161,9 +161,9 @@ describe('NotesScreen', () => {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
     }
     await fireEvent.press(screen.getByRole('button', { name: 'Work' }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ kind: 'category', id: 'work' });
+    expect(props.onChangeFilter).toHaveBeenCalledWith({ ...ALL_NOTES, categoryIds: ['work'] });
     await fireEvent.press(screen.getByRole('button', { name: en.notes.filterArchived }));
-    expect(props.onChangeFilter).toHaveBeenCalledWith({ kind: 'archived' });
+    expect(props.onChangeFilter).toHaveBeenCalledWith({ ...ALL_NOTES, archived: true });
     await fireEvent.press(screen.getByRole('button', { name: en.notes.editCategories }));
     expect(props.onEditCategories).toHaveBeenCalled();
   });

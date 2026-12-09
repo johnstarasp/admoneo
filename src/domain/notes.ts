@@ -55,11 +55,29 @@ export type NoteCategory = {
 };
 
 export type NotesSort = 'manual' | 'newest' | 'oldest';
-export type NotesFilter =
-  | { kind: 'all' }
-  | { kind: 'category'; id: string }
-  | { kind: 'none' }
-  | { kind: 'archived' };
+/** Ticked categories, "No category" and "Archived" combine; nothing ticked means every active note. */
+export type NotesFilter = { categoryIds: string[]; noCategory: boolean; archived: boolean };
+
+export const ALL_NOTES: NotesFilter = { categoryIds: [], noCategory: false, archived: false };
+
+export const isAllNotes = (f: NotesFilter): boolean => f.categoryIds.length === 0 && !f.noCategory && !f.archived;
+
+export const toggleCategory = (f: NotesFilter, id: string): NotesFilter => ({
+  ...f,
+  categoryIds: f.categoryIds.includes(id) ? f.categoryIds.filter((x) => x !== id) : [...f.categoryIds, id],
+});
+
+export const toggleNoCategory = (f: NotesFilter): NotesFilter => ({ ...f, noCategory: !f.noCategory });
+
+export const toggleArchived = (f: NotesFilter): NotesFilter => ({ ...f, archived: !f.archived });
+
+/** The filter without category ids that are no longer valid (the same object when nothing changed). */
+export const prunedFilter = (f: NotesFilter, validIds: ReadonlySet<string>): NotesFilter =>
+  f.categoryIds.every((id) => validIds.has(id)) ? f : { ...f, categoryIds: f.categoryIds.filter((id) => validIds.has(id)) };
+
+/** The category a new note starts in: the one ticked category, when it is the only choice. */
+export const categoryForNewNote = (f: NotesFilter): string | null =>
+  f.categoryIds.length === 1 && !f.noCategory ? f.categoryIds[0] : null;
 
 type Searchable = Pick<Note, 'title' | 'body' | 'items'>;
 type SearchableNote = Searchable & { searchText?: string };
@@ -81,16 +99,10 @@ const matchesQuery = (note: SearchableNote, queryWords: string[]): boolean => {
 };
 
 const matchesFilter = (n: Note, filter: NotesFilter, valid: ReadonlySet<string>): boolean => {
-  if (filter.kind === 'archived') return n.archived;
-  if (n.archived) return false;
-  switch (filter.kind) {
-    case 'all':
-      return true;
-    case 'category':
-      return n.categoryId === filter.id;
-    case 'none':
-      return n.categoryId === null || !valid.has(n.categoryId);
-  }
+  if (n.archived !== filter.archived) return false;
+  if (filter.categoryIds.length === 0 && !filter.noCategory) return true;
+  const hasNoCategory = n.categoryId === null || !valid.has(n.categoryId);
+  return (n.categoryId !== null && filter.categoryIds.includes(n.categoryId)) || (filter.noCategory && hasNoCategory);
 };
 
 const byId = (a: Note, b: Note): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

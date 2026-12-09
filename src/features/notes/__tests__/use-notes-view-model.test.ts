@@ -4,7 +4,7 @@ import { ActionSheetIOS, Alert } from 'react-native';
 
 import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
-import type { Note, NoteCategory } from '@/domain/notes';
+import { ALL_NOTES, type Note, type NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
@@ -76,9 +76,9 @@ describe('useNotesViewModel', () => {
 
   it('turns drag off under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'archived' }));
+    await act(async () => result.current.setFilter({ ...ALL_NOTES, archived: true }));
     expect(result.current.canDrag).toBe(false);
-    await act(async () => result.current.setFilter({ kind: 'all' }));
+    await act(async () => result.current.setFilter(ALL_NOTES));
     expect(result.current.canDrag).toBe(true);
   });
 
@@ -95,7 +95,7 @@ describe('useNotesViewModel', () => {
 
   it('shows only archived notes under the Archived filter', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'archived' }));
+    await act(async () => result.current.setFilter({ ...ALL_NOTES, archived: true }));
     expect(ids(result.current.rest)).toEqual(['a1']);
     expect(ids(result.current.pinned)).toEqual([]);
   });
@@ -111,8 +111,8 @@ describe('useNotesViewModel', () => {
 
   it('falls back to All when the filtered category disappears', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'gone' }));
-    expect(result.current.filter).toEqual({ kind: 'all' });
+    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['gone'] }));
+    expect(result.current.filter).toEqual(ALL_NOTES);
     expect(ids(result.current.rest)).toEqual(['h0', 'w1', 'h1', 'w2']);
   });
 
@@ -133,7 +133,7 @@ describe('useNotesViewModel', () => {
 
   it('with the Work filter, moving the 2nd visible note to 1st anchors on the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'work' }));
+    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['work'] }));
     expect(ids(result.current.rest)).toEqual(['w1', 'w2']);
     await act(async () => result.current.onMove('rest', 1, 0));
     // w2 lands directly above w1: between h0 (hidden, above w1 in the full order) and w1.
@@ -143,7 +143,7 @@ describe('useNotesViewModel', () => {
 
   it('moving a note to the visible bottom anchors below its visible neighbour in the full order', async () => {
     const { result } = await loaded();
-    await act(async () => result.current.setFilter({ kind: 'category', id: 'work' }));
+    await act(async () => result.current.setFilter({ ...ALL_NOTES, categoryIds: ['work'] }));
     await act(async () => result.current.onMove('rest', 0, 1));
     // w1 lands directly below w2; the archived a1 follows w2 in the full position order.
     expect(mockNotes.move).toHaveBeenCalledWith('w1', 'rest', 'w2', 'a1');

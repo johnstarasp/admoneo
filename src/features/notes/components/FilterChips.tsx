@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { ScrollView } from 'react-native';
 
-import { categoryDisplayName, type NoteCategory, type NotesFilter } from '@/domain/notes';
+import { ALL_NOTES, categoryDisplayName, isAllNotes, type NoteCategory, type NotesFilter } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
@@ -9,6 +9,17 @@ import { categoryColor } from '@/theme/category-colors';
 import { categoryIconSpec } from '../constants';
 import { FilterChip } from './FilterChip';
 import { styles } from './FilterChips.styles';
+
+/** Today's chips are single-select: a chip is selected when the filter is exactly its one entry. */
+const isOnly = (filter: NotesFilter, only: Partial<NotesFilter>): boolean => {
+  const want = { ...ALL_NOTES, ...only };
+  return (
+    filter.noCategory === want.noCategory &&
+    filter.archived === want.archived &&
+    filter.categoryIds.length === want.categoryIds.length &&
+    filter.categoryIds.every((id, i) => id === want.categoryIds[i])
+  );
+};
 
 type FilterChipsProps = {
   categories: NoteCategory[];
@@ -29,25 +40,25 @@ export const FilterChips = memo(({ categories, filter, showNone, onChange, onEdi
       accessibilityLabel={t('notes.filters')}
       style={styles.scroller}
       contentContainerStyle={styles.row}>
-      <FilterChip label={t('notes.filterAll')} selected={filter.kind === 'all'} onPress={() => onChange({ kind: 'all' })} />
+      <FilterChip label={t('notes.filterAll')} selected={isAllNotes(filter)} onPress={() => onChange(ALL_NOTES)} />
       {categories.map((c) => (
         <FilterChip
           key={c.id}
           label={categoryDisplayName(c, t)}
           icon={categoryIconSpec(c.icon)}
           tint={categoryColor(c.color, scheme)}
-          selected={filter.kind === 'category' && filter.id === c.id}
-          onPress={() => onChange({ kind: 'category', id: c.id })}
+          selected={isOnly(filter, { categoryIds: [c.id] })}
+          onPress={() => onChange({ ...ALL_NOTES, categoryIds: [c.id] })}
         />
       ))}
       {showNone ? (
-        <FilterChip label={t('notes.filterNone')} selected={filter.kind === 'none'} onPress={() => onChange({ kind: 'none' })} />
+        <FilterChip label={t('notes.filterNone')} selected={isOnly(filter, { noCategory: true })} onPress={() => onChange({ ...ALL_NOTES, noCategory: true })} />
       ) : null}
       <FilterChip
         label={t('notes.filterArchived')}
         icon="archive"
-        selected={filter.kind === 'archived'}
-        onPress={() => onChange({ kind: 'archived' })}
+        selected={isOnly(filter, { archived: true })}
+        onPress={() => onChange({ ...ALL_NOTES, archived: true })}
       />
       <FilterChip label={t('notes.editCategories')} icon="edit" selected={false} onPress={onEditCategories} />
     </ScrollView>
