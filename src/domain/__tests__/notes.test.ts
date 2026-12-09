@@ -113,18 +113,33 @@ describe('arrangeNotes', () => {
     expect(ids(run(ns, { sort: 'oldest' }).rest)).toEqual(['x', 'y', 'z']);
   });
 
-  it('query matches word prefixes in title, body or items, on top of the filter', () => {
+  it('query matches anywhere inside words in title, body or items, on top of the filter', () => {
     const ns = [
       note('a', { title: 'Shopping', categoryId: 'c1' }),
       note('b', { title: 'x', body: 'buy Καφές today', categoryId: 'c1' }),
       note('c', { title: 'x', items: [{ id: 'i', text: 'Crème fraiche', done: false }], categoryId: 'c2' }),
       note('d', { title: 'unshopping' }),
     ];
-    expect(ids(run(ns, { query: 'shop' }).rest)).toEqual(['a']);
+    expect(ids(run(ns, { query: 'shop' }).rest)).toEqual(['a', 'd']);
+    expect(ids(run(ns, { query: 'hopp' }).rest)).toEqual(['a', 'd']);
     expect(ids(run(ns, { query: 'ΚΑΦΕΣ' }).rest)).toEqual(['b']);
     expect(ids(run(ns, { query: 'creme fr' }).rest)).toEqual(['c']);
     expect(ids(run(ns, { query: 'creme', filter: { kind: 'category', id: 'c1' } }).rest)).toEqual([]);
     expect(ids(run(ns, { query: '  ' }).rest)).toHaveLength(4);
+  });
+
+  it('finds text in the middle of a word, in English and in Greek (accents and final sigma ignored)', () => {
+    const ns = [
+      note('e', { title: 'Reply to the email' }),
+      note('g', { title: 'Γράμματα', body: 'Πλήρωσε τον λογαριασμό της ΔΕΗ' }),
+      note('k', { title: 'x', items: [{ id: 'i', text: 'Αγόρασε καφές', done: false }] }),
+    ];
+    expect(ids(run(ns, { query: 'mail' }).rest)).toEqual(['e']);
+    expect(ids(run(ns, { query: 'ΜΜΑΤ' }).rest)).toEqual(['g']);
+    expect(ids(run(ns, { query: 'ριασμ' }).rest)).toEqual(['g']);
+    expect(ids(run(ns, { query: 'φες' }).rest)).toEqual(['k']);
+    expect(ids(run(ns, { query: 'αφεσ γορ' }).rest)).toEqual(['k']);
+    expect(ids(run(ns, { query: 'mail γραμ' }).rest)).toEqual([]);
   });
 });
 

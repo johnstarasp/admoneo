@@ -73,10 +73,11 @@ export const searchTextOf = (note: Searchable): string =>
 
 const words = (s: string): string[] => s.split(/\s+/).filter(Boolean);
 
+/** Every query word must appear somewhere in the note, also in the middle of a word ("mail" finds "email"). */
 const matchesQuery = (note: SearchableNote, queryWords: string[]): boolean => {
   if (queryWords.length === 0) return true;
-  const noteWords = words(note.searchText ?? searchTextOf(note));
-  return queryWords.every((q) => noteWords.some((w) => w.startsWith(q)));
+  const text = note.searchText ?? searchTextOf(note);
+  return queryWords.every((q) => text.includes(q));
 };
 
 const matchesFilter = (n: Note, filter: NotesFilter, valid: ReadonlySet<string>): boolean => {
