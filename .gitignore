@@ -48,6 +48,3 @@ example
 firestore-debug.log
 ui-debug.log
 
-# local release script output and secrets config
-/build
-.release.env
