@@ -1,0 +1,62 @@
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import type { ReactElement } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+
+import type { Note, NoteCategory } from '@/domain/notes';
+import { SectionHeader } from '@/features/home/components/SectionHeader';
+import { useT } from '@/i18n';
+
+import { SECTION_TITLE_KEYS } from '../constants';
+import { flattenNotes, notesKeyOf, notesTypeOf, type NotesListItem } from '../notes-list';
+import { NoteRowContainer } from './NoteRowContainer';
+
+type SortedNotesListProps = {
+  pinned: Note[];
+  rest: Note[];
+  categories: NoteCategory[];
+  header: ReactElement;
+  empty: ReactElement | null;
+  contentContainerStyle: StyleProp<ViewStyle>;
+  onOpenNote: (id: string) => void;
+  onLongPressNote: (note: Note) => void;
+};
+
+/** Newest / Oldest first: a virtualized list, no dragging. */
+export const SortedNotesList = ({
+  pinned,
+  rest,
+  categories,
+  header,
+  empty,
+  contentContainerStyle,
+  onOpenNote,
+  onLongPressNote,
+}: SortedNotesListProps) => {
+  const t = useT();
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const renderItem: ListRenderItem<NotesListItem> = ({ item }) =>
+    item.type === 'header' ? (
+      <SectionHeader title={t(SECTION_TITLE_KEYS[item.key])} />
+    ) : (
+      <NoteRowContainer
+        note={item.note}
+        category={item.note.categoryId ? byId.get(item.note.categoryId) : undefined}
+        onOpen={onOpenNote}
+        onLongPress={onLongPressNote}
+      />
+    );
+  return (
+    <FlashList
+      data={flattenNotes(pinned, rest)}
+      renderItem={renderItem}
+      keyExtractor={notesKeyOf}
+      getItemType={notesTypeOf}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={contentContainerStyle}
+    />
+  );
+};

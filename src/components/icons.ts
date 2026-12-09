@@ -18,6 +18,13 @@ export const ICONS = {
   calendar: { ios: 'calendar', android: 'calendar_today' },
   minus: { ios: 'minus', android: 'remove' },
   close: { ios: 'xmark', android: 'close' },
+  note: { ios: 'note.text', android: 'sticky_note_2' },
+  pin: { ios: 'pin', android: 'push_pin' },
+  archive: { ios: 'archivebox', android: 'archive' },
+  tag: { ios: 'tag', android: 'sell' },
+  drag: { ios: 'line.3.horizontal', android: 'drag_indicator' },
+  sort: { ios: 'arrow.up.arrow.down', android: 'swap_vert' },
+  edit: { ios: 'pencil', android: 'edit' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

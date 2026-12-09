@@ -9,10 +9,16 @@ import { useTheme } from '@/theme';
 import { styles } from './AddButton.styles';
 import { ADD_BUTTON_SIZE } from './constants';
 
-type AddButtonProps = { onPress: () => void; style?: StyleProp<ViewStyle>; glass: boolean };
+type AddButtonProps = {
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+  glass: boolean;
+  /** Defaults to "Add reminder". */
+  accessibilityLabel?: string;
+};
 
 /** Floating "+" — Liquid Glass tinted with the brand colour on iOS 26+, a solid tint circle elsewhere. */
-export const AddButton = ({ onPress, style, glass }: AddButtonProps) => {
+export const AddButton = ({ onPress, style, glass, accessibilityLabel }: AddButtonProps) => {
   const t = useT();
   const { colors, shadows } = useTheme();
   // Fixed: the floating button keeps its size so it covers as little of the list as possible.
@@ -20,7 +26,7 @@ export const AddButton = ({ onPress, style, glass }: AddButtonProps) => {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityLabel={t('a11y.addReminder')}
+      accessibilityLabel={accessibilityLabel ?? t('a11y.addReminder')}
       style={[styles.button, style]}
       android_ripple={{ color: colors.cardPressed, borderless: true, radius: ADD_BUTTON_SIZE / 2 }}>
       {glass ? (

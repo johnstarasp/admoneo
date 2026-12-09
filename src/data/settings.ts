@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
 import type { LanguagePreference } from '@/i18n';
+import type { NotesSort } from '@/domain/notes';
 import type { AlertMode, SnoozeMinutes } from '@/domain/types';
 import type { ThemePreference } from '@/theme';
 
@@ -20,6 +21,10 @@ export type Settings = {
   lastAlertMode: AlertMode | null;
   diagnosticsConsent: DiagnosticsConsent;
   signInNudge: SignInNudgeState;
+  /** The Notes tab's order: the user's own (drag), or by creation date. */
+  notesSort: NotesSort;
+  /** The Notes tab's "press and hold" tip was dismissed. */
+  notesTipDismissed: boolean;
 };
 
 const KEY = 'settings.v1';
@@ -32,6 +37,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lastAlertMode: null,
   diagnosticsConsent: 'unknown',
   signInNudge: { dismissCount: 0, lastDismissedAt: null },
+  notesSort: 'manual',
+  notesTipDismissed: false,
 };
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
@@ -39,6 +46,7 @@ const LANGUAGES: readonly LanguagePreference[] = ['system', 'en', 'el'];
 const ALERT_MODES: readonly AlertMode[] = ['alarm', 'notification', 'both'];
 const SNOOZES: readonly SnoozeMinutes[] = [5, 10, 15, 30];
 const CONSENTS: readonly DiagnosticsConsent[] = ['unknown', 'granted', 'denied'];
+const NOTES_SORTS: readonly NotesSort[] = ['manual', 'newest', 'oldest'];
 
 function pick<T>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((a) => a === value) ?? fallback;
@@ -71,6 +79,8 @@ function parse(raw: string | null): Settings {
     lastAlertMode: d.lastAlertMode === null ? null : pick<AlertMode | null>(ALERT_MODES, d.lastAlertMode, null),
     diagnosticsConsent: pick(CONSENTS, d.diagnosticsConsent, d0.diagnosticsConsent),
     signInNudge: parseSignInNudge(d.signInNudge),
+    notesSort: pick(NOTES_SORTS, d.notesSort, d0.notesSort),
+    notesTipDismissed: typeof d.notesTipDismissed === 'boolean' ? d.notesTipDismissed : d0.notesTipDismissed,
   };
 }
 

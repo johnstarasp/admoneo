@@ -11,6 +11,8 @@ import {
 
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ErrorFallback } from '@/components/ErrorFallback';
+import { NoteCategoryRepository } from '@/data/note-category-repository';
+import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { SyncRepository } from '@/data/sync-repository';
@@ -28,6 +30,7 @@ import { analytics } from './analytics';
 import type { AlertScheduler } from './alert-scheduler';
 import { createAuthService, type AuthService, type DeleteResult } from './auth/auth-service';
 import { createCompositeScheduler } from './composite-scheduler';
+import { NoteService } from './note-service';
 import { registerNotificationResponses } from './notification-responses';
 import { createNotificationScheduler } from './notification-scheduler';
 import { ReminderService } from './reminder-service';
@@ -39,6 +42,7 @@ import { telemetry } from './telemetry';
 
 export type Services = {
   service: ReminderService;
+  notes: NoteService;
   scheduler: AlertScheduler;
   auth: AuthService;
   sync: SyncEngine;
@@ -78,6 +82,12 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       scheduler,
       clock: Date.now,
     });
+    const notes = new NoteService({
+      db,
+      notes: new NoteRepository(db),
+      categories: new NoteCategoryRepository(db),
+      clock: Date.now,
+    });
     const auth = createAuthService();
     const remote = createFirestoreRemoteStore();
     const sync = new SyncEngine({
@@ -88,11 +98,11 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       currentUid: auth.uid,
       onFailed: () => analytics.event('sync_failed'),
     });
-    return { service, scheduler, auth, sync, deleteAccount: () => deleteAccountSafely({ auth, engine: sync, remote }) };
+    return { service, notes, scheduler, auth, sync, deleteAccount: () => deleteAccountSafely({ auth, engine: sync, remote }) };
   }, [db]);
 
   useEffect(() => {
-    const { service, auth, sync } = services;
+    const { service, notes, auth, sync } = services;
     setAppService(service); // a background task in this runtime reuses it instead of a second connection
     // Native alarm actions (Snooze/Stop tapped while the app was killed) are counted before the
     // first plan is applied, and again before each foreground refresh. drainAlarmActions never throws.
@@ -113,6 +123,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     };
     let disposed = false;
     let stopSync: (() => void) | null = null;
+    notes.seedDefaults().catch((e: unknown) => telemetry.captureException(e, { op: 'notes.seed' }));
     drainThenOpen(true)
       .then(() => service.refresh())
       .catch((e: unknown) => telemetry.captureException(e, { op: 'app.refresh' }))

@@ -4,19 +4,25 @@ import type { TFunction } from 'i18next';
 export type StackRouteName =
   | '(tabs)'
   | 'index'
+  | 'notes'
   | 'history'
   | 'settings'
   | 'reminder/new'
   | 'reminder/[id]/index'
-  | 'reminder/[id]/edit';
+  | 'reminder/[id]/edit'
+  | 'note/[id]'
+  | 'categories';
 
 const TITLE_KEYS: Record<Exclude<StackRouteName, '(tabs)'>, string> = {
   index: 'home.title',
+  notes: 'screens.notes',
   history: 'screens.history',
   settings: 'screens.settings',
   'reminder/new': 'screens.newReminder',
   'reminder/[id]/index': 'screens.reminder',
   'reminder/[id]/edit': 'screens.editReminder',
+  'note/[id]': 'screens.note',
+  categories: 'screens.categories',
 };
 
 /** The localized header title of a stack route, or undefined for a route the stack does not know. */

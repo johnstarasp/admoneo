@@ -144,16 +144,25 @@ describe('RootLayout', () => {
     expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
     await act(async () => updateSettings({ diagnosticsConsent: 'unknown' }));
   });
-  it('shows the three tabs with translated labels and switches language in place', async () => {
+  it('shows the four tabs (Home, Notes, History, Settings) with translated labels and switches language in place', async () => {
     const r = await renderRouter(routes, { initialUrl: '/settings' });
-    await waitFor(() => expect(tabTitles(r.toJSON())).toEqual([en.tabs.home, en.tabs.history, en.tabs.settings]));
+    await waitFor(() =>
+      expect(tabTitles(r.toJSON())).toEqual([en.tabs.home, en.tabs.notes, en.tabs.history, en.tabs.settings]),
+    );
     await act(async () => updateSettings({ language: 'el' }));
-    expect(tabTitles(r.toJSON())).toEqual([el.tabs.home, el.tabs.history, el.tabs.settings]);
+    expect(tabTitles(r.toJSON())).toEqual([el.tabs.home, el.tabs.notes, el.tabs.history, el.tabs.settings]);
     expect(r).toHavePathname('/settings');
     await act(async () => updateSettings({ language: 'system' }));
   });
 
-  it.each(['/', '/history', '/settings'])('keeps the old URL %s', async (url) => {
+  it('tracks the Notes tab as notes', async () => {
+    (analytics.screen as jest.Mock).mockClear();
+    const r = await renderRouter(routes, { initialUrl: '/notes' });
+    expect(r).toHavePathname('/notes');
+    await waitFor(() => expect((analytics.screen as jest.Mock).mock.calls).toEqual([['notes']]));
+  });
+
+  it.each(['/', '/notes', '/history', '/settings'])('keeps the URL %s', async (url) => {
     const r = await renderRouter(routes, { initialUrl: url });
     expect(r).toHavePathname(url);
   });

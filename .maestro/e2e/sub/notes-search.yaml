@@ -1,0 +1,4 @@
+appId: com.johnstarasp.reminderapp
+# Focus the notes search: iOS header search bar, Android field above the chips. Type with inputText afterwards.
+---
+- tapOn: "Search notes|Search|Αναζήτηση σημειώσεων|Αναζήτηση"

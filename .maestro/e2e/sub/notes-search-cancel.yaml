@@ -1,0 +1,15 @@
+appId: com.johnstarasp.reminderapp
+# Clear the notes search and close the keyboard: iOS Close (Cancel before iOS 26), Android erase + hide keyboard.
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Close|Cancel|Κλείσιμο|Ακύρωση"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - eraseText: 40
+      - hideKeyboard
+- waitForAnimationToEnd

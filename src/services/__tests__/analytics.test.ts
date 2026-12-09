@@ -61,10 +61,13 @@ describe('screenNameFor', () => {
   it.each([
     ['/', 'home'],
     ['/history', 'history'],
+    ['/notes', 'notes'],
     ['/settings', 'settings'],
     ['/reminder/new', 'reminder_new'],
     ['/reminder/abc', 'reminder_detail'],
     ['/reminder/abc/edit', 'reminder_edit'],
+    ['/note/abc', 'note'],
+    ['/categories', 'categories'],
   ])('maps %s to %s (no ids)', (path, name) => {
     expect(screenNameFor(path)).toBe(name);
   });

@@ -3,7 +3,7 @@ import { telemetry } from '@/services/telemetry';
 import type { Db } from './types';
 
 export const DB_NAME = 'reminders.db';
-const LATEST_VERSION = 4;
+const LATEST_VERSION = 5;
 
 const V1 = `
 CREATE TABLE IF NOT EXISTS reminders (
@@ -90,19 +90,59 @@ BEGIN
 END;
 `;
 
+/** Notes and their categories, plus the reminder-to-note link. Not synced yet (no outbox triggers). */
+const V5 = `
+CREATE TABLE note_categories (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT,
+  default_key TEXT,
+  color TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  position REAL NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+CREATE TABLE notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('text','checklist')),
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  items_json TEXT NOT NULL DEFAULT '[]',
+  category_id TEXT,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0,
+  position REAL NOT NULL,
+  pinned_position REAL,
+  search_text TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+CREATE INDEX notes_list ON notes(deleted_at, archived, position);
+CREATE INDEX notes_created ON notes(deleted_at, archived, created_at);
+CREATE INDEX notes_category ON notes(category_id);
+ALTER TABLE reminders ADD COLUMN note_id TEXT;
+`;
+
+const VERSIONS = [V1, V2, V3, V4, V5];
+
 /** Brings the database to the latest schema using PRAGMA user_version. Usable as SQLiteProvider's onInit. */
 export async function migrate(db: Db): Promise<void> {
+  await migrateTo(db, LATEST_VERSION);
+}
+
+/** Migrates up to `target` (at most the latest). Tests use it to build an older schema. */
+export async function migrateTo(db: Db, requested: number): Promise<void> {
+  const target = Math.min(requested, LATEST_VERSION);
   try {
     await db.execAsync('PRAGMA journal_mode = WAL');
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     const current = row?.user_version ?? 0;
-    if (current >= LATEST_VERSION) return;
+    if (current >= target) return;
     await db.withTransactionAsync(async () => {
-      if (current < 1) await db.execAsync(V1);
-      if (current < 2) await db.execAsync(V2);
-      if (current < 3) await db.execAsync(V3);
-      if (current < 4) await db.execAsync(V4);
-      await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION}`);
+      for (let v = current; v < target; v++) await db.execAsync(VERSIONS[v]);
+      await db.execAsync(`PRAGMA user_version = ${target}`);
     });
   } catch (e) {
     telemetry.captureException(e, { op: 'db.migrate' });

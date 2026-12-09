@@ -1,0 +1,16 @@
+appId: com.johnstarasp.reminderapp
+# From a note (or the categories screen) back to the Notes tab with the header back button
+# (iOS: titled "Notes"; Android: "Navigate up", which also works with the keyboard up).
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Navigate up"
+- waitForAnimationToEnd

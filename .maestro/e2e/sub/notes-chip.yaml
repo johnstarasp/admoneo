@@ -1,0 +1,27 @@
+appId: com.johnstarasp.reminderapp
+# Tap a filter chip, scrolling the chip row sideways until it shows. env: CHIP (text), DIR (RIGHT to scroll back towards All; default forwards)
+---
+- repeat:
+    times: 12
+    while:
+      notVisible: ${CHIP}
+    commands:
+      - runFlow:
+          when:
+            true: ${DIR != 'RIGHT'}
+          commands:
+            - swipe:
+                from: "Filter notes|Φιλτράρισμα σημειώσεων"
+                direction: LEFT
+                duration: 400
+      - runFlow:
+          when:
+            true: ${DIR == 'RIGHT'}
+          commands:
+            - swipe:
+                from: "Filter notes|Φιλτράρισμα σημειώσεων"
+                direction: RIGHT
+                duration: 400
+      - waitForAnimationToEnd
+- tapOn: ${CHIP}
+- waitForAnimationToEnd

@@ -39,15 +39,23 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   sign_out: {},
   account_deleted: { result: ['deleted', 'cancelled', 'failed'] },
   sync_failed: {},
+  note_created: { kind: ['text', 'checklist'] },
+  note_pinned: {},
+  note_archived: {},
+  notes_reordered: {},
+  category_created: {},
 };
 
 export const SCREEN_NAMES: readonly string[] = [
   'home',
+  'notes',
   'history',
   'settings',
   'reminder_new',
   'reminder_detail',
   'reminder_edit',
+  'note',
+  'categories',
 ];
 
 function allowed(rule: Allowed, value: unknown): boolean {
