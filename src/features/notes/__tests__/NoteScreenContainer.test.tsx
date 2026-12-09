@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActionSheetIOS, Alert } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Note } from '@/domain/notes';
@@ -209,6 +209,15 @@ describe('NoteScreenContainer', () => {
       // The guard is off by the time Save closes the screen.
       expect(latestPrevention().prevent).toBe(false);
       expect(mockNotes.save).not.toHaveBeenCalled();
+    });
+
+    it('puts the keyboard down before Save stores and closes the note (closing with it up crashed Android)', async () => {
+      const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+      await renderNew();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      await fireEvent.press(saveButton());
+      expect(dismiss).toHaveBeenCalled();
+      dismiss.mockRestore();
     });
 
     it('leaves the header alone while Save closes the screen (a header change mid-pop crashed Android)', async () => {

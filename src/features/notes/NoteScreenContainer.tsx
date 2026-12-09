@@ -62,7 +62,11 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
     });
   });
   const { saveNew } = vm;
-  const onSave = useCallback(() => void saveNew(), [saveNew]);
+  // The keyboard goes down before the screen closes: closing with it up crashed Android (header views re-attached mid-pop).
+  const onSave = useCallback(() => {
+    Keyboard.dismiss();
+    void saveNew();
+  }, [saveNew]);
 
   // Return on the title: on to the body, or to a checklist's first open item (a new one when there is none).
   const { kind, focusFirstItem, switchKind } = vm;
