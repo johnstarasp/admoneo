@@ -211,6 +211,14 @@ describe('NoteScreenContainer', () => {
       expect(mockNotes.save).not.toHaveBeenCalled();
     });
 
+    it('leaves the header alone while Save closes the screen (a header change mid-pop crashed Android)', async () => {
+      await renderNew();
+      await fireEvent.changeText(screen.getByLabelText(en.notes.titlePlaceholder), 'Shop');
+      await fireEvent.press(saveButton());
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(saveButton()).toBeEnabled();
+    });
+
     it('Cancel on an empty draft just closes: no guard, nothing written', async () => {
       const view = await renderNew();
       expect(latestPrevention().prevent).toBe(false);

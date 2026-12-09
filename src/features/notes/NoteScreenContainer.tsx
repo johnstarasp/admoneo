@@ -92,7 +92,7 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
       onDone={onDone}
       onCancel={closeNote}
       onSave={onSave}
-      canSave={vm.canSave}
+      canSave={vm.saveEnabled}
       showActions={!vm.isNewNote}
       onMore={onMore}
       bodyEditable={!vm.converting}
