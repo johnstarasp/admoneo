@@ -83,6 +83,18 @@ describe('NoteScreen', () => {
     expect(screen.getByDisplayValue('Milk\nEggs').props.maxLength).toBe(10000);
   });
 
+  it('wraps a long title onto more lines, while Return still moves on instead of adding a line', async () => {
+    const props = baseProps();
+    await renderScreen(props);
+    const title = screen.getByDisplayValue('Groceries');
+    expect(title.props.multiline).toBe(true);
+    expect(title.props.scrollEnabled).toBe(false);
+    expect(title.props.submitBehavior).toBe('submit');
+    expect(title.props.maxLength).toBe(200);
+    await fireEvent(title, 'submitEditing');
+    expect(props.onSubmitTitle).toHaveBeenCalled();
+  });
+
   it('shows Done only while the keyboard is visible; Done reports a press', async () => {
     await renderScreen(baseProps({ keyboardVisible: false }));
     expect(screen.queryByText(en.actions.done)).toBeNull();

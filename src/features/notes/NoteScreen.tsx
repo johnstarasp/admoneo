@@ -74,6 +74,9 @@ export const NoteScreen = ({
           accessibilityLabel={t('notes.titlePlaceholder')}
           maxLength={NOTE_TITLE_MAX_LENGTH}
           maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
+          // Wraps, so a long title shows in full at large text; Return still moves on (no new line).
+          multiline
+          scrollEnabled={false}
           returnKeyType="next"
           submitBehavior="submit" // keep the keyboard up while focus moves to the body
           onSubmitEditing={onSubmitTitle}
