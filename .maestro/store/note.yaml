@@ -1,0 +1,38 @@
+appId: com.johnstarasp.reminderapp
+# Adds a text note from the Notes tab in EN or EL. env: TITLE, BODY, CATEGORY (text of a category row), PIN ("yes" or "")
+---
+- tapOn: "Add note|Προσθήκη σημείωσης"
+- extendedWaitUntil:
+    visible: "Category: .*|Κατηγορία: .*"
+    timeout: 5000
+- inputText: ${TITLE}
+- pressKey: Enter
+- inputText: ${BODY}
+- tapOn: "Category: .*|Κατηγορία: .*"
+- extendedWaitUntil:
+    visible: "Choose a category|Επίλεξε κατηγορία"
+    timeout: 5000
+- tapOn: ${CATEGORY}
+- waitForAnimationToEnd
+- tapOn: "Save|Αποθήκευση"
+- extendedWaitUntil:
+    notVisible: "Category: .*|Κατηγορία: .*"
+    timeout: 5000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${PIN == 'yes'}
+    commands:
+      - tapOn: "${TITLE}.*"
+      - extendedWaitUntil:
+          visible: "Category: .*|Κατηγορία: .*"
+          timeout: 5000
+      - tapOn:
+          text: "Done|Έγινε"
+          optional: true
+      - waitForAnimationToEnd
+      - tapOn: "Pin|Καρφίτσωμα"
+      - extendedWaitUntil:
+          visible: "Unpin|Ξεκαρφίτσωμα"
+          timeout: 5000
+      - runFlow: ../e2e/sub/go-notes-back.yaml

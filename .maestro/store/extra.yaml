@@ -1,6 +1,6 @@
 appId: com.johnstarasp.reminderapp
-name: "Store screenshots - detail and dark home"
-# env: P, DETAIL, LANG (English|Ελληνικά)
+name: "Store screenshots - dark home"
+# env: P, LANG (English|Ελληνικά)
 ---
 - launchApp
 - extendedWaitUntil:
@@ -8,16 +8,11 @@ name: "Store screenshots - detail and dark home"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: ${DETAIL}
-- waitForAnimationToEnd
-- takeScreenshot: ${P}-3-detail
-- runFlow: ../e2e/sub/go-back.yaml
-- waitForAnimationToEnd
 - runFlow:
     file: ../e2e/sub/set-theme-lang.yaml
     env: { THEME: "Dark|Σκούρη", LANG: "${LANG}" }
 - waitForAnimationToEnd
-- takeScreenshot: ${P}-6-home-dark
+- takeScreenshot: ${P}-9-home-dark
 - runFlow:
     file: ../e2e/sub/set-theme-lang.yaml
     env: { THEME: "Light|Φωτεινή", LANG: "${LANG}" }
