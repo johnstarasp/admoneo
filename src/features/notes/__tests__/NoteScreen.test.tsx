@@ -147,6 +147,16 @@ describe('NoteScreen', () => {
     expect(props.onDelete).toHaveBeenCalled();
   });
 
+  it('keeps each action label on one line, shrinking it rather than splitting a word (Greek, large text)', async () => {
+    await renderScreen(baseProps({ pinned: true }));
+    for (const label of [en.notes.unpin, en.notes.archive, en.actions.delete]) {
+      const text = screen.getByText(label);
+      expect(text.props.numberOfLines).toBe(1);
+      expect(text.props.adjustsFontSizeToFit).toBe(true);
+      expect(text.props.minimumFontScale).toBeGreaterThan(0);
+    }
+  });
+
   it('offers Unpin for a pinned note', async () => {
     await renderScreen(baseProps({ pinned: true }));
     expect(screen.getByRole('button', { name: en.notes.unpin })).toBeTruthy();

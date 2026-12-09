@@ -93,3 +93,5 @@ export const NOTE_BODY_MAX_LENGTH = 10000;
 export const CATEGORY_DOT_SIZE = 12;
 export const EDITOR_CATEGORY_ICON_SIZE = 18;
 export const EDITOR_ACTION_ICON_SIZE = 22;
+/** The editor action labels shrink to this share of their size before a long word ("Ξεκαρφίτσωμα") would split. */
+export const EDITOR_ACTION_LABEL_MIN_SCALE = 0.5;
