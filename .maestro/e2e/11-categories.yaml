@@ -114,6 +114,9 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
     timeout: 5000
 - tapOn: "Save"
 - extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
+- extendedWaitUntil:
     visible: "Flight times, Travel"
     timeout: 5000
 - runFlow:

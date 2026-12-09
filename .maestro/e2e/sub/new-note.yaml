@@ -8,5 +8,8 @@ appId: com.johnstarasp.reminderapp
 - inputText: ${TITLE}
 - tapOn: "Save"
 - extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
+- extendedWaitUntil:
     visible: "${TITLE}.*"
     timeout: 5000

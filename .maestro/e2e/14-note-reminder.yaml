@@ -28,6 +28,9 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
 - inputText: "Ask about the boiler"
 - tapOn: "Save"
 - extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
+- extendedWaitUntil:
     visible: "Call the plumber.*"
     timeout: 5000
 - tapOn:

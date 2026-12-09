@@ -77,6 +77,10 @@ name: Home pins - four pinned notes show as three plus See all; a pin opens its 
 - tapOn:
     text: "Got it"
     optional: true
+# On the SE the native search bar can take focus when the tab opens; its Close (x) puts the keyboard down.
+- tapOn:
+    text: "Close|Κλείσιμο"
+    optional: true
 - assertVisible: "Gate code, pinned"
 - assertVisible: "Pinned"
 - takeScreenshot: 13d-see-all-notes

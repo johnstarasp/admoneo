@@ -68,6 +68,9 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - takeScreenshot: 10b-editor-typed
 - tapOn: "Save"
 - extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
+- extendedWaitUntil:
     visible: "Weekly shopping.*"
     timeout: 5000
 - takeScreenshot: 10c-saved-in-list
@@ -144,6 +147,9 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - pressKey: Enter
 - inputText: "Πέμπτη στις 6"
 - tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Category: .*"
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
