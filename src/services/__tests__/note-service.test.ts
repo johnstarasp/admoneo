@@ -9,7 +9,10 @@ import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { SyncRepository } from '@/data/sync-repository';
+import type { AlertScheduler } from '@/services/alert-scheduler';
 import { NoteService } from '@/services/note-service';
+import { ReminderService } from '@/services/reminder-service';
+import { telemetry } from '@/services/telemetry';
 
 import el from '@/i18n/locales/el.json';
 import en from '@/i18n/locales/en.json';
@@ -25,16 +28,24 @@ const setup = async () => {
   await migrate(db);
   let now = 1_000;
   const reminders = new ReminderRepository(db);
+  const occurrences = new OccurrenceRepository(db);
+  const scheduler: AlertScheduler = {
+    isAlarmSupported: () => true,
+    presentedOccurrenceIds: async () => [],
+    apply: async () => undefined,
+  };
+  const reminderService = new ReminderService({ db, reminders, occurrences, scheduler, clock: () => ++now });
+  const unlinkNote = jest.fn((noteId: string) => reminderService.unlinkNote(noteId));
   const service = new NoteService({
     db,
     notes: new NoteRepository(db),
     categories: new NoteCategoryRepository(db),
-    reminders,
+    unlinkNote,
     clock: () => ++now,
   });
   const changed = jest.fn();
   subscribe(changed);
-  return { db, service, changed, reminders, occurrences: new OccurrenceRepository(db) };
+  return { db, service, changed, reminders, occurrences, unlinkNote };
 };
 
 const order = async (s: NoteService) => (await s.listNotes()).map((n) => n.id);
@@ -234,16 +245,28 @@ describe('NoteService', () => {
     expect((await sync.pendingOutbox(100)).map((e) => e.id)).toEqual(['r1']);
   });
 
-  it('remove tombstones the note and clears links in one transaction', async () => {
-    const { db, service, reminders } = await setup();
+  it('remove tombstones the note first, then unlinks its reminders', async () => {
+    const { service, unlinkNote } = await setup();
+    const n = await service.create('text');
+    let goneAtUnlink: boolean | null = null;
+    unlinkNote.mockImplementationOnce(async () => {
+      goneAtUnlink = (await service.listNotes()).every((x) => x.id !== n.id);
+    });
+    await service.remove(n.id);
+    expect(unlinkNote).toHaveBeenCalledWith(n.id);
+    expect(goneAtUnlink).toBe(true);
+  });
+
+  it('a failed unlink still leaves the note deleted and is reported', async () => {
+    const { service, reminders, unlinkNote } = await setup();
+    const capture = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
     const n = await service.create('text');
     await reminders.upsert(makeReminder({ id: 'r1', noteId: n.id }));
-    jest.spyOn(reminders, 'clearNoteLink').mockRejectedValueOnce(new Error('boom'));
-    const tx = jest.spyOn(db, 'withTransactionAsync');
-    await expect(service.remove(n.id)).rejects.toThrow('boom');
-    expect(tx).toHaveBeenCalledTimes(1);
-    expect((await service.getNote(n.id))?.id).toBe(n.id);
-    expect((await reminders.get('r1'))?.noteId).toBe(n.id);
+    unlinkNote.mockRejectedValueOnce(new Error('boom'));
+    await service.remove(n.id);
+    expect(await service.getNote(n.id)).toBeNull();
+    expect(capture).toHaveBeenCalledWith(expect.any(Error), { op: 'notes.unlink' });
+    capture.mockRestore();
   });
 
   it('deleteIfEmpty keeps a checklist with an item and removes one with blank items', async () => {

@@ -389,6 +389,20 @@ export class ReminderService {
     });
   }
 
+  /**
+   * A deleted note's reminders lose their link; nothing else about them changes. Local only (no
+   * push, no re-plan), and in the serial queue because it briefly sets the global applying_remote flag.
+   */
+  unlinkNote(noteId: string): Promise<void> {
+    return this.serial(async () => {
+      let changed = 0;
+      await this.deps.db.withTransactionAsync(async () => {
+        changed = await this.deps.reminders.clearNoteLink(noteId);
+      });
+      if (changed > 0) notifyChanged();
+    });
+  }
+
   /** Ids of notes with an upcoming reminder (active, with a pending occurrence). */
   loadNoteIdsWithUpcoming(): Promise<Set<string>> {
     return this.serial(async () => new Set(await this.deps.reminders.noteIdsWithUpcoming()));

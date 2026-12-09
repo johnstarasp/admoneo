@@ -39,7 +39,11 @@ describe('ReminderRepository note links', () => {
     await reminders.upsert(makeReminder({ id: 'c', noteId: 'n1', deletedAt: 3, updatedAt: 3 }));
     const sync = new SyncRepository(db);
     await sync.ack(await sync.pendingOutbox(100));
-    await db.withTransactionAsync(() => reminders.clearNoteLink('n1'));
+    let unlinked = 0;
+    await db.withTransactionAsync(async () => {
+      unlinked = await reminders.clearNoteLink('n1');
+    });
+    expect(unlinked).toBe(2);
     expect(await reminders.get('a')).toMatchObject({ noteId: null, updatedAt: 7 });
     expect(await reminders.get('b')).toMatchObject({ noteId: 'n2', updatedAt: 1 });
     expect(await reminders.getIncludingDeleted('c')).toMatchObject({ noteId: null, updatedAt: 3 });
@@ -58,7 +62,11 @@ describe('ReminderRepository note links', () => {
       if (sql.startsWith('UPDATE reminders SET note_id')) throw new Error('boom');
       return run(sql, ...(params as never[]));
     });
-    await expect(db.withTransactionAsync(() => reminders.clearNoteLink('n1'))).rejects.toThrow('boom');
+    await expect(
+      db.withTransactionAsync(async () => {
+        await reminders.clearNoteLink('n1');
+      }),
+    ).rejects.toThrow('boom');
     expect(await flag()).toBe(0);
     expect((await reminders.get('a'))?.noteId).toBe('n1');
   });

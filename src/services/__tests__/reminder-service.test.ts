@@ -970,5 +970,52 @@ describe('note links', () => {
     await createOk(draft());
     expect(await service.loadNoteIdsWithUpcoming()).toEqual(new Set(['n1']));
   });
-});
 
+  describe('unlinkNote', () => {
+    const outbox = () => new SyncRepository(db).pendingOutbox(100);
+    const flag = async () =>
+      (await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags WHERE id = 1'))
+        ?.applying_remote;
+
+    it('clears the link locally only and notifies', async () => {
+      const r = await createOk(draft({ noteId: 'n1' }));
+      await new SyncRepository(db).ack(await outbox());
+      const changed = jest.fn();
+      const unsubscribe = subscribe(changed);
+      const plans = scheduler.plans.length;
+      await service.unlinkNote('n1');
+      unsubscribe();
+      expect(await reminders.get(r.id)).toEqual({ ...r, noteId: null });
+      expect(await outbox()).toEqual([]);
+      expect(await flag()).toBe(0);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(scheduler.plans.length).toBe(plans);
+    });
+
+    it('does not notify when no reminder was linked', async () => {
+      await createOk(draft());
+      const changed = jest.fn();
+      const unsubscribe = subscribe(changed);
+      await service.unlinkNote('n1');
+      unsubscribe();
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it.each([0, 1, 2, 3, 5, 8])('an edit and a Done started alongside (offset %d) still sync', async (ticks) => {
+      const a = await createOk(draft({ title: 'A', noteId: 'n1' }));
+      const b = await createOk(draft({ title: 'B', noteId: 'n1' }));
+      await new SyncRepository(db).ack(await outbox());
+      const unlink = service.unlinkNote('n1');
+      for (let i = 0; i < ticks; i++) await Promise.resolve();
+      const edit = service.update(a.id, draft({ title: 'A2' }));
+      const done = service.markDone(occurrenceId(b.id, T0 + HOUR));
+      const settled = await Promise.allSettled([unlink, edit, done]);
+      expect(settled.map((x) => x.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+      const queued = (await outbox()).filter((e) => e.kind === 'reminder').map((e) => e.id);
+      expect(queued).toEqual(expect.arrayContaining([a.id, b.id]));
+      expect((await reminders.get(a.id))?.noteId).toBeNull();
+      expect((await reminders.getIncludingDeleted(b.id))?.noteId).toBeNull();
+      expect(await flag()).toBe(0);
+    });
+  });
+});

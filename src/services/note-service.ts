@@ -4,7 +4,6 @@ import { notifyChanged } from '@/data/changes';
 import type { Db } from '@/data/db/types';
 import type { NoteCategoryRepository } from '@/data/note-category-repository';
 import type { NoteRepository } from '@/data/note-repository';
-import type { ReminderRepository } from '@/data/reminder-repository';
 import { itemsToText, textToItems } from '@/domain/checklist';
 import { newId } from '@/domain/ids';
 import {
@@ -20,11 +19,14 @@ import {
   type NoteKind,
 } from '@/domain/notes';
 
+import { telemetry } from './telemetry';
+
 export type NoteServiceDeps = {
   db: Db;
   notes: NoteRepository;
   categories: NoteCategoryRepository;
-  reminders: Pick<ReminderRepository, 'clearNoteLink'>;
+  /** Clears the link on the note's reminders (ReminderService.unlinkNote). */
+  unlinkNote: (noteId: string) => Promise<void>;
   clock: () => number;
 };
 
@@ -114,15 +116,19 @@ export class NoteService {
     return this.deps.notes.get(id);
   }
 
-  /** Tombstones the note and unlinks its reminders, together. The reminders themselves stay as they are. */
-  remove(id: string): Promise<void> {
-    return this.write(async () => {
-      const now = this.deps.clock();
-      await this.deps.db.withTransactionAsync(async () => {
-        await this.deps.notes.tombstone(id, now);
-        await this.deps.reminders.clearNoteLink(id);
-      });
+  /**
+   * Tombstones the note, then unlinks its reminders (which otherwise stay as they are). A failed
+   * unlink is only reported: a link to a deleted note reads as no link.
+   */
+  async remove(id: string): Promise<void> {
+    await this.write(async () => {
+      await this.deps.notes.tombstone(id, this.deps.clock());
     });
+    try {
+      await this.deps.unlinkNote(id);
+    } catch (e: unknown) {
+      telemetry.captureException(e, { op: 'notes.unlink' });
+    }
   }
 
   /** `beforeId` ends up directly above the note (null = top), `afterId` directly below (null = bottom). */

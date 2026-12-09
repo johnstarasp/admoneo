@@ -98,12 +98,14 @@ export class ReminderRepository {
   /**
    * Unlinks every reminder (tombstones included) from a deleted note, as a local-only change: the
    * link is not in the remote doc (plan 10), so `updated_at` is kept and nothing is queued for push
-   * (a push could overwrite a newer edit from another device). Run inside the caller's transaction.
+   * (a push could overwrite a newer edit from another device). The flag is global: call this only
+   * from ReminderService's serial queue, inside a transaction. Returns the number of rows unlinked.
    */
-  async clearNoteLink(noteId: string): Promise<void> {
+  async clearNoteLink(noteId: string): Promise<number> {
     await this.db.runAsync('UPDATE sync_flags SET applying_remote = 1 WHERE id = 1');
     try {
-      await this.db.runAsync('UPDATE reminders SET note_id = NULL WHERE note_id = ?', noteId);
+      const { changes } = await this.db.runAsync('UPDATE reminders SET note_id = NULL WHERE note_id = ?', noteId);
+      return changes;
     } finally {
       await this.db.runAsync('UPDATE sync_flags SET applying_remote = 0 WHERE id = 1');
     }
