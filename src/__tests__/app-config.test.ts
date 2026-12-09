@@ -73,8 +73,11 @@ describe('app.json sign-in config', () => {
 describe('eas.json build profiles', () => {
   const eas = JSON.parse(readFileSync(join(root, 'eas.json'), 'utf8'));
 
-  it('uses remote app versions', () => {
-    expect(eas.cli.appVersionSource).toBe('remote');
+  it('reads version and build numbers from app.json', () => {
+    const app = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo;
+    expect(eas.cli.appVersionSource).toBe('local');
+    expect(app.ios.buildNumber).toMatch(/^[1-9]\d*$/);
+    expect(Number.isInteger(app.android.versionCode) && app.android.versionCode >= 1).toBe(true);
   });
 
   it('defines development, simulator, preview and production profiles', () => {
@@ -83,8 +86,8 @@ describe('eas.json build profiles', () => {
     expect(eas.build.preview).toMatchObject({ distribution: 'internal', android: { buildType: 'apk' } });
   });
 
-  it('auto-increments production builds and ships an app bundle', () => {
-    expect(eas.build.production.autoIncrement).toBe(true);
+  it('leaves build numbers to app.json and ships an app bundle', () => {
+    expect(eas.build.production.autoIncrement).toBeUndefined();
     expect(eas.build.production.android.buildType).toBe('app-bundle');
   });
 
