@@ -68,7 +68,7 @@ export const useAutosave = <T,>(
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') flushQuietly();
+      if (state === 'background' || state === 'inactive') flushQuietly();
     });
     return () => {
       sub.remove();

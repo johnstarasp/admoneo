@@ -68,6 +68,13 @@ describe('useAutosave', () => {
     expect(save).toHaveBeenCalledWith({ title: 'Eggs', body: '' });
   });
 
+  it('flushes when the app becomes inactive (iOS app switcher)', async () => {
+    const { save, rerender } = await setup();
+    await rerender({ value: { title: 'Jam', body: '' } });
+    await act(async () => appStateListeners.forEach((l) => l('inactive')));
+    expect(save).toHaveBeenCalledWith({ title: 'Jam', body: '' });
+  });
+
   it('flushes a pending change on unmount', async () => {
     const { save, rerender, unmount } = await setup();
     await rerender({ value: { title: 'Bread', body: '' } });
