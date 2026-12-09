@@ -16,7 +16,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "appleTeamId": "D22778AS8L"
+      "appleTeamId": "D22778AS8L",
+      "buildNumber": "4"
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
@@ -33,7 +34,8 @@
         "android.permission.ACCESS_ADSERVICES_AD_ID",
         "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
         "android.permission.ACCESS_ADSERVICES_TOPICS"
-      ]
+      ],
+      "versionCode": 1
     },
     "web": {
       "output": "server",
