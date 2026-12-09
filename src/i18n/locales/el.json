@@ -285,5 +285,14 @@
     "home": "Αρχική",
     "history": "Ιστορικό",
     "settings": "Ρυθμίσεις"
+  },
+  "categories": {
+    "defaults": {
+      "general": "Γενικά",
+      "groceries": "Ψώνια",
+      "personal": "Προσωπικά",
+      "work": "Δουλειά",
+      "ideas": "Ιδέες"
+    }
   }
 }

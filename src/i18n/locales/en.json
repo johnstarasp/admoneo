@@ -285,5 +285,14 @@
     "home": "Home",
     "history": "History",
     "settings": "Settings"
+  },
+  "categories": {
+    "defaults": {
+      "general": "General",
+      "groceries": "Groceries",
+      "personal": "Personal",
+      "work": "Work",
+      "ideas": "Ideas"
+    }
   }
 }

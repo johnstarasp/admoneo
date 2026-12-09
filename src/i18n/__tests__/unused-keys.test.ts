@@ -12,6 +12,7 @@ const SRC = join(__dirname, '..', '..');
  * a key under one of these prefixes is assumed used.
  */
 const DYNAMIC_PREFIXES = [
+  'categories.defaults.', // `categories.defaults.${defaultKey}`
   'home.alertKind.', // `home.alertKind.${mode}`
   'home.repeatMeta.', // `home.repeatMeta.${rule.kind}`
   'edit.quick.', // `edit.quick.${q.key}`
