@@ -11,8 +11,12 @@ jest.mock('expo-router/native-tabs', () => {
     return null;
   };
   const Trigger = () => null;
-  Trigger.Icon = () => null;
-  Trigger.Label = () => null;
+  const Icon = () => null;
+  Icon.displayName = 'Icon';
+  const Label = () => null;
+  Label.displayName = 'Label';
+  Trigger.Icon = Icon;
+  Trigger.Label = Label;
   NativeTabs.Trigger = Trigger;
   return { NativeTabs };
 });
