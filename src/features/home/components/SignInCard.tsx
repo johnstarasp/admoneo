@@ -7,6 +7,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
+import { useTextScale } from '@/theme/useTextScale';
 
 import { styles } from './SignInCard.styles';
 
@@ -20,6 +21,7 @@ export const SignInCard = memo(({
 }) => {
   const t = useT();
   const { colors } = useTheme();
+  const { isLarge } = useTextScale();
   return (
     <Card style={styles.card}>
       <View style={styles.top}>
@@ -27,15 +29,17 @@ export const SignInCard = memo(({
           <Text variant="headline" accessibilityRole="header">
             {t('signInCard.title')}
           </Text>
-          <Text variant="callout" color="textMuted">
-            {t('signInCard.body')}
-          </Text>
+          {isLarge ? null : (
+            <Text variant="callout" color="textMuted">
+              {t('signInCard.body')}
+            </Text>
+          )}
         </View>
         <Pressable onPress={onDismiss} accessibilityLabel={t('signInCard.dismiss')} style={styles.close}>
           <Icon name="close" size={17} color="textMuted" />
         </Pressable>
       </View>
-      <View style={styles.actions}>
+      <View testID="sign-in-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
         <Pressable
           onPress={onSignIn}
           accessibilityLabel={t('signInCard.signIn')}
