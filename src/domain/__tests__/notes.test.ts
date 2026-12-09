@@ -16,7 +16,9 @@ import {
 } from '../notes';
 import { DEFAULT_CATEGORIES } from '../notes-constants';
 
-const note = (id: string, o: Partial<Note> = {}): Note => ({
+const withSearchText = (n: Note, given: string | undefined): Note => ({ ...n, searchText: given ?? searchTextOf(n) });
+
+const note = (id: string, o: Partial<Note> = {}): Note => withSearchText({
   id,
   kind: 'text',
   title: id,
@@ -30,7 +32,21 @@ const note = (id: string, o: Partial<Note> = {}): Note => ({
   createdAt: 0,
   updatedAt: 0,
   deletedAt: null,
+  searchText: '',
   ...o,
+}, o.searchText);
+
+describe('search uses the stored search text', () => {
+  it('finds a note by its stored searchText instead of re-normalizing the content', () => {
+    const stored = note('s1', { title: 'zzz', searchText: 'ανανας' });
+    expect(arrangeNotes([stored], { sort: 'manual', filter: { kind: 'all' }, query: 'ανα', validCategoryIds: new Set() }).rest).toHaveLength(1);
+    expect(arrangeNotes([stored], { sort: 'manual', filter: { kind: 'all' }, query: 'zzz', validCategoryIds: new Set() }).rest).toHaveLength(0);
+  });
+  it('falls back to the content when no searchText is carried', () => {
+    const bare = note('s2', { title: 'Καφές' });
+    delete (bare as { searchText?: string }).searchText;
+    expect(arrangeNotes([bare], { sort: 'manual', filter: { kind: 'all' }, query: 'καφες', validCategoryIds: new Set() }).rest).toHaveLength(1);
+  });
 });
 
 const valid = new Set(['c1', 'c2']);

@@ -17,6 +17,7 @@ type Row = {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  search_text: string;
 };
 
 const fromRow = (r: Row): Note => ({
@@ -33,6 +34,7 @@ const fromRow = (r: Row): Note => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   deletedAt: r.deleted_at,
+  searchText: r.search_text,
 });
 
 export class NoteRepository {

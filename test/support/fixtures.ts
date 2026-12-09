@@ -1,4 +1,4 @@
-import type { Note, NoteCategory } from '@/domain/notes';
+import { searchTextOf, type Note, type NoteCategory } from '@/domain/notes';
 import type { Occurrence, Reminder } from '@/domain/types';
 
 export function makeReminder(partial: Partial<Reminder> = {}): Reminder {
@@ -34,7 +34,7 @@ export function makeOccurrence(partial: Partial<Occurrence> = {}): Occurrence {
 }
 
 export function makeNote(partial: Partial<Note> = {}): Note {
-  return {
+  const note: Note = {
     id: 'n1',
     kind: 'text',
     title: 'Note',
@@ -48,8 +48,10 @@ export function makeNote(partial: Partial<Note> = {}): Note {
     createdAt: 1,
     updatedAt: 1,
     deletedAt: null,
+    searchText: '',
     ...partial,
   };
+  return { ...note, searchText: partial.searchText ?? searchTextOf(note) };
 }
 
 export function makeCategory(partial: Partial<NoteCategory> = {}): NoteCategory {

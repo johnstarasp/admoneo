@@ -38,6 +38,8 @@ export type Note = {
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
+  /** The normalized search key, stored with the note so a search need not rebuild it. */
+  searchText: string;
 };
 
 export type NoteCategory = {
@@ -60,6 +62,7 @@ export type NotesFilter =
   | { kind: 'archived' };
 
 type Searchable = Pick<Note, 'title' | 'body' | 'items'>;
+type SearchableNote = Searchable & { searchText?: string };
 
 /** Case-, diacritic- and final-sigma-insensitive search key. */
 export const normalizeForSearch = (text: string): string =>
@@ -70,9 +73,9 @@ export const searchTextOf = (note: Searchable): string =>
 
 const words = (s: string): string[] => s.split(/\s+/).filter(Boolean);
 
-const matchesQuery = (note: Searchable, queryWords: string[]): boolean => {
+const matchesQuery = (note: SearchableNote, queryWords: string[]): boolean => {
   if (queryWords.length === 0) return true;
-  const noteWords = words(searchTextOf(note));
+  const noteWords = words(note.searchText ?? searchTextOf(note));
   return queryWords.every((q) => noteWords.some((w) => w.startsWith(q)));
 };
 

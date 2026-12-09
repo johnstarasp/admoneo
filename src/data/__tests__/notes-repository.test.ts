@@ -26,6 +26,7 @@ const makeNote = (over: Partial<Note> = {}): Note => ({
   createdAt: 100,
   updatedAt: 100,
   deletedAt: null,
+  searchText: '',
   ...over,
 });
 
@@ -69,9 +70,15 @@ describe('migration v5', () => {
 describe('NoteRepository', () => {
   it('round-trips a note with items as an array', async () => {
     await notes.upsert(makeNote());
-    expect(await notes.get('n1')).toEqual(makeNote());
+    expect(await notes.get('n1')).toEqual(makeNote({ searchText: 'shopping  milk eggs' }));
     const row = await db.getFirstAsync<{ search_text: string }>('SELECT search_text FROM notes WHERE id = ?', 'n1');
     expect(row?.search_text).toBe('shopping  milk eggs');
+  });
+
+  it('returns the stored search text on the loaded note', async () => {
+    await notes.upsert(makeNote({ title: 'Café' }));
+    expect((await notes.get('n1'))?.searchText).toBe('cafe  milk eggs');
+    expect((await notes.listAll())[0]?.searchText).toBe('cafe  milk eggs');
   });
 
   it('upsert updates an existing note', async () => {

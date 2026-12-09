@@ -54,6 +54,7 @@ export class NoteService {
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
+        searchText: '',
       };
       await this.deps.notes.upsert(note);
       return note;
