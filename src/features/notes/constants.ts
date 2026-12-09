@@ -27,7 +27,7 @@ export const CATEGORY_ICONS: Record<string, IconSpec> = {
   leaf: { ios: 'leaf.fill', android: 'eco' },
   coffee: { ios: 'cup.and.saucer.fill', android: 'local_cafe' },
   food: { ios: 'fork.knife', android: 'restaurant' },
-  baby: { ios: 'figure.and.child.holdinghands', android: 'child_care' },
+  baby: { ios: 'face.smiling', android: 'child_care' },
   phone: { ios: 'phone.fill', android: 'call' },
   game: { ios: 'gamecontroller.fill', android: 'sports_esports' },
   flag: { ios: 'flag.fill', android: 'flag' },
