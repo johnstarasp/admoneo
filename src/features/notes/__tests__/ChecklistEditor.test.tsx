@@ -108,6 +108,12 @@ describe('ChecklistEditor', () => {
     expect(props.onAddItem).toHaveBeenCalled();
   });
 
+  it('lets the Add item label wrap beside its icon, so a long label (Greek, large text) is not cut off', async () => {
+    await renderEditor(baseProps());
+    const label = within(screen.getByRole('button', { name: en.notes.addItem })).getByText(en.notes.addItem);
+    expect(StyleSheet.flatten(label.props.style)).toEqual(expect.objectContaining({ flexShrink: 1 }));
+  });
+
   it('gives open items Move up, Move down and Delete actions (no move past either end), done items Delete', async () => {
     const props = baseProps();
     await renderEditor(props);

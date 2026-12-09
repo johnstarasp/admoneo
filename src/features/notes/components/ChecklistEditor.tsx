@@ -83,7 +83,9 @@ export const ChecklistEditor = ({
       />
       <Pressable onPress={onAddItem} accessibilityLabel={t('notes.addItem')} style={styles.addRow}>
         <Icon name="plus" size={CHECKBOX_ICON_SIZE} color="tint" />
-        <Text color="tint">{t('notes.addItem')}</Text>
+        <Text color="tint" style={styles.addLabel}>
+          {t('notes.addItem')}
+        </Text>
       </Pressable>
       {doneItems.length > 0 ? (
         <View style={[styles.done, { borderTopColor: colors.separator }]}>
