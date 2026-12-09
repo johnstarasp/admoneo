@@ -1,0 +1,133 @@
+appId: com.johnstarasp.reminderapp
+name: Checklist - create, add items with Return, tick, untick all, convert to text and back, relaunch
+# Starts from a clean state. iOS adds items with Return; Android taps "Add item" (an adb/hardware Enter adds two
+# items there: React Native's multiline TextInput submits on key down and key up, a known limitation).
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+# Create: + asks Text or Checklist.
+- tapOn: "Add note"
+- extendedWaitUntil:
+    visible: "Checklist"
+    timeout: 5000
+- takeScreenshot: 12a-chooser
+- tapOn: "Checklist"
+- extendedWaitUntil:
+    visible: "Add item"
+    timeout: 5000
+- inputText: "Packing list"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # Return on the title moves to the first item; Return on an item adds the next one.
+      - pressKey: Enter
+      - inputText: "Passport"
+      - pressKey: Enter
+      - inputText: "Charger"
+      - pressKey: Enter
+      - inputText: "Sunscreen"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Add item"
+      - inputText: "Passport"
+      - tapOn: "Add item"
+      - inputText: "Charger"
+      - tapOn: "Add item"
+      - inputText: "Sunscreen"
+- takeScreenshot: 12b-three-items
+- tapOn: "Done"
+- waitForAnimationToEnd
+- assertVisible: "Passport"
+- assertVisible: "Charger"
+- assertVisible: "Sunscreen"
+- assertNotVisible: "Untick all"
+# Tick Charger (its box is named after the item): it moves below Add item, into the done group.
+- tapOn:
+    text: "Charger"
+    index: 0
+- extendedWaitUntil:
+    visible: "Untick all"
+    timeout: 5000
+- assertVisible:
+    text: "Charger"
+    below: "Add item"
+- assertVisible:
+    text: "Sunscreen"
+    above: "Add item"
+- takeScreenshot: 12c-ticked
+# Untick all: the done group goes away and the order stays (Charger now follows the open items); nothing is lost.
+- tapOn: "Untick all"
+- extendedWaitUntil:
+    notVisible: "Untick all"
+    timeout: 5000
+- assertVisible:
+    text: "Charger"
+    above: "Add item"
+    below: "Sunscreen"
+- takeScreenshot: 12d-unticked
+# Convert to text (no ticks, so no confirm): one line per item, in the list's order.
+- tapOn: "More actions"
+- tapOn: "Convert to text"
+- extendedWaitUntil:
+    notVisible: "Add item"
+    timeout: 5000
+- assertVisible: "Passport\\s+Sunscreen\\s+Charger"
+- takeScreenshot: 12e-as-text
+# And back to a checklist: one item per line.
+- tapOn: "More actions"
+- tapOn: "Convert to checklist"
+- extendedWaitUntil:
+    visible: "Add item"
+    timeout: 5000
+- assertVisible: "Passport"
+- assertVisible: "Charger"
+- assertVisible: "Sunscreen"
+- takeScreenshot: 12f-checklist-again
+# Autosave: wait 2 s, kill the app and relaunch; the items are still there.
+- extendedWaitUntil:
+    visible: "never-shown-wait-2s"
+    timeout: 2000
+    optional: true
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- tapOn:
+    text: "Got it"
+    optional: true
+- extendedWaitUntil:
+    visible: "Packing list.*"
+    timeout: 5000
+- assertVisible: "Packing list, 0 of 3 done.*"
+- takeScreenshot: 12g-list-progress
+- tapOn: "Packing list.*"
+- extendedWaitUntil:
+    visible: "Add item"
+    timeout: 5000
+- assertVisible: "Passport"
+- assertVisible: "Charger"
+- assertVisible: "Sunscreen"
+- takeScreenshot: 12h-after-relaunch
+- runFlow: sub/go-notes-back.yaml

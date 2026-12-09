@@ -105,6 +105,7 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
 # A note in Travel.
 - runFlow: sub/go-notes-back.yaml
 - tapOn: "Add note"
+- tapOn: "Text"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000

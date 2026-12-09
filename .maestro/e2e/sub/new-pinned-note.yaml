@@ -1,0 +1,20 @@
+appId: com.johnstarasp.reminderapp
+# From the Notes tab: create a text note titled TITLE, pin it in the editor and go back to the list.
+---
+- tapOn: "Add note"
+- tapOn: "Text"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- inputText: ${TITLE}
+# The keyboard covers the bottom actions: close it with the header Done first.
+- tapOn: "Done"
+- waitForAnimationToEnd
+- tapOn: "Pin"
+- extendedWaitUntil:
+    visible: "Unpin"
+    timeout: 5000
+- runFlow: go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "${TITLE}, pinned"
+    timeout: 5000

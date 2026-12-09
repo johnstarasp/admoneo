@@ -1,0 +1,11 @@
+appId: com.johnstarasp.reminderapp
+# After a long press on a note: tap ACTION in its menu (Pin, Unpin, Make reminder, Archive, Unarchive, Delete).
+# Android's alert holds three buttons, so Archive and Delete sit behind "More actions" there.
+---
+- runFlow:
+    when:
+      platform: Android
+      notVisible: ${ACTION}
+    commands:
+      - tapOn: "More actions"
+- tapOn: ${ACTION}
