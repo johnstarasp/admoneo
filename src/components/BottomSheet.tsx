@@ -13,7 +13,7 @@ import { GestureDetector, GestureHandlerRootView, type ComposedGesture, type Pan
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { scrim, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
 import { styles } from './BottomSheet.styles';
 import { SHEET_EDGES } from './constants';
@@ -90,7 +90,7 @@ export const BottomSheet = ({
       onDismiss={onDismiss}>
       {/* A modal is its own root: gestures inside it need their own gesture root. */}
       <GestureHandlerRootView style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim }, scrimStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrimStyle]}>
           <RNPressable
             testID="sheet-backdrop"
             onPress={onClose}

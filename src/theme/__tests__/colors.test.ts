@@ -111,3 +111,23 @@ describe('getColors', () => {
     }
   });
 });
+
+describe('scrim', () => {
+  const alpha = (hex: string) => parseInt(hex.slice(7, 9), 16) / 255;
+
+  it('keeps the light dim at black 40%', () => {
+    for (const platform of ['ios', 'android'] as const) {
+      expect(getColors('light', { platform, highContrast: false }).scrim).toBe('#00000066');
+    }
+  });
+
+  it('dims a dark screen clearly: black at 70% or more', () => {
+    for (const platform of ['ios', 'android'] as const) {
+      for (const highContrast of [false, true]) {
+        const scrim = getColors('dark', { platform, highContrast }).scrim;
+        expect(scrim).toMatch(/^#000000[0-9A-F]{2}$/);
+        expect(alpha(scrim)).toBeGreaterThanOrEqual(0.7);
+      }
+    }
+  });
+});

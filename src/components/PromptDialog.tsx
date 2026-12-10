@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
-import { NO_SCROLL_BARS, scrim, useTheme } from '@/theme';
+import { NO_SCROLL_BARS, useTheme } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import type { PromptDialogButtonSpec } from './prompt-dialog-button';
@@ -74,7 +74,7 @@ export const PromptDialog = ({
       onDismiss={onDismiss}
       onShow={onShow}>
       <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim }, scrimStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrimStyle]}>
           <RNPressable
             testID={`${testID}-scrim`}
             onPress={onRequestClose}

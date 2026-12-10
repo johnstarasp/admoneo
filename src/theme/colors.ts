@@ -26,7 +26,9 @@ export type ColorRole =
   | 'switchThumb'
   | 'switchTrackOff'
   | 'searchField'
-  | 'searchPlaceholder';
+  | 'searchPlaceholder'
+  /** The dim behind a sheet or a dialog; carries its own alpha (#RRGGBBAA). */
+  | 'scrim';
 
 export type ColorOptions = { platform: 'ios' | 'android'; highContrast: boolean };
 
@@ -76,5 +78,6 @@ export function getColors(scheme: Scheme, opts: ColorOptions): Record<ColorRole,
     switchTrackOff: n.switchTrackOff[s],
     searchField: p.searchField[opts.platform][s],
     searchPlaceholder,
+    scrim: n.scrim[s],
   };
 }
