@@ -31,6 +31,7 @@ export const ICONS = {
   checkbox: { ios: 'square', android: 'check_box_outline_blank' },
   'checkbox-checked': { ios: 'checkmark.square.fill', android: 'check_box' },
   more: { ios: 'ellipsis.circle', android: 'more_horiz' },
+  sparkles: { ios: 'sparkles', android: 'auto_awesome' },
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

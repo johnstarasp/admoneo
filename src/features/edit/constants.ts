@@ -15,3 +15,6 @@ export const TITLE_FOCUS_FALLBACK_MS = 800;
 
 /** Large-text top bar: Cancel and Add / Save grow like a title so both fit one row (Greek: Ακύρωση · Αποθήκευση). */
 export const TOP_ACTION_SCALE_CAP = TEXT_SCALE_CAPS.title;
+
+/** Quick add reads the title this long after typing stops. */
+export const QUICK_PARSE_DEBOUNCE_MS = 150;
