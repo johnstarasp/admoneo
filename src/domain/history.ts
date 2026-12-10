@@ -33,9 +33,18 @@ export function normalizeForSearch(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ');
 }
 
-function matchesFilter(o: Occurrence, filter: HistoryFilter): boolean {
-  if (o.status === 'pending') return false;
+/**
+ * Missed: a repeat closed as missed, or any reminder still open whose (snoozed) time has passed without Done. Such
+ * an open one stays on Home as overdue too, and leaves Missed for Done once it is ticked.
+ */
+export function isMissed(o: Occurrence, now: number): boolean {
+  return o.status === 'missed' || (o.status === 'pending' && o.fireAt <= now);
+}
+
+function matchesFilter(o: Occurrence, filter: HistoryFilter, now: number): boolean {
+  if (o.status === 'pending' && !isMissed(o, now)) return false;
   if (filter === 'all') return true;
+  if (filter === 'missed') return isMissed(o, now);
   return o.status === filter;
 }
 
@@ -52,7 +61,7 @@ export function buildHistory(
         reminder.deletedAt === null &&
         o.deletedAt === null &&
         isInHistoryWindow(o, now) && // done/skipped early count now; missed future rows do not
-        matchesFilter(o, filter) &&
+        matchesFilter(o, filter, now) &&
         !isPrunable(o, now) &&
         (q === '' || normalizeForSearch(reminder.title).includes(q)),
     )

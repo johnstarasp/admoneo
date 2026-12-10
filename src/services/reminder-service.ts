@@ -370,16 +370,19 @@ export class ReminderService {
 
   /**
    * Non-pending live occurrences within the retention window whose history moment has arrived (done
-   * early counts at once; skipped/missed future rows do not), with their non-deleted reminders.
+   * early counts at once; skipped/missed future rows do not), plus every open one: History lists an open one as
+   * missed once its time has passed (`isMissed`, checked against the clock each minute, so it needs no reload).
    */
   loadHistoryItems(): Promise<HomeItem[]> {
     return this.serial(async () => {
       const now = this.deps.clock();
-      const [reminders, past] = await Promise.all([
+      const [reminders, past, pending] = await Promise.all([
         this.deps.reminders.listAll(),
         this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
+        this.deps.occurrences.listPending(),
       ]);
-      return join(past.filter((o) => isInHistoryWindow(o, now)), reminders);
+      const settled = past.filter((o) => isInHistoryWindow(o, now));
+      return join([...pending, ...settled], reminders);
     });
   }
 

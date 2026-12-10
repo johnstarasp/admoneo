@@ -56,6 +56,9 @@ let occurrences: OccurrenceRepository;
 let scheduler: FakeScheduler;
 let now: number;
 let service: ReminderService;
+/** History rows already settled (open reminders, which History shows as missed once due, left out). */
+const settledHistory = async () =>
+  (await service.loadHistoryItems()).filter((h) => h.occurrence.status !== 'pending');
 
 beforeEach(async () => {
   db = createNodeDb();
@@ -346,7 +349,7 @@ describe('skip', () => {
     now = T0 + 10 * MIN; // before its 09:00 slot
     await service.skip(id);
     expect((await occurrences.get(id))?.completedAt).toBe(now);
-    const history = await service.loadHistoryItems();
+    const history = await settledHistory();
     expect(history.map((h) => [h.occurrence.id, h.occurrence.status])).toEqual([[id, 'skipped']]);
   });
 
@@ -673,7 +676,7 @@ describe('countCreated', () => {
 });
 
 describe('loaders', () => {
-  it('home has pending and done-today; history has non-pending incl. completed reminders', async () => {
+  it('home has pending and done-today; history has settled ones incl. completed reminders, and overdue open ones', async () => {
     const once = await createOk(draft({ title: 'Once' }));
     const rep = await createOk(draft({ title: 'Daily', schedule: daily9 }));
     now = T0 + 2 * HOUR;
@@ -685,8 +688,12 @@ describe('loaders', () => {
       'Once:done',
     ]);
     const history = await service.loadHistoryItems();
-    expect(history.map((i) => `${i.reminder.title}:${i.occurrence.status}`)).toEqual(['Once:done']);
-    expect(history[0].reminder.status).toBe('completed');
+    // Daily's 09:00 has passed without Done: History lists it as missed while it is still open.
+    expect(history.map((i) => `${i.reminder.title}:${i.occurrence.status}`).sort()).toEqual([
+      'Daily:pending',
+      'Once:done',
+    ]);
+    expect(history.find((i) => i.reminder.title === 'Once')?.reminder.status).toBe('completed');
     expect(await service.get(rep.id)).toMatchObject({ title: 'Daily' });
   });
 });
@@ -697,7 +704,7 @@ describe('loadHistoryItems — future rows', () => {
     await service.markDone(occurrenceId(r.id, at(2, 9))); // done ahead
     now = at(0, 10);
     await service.markDone(occurrenceId(r.id, at(0, 9)));
-    const history = await service.loadHistoryItems();
+    const history = await settledHistory();
     expect(history.map((i) => i.occurrence.scheduledAt)).toEqual([at(2, 9), at(0, 9)]);
   });
 
@@ -708,14 +715,21 @@ describe('loadHistoryItems — future rows', () => {
       status: 'missed',
     });
     await occurrences.upsertMany([missedAhead]);
-    expect(await service.loadHistoryItems()).toEqual([]);
+    expect((await service.loadHistoryItems()).map((h) => h.occurrence.id)).not.toContain(missedAhead.id);
+  });
+
+  it('includes open reminders, which History lists as missed once their time has passed', async () => {
+    const r = await createOk(draft());
+    const id = occurrenceId(r.id, T0 + HOUR);
+    const history = await service.loadHistoryItems();
+    expect(history.map((h) => [h.occurrence.id, h.occurrence.status])).toEqual([[id, 'pending']]);
   });
 
   it('includes an occurrence skipped ahead of time', async () => {
     const r = await createOk(draft({ schedule: daily9 }));
     const id = occurrenceId(r.id, at(2, 9));
     await service.skip(id);
-    expect((await service.loadHistoryItems()).map((h) => h.occurrence.id)).toEqual([id]);
+    expect((await settledHistory()).map((h) => h.occurrence.id)).toEqual([id]);
   });
 });
 
