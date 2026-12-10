@@ -20,6 +20,8 @@ hand-written native code: everything native comes from the `expo-widgets` config
 | Live countdown without updates | `@expo/ui` `Text` `timerInterval` (SwiftUI `Text(timerInterval:countsDown:)`) | Counts down on its own, stops at 0:00 |
 | Ending without the app | Not possible without push. The system ends an activity after 8 h at most | At its time the activity turns "It's time" (via `staleDate` = reminder time → `isStale`); the app ends it the next time it runs (any launch, resume, Done/Snooze from the notification) |
 | Starting from the background | ActivityKit refuses `Activity.request` once the app is in the background (no push-to-start without push) | The automatic start runs when the app turns **inactive** (the moment you swipe home, lock the phone or open the app switcher), and again on `background` in case `inactive` was skipped; a refused start is ignored |
+| Props with `null` | Native takes props as `[String: Any]`; a `null` value throws ("Exception in HostFunction"). Found on the simulator: a module-level `createWidget` with a null prop crashed the app at launch (module-load errors are fatal in release) | Props never hold `null` (absent = missing key; unit-tested); registration is a function called lazily from caught paths, never at module load |
+| Live Activity colour scheme | `environment.colorScheme` is read from the widget configuration, not the view, so it is always `light` (verified: a dark-mode Lock Screen still got the light colours) | The banner keeps the **system** background (adapts by itself), system primary/secondary text and one accent (brand violet `#9572CC`) readable on both; the Dynamic Island always uses the dark palette |
 | `areActivitiesEnabled` | Not exposed; `start` throws when Live Activities are off | We try and ignore the failure; the Settings switch is still shown (we cannot read the system setting) |
 | Android | Widgets: Jetpack Compose layouts, a different component set, no timelines (so no "move to next reminder" without the app). Live Activities: iOS only | **iOS only** for 0.3.0. Android widgets would be a second set of layouts plus a periodic update path — a separate task |
 
@@ -61,9 +63,10 @@ current language (EN/EL, `i18n/locales/*.json`), times formatted with the app's 
 
 - Shows the title, a live countdown (`timerInterval`, counts down without updates) and "at 09:30".
   At its time (stale date) it reads "It's time" instead of the timer.
-- **Lock Screen / banner** (all iPhones, the only view on iPhone SE): app mark + "Reminder" overline, the title (2
-  lines), and on the right the countdown (rounded, bold, tint, monospaced digits) over "at 09:30". Complete on its
-  own.
+- **Lock Screen / banner** (all iPhones, the only view on iPhone SE): bell + "REMINDER" overline, the title (2
+  lines), and on the right the countdown (rounded, bold, accent, monospaced digits) over "at 09:30", on the system's
+  own light/dark notification background. Complete on its own. iOS asks "Allow Live Activities from Admoneo?" under
+  the first one (a system prompt we cannot replace).
 - **Dynamic Island**: compact leading = bell in tint; compact trailing = countdown; minimal = bell; expanded =
   bell + title / countdown / "at 09:30".
 - Tapping opens the reminder (`reminderapp://reminder/<id>`).
@@ -83,6 +86,9 @@ current language (EN/EL, `i18n/locales/*.json`), times formatted with the app's 
   automatic rule applies. Title edited: updated in place. Switching the setting off ends an automatic one.
 - The current activity (id, reminder, occurrence, time, origin, title) is kept in the kv store and checked against
   `getInstances()` at launch, so a swipe-away by the user or the system's 8 h limit is noticed; strays are ended.
+
+Headings ("NEXT UP", "TODAY", "REMINDER") are uppercased in the app with its own `uppercase` helper: SwiftUI's
+`textCase` keeps Greek accents ("ΕΠΌΜΕΝΟ"), which Greek capitals drop ("ΕΠΟΜΕΝΟ").
 
 ## 4. Decisions the owner may want to change
 
