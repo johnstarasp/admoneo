@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { Keyboard, View, type TextInput } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 
+import { useSuccessPulse } from '@/components/delight/use-success-pulse';
 import { useSheetChoice } from '@/components/use-sheet-choice';
 import type { NoteKind } from '@/domain/notes';
 import { useFocusAfterTransition } from '@/features/edit/use-focus-after-transition';
@@ -16,6 +17,7 @@ import { confirmDiscardNewNote } from './note-actions';
 import { closeNote } from './notes-navigation';
 import { NoteScreen } from './NoteScreen';
 import { styles } from './NoteScreen.styles';
+import { useChecklistTick } from './use-checklist-tick';
 import { useNoteViewModel, type NoteSource } from './use-note-view-model';
 
 type NoteScreenContainerProps = { source: NoteSource };
@@ -36,6 +38,10 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
   const bodyRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useFocusAfterTransition(titleRef, vm.status === 'ready' && vm.isNew);
+
+  // Ticking: the ticked item's strike-through sweeps in; the last open item pulses the title, with a haptic.
+  const tick = useChecklistTick(vm.items, vm.toggleItem);
+  const titleStyle = useSuccessPulse(tick.pulseKey);
 
   // Leaving (the route is removed) saves what was typed and drops the note if it is still empty; blur saves.
   const { flush, leave } = vm;
@@ -99,6 +105,7 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
       body={vm.body}
       titleRef={titleRef}
       bodyRef={bodyRef}
+      titleStyle={titleStyle}
       onSubmitTitle={onSubmitTitle}
       onChangeTitle={vm.setTitle}
       onChangeBody={vm.setBody}
@@ -130,7 +137,8 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
             onEditItem={vm.editItem}
             onDeleteItem={vm.deleteItem}
             onRemoveItemIfEmpty={vm.removeItemIfEmpty}
-            onToggleItem={vm.toggleItem}
+            onToggleItem={tick.toggle}
+            tickedId={tick.tickedId}
             onMoveOpenItem={vm.moveOpenItem}
             onUntickAll={vm.untickAll}
             onItemFocused={vm.itemFocused}

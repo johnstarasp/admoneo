@@ -15,6 +15,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** The fill that grows inside the circle as a Done is drawn; covers the 2 pt border. */
+  checkFill: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2 },
   main: {
     flex: 1,
     flexDirection: 'row',

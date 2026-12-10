@@ -1,0 +1,54 @@
+appId: com.johnstarasp.reminderapp
+name: Delight - a swipe Done draws its check, the last Done of today celebrates (All clear), a checklist tick sweeps
+# Clean state. Record the screen while it runs (xcrun simctl io <udid> recordVideo ...) to see the animations.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: ../e2e/sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- runFlow:
+    file: ../e2e/sub/add-reminder.yaml
+    env:
+      TITLE: "Water the plants"
+      CHIP: "In 30 min"
+      MODE: "Notification"
+      REPEAT: "Never"
+- runFlow:
+    file: ../e2e/sub/add-reminder.yaml
+    env:
+      TITLE: "Call the dentist"
+      CHIP: "In 1 h"
+      MODE: "Notification"
+      REPEAT: "Never"
+- waitForAnimationToEnd
+- takeScreenshot: d1-two-open
+# A swipe Done on the Today row: the check draws, then the row fades to the done group.
+- scrollUntilVisible:
+    element: "Call the dentist.*"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd
+- swipe:
+    from: "Call the dentist.*"
+    direction: RIGHT
+    duration: 700
+- takeScreenshot: d2-row-checking
+- waitForAnimationToEnd
+- takeScreenshot: d3-row-done
+# Done on Next up: today's last open reminder, so All clear celebrates.
+- scrollUntilVisible:
+    element: "Done"
+    direction: UP
+- tapOn: "Done"
+- takeScreenshot: d4-all-clear-burst
+- waitForAnimationToEnd
+- takeScreenshot: d5-after

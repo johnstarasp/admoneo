@@ -1,6 +1,7 @@
-import { View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, type AnimatedStyle } from 'react-native-reanimated';
 
+import type { useCheckDraw } from '@/components/delight/use-check-draw';
 import { Icon, type IconName } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -25,6 +26,10 @@ type NextUpCardProps = {
   fireAt: number;
   a11yLabel: string;
   snoozeLabel: string;
+  /** Done was tapped: its check draws itself and the content fades before the data changes. */
+  checking: boolean;
+  checkProps: ReturnType<typeof useCheckDraw>['checkProps'];
+  contentStyle: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   onOpen: () => void;
   onDone: () => void;
   onSnooze: () => void;
@@ -42,6 +47,9 @@ export const NextUpCard = ({
   fireAt,
   a11yLabel,
   snoozeLabel,
+  checking,
+  checkProps,
+  contentStyle,
   onOpen,
   onDone,
   onSnooze,
@@ -55,40 +63,49 @@ export const NextUpCard = ({
       key={cardKey}
       entering={FadeIn.duration(motion.normal)}
       style={[styles.card, { backgroundColor: colors.heroBackground }, shadows.floating]}>
-      <Pressable
-        onPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={a11yLabel}
-        accessibilityHint={t('a11y.openReminder')}
-        style={styles.body}>
-        <View style={styles.labelRow}>
-          <View style={styles.label}>
-            <Icon name={icon} size={15} color="onHero" />
-            <Text variant="overline" color="onHero" numberOfLines={isLarge ? undefined : 1} style={styles.shrink}>
-              {label}
-            </Text>
+      <Animated.View style={[styles.content, contentStyle]}>
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={a11yLabel}
+          accessibilityHint={t('a11y.openReminder')}
+          style={styles.body}>
+          <View style={styles.labelRow}>
+            <View style={styles.label}>
+              <Icon name={icon} size={15} color="onHero" />
+              <Text variant="overline" color="onHero" numberOfLines={isLarge ? undefined : 1} style={styles.shrink}>
+                {label}
+              </Text>
+            </View>
+            {snoozedText ? (
+              <Text variant="caption" color="onHeroMuted">
+                {snoozedText}
+              </Text>
+            ) : null}
           </View>
-          {snoozedText ? (
-            <Text variant="caption" color="onHeroMuted">
-              {snoozedText}
-            </Text>
-          ) : null}
+          <Text variant="title" color="onHero" numberOfLines={isLarge ? 4 : isEnlarged ? 3 : 2}>
+            {title}
+          </Text>
+        </Pressable>
+        <View style={styles.timeRow}>
+          <CountdownContainer target={fireAt} />
+          <Text variant="headline" color="onHeroMuted" style={styles.tabular}>
+            {time}
+          </Text>
         </View>
-        <Text variant="title" color="onHero" numberOfLines={isLarge ? 4 : isEnlarged ? 3 : 2}>
-          {title}
-        </Text>
-      </Pressable>
-      <View style={styles.timeRow}>
-        <CountdownContainer target={fireAt} />
-        <Text variant="headline" color="onHeroMuted" style={styles.tabular}>
-          {time}
-        </Text>
-      </View>
-      <View testID="next-up-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
-        <HeroButton label={t('actions.done')} icon="check" primary onPress={onDone} />
-        <HeroButton label={snoozeLabel} onPress={onSnooze} />
-        <HeroButton label={t('actions.edit')} onPress={onEdit} />
-      </View>
+        <View testID="next-up-actions" style={[styles.actions, isLarge && styles.actionsLarge]}>
+          <HeroButton
+            label={t('actions.done')}
+            icon="check"
+            primary
+            checking={checking}
+            checkProps={checkProps}
+            onPress={onDone}
+          />
+          <HeroButton label={snoozeLabel} onPress={onSnooze} />
+          <HeroButton label={t('actions.edit')} onPress={onEdit} />
+        </View>
+      </Animated.View>
     </Animated.View>
   );
 };

@@ -25,6 +25,7 @@ type ScreenOptions = {
 };
 let mockScreenOptions: ScreenOptions | undefined;
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   router: { push: jest.fn() },
   Stack: {
     Screen: ({ options }: { options: ScreenOptions }) => {

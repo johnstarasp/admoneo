@@ -33,6 +33,7 @@ jest.mock('@/services/app-services', () => ({ useServices: () => mockServices })
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   router: { push: (href: unknown) => mockPush(href), navigate: (href: unknown) => mockNavigate(href) },
 }));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {

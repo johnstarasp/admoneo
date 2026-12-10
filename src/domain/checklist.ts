@@ -14,6 +14,14 @@ export const toggleItem = (items: ChecklistItem[], id: string): ChecklistItem[] 
   return toggled.done ? [...open(rest), ...done(rest), toggled] : [...open(rest), toggled, ...done(rest)];
 };
 
+/** What ticking `id` means: a tick, the tick of the last open item, an untick, or nothing (unknown id). */
+export const tickOutcome = (items: ChecklistItem[], id: string): 'tick' | 'last' | 'untick' | null => {
+  const target = items.find((i) => i.id === id);
+  if (!target) return null;
+  if (target.done) return 'untick';
+  return open(items).length === 1 ? 'last' : 'tick';
+};
+
 /** A new empty open item right after `afterId`, or at the end of the open group when null. */
 export const addItemAfter = (items: ChecklistItem[], afterId: string | null, newId: string): ChecklistItem[] => {
   if (items.length >= MAX_ITEMS) return items;

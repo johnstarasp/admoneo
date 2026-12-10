@@ -1,5 +1,5 @@
 import { occurrenceId } from '../ids';
-import { buildHome, type HomeItem } from '../home';
+import { buildHome, openTodayCount, type HomeItem } from '../home';
 import type { Occurrence, Reminder } from '../types';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -83,5 +83,28 @@ describe('buildHome', () => {
     const h = buildHome(items, now);
     expect(h.nextUp).toBeNull();
     expect([...h.today, ...h.tomorrow, ...h.later]).toEqual([]);
+  });
+});
+
+describe('openTodayCount', () => {
+  const now = t(2026, 12, 3, 12);
+
+  it('counts overdue, later-today and a Next up due today; never done ones or other days', () => {
+    const items = [
+      item('overdue', t(2026, 12, 2, 9)),
+      item('soon', t(2026, 12, 3, 13)),
+      item('later', t(2026, 12, 3, 18)),
+      item('done', t(2026, 12, 3, 8), { status: 'done', completedAt: t(2026, 12, 3, 8, 5) }),
+      item('tomorrow', t(2026, 12, 4, 9)),
+    ];
+    expect(openTodayCount(buildHome(items, now), now)).toBe(3);
+  });
+
+  it('is zero when only done ones are left today, even with a Next up tomorrow', () => {
+    const items = [
+      item('done', t(2026, 12, 3, 8), { status: 'done', completedAt: t(2026, 12, 3, 8, 5) }),
+      item('tomorrow', t(2026, 12, 4, 9)),
+    ];
+    expect(openTodayCount(buildHome(items, now), now)).toBe(0);
   });
 });

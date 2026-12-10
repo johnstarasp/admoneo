@@ -174,3 +174,10 @@ export const HEADER_TEXT_MAX_FONT_SCALE = 1.3;
 
 /** The editor's More sheet: Convert's icon, by the note's current kind (what it converts to). */
 export const NOTE_CONVERT_ICONS = { text: 'checkbox-checked', checklist: 'note' } as const satisfies Record<NoteKind, IconName>;
+
+/** A just-ticked item: its strike-through sweeps across in this long while the row fades in from this opacity. */
+export const STRIKE_SWEEP_MS = 240;
+export const TICK_FADE_FROM = 0.45;
+export const TICK_FADE_MS = 300;
+/** The swept line's thickness, in points (close to the font's own strike-through). */
+export const STRIKE_THICKNESS = 1.5;

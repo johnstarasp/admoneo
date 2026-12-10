@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { RefObject } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { AnimatedStyle } from 'react-native-reanimated';
 import type { PanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
@@ -41,6 +42,8 @@ type NotesScreenProps = {
   filterLabel: FilterLabel;
   filterSheetOpen: boolean;
   showTip: boolean;
+  /** The empty state's illustration float (still while the screen is not focused). */
+  emptyIllustrationStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** The empty state's texts, or null while there are notes to show. */
   empty: { title: string; body: string | null } | null;
   query: string;
@@ -94,6 +97,7 @@ export const NotesScreen = ({
   filterSheetOpen,
   showTip,
   empty,
+  emptyIllustrationStyle,
   query,
   searchPlaceholder,
   searchBarRef,
@@ -137,7 +141,7 @@ export const NotesScreen = ({
       onOpenFilter={onOpenFilter}
     />
   );
-  const emptyState = empty ? <NotesEmptyState title={empty.title} body={empty.body} /> : null;
+  const emptyState = empty ? <NotesEmptyState title={empty.title} body={empty.body} illustrationStyle={emptyIllustrationStyle} /> : null;
   const contentContainerStyle = {
     paddingTop: space.md,
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,

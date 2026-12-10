@@ -24,7 +24,7 @@ const mockNotes = {
   remove: jest.fn(() => Promise.resolve()),
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true, router: { push: jest.fn() }, Stack: { Screen: () => null } }));
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock'));
 

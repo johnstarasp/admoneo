@@ -111,4 +111,19 @@ describe('ChecklistItemRow', () => {
     expect(screen.getByRole('checkbox')).toBeTruthy();
     expect(screen.getByLabelText(en.notes.reorder)).toBeTruthy();
   });
+
+  it('a done item is struck through plainly', async () => {
+    await renderRow(baseProps({ done: true }));
+    const input = screen.getByDisplayValue('Milk');
+    expect(StyleSheet.flatten(input.props.style).textDecorationLine).toBe('line-through');
+    expect(screen.queryByTestId('checklist-strike-sweep', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('a just-ticked item sweeps its strike-through in instead', async () => {
+    await renderRow(baseProps({ done: true, sweeping: true }));
+    const input = screen.getByDisplayValue('Milk');
+    expect(StyleSheet.flatten(input.props.style).textDecorationLine).toBeUndefined();
+    const sweep = screen.getByTestId('checklist-strike-sweep', { includeHiddenElements: true });
+    expect(sweep.props.pointerEvents).toBe('none');
+  });
 });

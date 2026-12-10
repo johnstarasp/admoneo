@@ -36,3 +36,20 @@ export const PINNED_NOTES_LIMIT_LARGE = 1;
 /** The category colour dot and the pin icon beside each pinned note's title. */
 export const PINNED_DOT = 10;
 export const PINNED_ICON = 15;
+
+/** The icon in a Next up button (and the check drawn in Done's place). */
+export const HERO_ICON_SIZE = 16;
+
+/** All clear celebrates only when a Done tapped on Home within this long cleared today's last open reminder. */
+export const ALL_CLEAR_WINDOW_MS = 2000;
+/** The All clear badge (with the check that draws itself) over Home, in points. */
+export const ALL_CLEAR_BADGE = 88;
+export const ALL_CLEAR_CHECK = 52;
+/** The badge sits this share of the screen's height down from the top. */
+export const ALL_CLEAR_TOP = 0.32;
+/** The badge pops in from this size; the check starts drawing this long after. */
+export const ALL_CLEAR_BADGE_FROM = 0.6;
+export const ALL_CLEAR_CHECK_DELAY_MS = 120;
+/** The whole celebration lasts this long, then the badge fades out over ALL_CLEAR_FADE_MS. */
+export const ALL_CLEAR_MS = 1200;
+export const ALL_CLEAR_FADE_MS = 200;

@@ -1,6 +1,7 @@
 import type { ComponentRef, ReactElement, RefObject } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
 import type { NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
@@ -20,6 +21,8 @@ type NoteScreenProps = {
   body: string;
   titleRef: RefObject<ComponentRef<typeof TextInput> | null>;
   bodyRef: RefObject<ComponentRef<typeof TextInput> | null>;
+  /** The title's short success pulse when the last open checklist item is ticked. */
+  titleStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** Return on the title: moves on to the body. */
   onSubmitTitle: () => void;
   onChangeTitle: (title: string) => void;
@@ -67,6 +70,7 @@ export const NoteScreen = ({
   body,
   titleRef,
   bodyRef,
+  titleStyle,
   onSubmitTitle,
   onChangeTitle,
   onChangeBody,
@@ -113,23 +117,25 @@ export const NoteScreen = ({
         bottomOffset={NOTE_KEYBOARD_OFFSET}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
-        <TextInput
-          ref={titleRef}
-          value={title}
-          onChangeText={onChangeTitle}
-          placeholder={t('notes.titlePlaceholder')}
-          placeholderTextColor={colors.textMuted}
-          accessibilityLabel={t('notes.titlePlaceholder')}
-          maxLength={NOTE_TITLE_MAX_LENGTH}
-          maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
-          // Wraps, so a long title shows in full at large text; Return still moves on (no new line).
-          multiline
-          scrollEnabled={false}
-          returnKeyType="next"
-          submitBehavior="submit" // keep the keyboard up while focus moves to the body or the first item
-          onSubmitEditing={onSubmitTitle}
-          style={[typography.headline, styles.input, { color: colors.text }]}
-        />
+        <Animated.View style={titleStyle}>
+          <TextInput
+            ref={titleRef}
+            value={title}
+            onChangeText={onChangeTitle}
+            placeholder={t('notes.titlePlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={t('notes.titlePlaceholder')}
+            maxLength={NOTE_TITLE_MAX_LENGTH}
+            maxFontSizeMultiplier={TEXT_SCALE_CAPS.headline}
+            // Wraps, so a long title shows in full at large text; Return still moves on (no new line).
+            multiline
+            scrollEnabled={false}
+            returnKeyType="next"
+            submitBehavior="submit" // keep the keyboard up while focus moves to the body or the first item
+            onSubmitEditing={onSubmitTitle}
+            style={[typography.headline, styles.input, { color: colors.text }]}
+          />
+        </Animated.View>
         <CategoryPickerContainer categories={categories} category={category} onChange={onChangeCategory} />
         {checklist ?? (
           <TextInput

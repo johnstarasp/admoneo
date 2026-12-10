@@ -6,6 +6,7 @@ import type { ChecklistItem } from '@/domain/notes';
 import { useT } from '@/i18n';
 
 import { ITEM_ACTIONS } from '../constants';
+import { useStrikeSweep } from '../use-strike-sweep';
 import type { ChecklistItemHandlers, TextInputHandle } from './checklist-item-handlers';
 import { ChecklistItemRow } from './ChecklistItemRow';
 
@@ -21,9 +22,11 @@ type ChecklistItemRowContainerProps = {
   editable: boolean;
   /** The hold on the handle that lifts the item; only for an open item. */
   dragHold?: GestureType;
+  /** Just ticked: its strike-through sweeps in as it lands in the done group. */
+  animateTick?: boolean;
 };
 
-/** Binds one item to the editor's handlers and gives it its accessibility actions. */
+/** Binds one item to the editor's handlers, gives it its accessibility actions, and sweeps in a fresh tick. */
 const ChecklistItemRowBinding = ({
   item,
   openIndex,
@@ -33,8 +36,10 @@ const ChecklistItemRowBinding = ({
   handlers,
   editable,
   dragHold,
+  animateTick = false,
 }: ChecklistItemRowContainerProps) => {
   const t = useT();
+  const { sweeping, strikeStyle, rowStyle } = useStrikeSweep(animateTick && item.done);
   const { id } = item;
 
   const actions = useMemo(() => {
@@ -81,6 +86,9 @@ const ChecklistItemRowBinding = ({
       onKeyPress={onKeyPress}
       onFocus={onFocus}
       dragHold={dragHold}
+      sweeping={sweeping}
+      strikeStyle={strikeStyle}
+      rowStyle={rowStyle}
     />
   );
 };
