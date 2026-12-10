@@ -49,7 +49,7 @@ const PRIVACY_FACTS: Record<string, { en: string; el: string }> = {
   retention: { en: `<strong>${HISTORY_RETENTION_DAYS} days</strong>`, el: `<strong>${HISTORY_RETENTION_DAYS} ημέρες</strong>` },
   inAppDeletion: { en: 'Delete account', el: 'Διαγραφή λογαριασμού' },
   alarms: { en: 'alarm', el: 'ξυπνητήρι' },
-  effective: { en: 'datetime="2026-12-04"', el: 'datetime="2026-12-04"' },
+  effective: { en: 'datetime="2026-12-10"', el: 'datetime="2026-12-10"' },
 };
 
 const PRIVACY_SECTIONS = [

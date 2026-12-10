@@ -9,9 +9,11 @@ derived from the published privacy policy. If the policy changes, change these a
 
 What the answers rest on (from the policy):
 
-- Reminders, history and settings are stored on the phone. Nothing leaves it unless the user signs in or turns on diagnostics.
+- Reminders, history, notes, note categories and settings are stored on the phone. Nothing leaves it unless the user signs in or turns on diagnostics.
 - Signing in is optional (Sign in with Apple on iPhone, Google on both). Only while signed in, reminders and their history
-  (title, note, schedule, alert type, snooze length, status, snooze counts, timestamps) are backed up to Cloud Firestore
+  (title, note, schedule, alert type, snooze length, status, snooze counts, timestamps, the note a reminder was made from),
+  notes (title, text, checklist items, category, pinned / archived, order, timestamps; a deleted note keeps no text) and
+  note categories (name, colour, icon, order, timestamps) are backed up to Cloud Firestore
   (eur3, Europe) under the account's user ID. Firebase Authentication keeps the user ID, provider and, with Google,
   the email, name and profile photo link Google shares. With Sign in with Apple the app asks for neither name nor email.
   The app itself does not store or show the name, email or photo.

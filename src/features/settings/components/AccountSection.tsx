@@ -41,6 +41,11 @@ export const AccountSection = ({ account, onSignOut, onDeleteAccount, onSignInAp
           <ActivityIndicator color={colors.textMuted} accessibilityLabel={t('account.working')} />
         ) : null}
       </View>
+      {account.scope ? (
+        <Text variant="callout" color="textMuted">
+          {account.scope}
+        </Text>
+      ) : null}
       {account.error ? (
         <Text variant="callout" color="overdue" accessibilityRole="alert" accessibilityLiveRegion="polite">
           {account.error}

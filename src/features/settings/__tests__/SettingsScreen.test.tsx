@@ -14,6 +14,7 @@ import type { AccountViewModel, SettingsViewModel } from '../use-settings-view-m
 const signedOut = (): AccountViewModel => ({
   signedIn: false,
   status: en.account.notBackedUp,
+  scope: null,
   appleAvailable: true,
   busy: false,
   syncing: false,
@@ -293,10 +294,11 @@ describe('SettingsScreen', () => {
     });
 
     it('signed in: status, Sync now, and Sign out after a confirm that says reminders stay', async () => {
-      const account = { ...signedOut(), signedIn: true, status: 'Backed up · last sync just now' };
+      const account = { ...signedOut(), signedIn: true, status: 'Backed up · last sync just now', scope: en.account.scope };
       mockVm = { ...mockVm, account };
       await render(ui);
       expect(screen.getByText('Backed up · last sync just now')).toBeTruthy();
+      expect(screen.getByText(en.account.scope)).toBeTruthy();
       expect(screen.queryByRole('button', { name: en.account.signInWithGoogle })).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: en.account.syncNow }));
       expect(account.syncNow).toHaveBeenCalled();

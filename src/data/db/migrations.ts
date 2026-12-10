@@ -1,9 +1,10 @@
+import { DEFAULT_CATEGORIES } from '@/domain/notes-constants';
 import { telemetry } from '@/services/telemetry';
 
 import type { Db } from './types';
 
 export const DB_NAME = 'reminders.db';
-const LATEST_VERSION = 5;
+const LATEST_VERSION = 6;
 
 const V1 = `
 CREATE TABLE IF NOT EXISTS reminders (
@@ -90,7 +91,7 @@ BEGIN
 END;
 `;
 
-/** Notes and their categories, plus the reminder-to-note link. Not synced yet (no outbox triggers). */
+/** Notes and their categories, plus the reminder-to-note link. Synced from v6 on (outbox kinds and triggers). */
 const V5 = `
 CREATE TABLE note_categories (
   id TEXT PRIMARY KEY NOT NULL,
@@ -125,7 +126,63 @@ CREATE INDEX notes_category ON notes(category_id);
 ALTER TABLE reminders ADD COLUMN note_id TEXT;
 `;
 
-const VERSIONS = [V1, V2, V3, V4, V5];
+/** An AFTER INSERT/UPDATE trigger that queues a row of `table` as `kind`, unless the change came from the remote. */
+const outboxTrigger = (name: string, event: 'INSERT' | 'UPDATE', table: string, kind: string) => `
+CREATE TRIGGER ${name} AFTER ${event} ON ${table}
+WHEN (SELECT applying_remote FROM sync_flags WHERE id = 1) = 0
+BEGIN
+  DELETE FROM sync_outbox WHERE kind = '${kind}' AND id = NEW.id;
+  INSERT INTO sync_outbox (kind, id) VALUES ('${kind}', NEW.id);
+END;`;
+
+/** Defaults still exactly as seeded go back to clock 0: any version of them in the backup wins (spec 2026-12-10 §5.3). */
+const resetPristineDefaults = DEFAULT_CATEGORIES.map(
+  (d, i) => `
+UPDATE note_categories SET updated_at = 0
+  WHERE id = '${d.id}' AND name IS NULL AND default_key = '${d.key}' AND color = '${d.color}' AND icon = '${d.icon}' AND deleted_at IS NULL;
+UPDATE note_categories SET position_updated_at = 0 WHERE id = '${d.id}' AND position = ${i + 1} AND deleted_at IS NULL;`,
+).join('');
+
+/**
+ * Notes sync (spec 2026-12-10-notes-sync). The outbox is rebuilt to accept `note` and `category` (a CHECK constraint
+ * can't be altered): its triggers are dropped first, because renaming a table that other triggers name fails. Pending
+ * entries keep their seq. Notes get order and pin clocks, categories an order clock, all starting at the content clock.
+ * Every note, category and linked reminder (the link is now in the doc) is queued once.
+ */
+const V6 = `
+DROP TRIGGER IF EXISTS reminders_outbox_ins;
+DROP TRIGGER IF EXISTS reminders_outbox_upd;
+DROP TRIGGER IF EXISTS occurrences_outbox_ins;
+DROP TRIGGER IF EXISTS occurrences_outbox_upd;
+CREATE TABLE sync_outbox_v6 (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK(kind IN ('reminder','occurrence','note','category')),
+  id TEXT NOT NULL,
+  UNIQUE(kind, id)
+);
+INSERT INTO sync_outbox_v6 (seq, kind, id) SELECT seq, kind, id FROM sync_outbox;
+DROP TABLE sync_outbox;
+ALTER TABLE sync_outbox_v6 RENAME TO sync_outbox;
+ALTER TABLE notes ADD COLUMN position_updated_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE notes ADD COLUMN pin_updated_at INTEGER NOT NULL DEFAULT 0;
+UPDATE notes SET position_updated_at = updated_at, pin_updated_at = updated_at;
+ALTER TABLE note_categories ADD COLUMN position_updated_at INTEGER NOT NULL DEFAULT 0;
+UPDATE note_categories SET position_updated_at = updated_at;
+${resetPristineDefaults}
+${outboxTrigger('reminders_outbox_ins', 'INSERT', 'reminders', 'reminder')}
+${outboxTrigger('reminders_outbox_upd', 'UPDATE', 'reminders', 'reminder')}
+${outboxTrigger('occurrences_outbox_ins', 'INSERT', 'occurrences', 'occurrence')}
+${outboxTrigger('occurrences_outbox_upd', 'UPDATE', 'occurrences', 'occurrence')}
+${outboxTrigger('notes_outbox_ins', 'INSERT', 'notes', 'note')}
+${outboxTrigger('notes_outbox_upd', 'UPDATE', 'notes', 'note')}
+${outboxTrigger('categories_outbox_ins', 'INSERT', 'note_categories', 'category')}
+${outboxTrigger('categories_outbox_upd', 'UPDATE', 'note_categories', 'category')}
+INSERT OR IGNORE INTO sync_outbox (kind, id) SELECT 'note', id FROM notes;
+INSERT OR IGNORE INTO sync_outbox (kind, id) SELECT 'category', id FROM note_categories;
+INSERT OR IGNORE INTO sync_outbox (kind, id) SELECT 'reminder', id FROM reminders WHERE note_id IS NOT NULL;
+`;
+
+const VERSIONS = [V1, V2, V3, V4, V5, V6];
 
 /** Brings the database to the latest schema using PRAGMA user_version. Usable as SQLiteProvider's onInit. */
 export async function migrate(db: Db): Promise<void> {

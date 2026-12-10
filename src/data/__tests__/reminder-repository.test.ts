@@ -23,10 +23,12 @@ describe('ReminderRepository note links', () => {
     expect(await reminders.get('r1')).toEqual(makeReminder({ noteId: 'n1' }));
   });
 
-  it('an upsert without a noteId keeps the stored link', async () => {
+  it('an upsert writes the link as given: local edits carry it, and a null (an explicit remote unlink) clears it', async () => {
     await reminders.upsert(makeReminder({ noteId: 'n1' }));
-    await reminders.upsert(makeReminder({ title: 'Edited', noteId: null, updatedAt: 5 }));
+    await reminders.upsert(makeReminder({ title: 'Edited', noteId: 'n1', updatedAt: 5 }));
     expect(await reminders.get('r1')).toMatchObject({ title: 'Edited', noteId: 'n1', updatedAt: 5 });
+    await reminders.upsert(makeReminder({ title: 'Edited', noteId: null, updatedAt: 6 }));
+    expect(await reminders.get('r1')).toMatchObject({ noteId: null, updatedAt: 6 });
   });
 
   const flag = async () =>

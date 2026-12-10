@@ -934,11 +934,18 @@ describe('note links', () => {
     expect((await reminders.get(r.id))?.noteId).toBe('n1');
   });
 
-  it('a newer remote change to a linked reminder keeps the local link', async () => {
+  it('a newer remote change from an older app (no link field) keeps the local link', async () => {
+    const r = await createOk(draft({ noteId: 'n1' }));
+    const remote = { ...r, title: 'From the cloud', noteId: undefined, updatedAt: r.updatedAt + 1 };
+    expect(await service.applyRemote({ reminders: [remote], occurrences: [] })).toBe(1);
+    expect(await reminders.get(r.id)).toMatchObject({ title: 'From the cloud', noteId: 'n1' });
+  });
+
+  it('a newer remote change with an explicit null link unlinks', async () => {
     const r = await createOk(draft({ noteId: 'n1' }));
     const remote = { ...r, title: 'From the cloud', noteId: null, updatedAt: r.updatedAt + 1 };
     expect(await service.applyRemote({ reminders: [remote], occurrences: [] })).toBe(1);
-    expect(await reminders.get(r.id)).toMatchObject({ title: 'From the cloud', noteId: 'n1' });
+    expect(await reminders.get(r.id)).toMatchObject({ title: 'From the cloud', noteId: null });
   });
 
   it('loadNoteReminders lists the note reminders newest first with their states', async () => {

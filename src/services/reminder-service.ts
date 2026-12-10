@@ -1,5 +1,6 @@
 import { AppliedActionRepository } from '@/data/applied-action-repository';
 import { notifyChanged } from '@/data/changes';
+import { createSerialQueue, type SerialQueue } from '@/data/db/serial-queue';
 import type { Db } from '@/data/db/types';
 import type { OccurrenceRepository } from '@/data/occurrence-repository';
 import type { ReminderRepository } from '@/data/reminder-repository';
@@ -15,7 +16,7 @@ import { currentTimeZone, isOnSchedule, localSlotOf, startOfMinute } from '@/dom
 import type { AlertMode, Occurrence, Reminder, Result, Schedule, SnoozeMinutes } from '@/domain/types';
 
 import type { AlertScheduler } from './alert-scheduler';
-import type { RemoteChanges } from './sync/remote-store';
+import type { PulledChanges } from './sync/remote-store';
 import { telemetry } from './telemetry';
 
 export type ReminderDraft = {
@@ -42,6 +43,8 @@ export type ReminderServiceDeps = {
   occurrences: OccurrenceRepository;
   scheduler: AlertScheduler;
   clock: () => number;
+  /** The connection's write queue, shared with NoteService (one is made when left out, for tests). */
+  queue?: SerialQueue;
 };
 
 const DAY_MS = 86_400_000;
@@ -100,13 +103,14 @@ function join(os: Occurrence[], rs: Reminder[]): HomeItem[] {
  * persists, re-plans alerts and notifies listeners. All operations run one at a time.
  */
 export class ReminderService {
-  private tail: Promise<void> = Promise.resolve();
+  private readonly queue: SerialQueue;
   /** The last plan handed to the scheduler (includes lookahead slots that have no row yet). */
   private lastPlan: PlannedAlert[] = [];
   private readonly appliedActions: AppliedActionRepository;
   private readonly sync: SyncRepository;
 
   constructor(private readonly deps: ReminderServiceDeps) {
+    this.queue = deps.queue ?? createSerialQueue();
     this.appliedActions = new AppliedActionRepository(deps.db);
     this.sync = new SyncRepository(deps.db);
   }
@@ -314,7 +318,7 @@ export class ReminderService {
    * reconciles each touched active reminder — that output is a local change and is queued. Returns
    * the number of remote rows applied.
    */
-  applyRemote(changes: RemoteChanges): Promise<number> {
+  applyRemote(changes: Pick<PulledChanges, 'reminders' | 'occurrences'>): Promise<number> {
     return this.serial(async () => {
       if (changes.reminders.length === 0 && changes.occurrences.length === 0) return 0;
       const now = this.deps.clock();
@@ -437,14 +441,12 @@ export class ReminderService {
     return this.serial(op);
   }
 
-  /** Runs `op` after every previously queued op settles; a failure never blocks the queue. */
+  /**
+   * Runs `op` after every previously queued op settles (NoteService's writes included: they share the connection's
+   * queue); a failure never blocks the queue.
+   */
   private serial<T>(op: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(op);
-    this.tail = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
+    return this.queue.run(op);
   }
 
   /**

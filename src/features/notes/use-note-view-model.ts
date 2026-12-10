@@ -19,9 +19,10 @@ import { useServices } from '@/services/app-services';
 import { telemetry } from '@/services/telemetry';
 
 import { EMPTY_ITEMS, RETURN_CARRY_MS } from './constants';
-import { confirmConvertToText, confirmDeleteNote, showTooLongForChecklist } from './note-actions';
+import { askAboutRemoteDelete, confirmConvertToText, confirmDeleteNote, showTooLongForChecklist } from './note-actions';
 import { closeNote, openNewReminderFromNote } from './notes-navigation';
 import { useAutosave } from './use-autosave';
+import { useRemoteNoteUpdates } from './use-remote-note-updates';
 
 type Draft = { title: string; body: string; items: ChecklistItem[] };
 
@@ -159,7 +160,7 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     },
     [service, id, kind, isNewNote],
   );
-  const { flush: flushOrThrow, markSaved } = useAutosave(draft, save);
+  const { flush: flushOrThrow, markSaved, hasPending } = useAutosave(draft, save);
   /** Never rejects: a failure was reported and the text stays pending. */
   const flush = useCallback(() => flushOrThrow().catch(() => undefined), [flushOrThrow]);
 
@@ -508,6 +509,43 @@ export const useNoteViewModel = (source: NoteSource): NoteViewModel => {
     }
     await service.deleteIfEmpty(id).catch(report('note.deleteIfEmpty'));
   }, [flushOrThrow, service, id, isNewNote, kind, newNoteCategoryId]);
+
+  // Another device changed this note (spec 2026-12-10-notes-sync §5.7). With nothing typed here waiting to be saved,
+  // the fields take the stored version (not written back); otherwise the typing stays, and its save wins.
+  const adoptRemoteEdit = useCallback(async () => {
+    const idle = () => switching.current === 'off' && !hasPending();
+    if (isNewNote || !idle()) return;
+    const stored = await service.getNote(id).catch(() => null);
+    if (!stored || !idle()) return;
+    const loaded = draftOf(stored);
+    markSaved(loaded);
+    setDraft(loaded);
+    setNoteKind(stored.kind);
+    addChain.current = null;
+  }, [isNewNote, hasPending, service, id, markSaved]);
+  // Deleted on another device: nothing typed is lost without asking. Keep a copy stores the fields as a new note.
+  const remoteDeleteAsked = useRef(false);
+  const askRemoteDelete = useCallback(() => {
+    if (remoteDeleteAsked.current) return;
+    remoteDeleteAsked.current = true;
+    const keepCopy = async () => {
+      const latest = latestDraft.current;
+      if (latest !== null && !isEmptyNote(latest)) {
+        await service
+          .createWith({
+            kind,
+            title: latest.title,
+            body: kind === 'text' ? latest.body : '',
+            items: kind === 'checklist' ? latest.items : [],
+            categoryId: category?.id ?? null,
+          })
+          .catch(report('note.keepCopy'));
+      }
+      closeNote();
+    };
+    askAboutRemoteDelete(t, () => void keepCopy(), closeNote);
+  }, [service, kind, category, t]);
+  useRemoteNoteUpdates(isNewNote ? null : id, { onEdit: () => void adoptRemoteEdit(), onDelete: askRemoteDelete });
 
   /** A new note converts on screen, nothing is stored: the same conversion as NoteService.setKind. */
   const switchKindInMemory = useCallback(() => {

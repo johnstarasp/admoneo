@@ -136,3 +136,101 @@ describe('write validation', () => {
     await assertFails(setDoc(doc(owner(), 'users/u1'), { a: 1 }));
   });
 });
+
+const note = (over: Record<string, unknown> = {}) => ({
+  v: 1,
+  kind: 'checklist',
+  title: 'Shop',
+  body: '',
+  items: [{ id: 'i1', text: 'Milk', done: false }],
+  categoryId: 'default-groceries',
+  archived: false,
+  pinned: true,
+  pinnedPosition: 1.5,
+  position: 0.25,
+  createdAt: 1,
+  updatedAt: 2,
+  positionUpdatedAt: 3,
+  pinUpdatedAt: 4,
+  deletedAt: null,
+  syncedAt: serverTimestamp(),
+  ...over,
+});
+const category = (over: Record<string, unknown> = {}) => ({
+  v: 1,
+  name: null,
+  defaultKey: 'work',
+  color: 'orange',
+  icon: 'briefcase',
+  position: 4,
+  createdAt: 1,
+  updatedAt: 0,
+  positionUpdatedAt: 0,
+  deletedAt: null,
+  syncedAt: serverTimestamp(),
+  ...over,
+});
+
+describe('notes and categories', () => {
+  it('the owner writes, reads and deletes notes and categories', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/notes/n1'), note()));
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/noteCategories/default-work'), category()));
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/noteCategories/c1'), category({ name: 'Trips', defaultKey: null })));
+    await assertSucceeds(getDoc(doc(owner(), 'users/u1/notes/n1')));
+    await assertSucceeds(owner().collection('users/u1/notes').where('syncedAt', '>', new Date(0)).orderBy('syncedAt').limit(500).get());
+    await assertSucceeds(doc(owner(), 'users/u1/notes/n1').delete());
+  });
+
+  it('accepts a tombstone without text, an unpinned text note, and a body far past what one can type', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/notes/n1'), note({ title: '', items: [], categoryId: null, deletedAt: 9 })));
+    await assertSucceeds(
+      setDoc(doc(owner(), 'users/u1/notes/n2'), note({ kind: 'text', items: [], body: 'b'.repeat(250_000), pinned: false, pinnedPosition: null })),
+    );
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/notes/n3'), note({ position: 7 })));
+  });
+
+  it('denies another user', async () => {
+    await assertFails(setDoc(doc(other(), 'users/u1/notes/n1'), note()));
+    await assertFails(getDoc(doc(other(), 'users/u1/noteCategories/c1')));
+  });
+
+  it.each([
+    ["kind 'drawing'", note({ kind: 'drawing' })],
+    ['title of 201 chars', note({ title: 't'.repeat(201) })],
+    ['body over 300,000 chars', note({ body: 'b'.repeat(300_001) })],
+    ['items not a list', note({ items: 'Milk' })],
+    ['501 items', note({ items: Array.from({ length: 501 }, (_, i) => ({ id: `i${i}`, text: '', done: false })) })],
+    ['non-bool pinned', note({ pinned: 1 })],
+    ['non-int order clock', note({ positionUpdatedAt: 1.5 })],
+    ['missing pin clock', (() => { const n = note(); delete (n as Record<string, unknown>).pinUpdatedAt; return n; })()],
+    ['string position', note({ position: '1' })],
+    ['client-supplied syncedAt', note({ syncedAt: new Date(0) })],
+  ])('denies a note with %s', async (_name, data) => {
+    await assertFails(setDoc(doc(owner(), 'users/u1/notes/n1'), data));
+  });
+
+  it.each([
+    ['name of 61 chars', category({ name: 'n'.repeat(61) })],
+    ["defaultKey 'pets'", category({ defaultKey: 'pets' })],
+    ['non-string icon', category({ icon: 3 })],
+    ['missing order clock', (() => { const c = category(); delete (c as Record<string, unknown>).positionUpdatedAt; return c; })()],
+  ])('denies a category with %s', async (_name, data) => {
+    await assertFails(setDoc(doc(owner(), 'users/u1/noteCategories/c1'), data));
+  });
+});
+
+describe('the reminder note link', () => {
+  it('accepts a doc with a link, with an explicit null, and without the field (older apps)', async () => {
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/reminders/r1'), reminder({ noteId: 'n1' })));
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/reminders/r2'), reminder({ noteId: null })));
+    await assertSucceeds(setDoc(doc(owner(), 'users/u1/reminders/r3'), reminder()));
+  });
+
+  it.each([
+    ['a number', 5],
+    ['an empty string', ''],
+    ['65 chars', 'x'.repeat(65)],
+  ])('denies a link that is %s', async (_name, noteId) => {
+    await assertFails(setDoc(doc(owner(), 'users/u1/reminders/r1'), reminder({ noteId })));
+  });
+});

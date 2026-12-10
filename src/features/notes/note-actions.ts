@@ -23,6 +23,14 @@ export const confirmDiscardNewNote = (t: TFunction, onDiscard: () => void): void
   ]);
 };
 
+/** The open note was deleted on another device: Keep a copy (of what is on screen) or Discard. */
+export const askAboutRemoteDelete = (t: TFunction, onKeep: () => void, onDiscard: () => void): void => {
+  showAlert(t('notes.remoteDeletedTitle'), t('notes.remoteDeletedMessage'), [
+    { text: t('notes.discard'), style: 'cancel', onPress: onDiscard },
+    { text: t('notes.keepCopy'), onPress: onKeep },
+  ]);
+};
+
 /** Confirm before a checklist with ticked items becomes text (the ticks are lost). */
 export const confirmConvertToText = (t: TFunction, onConvert: () => void): void => {
   showAlert(t('notes.convertToTextTitle'), t('notes.convertToTextMessage'), [

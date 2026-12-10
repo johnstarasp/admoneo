@@ -17,6 +17,7 @@ import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { SyncRepository } from '@/data/sync-repository';
 import { DB_NAME, migrate } from '@/data/db/migrations';
+import { createSerialQueue } from '@/data/db/serial-queue';
 
 import { drainAlarmActions, registerAlarmActions } from './alarm-actions';
 import {
@@ -86,15 +87,19 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
   const services = useMemo<Services>(() => {
     // Notifications plus native alarms (iOS 26+; falls back to notifications elsewhere).
     const scheduler = createCompositeScheduler(createNotificationScheduler());
+    // One write queue for the connection: reminder and note writes (and sync's) never interleave a transaction.
+    const queue = createSerialQueue();
     const service = new ReminderService({
       db,
       reminders: new ReminderRepository(db),
       occurrences: new OccurrenceRepository(db),
       scheduler,
       clock: Date.now,
+      queue,
     });
     const notes = new NoteService({
       db,
+      queue,
       notes: new NoteRepository(db),
       categories: new NoteCategoryRepository(db),
       unlinkNote: (noteId) => service.unlinkNote(noteId),
@@ -104,6 +109,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     const remote = createFirestoreRemoteStore();
     const sync = new SyncEngine({
       service,
+      notes,
       repo: new SyncRepository(db),
       remote,
       clock: Date.now,

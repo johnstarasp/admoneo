@@ -48,6 +48,8 @@ export function makeNote(partial: Partial<Note> = {}): Note {
     pinnedPosition: null,
     createdAt: 1,
     updatedAt: 1,
+    positionUpdatedAt: 1,
+    pinUpdatedAt: 1,
     deletedAt: null,
     searchText: '',
     ...partial,
@@ -65,6 +67,7 @@ export function makeCategory(partial: Partial<NoteCategory> = {}): NoteCategory 
     position: 1,
     createdAt: 1,
     updatedAt: 1,
+    positionUpdatedAt: 1,
     deletedAt: null,
     ...partial,
   };

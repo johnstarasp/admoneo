@@ -16,12 +16,12 @@
         <a hreflang="el" href="../el/privacy/" lang="el">Ελληνικά</a>
       </nav>
       <h1>Privacy policy</h1>
-      <p class="meta">Effective <time datetime="2026-12-04">4 December 2026</time></p>
+      <p class="meta">Effective <time datetime="2026-12-10">10 December 2026</time></p>
     </div>
   </header>
 
   <main>
-    <p>Admoneo is a reminder app. Your reminders live on your phone. Nothing leaves it unless you sign in to back up, or turn on anonymous diagnostics. This page explains both in plain words.</p>
+    <p>Admoneo is a reminder and notes app. Your reminders and notes live on your phone. Nothing leaves it unless you sign in to back up, or turn on anonymous diagnostics. This page explains both in plain words.</p>
 
     <section id="who">
       <h2>Who is responsible</h2>
@@ -47,10 +47,12 @@
 
     <section id="data-in-cloud">
       <h2>What is backed up when you sign in</h2>
-      <p>Signing in is optional. Only while you are signed in, the app backs up your reminders to Google Cloud Firestore (part of Google Firebase), in the <strong>eur3</strong> multi-region in Europe. The backup holds:</p>
+      <p>Signing in is optional. Only while you are signed in, the app backs up your reminders and notes to Google Cloud Firestore (part of Google Firebase), in the <strong>eur3</strong> multi-region in Europe. The backup holds:</p>
       <ul>
-        <li>for each reminder: title, note, schedule (date and time, repeat rule), alert type (alarm, notification or both), snooze length, status (active, completed or stopped), and when it was created, changed or deleted;</li>
-        <li>for each time it came due: which reminder, when it was due and when it rang, status (pending, done, missed or skipped), how many times you snoozed it, when you completed it, the time zone it was planned in, and when it was last synced.</li>
+        <li>for each reminder: title, note, schedule (date and time, repeat rule), alert type (alarm, notification or both), snooze length, status (active, completed or stopped), the note it was made from (if any), and when it was created, changed or deleted;</li>
+        <li>for each time it came due: which reminder, when it was due and when it rang, status (pending, done, missed or skipped), how many times you snoozed it, when you completed it, the time zone it was planned in, and when it was last synced;</li>
+        <li>for each note: title, text or checklist items (with their ticks), category, whether it is pinned or archived, its place in your order, and when it was created, changed or deleted;</li>
+        <li>for each note category: name, colour, icon, its place in your order, and when it was created, changed or deleted.</li>
       </ul>
       <p>It is stored under your account's user ID. Like any internet service, Firebase sees your device's IP address when the app connects to it. The database rules let only you, signed in to your account, read or change it. Google encrypts it in transit and at rest and processes it on my behalf under the Firebase data processing terms; Google may access it from outside the EU under the EU standard contractual clauses.</p>
       <p>The legal basis is your request: the backup is a service you choose to use. Signing out stops the backup and keeps it as it is; deleting your account removes it (see <a href="#deletion">Deleting your data</a>).</p>
@@ -87,6 +89,7 @@
       <ul>
         <li>History (each time a reminder came due) is kept for <strong>90 days</strong>, on your phone and in the backup; older entries are deleted automatically.</li>
         <li>Reminders are kept until you delete them. A deleted reminder disappears from the app, but its record, marked as deleted, stays on your phone and in the backup so the deletion reaches all your devices. It is removed with your account (backup) or when you uninstall the app (phone).</li>
+        <li>Notes and note categories are kept until you delete them. A deleted note's record stays in the backup, marked as deleted and <strong>without its text</strong>, so the deletion reaches all your devices; it is removed with your account.</li>
         <li>The backup and your sign-in account are kept until you delete your account.</li>
         <li>Diagnostics are kept by Google under Firebase's retention periods: crash reports for 90 days, and Analytics data for 2 months.</li>
       </ul>

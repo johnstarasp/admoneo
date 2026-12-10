@@ -36,7 +36,12 @@ export type Note = {
   position: number;
   pinnedPosition: number | null;
   createdAt: number;
+  /** The content clock: kind, title, body, items, category, archived (and the tombstone). */
   updatedAt: number;
+  /** The My-order clock: `position` only. A reorder or renumber bumps this, never `updatedAt`. */
+  positionUpdatedAt: number;
+  /** The pin clock: `pinned` and `pinnedPosition`. */
+  pinUpdatedAt: number;
   deletedAt: number | null;
   /** The normalized search key, stored with the note so a search need not rebuild it. */
   searchText: string;
@@ -50,7 +55,10 @@ export type NoteCategory = {
   icon: CategoryIcon;
   position: number;
   createdAt: number;
+  /** The content clock: name, colour, icon (and the tombstone). */
   updatedAt: number;
+  /** The order clock: `position` only. A reorder or renumber bumps this, never `updatedAt`. */
+  positionUpdatedAt: number;
   deletedAt: number | null;
 };
 

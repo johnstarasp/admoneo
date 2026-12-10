@@ -1,16 +1,21 @@
-import type { SyncRepository } from '@/data/sync-repository';
+import type { OutboxEntry, SyncRepository } from '@/data/sync-repository';
+import type { Note, NoteCategory } from '@/domain/notes';
 import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 
 import type { ReminderService } from '../reminder-service';
 import { telemetry } from '../telemetry';
 import { PUSH_BATCH_SIZE, type RemoteStore } from './remote-store';
-import { loadSyncMeta, saveSyncMeta, setSyncState, type SyncMeta } from './sync-status';
+import { EMPTY_SYNC_META, loadSyncMeta, saveSyncMeta, setSyncState, type SyncMeta } from './sync-status';
 
 export type SyncOutcome = 'ok' | 'skipped' | 'failed';
 export type SyncMetaStore = { load(): SyncMeta; save(meta: SyncMeta): void };
 
+/** Where pulled notes and categories are merged (NoteService.applyRemote). */
+export type NotesApplier = { applyRemote(changes: { notes: Note[]; categories: NoteCategory[] }): Promise<number> };
+
 export type SyncEngineDeps = {
   service: ReminderService;
+  notes: NotesApplier;
   repo: SyncRepository;
   remote: RemoteStore;
   clock: () => number;
@@ -23,13 +28,20 @@ export type SyncEngineDeps = {
 };
 
 export const PUSH_DEBOUNCE_MS = 2000;
+/**
+ * A push waits for 2 s without changes, but never longer than this after the first change it is waiting for: a long
+ * typing session (autosave every second or so) is still backed up as it goes.
+ */
+export const PUSH_MAX_WAIT_MS = 30_000;
 export const MAX_BACKOFF_MS = 300_000;
 /** Remote history is pruned at most this often per account (each prune costs a query). */
 export const PRUNE_INTERVAL_MS = 86_400_000;
 
 const DAY_MS = 86_400_000;
 
-const EMPTY_META: SyncMeta = { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null };
+/** Some rows were refused as a whole and stay queued: the run counts as failed. */
+class DeferredPushError extends Error {}
+
 
 /**
  * Backup and eventual sync with the remote store: pull (last write wins through ReminderService),
@@ -39,6 +51,8 @@ export class SyncEngine {
   private current: Promise<SyncOutcome> | null = null;
   private followUp: Promise<SyncOutcome> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** When the change the pending push is waiting for first came (for PUSH_MAX_WAIT_MS); null when none waits. */
+  private waitingSince: number | null = null;
   private failures = 0;
   /** Bumped by reset(): a run started before it must not write its account or status back. */
   private generation = 0;
@@ -66,13 +80,23 @@ export class SyncEngine {
     return this.start();
   }
 
-  /** Debounced sync after a local change; waits longer after consecutive failures. */
+  /**
+   * Debounced sync after a local change, at most PUSH_MAX_WAIT_MS after the first change still waiting; waits longer
+   * after consecutive failures.
+   */
   schedulePush(): void {
     if (this.suspended) return;
+    const now = this.deps.clock();
+    const waitingSince = this.waitingSince ?? now;
     this.cancelTimer();
-    const delay = Math.min(PUSH_DEBOUNCE_MS * 2 ** this.failures, MAX_BACKOFF_MS);
+    this.waitingSince = waitingSince;
+    const delay =
+      this.failures > 0
+        ? Math.min(PUSH_DEBOUNCE_MS * 2 ** this.failures, MAX_BACKOFF_MS)
+        : Math.max(0, Math.min(PUSH_DEBOUNCE_MS, waitingSince + PUSH_MAX_WAIT_MS - now));
     this.timer = setTimeout(() => {
       this.timer = null;
+      this.waitingSince = null;
       void this.syncNow();
     }, delay);
   }
@@ -96,7 +120,7 @@ export class SyncEngine {
     this.cancelTimer();
     this.generation += 1;
     this.failures = 0;
-    this.meta.save(EMPTY_META);
+    this.meta.save(EMPTY_SYNC_META);
     setSyncState({ phase: 'off', lastSyncAt: null });
   }
 
@@ -126,31 +150,46 @@ export class SyncEngine {
 
     setSyncState({ phase: 'syncing' });
     let rejected = 0;
+    let deferred = 0;
     try {
       let meta = this.meta.load();
       if (meta.uid !== uid) {
         // Another account (or none) synced last: this account gets every local row, pulled from scratch.
         await local(() => repo.enqueueAll());
-        meta = { uid, cursor: 0, lastSyncAt: null, lastPruneAt: null };
+        meta = { ...EMPTY_SYNC_META, uid };
         if (live()) this.meta.save(meta);
       }
 
-      const pulled = await remote.pull(uid, meta.cursor);
+      const pulled = await remote.pull(uid, meta.cursor, meta.notesCursor);
       if (pulled.skipped > 0) telemetry.captureCount('sync.malformedDocsSkipped', pulled.skipped, 'sync.pull');
+      // Notes first: a pulled reminder's link is then checked against the note tombstones already known.
+      await this.deps.notes.applyRemote({ notes: pulled.notes, categories: pulled.categories });
       await service.applyRemote({ reminders: pulled.reminders, occurrences: pulled.occurrences });
-      meta = { ...meta, cursor: pulled.cursor };
+      meta = { ...meta, cursor: pulled.cursor, notesCursor: pulled.notesCursor };
       if (live()) this.meta.save(meta);
 
+      // Pages through the outbox by seq. Deferred entries (a collection the rules refuse as a whole) stay queued and
+      // are passed over, so they never block the rest; an entry re-queued meanwhile has a higher seq and comes later.
+      let afterSeq = 0;
       while (!cancelled()) {
-        const entries = await local(() => repo.pendingOutbox(PUSH_BATCH_SIZE));
+        const entries = await local(() => repo.pendingOutbox(PUSH_BATCH_SIZE, afterSeq));
         if (entries.length === 0) break;
+        afterSeq = entries[entries.length - 1].seq;
         const rows = await local(() => repo.loadForPush(entries));
-        if (rows.reminders.length + rows.occurrences.length > 0) rejected += (await remote.push(uid, rows)).rejected;
-        // Rejected docs are dropped too (they would stall the outbox); an entry re-queued meanwhile has a
-        // higher seq and is pushed next.
-        await local(() => repo.ack(entries));
+        const count = rows.reminders.length + rows.occurrences.length + rows.notes.length + rows.categories.length;
+        const result = count > 0 ? await remote.push(uid, rows) : { rejected: 0, deferred: [] };
+        rejected += result.rejected;
+        deferred += result.deferred.length;
+        // Rejected docs are dropped too (they would stall the outbox); deferred ones are kept.
+        const keep = new Set(result.deferred.map((d) => `${d.kind}:${d.id}`));
+        const done: OutboxEntry[] = entries.filter((e) => !keep.has(`${e.kind}:${e.id}`));
+        await local(() => repo.ack(done));
+        // Nothing went through (the account is refused): stop rather than probe every page.
+        if (count > 0 && result.deferred.length === count) break;
       }
       if (cancelled()) return endCancelled();
+      // Kept rows are not backed up yet: report the run as failed so Settings says so and the retry backs off.
+      if (deferred > 0) throw new DeferredPushError();
 
       // Pushed: the backup drops settled history past retention, as refresh does locally (a batch per day).
       const now = this.deps.clock();
@@ -166,18 +205,21 @@ export class SyncEngine {
       return 'ok';
     } catch (e) {
       if (cancelled()) return endCancelled();
-      telemetry.captureException(e, { op: 'sync' });
+      // Deferral is counted below (sync.docsDeferred), not reported as a crash on every run.
+      if (!(e instanceof DeferredPushError)) telemetry.captureException(e, { op: 'sync' });
       this.deps.onFailed?.();
       this.failures += 1;
       setSyncState({ phase: 'error' });
       return 'failed';
     } finally {
       if (rejected > 0) telemetry.captureCount('sync.docsRejected', rejected, 'sync.push');
+      if (deferred > 0) telemetry.captureCount('sync.docsDeferred', deferred, 'sync.push');
     }
   }
 
   private cancelTimer(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    this.waitingSince = null;
   }
 }

@@ -70,7 +70,7 @@ export class ReminderRepository {
     return row ? fromRow(row) : null;
   }
 
-  /** A null `noteId` keeps the stored link (edits and remote docs don't carry it); only `clearNoteLink` clears it. */
+  /** Writes the row as given, the note link included: local edits carry the stored link, and a remote null unlinks. */
   async upsert(r: Reminder): Promise<void> {
     await this.db.runAsync(
       `INSERT INTO reminders (id, title, note, alert_mode, schedule_json, snooze_minutes, status, created_at, updated_at, deleted_at, note_id)
@@ -80,7 +80,7 @@ export class ReminderRepository {
          schedule_json = excluded.schedule_json, snooze_minutes = excluded.snooze_minutes,
          status = excluded.status, created_at = excluded.created_at,
          updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
-         note_id = COALESCE(excluded.note_id, reminders.note_id)`,
+         note_id = excluded.note_id`,
       r.id,
       r.title,
       r.note,
@@ -96,9 +96,10 @@ export class ReminderRepository {
   }
 
   /**
-   * Unlinks every reminder (tombstones included) from a deleted note, as a local-only change: the
-   * link is not in the remote doc (plan 10), so `updated_at` is kept and nothing is queued for push
-   * (a push could overwrite a newer edit from another device). The flag is global: call this only
+   * Unlinks every reminder (tombstones included) from a deleted note, as a local-only change:
+   * `updated_at` is kept and nothing is queued for push (a push could overwrite a newer edit from
+   * another device). Every device unlinks on its own when it learns of the deletion; the next real
+   * edit of the reminder pushes the null. The flag is global: call this only
    * from ReminderService's serial queue, inside a transaction. Returns the number of rows unlinked.
    */
   async clearNoteLink(noteId: string): Promise<number> {

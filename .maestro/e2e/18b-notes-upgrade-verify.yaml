@@ -1,0 +1,47 @@
+appId: com.johnstarasp.reminderapp
+name: Notes sync upgrade (2 of 2) - on the NEW build, installed over 18a's data, every note and pin survived migration v6
+# No clearState: this reads what 18a left on the previous release. Then edits a note (writes go through the rebuilt
+# outbox triggers) and checks Settings says notes are covered.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "Upgrade beta, pinned"
+    timeout: 10000
+- assertVisible: "Upgrade alpha.*"
+- takeScreenshot: 18b-notes-after-upgrade
+# An edit after the upgrade saves (the v6 triggers accept the note kind) and survives a relaunch.
+- tapOn: "Upgrade alpha.*"
+- extendedWaitUntil:
+    visible: "Category: No category"
+    timeout: 5000
+- tapOn: "Upgrade alpha"
+- inputText: " edited"
+- tapOn:
+    text: "Done"
+    optional: true
+- runFlow: sub/go-notes-back.yaml
+- extendedWaitUntil:
+    visible: "Upgrade alpha edited.*"
+    timeout: 5000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "Upgrade alpha edited.*"
+    timeout: 10000
+- assertVisible: "Upgrade beta, pinned"
+- takeScreenshot: 18b-after-edit-relaunch
+- tapOn: "Settings|Ρυθμίσεις"
+- extendedWaitUntil:
+    visible: "Your reminders and notes stay on this phone. Sign in to back them up."
+    timeout: 5000
+- takeScreenshot: 18b-settings-signed-out

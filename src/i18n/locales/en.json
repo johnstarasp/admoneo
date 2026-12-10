@@ -273,25 +273,26 @@
     "backedUp": "Backed up · last sync {{when}}",
     "syncing": "Syncing…",
     "syncError": "Couldn’t sync — will retry",
-    "signedOutHint": "Your reminders stay on this phone. Sign in to back them up.",
+    "signedOutHint": "Your reminders and notes stay on this phone. Sign in to back them up.",
     "signInWithGoogle": "Sign in with Google",
     "syncNow": "Sync now",
     "signOut": "Sign out",
     "signOutTitle": "Sign out?",
-    "signOutMessage": "Your reminders stay on this phone. They won’t be backed up until you sign in again.",
+    "signOutMessage": "Your reminders and notes stay on this phone. They won’t be backed up until you sign in again.",
     "signOutConfirm": "Sign out",
     "deleteAccount": "Delete account",
     "deleteTitle": "Delete account?",
-    "deleteMessage": "Deletes your backup and account. Reminders on this phone stay.",
+    "deleteMessage": "Deletes your backup and account. Reminders and notes on this phone stay.",
     "deleteConfirm": "Delete",
     "signInFailed": "Sign-in didn’t work. Try again.",
     "signOutFailed": "Couldn’t sign out. Try again.",
     "deleteFailed": "Couldn’t delete your account. Check your connection and try again.",
-    "working": "Working…"
+    "working": "Working…",
+    "scope": "Backs up your reminders, notes and categories."
   },
   "signInCard": {
     "title": "Back up your reminders",
-    "body": "Sign in to keep them safe if you lose or change your phone.",
+    "body": "Sign in to keep your reminders and notes safe if you lose or change your phone.",
     "signIn": "Sign in",
     "dismiss": "Not now"
   },
@@ -457,7 +458,10 @@
     "reminderMissed": "Missed",
     "reminderStopped": "Stopped",
     "reminderNone": "Not scheduled",
-    "reminderStateAt": "{{state}} · {{when}}"
+    "reminderStateAt": "{{state}} · {{when}}",
+    "remoteDeletedTitle": "Deleted on another device",
+    "remoteDeletedMessage": "This note was deleted on another device. Keep a copy of what’s here?",
+    "keepCopy": "Keep a copy"
   },
   "widget": {
     "leftToday_one": "{{count}} left today",

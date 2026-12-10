@@ -27,11 +27,20 @@ describe('reminder docs', () => {
     expect(fromReminderDoc(r.id, toReminderDoc(r))).toEqual(r);
   });
 
-  it('leaves the note link out of the doc and reads remote docs as unlinked', () => {
+  it('carries the note link both ways', () => {
     const r = makeReminder({ noteId: 'n1' });
-    const d = toReminderDoc(r);
-    expect(d).not.toHaveProperty('noteId');
-    expect(fromReminderDoc(r.id, { ...d, noteId: 'remote' })?.noteId).toBeNull();
+    expect(toReminderDoc(r).noteId).toBe('n1');
+    expect(fromReminderDoc(r.id, toReminderDoc(r))?.noteId).toBe('n1');
+    expect(fromReminderDoc(r.id, toReminderDoc({ ...r, noteId: null }))?.noteId).toBeNull();
+  });
+
+  it('reads a doc without the field (an older app) as "link unknown" (undefined), not as an unlink', () => {
+    const { noteId: _n, ...old } = toReminderDoc(makeReminder({ noteId: 'n1' }));
+    expect(fromReminderDoc('r1', old)?.noteId).toBeUndefined();
+  });
+
+  it.each([['a number', 5], ['an empty string', ''], ['too long', 'x'.repeat(65)]])('rejects a note link that is %s', (_l, noteId) => {
+    expect(fromReminderDoc('r1', { ...toReminderDoc(makeReminder()), noteId })).toBeNull();
   });
 
   const doc = toReminderDoc(makeReminder());

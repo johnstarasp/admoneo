@@ -1,9 +1,11 @@
-import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { makeCategory, makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 import { createNodeDb } from '@test/support/node-db';
 import type { TFunction } from 'i18next';
 
 import { subscribe } from '@/data/changes';
 import { migrate } from '@/data/db/migrations';
+import { createSerialQueue } from '@/data/db/serial-queue';
+import { subscribeRemoteNoteChanges } from '@/data/remote-note-changes';
 import { NoteCategoryRepository } from '@/data/note-category-repository';
 import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
@@ -35,10 +37,12 @@ const setup = async () => {
     presentedOccurrenceIds: async () => [],
     apply: async () => undefined,
   };
-  const reminderService = new ReminderService({ db, reminders, occurrences, scheduler, clock: () => ++now });
+  const queue = createSerialQueue();
+  const reminderService = new ReminderService({ db, reminders, occurrences, scheduler, clock: () => ++now, queue });
   const unlinkNote = jest.fn((noteId: string) => reminderService.unlinkNote(noteId));
   const service = new NoteService({
     db,
+    queue,
     notes: new NoteRepository(db),
     categories: new NoteCategoryRepository(db),
     unlinkNote,
@@ -46,7 +50,7 @@ const setup = async () => {
   });
   const changed = jest.fn();
   subscribe(changed);
-  return { db, service, changed, reminders, occurrences, unlinkNote };
+  return { db, service, changed, reminders, occurrences, unlinkNote, reminderService };
 };
 
 const order = async (s: NoteService) => (await s.listNotes()).map((n) => n.id);
@@ -292,7 +296,7 @@ describe('NoteService', () => {
     expect(await occurrences.listForReminder('r1')).toEqual([pending]);
   });
 
-  it('remove unlinks locally only: no outbox entry, updated_at kept, flag reset; later edits still queue', async () => {
+  it('remove queues the note tombstone but unlinks reminders locally only: updated_at kept, flag reset; later edits still queue', async () => {
     const { db, service, reminders } = await setup();
     const sync = new SyncRepository(db);
     const n = await createEmpty(service, 'text');
@@ -301,7 +305,8 @@ describe('NoteService', () => {
     await service.remove(n.id);
     expect(await service.getNote(n.id)).toBeNull();
     expect(await reminders.get('r1')).toMatchObject({ noteId: null, updatedAt: 5 });
-    expect(await sync.pendingOutbox(100)).toEqual([]);
+    expect((await sync.pendingOutbox(100)).map(({ kind, id }) => `${kind}:${id}`)).toEqual([`note:${n.id}`]);
+    await sync.ack(await sync.pendingOutbox(100));
     const flag = await db.getFirstAsync<{ applying_remote: number }>('SELECT applying_remote FROM sync_flags WHERE id = 1');
     expect(flag?.applying_remote).toBe(0);
     await reminders.upsert(makeReminder({ id: 'r1', title: 'Edited', updatedAt: 6 }));
@@ -340,5 +345,99 @@ describe('NoteService', () => {
     await service.save(blank.id, { items: [{ id: 'i2', text: '  ', done: false }] });
     expect(await service.deleteIfEmpty(full.id)).toBe(false);
     expect(await service.deleteIfEmpty(blank.id)).toBe(true);
+  });
+
+  describe('sync clocks: each change moves only its own group\'s clock', () => {
+    it('a My-order move and a renumber never touch the content clock', async () => {
+      const { service } = await setup();
+      const a = await createEmpty(service, 'text');
+      const b = await createEmpty(service, 'text');
+      await service.move(a.id, 'rest', null, b.id);
+      const moved = (await service.getNote(a.id))!;
+      expect(moved.updatedAt).toBe(a.updatedAt);
+      expect(moved.positionUpdatedAt).toBeGreaterThan(a.positionUpdatedAt);
+      expect(moved.pinUpdatedAt).toBe(a.pinUpdatedAt);
+    });
+
+    it('a pinned move and pin/unpin move only the pin clock; archive moves content and pin', async () => {
+      const { service } = await setup();
+      const a = await createEmpty(service, 'text');
+      await service.pin(a.id, true);
+      const pinned = (await service.getNote(a.id))!;
+      expect(pinned).toMatchObject({ updatedAt: a.updatedAt, positionUpdatedAt: a.positionUpdatedAt });
+      expect(pinned.pinUpdatedAt).toBeGreaterThan(a.pinUpdatedAt);
+      await service.archive(a.id, true);
+      const archived = (await service.getNote(a.id))!;
+      expect(archived.updatedAt).toBeGreaterThan(a.updatedAt);
+      expect(archived.pinUpdatedAt).toBeGreaterThan(pinned.pinUpdatedAt);
+      expect(archived.positionUpdatedAt).toBe(a.positionUpdatedAt);
+    });
+
+    it('a text save moves only the content clock', async () => {
+      const { service } = await setup();
+      const a = await createEmpty(service, 'text');
+      await service.save(a.id, { title: 'x' });
+      const saved = (await service.getNote(a.id))!;
+      expect(saved.updatedAt).toBeGreaterThan(a.updatedAt);
+      expect(saved).toMatchObject({ positionUpdatedAt: a.positionUpdatedAt, pinUpdatedAt: a.pinUpdatedAt });
+    });
+
+    it('moving a category (renumber included) moves only its order clock', async () => {
+      const { service } = await setup();
+      await service.seedDefaults();
+      for (let i = 0; i < 60; i++) await service.moveCategory('default-ideas', 'default-general', 'default-groceries');
+      const all = await service.listCategories();
+      expect(all.map((c) => c.id).slice(0, 2)).toEqual(['default-general', 'default-ideas']);
+      expect(all.every((c) => c.updatedAt === 0)).toBe(true);
+      expect(all.some((c) => c.positionUpdatedAt > 0)).toBe(true);
+    });
+  });
+
+  it('shares one write queue with ReminderService: concurrent transactions never nest', async () => {
+    const { service, reminderService } = await setup();
+    const c = await service.createCategory({ name: 'A', color: 'red', icon: 'note' });
+    const draft = {
+      title: 'Call',
+      note: null,
+      alertMode: 'notification' as const,
+      schedule: { type: 'once' as const, dueAt: 10_000_000 },
+      snoozeMinutes: 10 as const,
+    };
+    const results = await Promise.allSettled([
+      reminderService.create(draft),
+      service.deleteCategory(c.id),
+      reminderService.create(draft),
+      createEmpty(service, 'text'),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+  });
+
+  describe('applyRemote', () => {
+    it('stores remote notes and categories in chunks, notifies once and tells the editor what changed', async () => {
+      const { service, changed } = await setup();
+      const local = await service.createWith({ kind: 'text', title: 'Mine', body: '', items: [], categoryId: null });
+      const heard: { changed: string[]; deleted: string[] }[] = [];
+      const unsubscribe = subscribeRemoteNoteChanges((e) => heard.push(e));
+      changed.mockClear();
+      const remote = Array.from({ length: 250 }, (_, i) => makeNote({ id: `r${i}`, title: `Remote ${i}`, position: i + 10 }));
+      const deleted = makeNote({ id: local.id, title: '', deletedAt: local.updatedAt + 1, updatedAt: local.updatedAt + 1 });
+      const applied = await service.applyRemote({ notes: [...remote, deleted], categories: [makeCategory({ id: 'c9' })] });
+      unsubscribe();
+      expect(applied).toBe(252);
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect((await service.listNotes()).length).toBe(250);
+      expect(await service.getNote(local.id)).toBeNull();
+      expect(heard).toHaveLength(1);
+      expect(heard[0].deleted).toEqual([local.id]);
+      expect(heard[0].changed).toHaveLength(251);
+    });
+
+    it('a pull that changes nothing does not notify', async () => {
+      const { service, changed } = await setup();
+      await service.applyRemote({ notes: [makeNote({ id: 'x' })], categories: [] });
+      changed.mockClear();
+      expect(await service.applyRemote({ notes: [makeNote({ id: 'x' })], categories: [] })).toBe(0);
+      expect(changed).not.toHaveBeenCalled();
+    });
   });
 });
