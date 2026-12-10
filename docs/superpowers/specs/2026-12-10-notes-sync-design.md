@@ -121,6 +121,11 @@ one chunk.
   0. Without this, a device that synced reminders after another device had already pushed its notes would never pull
   those notes.
 - `enqueueAll` (a new account) and `deleteAll` (account deletion) cover all four collections.
+- **Push paging:** the outbox is read page by page by `seq`. Deferred rows (D11) are passed over, so they never block
+  the rest of the outbox.
+- **On a tie, adopt a missing link:** migration v6 queues linked reminders without changing their clocks. On another
+  device the pushed doc ties the local `updatedAt`, so a link this device lacks is adopted on a tie, and nothing is
+  queued.
 - **Coalescing:** a local change still schedules a push 2 s after the last change. A new **30 s max wait** makes sure a
   long typing session is still backed up while it goes on. Autosave already batches keystrokes, so sync adds no work
   per keystroke.
@@ -174,6 +179,8 @@ body the rules refuse would never be backed up. Typing is still capped at 10,000
 | D8 | Push timing while typing | Debounce only vs debounce plus max wait | 2 s debounce, 30 s max wait | Up to one push every 30 s during a long typing session. |
 | D9 | Remote changes to the open note | Ignore vs adopt when idle, with a dialog on delete | Adopt when idle, dialog on delete | A small amount of view-model code. While the user is typing, the remote edit loses (LWW). |
 | D10 | Checklist conflicts | Per-item merge vs per-note LWW | Per note (unchanged from the notes spec) | Ticks made on two devices at the same moment keep only the later one. |
+| D11 | The app may reach users before the rules are deployed. The old push dropped docs the rules refused one by one, so every note would be silently lost from the backup. | (a) keep dropping; (b) fail the whole push; (c) defer per collection | (c): each collection is pushed in its own batches. A batch refused as a whole (every doc, or 3 single-doc probes in a row with none accepted) is **deferred**: it stays in the outbox, the rest of that collection is skipped for this run, the run reports failed (Settings: "Couldn't sync — will retry", with backoff), and the deferral is counted (`sync.docsDeferred`), not reported as a crash. | Up to 4 extra writes per collection per run until the rules land. A batch whose first 3 docs are genuinely malformed is deferred rather than dropped. The previous code also stalled in that case, so nothing new is lost. |
+| D12 | Unlinking on a pulled note tombstone | Reuse `clearNoteLink` vs inline SQL | Inline SQL inside the remote apply | `clearNoteLink` resets the global applying flag, which would queue the rest of the apply as local changes (echo). |
 
 ## 7. Testing
 
