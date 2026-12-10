@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef, type ComponentProps } from 'react';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -34,8 +34,10 @@ const props = (over: Partial<ComponentProps<typeof NoteRow>> = {}): ComponentPro
   menuOpen: false,
   onMenuDismiss: jest.fn(),
   actionsOpen: false,
+  pinOpen: false,
   swipeActionsShown: false,
   swipeRef: createRef<SwipeableMethods>(),
+  onPin: jest.fn(),
   onArchive: jest.fn(),
   onDelete: jest.fn(),
   onSwipeStart: jest.fn(),
@@ -71,6 +73,23 @@ describe('NoteRow', () => {
     expect(screen.getByText(en.notes.pin, hidden)).toBeTruthy();
     expect(screen.getByText(en.notes.archive, hidden)).toBeTruthy();
     expect(screen.getByText(en.actions.delete, hidden)).toBeTruthy();
+  });
+
+  it('the revealed Pin is a button: a tap on it pins, the swipe alone does not', async () => {
+    const onPin = jest.fn();
+    await renderRow({ swipeActionsShown: true, pinOpen: true, onPin });
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.pin }));
+    expect(onPin).toHaveBeenCalledTimes(1);
+  });
+
+  it('a pinned note reveals Unpin', async () => {
+    await renderRow({ swipeActionsShown: true, pinOpen: true, pinned: true });
+    expect(screen.getByRole('button', { name: en.notes.unpin })).toBeTruthy();
+  });
+
+  it('keeps Pin hidden from assistive tech while its side is closed', async () => {
+    await renderRow({ swipeActionsShown: true, pinOpen: false });
+    expect(screen.queryByRole('button', { name: en.notes.pin })).toBeNull();
   });
 
   it('an archived note has no swipe right at all', async () => {

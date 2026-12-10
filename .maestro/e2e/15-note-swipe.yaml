@@ -1,5 +1,5 @@
 appId: com.johnstarasp.reminderapp
-name: Note swipes and menu - swipe right pins / unpins, swipe left archives, unarchives and deletes (asks first), the long-press menu pins, and a bottom sheet closes with a drag down
+name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe left archives, unarchives and deletes (asks first), the long-press menu pins, and a bottom sheet closes with a drag down
 # Starts from a clean state. Works on iOS and Android.
 ---
 - launchApp:
@@ -28,22 +28,42 @@ name: Note swipes and menu - swipe right pins / unpins, swipe left archives, una
     text: "Got it"
     optional: true
 - waitForAnimationToEnd
-# Swipe right: one full swipe pins, a second unpins.
+# Swipe right only reveals Pin: nothing is pinned until it is tapped. A tap pins; the same on a pinned note unpins.
 - swipe:
     from:
       text: "Swipe one"
     direction: RIGHT
     duration: 600
 - extendedWaitUntil:
+    visible: "Pin"
+    timeout: 5000
+- assertNotVisible: "Swipe one, pinned"
+- assertNotVisible: "Pinned"
+- takeScreenshot: 15a-swiped-right-pin-revealed
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Pin"
+      ROW: 0
+- extendedWaitUntil:
     visible: "Swipe one, pinned"
     timeout: 5000
 - assertVisible: "Pinned"
-- takeScreenshot: 15a-swiped-right-pinned
+- takeScreenshot: 15a2-pin-tapped-pinned
 - swipe:
     from:
       text: "Swipe one, pinned"
     direction: RIGHT
     duration: 600
+- extendedWaitUntil:
+    visible: "Unpin"
+    timeout: 5000
+- assertVisible: "Swipe one, pinned"
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Unpin"
+      ROW: 0
 - extendedWaitUntil:
     notVisible: "Swipe one, pinned"
     timeout: 5000

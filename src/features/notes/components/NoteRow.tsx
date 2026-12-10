@@ -65,9 +65,13 @@ type NoteRowProps = {
   onMenuDismiss: () => void;
   /** The swipe-left actions are open (only then are they visible to assistive tech). */
   actionsOpen: boolean;
+  /** The swipe-right Pin / Unpin is open (only then is it visible to assistive tech). */
+  pinOpen: boolean;
   /** A swipe has started on this row: its actions are drawn. Before that, only empty room of their width. */
   swipeActionsShown: boolean;
   swipeRef: RefObject<SwipeableMethods | null>;
+  /** A tap on the revealed Pin / Unpin. */
+  onPin: () => void;
   onArchive: () => void;
   onDelete: () => void;
   /** A swipe starts on a closed row. */
@@ -79,7 +83,8 @@ type NoteRowProps = {
 
 /**
  * One note card: category colour bar, icon and title, a preview line, and a drag handle in My order. Swipe right
- * pins it, swipe left reveals Archive and Delete; a long press opens the native context menu.
+ * reveals Pin (Unpin), swipe left reveals Archive and Delete, each done by a tap; a long press opens the native
+ * context menu.
  */
 export const NoteRow = ({
   testID,
@@ -102,8 +107,10 @@ export const NoteRow = ({
   menuOpen,
   onMenuDismiss,
   actionsOpen,
+  pinOpen,
   swipeActionsShown,
   swipeRef,
+  onPin,
   onArchive,
   onDelete,
   onSwipeStart,
@@ -134,12 +141,18 @@ export const NoteRow = ({
             ? undefined
             : () =>
                 swipeActionsShown ? (
-                  <SwipeAction
-                    icon={pinned ? 'pin-slash' : 'pin'}
-                    label={t(pinned ? 'notes.unpin' : 'notes.pin')}
-                    bg="tint"
-                    showLabel={showLabel}
-                  />
+                  <View
+                    style={styles.actions}
+                    accessibilityElementsHidden={!pinOpen}
+                    importantForAccessibility={pinOpen ? 'auto' : 'no-hide-descendants'}>
+                    <SwipeAction
+                      icon={pinned ? 'pin-slash' : 'pin'}
+                      label={t(pinned ? 'notes.unpin' : 'notes.pin')}
+                      bg="tint"
+                      onPress={onPin}
+                      showLabel={showLabel}
+                    />
+                  </View>
                 ) : (
                   <View testID="note-swipe-pin-room" style={styles.pinRoom} />
                 )

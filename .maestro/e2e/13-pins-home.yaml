@@ -111,6 +111,14 @@ name: Home pins - four pinned notes show as three (one at large text) plus See a
     direction: RIGHT
     duration: 600
 - extendedWaitUntil:
+    visible: "Unpin"
+    timeout: 5000
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Unpin"
+      ROW: 0
+- extendedWaitUntil:
     visible: "Gate code"
     timeout: 5000
 - runFlow: sub/go-home-tab.yaml

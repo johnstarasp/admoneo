@@ -51,13 +51,13 @@ const NoteRowContainerView = ({
   // Android's menu is controlled: a long press opens it. iOS's native menu opens and closes itself.
   const [menuOpen, setMenuOpen] = useState(false);
   /**
-   * Archive / Delete stay in the view tree behind a closed row: hidden from VoiceOver / TalkBack (and UI tests)
-   * until the swipe opens them. Keyed by note, so a recycled row never shows another note's actions as open.
+   * The swipe actions stay in the view tree behind a closed row: hidden from VoiceOver / TalkBack (and UI tests) until
+   * the swipe opens their side. Keyed by note, so a recycled row never shows another note's actions as open.
    */
-  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [openSide, setOpenSide] = useState<{ id: string; side: SwipeDirection } | null>(null);
   /**
    * The swipe actions are drawn only from a row's first swipe: a long list mounts hundreds of rows, most never
-   * swiped. Keyed by note like `openFor`.
+   * swiped. Keyed by note like `openSide`.
    */
   const [swipedFor, setSwipedFor] = useState<string | null>(null);
   const onSwipeStart = useCallback(() => setSwipedFor(note.id), [note.id]);
@@ -128,19 +128,18 @@ const NoteRowContainerView = ({
     noteActions.onDelete(note);
   }, [noteActions, note]);
 
-  const onSwipeWillOpen = (direction: SwipeDirection) => {
-    const row = swipeRef.current;
-    if (direction === SwipeDirection.RIGHT) {
-      // One full swipe right pins (or unpins): the row springs back at once.
-      row?.close();
-      if (!note.archived) noteActions.onTogglePin(note);
-      return;
-    }
-    if (row) swipeGroup.willOpen(row);
+  const pin = useCallback(() => {
+    swipeRef.current?.close();
+    noteActions.onTogglePin(note);
+  }, [noteActions, note]);
+
+  // A swipe only opens its side (Pin, or Archive / Delete); a tap on an action does it.
+  const onSwipeWillOpen = () => {
+    if (swipeRef.current) swipeGroup.willOpen(swipeRef.current);
   };
-  const onSwipeOpen = (direction: SwipeDirection) => setOpenFor(direction === SwipeDirection.LEFT ? note.id : null);
+  const onSwipeOpen = (direction: SwipeDirection) => setOpenSide({ id: note.id, side: direction });
   const onSwipeClose = () => {
-    setOpenFor(null);
+    setOpenSide(null);
     if (swipeRef.current) swipeGroup.closed(swipeRef.current);
   };
 
@@ -165,10 +164,12 @@ const NoteRowContainerView = ({
       menuActions={menuActions}
       menuOpen={menuOpen}
       onMenuDismiss={closeMenu}
-      actionsOpen={openFor === note.id}
+      actionsOpen={openSide?.id === note.id && openSide.side === SwipeDirection.LEFT}
+      pinOpen={openSide?.id === note.id && openSide.side === SwipeDirection.RIGHT}
       swipeActionsShown={swipedFor === note.id}
       onSwipeStart={onSwipeStart}
       swipeRef={swipeRef}
+      onPin={pin}
       onArchive={archive}
       onDelete={remove}
       onSwipeOpen={onSwipeOpen}
