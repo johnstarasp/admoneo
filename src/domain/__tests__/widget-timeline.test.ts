@@ -1,7 +1,7 @@
 import { occurrenceId } from '../ids';
 import type { HomeItem } from '../home';
 import type { Occurrence, Reminder, Schedule } from '../types';
-import { buildWidgetTimeline, projectItems, widgetStateAt } from '../widget-timeline';
+import { buildWidgetTimeline, planWidgetTimeline, projectItems, widgetStateAt } from '../widget-timeline';
 import { WIDGET_HORIZON_MS, WIDGET_MAX_ENTRIES } from '../widget-constants';
 
 // Tests run in Europe/Athens (jest.config.js).
@@ -192,5 +192,32 @@ describe('buildWidgetTimeline', () => {
     const gone = item('g', t(2026, 12, 10, 13), {}, { deletedAt: 1 });
     const stopped = item('s', t(2026, 12, 10, 14), {}, { status: 'stopped' });
     expect(buildWidgetTimeline([gone, stopped], now)).toHaveLength(1);
+  });
+});
+
+describe('planWidgetTimeline', () => {
+  const now = t(2026, 12, 10, 12);
+
+  it('has the same entries as buildWidgetTimeline', () => {
+    const items = [item('a', t(2026, 12, 10, 13)), item('b', t(2026, 12, 11, 9))];
+    expect(planWidgetTimeline(items, now).entries).toEqual(buildWidgetTimeline(items, now));
+  });
+
+  it('is valid until the first midnight past the horizon on a quiet calendar', () => {
+    const { entries, validUntil } = planWidgetTimeline([], now);
+    expect(entries).toHaveLength(1);
+    // Midnights come every day; the first one past the 48 h horizon is the first change the plan leaves out.
+    expect(validUntil).toBe(t(2026, 12, 13));
+    expect(validUntil).toBeGreaterThan(now + WIDGET_HORIZON_MS);
+  });
+
+  it('ends at the first change it leaves out when the entry cap is reached', () => {
+    const many = Array.from({ length: 80 }, (_, i) => item(`m${i}`, now + (i + 1) * 15 * 60_000));
+    const { entries, validUntil } = planWidgetTimeline(many, now);
+    expect(entries).toHaveLength(WIDGET_MAX_ENTRIES);
+    const last = entries[entries.length - 1];
+    // The last entry's Next up is still ahead of it until validUntil, never after.
+    expect(validUntil).toBeGreaterThan(last.at);
+    expect(last.state.next?.fireAt).toBe(validUntil);
   });
 });
