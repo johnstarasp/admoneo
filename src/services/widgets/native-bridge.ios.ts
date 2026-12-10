@@ -19,10 +19,15 @@ let countdown: LiveActivityFactory<CountdownProps> | null = null;
 const getWidget = () => (widget ??= registerNextRemindersWidget());
 const getCountdown = () => (countdown ??= registerReminderCountdown());
 
+/** Same gate as before Android widgets existed: widgets and countdowns together, from iOS 16.2. */
+const live = parseFloat(String(Platform.Version)) >= MIN_LIVE_ACTIVITY_IOS;
+
 const instance = (id: string) => getCountdown().getInstances().find((a) => a.getId() === id) ?? null;
 
 export const nativeBridge: NativeBridge = {
-  supported: parseFloat(String(Platform.Version)) >= MIN_LIVE_ACTIVITY_IOS,
+  widgets: live ? 'timeline' : 'none',
+  countdowns: live,
+  writeSnapshot: () => undefined,
   writeTimeline: (entries) => getWidget().updateTimeline(entries),
   startCountdown: (props, url, staleDate) => getCountdown().start(props, url, staleDate).getId(),
   updateCountdown: async (id, props, staleDate) => {

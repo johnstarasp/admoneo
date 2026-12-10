@@ -117,7 +117,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       onFailed: () => analytics.event('sync_failed'),
     });
     const countdown: CountdownActions = {
-      supported: nativeBridge.supported,
+      supported: nativeBridge.countdowns,
       start: (reminderId) => widgetRuntime.current?.startCountdown(reminderId) ?? Promise.resolve(false),
       stop: () => widgetRuntime.current?.stopCountdown() ?? Promise.resolve(),
     };

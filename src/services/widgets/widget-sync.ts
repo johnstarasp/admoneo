@@ -1,7 +1,9 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { HomeItem } from '@/domain/home';
-import { buildWidgetTimeline } from '@/domain/widget-timeline';
+import { planWidgetTimeline } from '@/domain/widget-timeline';
+import { androidWidgetSnapshot } from '@/widgets/android-widget-props';
+import type { AndroidWidgetSnapshot } from '@/widgets/types';
 import { widgetTimelineProps, type WidgetLocale } from '@/widgets/widget-props';
 
 import { telemetry } from '../telemetry';
@@ -24,6 +26,10 @@ export type WidgetSyncDeps = {
 export const timelineSignature = (entries: readonly TimelineEntry[], buildId: string): string =>
   hash(JSON.stringify([buildId, entries.map((e, i) => [i === 0 ? 0 : e.date.getTime(), e.props])]));
 
+/** The same for the Android snapshot (its first entry is "now" too). */
+export const snapshotSignature = (snapshot: AndroidWidgetSnapshot, buildId: string): string =>
+  hash(JSON.stringify([buildId, { ...snapshot, entries: snapshot.entries.map((e, i) => ({ ...e, at: i === 0 ? 0 : e.at })) }]));
+
 /** Two 32-bit FNV-1a hashes (different seeds): a short key to compare and store, instead of the whole timeline. */
 const hash = (text: string): string => {
   let a = 0x811c9dc5;
@@ -37,8 +43,8 @@ const hash = (text: string): string => {
 };
 
 /**
- * Writes the widget's timeline to the App Group, only when what it shows changed since the last write (kept across
- * launches), so WidgetKit reloads the widget only when it must. Never throws.
+ * Writes the widget's timeline (iOS: to the App Group; Android: as the home-widgets snapshot), only when what it
+ * shows changed since the last write (kept across launches), so the widget is redrawn only when it must. Never throws.
  */
 export class WidgetSync {
   private last: string | null;
@@ -50,12 +56,22 @@ export class WidgetSync {
   /** Returns whether a timeline was written. */
   write(items: readonly HomeItem[]): boolean {
     const { bridge, clock, locale, buildId } = this.deps;
-    if (!bridge.supported) return false;
+    if (bridge.widgets === 'none') return false;
     try {
-      const entries = widgetTimelineProps(buildWidgetTimeline(items, clock()), locale());
-      const signature = timelineSignature(entries, buildId);
+      const plan = planWidgetTimeline(items, clock());
+      let signature: string;
+      let commit: () => void;
+      if (bridge.widgets === 'snapshot') {
+        const snapshot = androidWidgetSnapshot(plan, locale());
+        signature = snapshotSignature(snapshot, buildId);
+        commit = () => bridge.writeSnapshot(snapshot);
+      } else {
+        const entries = widgetTimelineProps(plan.entries, locale());
+        signature = timelineSignature(entries, buildId);
+        commit = () => bridge.writeTimeline(entries);
+      }
       if (signature === this.last) return false;
-      bridge.writeTimeline(entries);
+      commit();
       this.last = signature;
       Storage.setItemSync(SIGNATURE_KEY, signature);
       return true;

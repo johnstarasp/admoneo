@@ -13,6 +13,9 @@ export const COUNTDOWN_ACTIVITY = 'ReminderCountdown';
 export const APP_URL = 'reminderapp://';
 export const REMINDER_URL_PREFIX = `${APP_URL}reminder/`;
 
+/** Format of the Android widgets' snapshot (modules/home-widgets reads this version). */
+export const ANDROID_SNAPSHOT_VERSION = 1;
+
 /** Time column width of the Medium widget's rows, for 24-hour ("09:00") and 12-hour ("9:00 AM") times. */
 export const TIME_WIDTH_24H = 42;
 export const TIME_WIDTH_12H = 62;

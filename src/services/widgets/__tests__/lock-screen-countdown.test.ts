@@ -141,7 +141,7 @@ describe('LockScreenCountdown', () => {
   });
 
   it('does nothing where Live Activities are not supported', async () => {
-    fake.bridge.supported = false;
+    fake.bridge.countdowns = false;
     const countdown = make();
     await countdown.evaluate('leave', [item('a', NOW + 30 * MIN)]);
     expect(await countdown.startFor('a', [item('a', NOW + 30 * MIN)])).toBe(false);

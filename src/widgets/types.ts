@@ -74,3 +74,42 @@ export type CountdownProps = {
   /** "It's time", shown once the reminder's time has come. */
   due: string;
 };
+
+/**
+ * Android home screen widgets: one state of the widget, from `at` until the next entry's `at`. The native widget
+ * (modules/home-widgets) shows the last entry whose `at` has come, so it is right whenever Android draws it, even
+ * with the app closed. Plain JSON (it travels as a string), so no `null` values either.
+ */
+export type AndroidWidgetEntry = {
+  at: number;
+  /** Where a tap on the widget goes: Next up's reminder, or the app. */
+  url: string;
+  /** Home's Next up, any day; absent when nothing is ahead. */
+  next?: WidgetRow;
+  /** Next up is today: the small layout shows it; otherwise the empty state (with `emptyBody` naming it). */
+  nextToday: boolean;
+  /** Up to 3 of today's upcoming reminders, soonest first (the wide layout). */
+  rows: WidgetRow[];
+  /** "+2 more"; absent otherwise. */
+  more?: string;
+  /** "3 left today" (overdue plus still to come, as on Home). */
+  countLabel: string;
+  emptyTitle: string;
+  emptyBody: string;
+  /** The empty state's mark: a check in the accent colour, or an exclamation mark in the overdue red. */
+  emptyTone: 'tint' | 'overdue';
+};
+
+/** Everything the Android widgets show until the app writes again. */
+export type AndroidWidgetSnapshot = {
+  /** Format version, for the native reader. */
+  v: number;
+  entries: AndroidWidgetEntry[];
+  /** Past this moment the entries may be out of date: the widget asks to open the app instead. */
+  validUntil: number;
+  /** Labels in the app's language (the widget picker's own texts follow the system language instead). */
+  nextUpLabel: string;
+  todayTitle: string;
+  staleTitle: string;
+  staleBody: string;
+};
