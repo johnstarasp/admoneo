@@ -1,0 +1,149 @@
+appId: com.johnstarasp.reminderapp
+name: Note swipes and menu - swipe right pins / unpins, swipe left archives, unarchives and deletes (asks first), the long-press menu pins, and a bottom sheet closes with a drag down
+# Starts from a clean state. Works on iOS and Android.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Notes|Σημειώσεις"
+- runFlow:
+    file: sub/new-note.yaml
+    env:
+      TITLE: "Swipe one"
+- runFlow:
+    file: sub/new-note.yaml
+    env:
+      TITLE: "Swipe two"
+- tapOn:
+    text: "Got it"
+    optional: true
+- waitForAnimationToEnd
+# Swipe right: one full swipe pins, a second unpins.
+- swipe:
+    from:
+      text: "Swipe one"
+    direction: RIGHT
+    duration: 600
+- extendedWaitUntil:
+    visible: "Swipe one, pinned"
+    timeout: 5000
+- assertVisible: "Pinned"
+- takeScreenshot: 15a-swiped-right-pinned
+- swipe:
+    from:
+      text: "Swipe one, pinned"
+    direction: RIGHT
+    duration: 600
+- extendedWaitUntil:
+    notVisible: "Swipe one, pinned"
+    timeout: 5000
+- assertNotVisible: "Pinned"
+# Swipe left reveals Archive and Delete; Archive hides the note from the list.
+- swipe:
+    from:
+      text: "Swipe one"
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: "Archive"
+    timeout: 5000
+- assertVisible: "Delete"
+- takeScreenshot: 15b-swiped-left-open
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Archive"
+      ROW: 1
+- extendedWaitUntil:
+    notVisible: "Swipe one"
+    timeout: 5000
+# Under Archived: swipe left offers Unarchive.
+- runFlow:
+    file: sub/notes-filter.yaml
+    env:
+      ITEM: "Archived"
+- extendedWaitUntil:
+    visible: "Swipe one"
+    timeout: 5000
+- swipe:
+    from:
+      text: "Swipe one"
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: "Unarchive"
+    timeout: 5000
+- takeScreenshot: 15c-archived-swiped-left
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Unarchive"
+      ROW: 0
+- extendedWaitUntil:
+    visible: "No archived notes"
+    timeout: 5000
+- runFlow:
+    file: sub/notes-filter.yaml
+    env:
+      ITEM: "All notes"
+- extendedWaitUntil:
+    visible: "Swipe one"
+    timeout: 5000
+# Long press: the native menu; Pin from it.
+- longPressOn: "Swipe two"
+- runFlow:
+    file: sub/note-menu-action.yaml
+    env:
+      ACTION: "Pin"
+- extendedWaitUntil:
+    visible: "Swipe two, pinned"
+    timeout: 5000
+# Swipe left, Delete: asks first. (The top row: on a small phone with large text a lower row's Delete can sit under
+# the floating +.)
+- swipe:
+    from:
+      text: "Swipe two, pinned"
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: "Delete"
+    timeout: 5000
+- runFlow:
+    file: sub/note-swipe-action.yaml
+    env:
+      ACTION: "Delete"
+      ROW: 0
+- extendedWaitUntil:
+    visible: "Delete note?"
+    timeout: 5000
+- takeScreenshot: 15d-delete-confirm
+- runFlow:
+    file: sub/confirm-alert-delete.yaml
+    env:
+      ABOVE: "Home"
+- extendedWaitUntil:
+    notVisible: "Swipe two.*"
+    timeout: 5000
+- assertVisible: "Swipe one"
+# A bottom sheet closes with a drag down on its header.
+- runFlow: sub/notes-filter-open.yaml
+- swipe:
+    from:
+      text: "Filter"
+    direction: DOWN
+    duration: 500
+- extendedWaitUntil:
+    notVisible:
+      id: "filter-sheet"
+    timeout: 5000
+- takeScreenshot: 15e-sheet-dragged-closed

@@ -27,6 +27,10 @@ export const useStackScreenOptions = (): ((args: ScreenOptionsArgs) => NativeSta
     headerShadowVisible: false,
     // The native stack owns the status bar per screen (default 'auto' = the system's appearance); pin it to the app's scheme.
     statusBarStyle: statusBarStyleFor(scheme),
+    // iOS: pin the native bar (and the search field inside it) to the app's scheme. Left unset, expo-router takes it from
+    // its default navigation theme (always light) and UIKit keeps an already-mounted bar in the old appearance after an
+    // in-app theme switch, so the search placeholder and magnifier stayed dark on the dark field.
+    headerUserInterfaceStyle: scheme,
     headerStyle: { backgroundColor: colors.background },
     headerTintColor: colors.text,
     headerTitleStyle,

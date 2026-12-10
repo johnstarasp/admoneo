@@ -1,6 +1,8 @@
 appId: com.johnstarasp.reminderapp
-name: Home pins - four pinned notes show as three plus See all; a pin opens its note; See all opens Notes
+name: Home pins - four pinned notes show as three (one at large text) plus See all; a pin opens its note; See all opens Notes
 # Starts from a clean state (the consent card is answered; no sign-in card yet, so Home shows up to three pins).
+# At large text sizes Home shows only the first pin (PINNED_NOTES_LIMIT_LARGE): the steps that need more pins run
+# only when the second pin is on Home, so the flow passes on the SE at accessibility sizes and at the default size.
 ---
 - launchApp:
     clearState: true
@@ -45,24 +47,41 @@ name: Home pins - four pinned notes show as three plus See all; a pin opens its 
     env:
       TITLE: "Gift ideas"
 - takeScreenshot: 13a-notes-four-pinned
-# Home: three pins (the first three of the Notes list's order), See all, and Next up still on screen.
+# Home: three pins (one at large text; the first of the Notes list's order), See all, and Next up still on screen.
 - runFlow: sub/go-home-tab.yaml
 - extendedWaitUntil:
     visible: "Pinned notes"
     timeout: 5000
 - assertVisible: "See all notes"
 - assertVisible: "Gate code, pinned note"
-- assertVisible: "Wi-Fi password, pinned note"
-- assertVisible: "Book list, pinned note"
+- runFlow:
+    when:
+      visible: "Wi-Fi password, pinned note"
+    commands:
+      - assertVisible: "Book list, pinned note"
 - assertNotVisible: "Gift ideas, pinned note"
 - assertVisible: "Next up: Water the plants.*"
 - takeScreenshot: 13b-home-pins
-# A pin opens its note.
-- tapOn: "Book list, pinned note"
-- extendedWaitUntil:
-    visible: "Category: No category"
-    timeout: 5000
-- assertVisible: "Book list"
+# A pin opens its note: the only one at large text, else the third. (Large text first: once a note is open, Home's
+# pins are not on screen, so the second check is skipped.)
+- runFlow:
+    when:
+      notVisible: "Book list, pinned note"
+    commands:
+      - tapOn: "Gate code, pinned note"
+      - extendedWaitUntil:
+          visible: "Category: No category"
+          timeout: 5000
+      - assertVisible: "Gate code"
+- runFlow:
+    when:
+      visible: "Book list, pinned note"
+    commands:
+      - tapOn: "Book list, pinned note"
+      - extendedWaitUntil:
+          visible: "Category: No category"
+          timeout: 5000
+      - assertVisible: "Book list"
 - assertVisible: "Unpin"
 - takeScreenshot: 13c-pin-opened-note
 - runFlow: sub/go-notes-back.yaml
@@ -84,19 +103,30 @@ name: Home pins - four pinned notes show as three plus See all; a pin opens its 
 - assertVisible: "Gate code, pinned"
 - assertVisible: "Pinned"
 - takeScreenshot: 13d-see-all-notes
-# Unpinning the first on Notes leaves exactly three: the fourth moves up and See all goes away.
-- longPressOn: "Gate code, pinned"
-- runFlow:
-    file: sub/note-menu-action.yaml
-    env:
-      ACTION: "Unpin"
+# Unpinning the first on Notes leaves exactly three: the next one moves up; with three on Home the fourth shows and
+# See all goes away (at large text the second is the one pin, and See all stays).
+- swipe:
+    from:
+      text: "Gate code, pinned"
+    direction: RIGHT
+    duration: 600
 - extendedWaitUntil:
     visible: "Gate code"
     timeout: 5000
 - runFlow: sub/go-home-tab.yaml
 - extendedWaitUntil:
-    visible: "Gift ideas, pinned note"
+    visible: "Wi-Fi password, pinned note"
     timeout: 5000
-- assertNotVisible: "See all notes"
 - assertNotVisible: "Gate code, pinned note"
+- runFlow:
+    when:
+      visible: "Book list, pinned note"
+    commands:
+      - assertVisible: "Gift ideas, pinned note"
+      - assertNotVisible: "See all notes"
+- runFlow:
+    when:
+      notVisible: "Book list, pinned note"
+    commands:
+      - assertVisible: "See all notes"
 - takeScreenshot: 13e-home-three-pins

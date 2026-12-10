@@ -1,0 +1,18 @@
+appId: com.johnstarasp.reminderapp
+# After a swipe left on a note: tap ACTION (Archive, Unarchive, Delete) on the open row, ROW (0 = the first row on
+# screen). Android: closed rows keep their swipe actions in the UI tree (hidden from TalkBack, not from UI tests), so
+# the open row's is picked by its place. iOS hides them from the tree.
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: ${ACTION}
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: ${ACTION}
+          index: ${ROW}
+- waitForAnimationToEnd

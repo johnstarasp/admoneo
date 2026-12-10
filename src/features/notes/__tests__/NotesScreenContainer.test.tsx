@@ -1,8 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { updateSettings } from '@/data/settings';
+import { haptics } from '@/features/shared/haptics';
 import type { Note } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
@@ -17,12 +19,25 @@ const mockNotes = {
   listCategories: jest.fn(() => Promise.resolve([])),
   // Never settles: whatever the screen shows after a drop comes from the optimistic order.
   move: jest.fn(() => new Promise<void>(() => undefined)),
+  remove: jest.fn(() => Promise.resolve()),
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock'));
 
 const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+
+const renderNotes = () =>
+  render(
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <NotesScreenContainer />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
+  );
 
 const rowOrder = () => screen.getAllByTestId(/^note-row-/).map((r) => r.props.testID);
 
@@ -38,15 +53,7 @@ describe('NotesScreenContainer', () => {
   });
 
   it('shows a drop in its new order at once, before the move is stored', async () => {
-    await render(
-      <GestureHandlerRootView>
-        <SafeAreaProvider initialMetrics={metrics}>
-          <ThemeProvider preference="light">
-            <NotesScreenContainer />
-          </ThemeProvider>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>,
-    );
+    await renderNotes();
     await waitFor(() => expect(rowOrder()).toEqual(['note-row-a', 'note-row-b', 'note-row-c']));
     // The list drags only from the handles' strip, so a swipe on a row scrolls the page.
     expect((listHolding('c').panGesture as { config: { hitSlop: unknown } }).config.hitSlop).toEqual({
@@ -58,5 +65,24 @@ describe('NotesScreenContainer', () => {
 
     expect(mockNotes.move).toHaveBeenCalledWith('c', 'rest', null, 'a');
     expect(rowOrder()).toEqual(['note-row-c', 'note-row-a', 'note-row-b']);
+  });
+
+  it('confirms a delete, with the tap of feedback only once it is confirmed', async () => {
+    const light = jest.spyOn(haptics, 'light').mockImplementation(() => undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await renderNotes();
+    await waitFor(() => expect(rowOrder()).toHaveLength(3));
+    const deleteB = () => fireEvent(screen.getByTestId('note-row-b'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    const button = (style: AlertButton['style']) => (alert.mock.lastCall?.[2] ?? []).find((b) => b.style === style);
+
+    await deleteB();
+    await act(async () => button('cancel')?.onPress?.());
+    expect(light).not.toHaveBeenCalled();
+    expect(mockNotes.remove).not.toHaveBeenCalled();
+
+    await deleteB();
+    await act(async () => button('destructive')?.onPress?.());
+    expect(light).toHaveBeenCalledTimes(1);
+    expect(mockNotes.remove).toHaveBeenCalledWith('b');
   });
 });

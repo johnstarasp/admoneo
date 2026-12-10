@@ -1,11 +1,10 @@
-import { FlatList, Modal, Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { Pressable } from '@/components/Pressable';
-import { Text } from '@/components/Text';
+import { BottomSheetContainer } from '@/components/BottomSheetContainer';
 import { categoryDisplayName, isAllNotes, type NoteCategory, type NotesFilter } from '@/domain/notes';
 import { useT } from '@/i18n';
-import { useTheme } from '@/theme';
+import { useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { categoryIconSpec } from '../constants';
 import { FilterOption } from './FilterOption';
@@ -25,7 +24,7 @@ type FilterSheetProps = {
   onClose: () => void;
 };
 
-/** The filter sheet (iOS page sheet, Android full screen): tick any mix of categories, No category and Archived. */
+/** The filter sheet (a bottom sheet, as tall as its rows up to 75% of the screen): tick any mix of categories, No category and Archived. */
 export const FilterSheet = ({
   visible,
   categories,
@@ -40,7 +39,6 @@ export const FilterSheet = ({
 }: FilterSheetProps) => {
   const t = useT();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const rows = [
     <FilterOption key="all" label={t('notes.filterAll')} icon="note" checked={isAllNotes(filter)} onPress={onClear} />,
     ...categories.map((c) => (
@@ -65,29 +63,16 @@ export const FilterSheet = ({
     <FilterOption key="edit" label={t('notes.editCategories')} icon="edit" onPress={onEditCategories} />,
   ];
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined}
-      onRequestClose={onClose}>
-      <View testID="filter-sheet" style={[styles.fill, { backgroundColor: colors.background, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }]}>
-        <View style={styles.header}>
-          <Text variant="headline" accessibilityRole="header" style={styles.title}>
-            {t('notes.filter.title')}
-          </Text>
-          <Pressable onPress={onClose} accessibilityLabel={t('actions.done')} style={styles.done}>
-            <Text variant="body" color="tint">
-              {t('actions.done')}
-            </Text>
-          </Pressable>
-        </View>
-        <FlatList
+    <BottomSheetContainer visible={visible} testID="filter-sheet" title={t('notes.filter.title')} actionLabel={t('actions.done')} onClose={onClose}>
+      {(list) => (
+        <Animated.FlatList {...NO_SCROLL_BARS} {...list}
+          testID="filter-sheet-list"
           data={rows}
           keyExtractor={(row) => String(row.key)}
-          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          style={styles.list}
           renderItem={({ item }) => item}
         />
-      </View>
-    </Modal>
+      )}
+    </BottomSheetContainer>
   );
 };

@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import type { Occurrence, Reminder } from '@/domain/types';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { ActionButton } from './components/ActionButton';
@@ -67,7 +67,7 @@ export const ReminderDetailScreen = ({
   const { isLarge } = useTextScale();
 
   return (
-    <ScrollView
+    <ScrollView {...NO_SCROLL_BARS}
       ref={scrollRef}
       style={[styles.fill, { backgroundColor: colors.background }]}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>

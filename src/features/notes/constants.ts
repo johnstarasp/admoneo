@@ -1,5 +1,7 @@
 import type { IconSpec } from '@/components/icons';
 import type { ChecklistItem } from '@/domain/notes';
+import { ACTION_WIDTH } from '@/features/home/components/constants';
+import type { NoteMenuActionKey, NoteMenuIcon } from './note-menu';
 import { space } from '@/theme';
 
 /** Icons a category can use, keyed by the string stored on the category. */
@@ -82,8 +84,33 @@ export const DRAG_HANDLE_STRIP_WIDTH = 64;
 /** The header sort button's glyph, in points. */
 export const SORT_ICON_SIZE = 20;
 
-/** A note row's accessibility actions (VoiceOver / TalkBack rotor), by action name. */
-export const ROW_ACTIONS = { more: 'moreActions', up: 'moveUp', down: 'moveDown' } as const;
+/** A note row's swipe: how stiff it feels, and how far it must go to pin (right) or stay open on Archive / Delete (left). */
+export const NOTE_SWIPE_FRICTION = 1.6;
+export const NOTE_PIN_SWIPE_THRESHOLD = ACTION_WIDTH * 0.8;
+export const NOTE_ACTIONS_SWIPE_THRESHOLD = ACTION_WIDTH * 0.6;
+/**
+ * The room the swipe actions take behind a row: Pin on the left, Archive + Delete on the right. Until a row's first
+ * swipe only this empty room is drawn (the swipe measures it as the pan starts), so a long list mounts fast.
+ */
+export const NOTE_PIN_ACTION_WIDTH = ACTION_WIDTH;
+export const NOTE_SWIPE_ACTIONS_WIDTH = ACTION_WIDTH * 2;
+
+/** A note row's Move up / down accessibility actions (VoiceOver / TalkBack rotor), by action name. */
+export const ROW_ACTIONS = { up: 'moveUp', down: 'moveDown' } as const;
+
+/** The note context menu's icons: an SF Symbol on iOS, a Material Symbols Rounded vector drawable on Android. */
+export const NOTE_MENU_ICONS = {
+  pin: { ios: 'pin', android: require('../../../assets/icons/push_pin.xml') },
+  unpin: { ios: 'pin.slash', android: require('../../../assets/icons/keep_off.xml') },
+  makeReminder: { ios: 'alarm', android: require('../../../assets/icons/alarm.xml') },
+  archive: { ios: 'archivebox', android: require('../../../assets/icons/archive.xml') },
+  unarchive: { ios: 'tray.and.arrow.up', android: require('../../../assets/icons/unarchive.xml') },
+  delete: { ios: 'trash', android: require('../../../assets/icons/delete.xml') },
+} as const satisfies Record<NoteMenuActionKey, NoteMenuIcon>;
+/** The Android menu's icons, in dp. */
+export const NOTE_MENU_ICON_SIZE = 24;
+/** The Android menu's popup: unclipped, so with edge-to-edge a menu near the bottom stays attached to its row. */
+export const MENU_POPUP = { clippingEnabled: false } as const;
 
 /** The editor saves this long after the last keystroke, in ms. */
 export const AUTOSAVE_DELAY_MS = 500;

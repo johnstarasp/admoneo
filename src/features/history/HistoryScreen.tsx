@@ -10,7 +10,7 @@ import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import { openReminder } from '@/features/home/home-navigation';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { searchBarColors, space, useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { HistoryEmpty } from './components/HistoryEmpty';
 import { HistoryFilter } from './components/HistoryFilter';
@@ -66,13 +66,13 @@ export const HistoryScreen = ({
           value={query}
           onChangeText={onChangeQuery}
           placeholder={searchPlaceholder}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.searchPlaceholder}
           accessibilityLabel={t('history.searchPlaceholder')}
           returnKeyType="search"
           submitBehavior="blurAndSubmit" // Search closes the keyboard so the results are in view
           onSubmitEditing={onSubmitSearch}
           clearButtonMode="while-editing"
-          style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
+          style={[typography.body, styles.search, { backgroundColor: colors.searchField, color: colors.text }]}
         />
       )}
       <HistoryFilter value={filter} onChange={onChangeFilter} />
@@ -87,6 +87,7 @@ export const HistoryScreen = ({
             headerSearchBarOptions: {
               ref: searchBarRef,
               placeholder: searchPlaceholder,
+              ...searchBarColors(colors),
               autoCapitalize: 'none',
               onChangeText: (e) => onChangeQuery(e.nativeEvent.text),
               onSearchButtonPress,
@@ -95,7 +96,7 @@ export const HistoryScreen = ({
           }}
         />
       ) : null}
-      <FlashList
+      <FlashList {...NO_SCROLL_BARS}
         data={data}
         renderItem={renderItem}
         keyExtractor={historyKeyOf}

@@ -2,6 +2,9 @@ appId: com.johnstarasp.reminderapp
 # Open the filter sheet, tick (or untick) ITEM (a category, No category, Archived, All notes), and close with Done.
 ---
 - runFlow: notes-filter-open.yaml
+- scrollUntilVisible:
+    element: ${ITEM}
+    direction: DOWN
 - tapOn: ${ITEM}
 - tapOn: "Done"
 - waitForAnimationToEnd

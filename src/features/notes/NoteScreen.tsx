@@ -4,7 +4,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import type { NoteCategory } from '@/domain/notes';
 import { useT } from '@/i18n';
-import { useTheme } from '@/theme';
+import { useTheme, NO_SCROLL_BARS } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
 import { ChecklistScrollView } from './checklist-scroll-view';
@@ -100,7 +100,7 @@ export const NoteScreen = ({
         onSave={onSave}
         canSave={canSave}
       />
-      <KeyboardAwareScrollView
+      <KeyboardAwareScrollView {...NO_SCROLL_BARS}
         testID="note-scroll"
         // A checklist's reorderable list needs this scroll container around it. Always the same one: the keyboard
         // controller tracks the first scroll view it sees, so it must never be swapped on a convert.

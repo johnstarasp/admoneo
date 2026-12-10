@@ -6,7 +6,6 @@ import {
   ALL_NOTES,
   arrangeNotes,
   categoryForNewNote,
-  displayTitle,
   prunedFilter,
   toggleArchived,
   toggleCategory,
@@ -16,14 +15,13 @@ import {
   type NotesFilter,
   type NotesSort,
 } from '@/domain/notes';
-import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import type { NoteSection } from '@/services/note-service';
 import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
-import { confirmDeleteNote, showNoteActions } from './note-actions';
+import type { NoteActionHandlers } from './note-menu';
 import { openNewNote, openNewReminderFromNote, openNote } from './notes-navigation';
 
 export type NotesViewModel = {
@@ -67,7 +65,8 @@ export type NotesViewModel = {
   upcomingNoteIds: ReadonlySet<string>;
   /** Opens a new text note, stored only when Save is pressed, in `newNoteCategoryId`. */
   addNote: () => void;
-  onLongPress: (note: Note) => void;
+  /** Pin / Unpin, Make reminder, Archive / Unarchive, Delete (asks first): a row's swipe, menu and accessibility actions. Stable identity. */
+  noteActions: NoteActionHandlers;
 };
 
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
@@ -112,7 +111,6 @@ const report = (op: string) => (e: unknown) => telemetry.captureException(e, { o
 
 export const useNotesViewModel = (): NotesViewModel => {
   const { notes: service, service: reminders } = useServices();
-  const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
   const [chosenFilter, setChosenFilter] = useState<NotesFilter>(ALL_NOTES);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -206,26 +204,23 @@ export const useNotesViewModel = (): NotesViewModel => {
   const newNoteCategoryId = categoryForNewNote(filter);
   const addNote = useCallback(() => openNewNote(newNoteCategoryId), [newNoteCategoryId]);
 
-  const onLongPress = useCallback(
-    (note: Note) => {
-      const heading = displayTitle(note) || t('notes.untitled');
-      showNoteActions(note, heading, t, {
-        onTogglePin: () => {
-          service.pin(note.id, !note.pinned).catch(report('notes.pin'));
-          if (!note.pinned) analytics.event('note_pinned');
-        },
-        onMakeReminder: () => openNewReminderFromNote(note.id),
-        onToggleArchive: () => {
-          service.archive(note.id, !note.archived).catch(report('notes.archive'));
-          if (!note.archived) analytics.event('note_archived');
-        },
-        onDelete: () =>
-          confirmDeleteNote(heading, t, () => {
-            service.remove(note.id).catch(report('notes.remove'));
-          }),
-      });
-    },
-    [service, t],
+  const noteActions = useMemo<NoteActionHandlers>(
+    () => ({
+      onTogglePin: (note) => {
+        service.pin(note.id, !note.pinned).catch(report('notes.pin'));
+        if (!note.pinned) analytics.event('note_pinned');
+      },
+      onMakeReminder: (note) => openNewReminderFromNote(note.id),
+      onToggleArchive: (note) => {
+        service.archive(note.id, !note.archived).catch(report('notes.archive'));
+        if (!note.archived) analytics.event('note_archived');
+      },
+      // Deletes at once: the Notes screen confirms first.
+      onDelete: (note) => {
+        service.remove(note.id).catch(report('notes.remove'));
+      },
+    }),
+    [service],
   );
 
   return {
@@ -257,6 +252,6 @@ export const useNotesViewModel = (): NotesViewModel => {
     openNote,
     upcomingNoteIds,
     addNote,
-    onLongPress,
+    noteActions,
   };
 };

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { AddButtonContainer } from './components/AddButtonContainer';
 import { DiagnosticsConsentCard } from './components/DiagnosticsConsentCard';
@@ -97,7 +97,7 @@ export const HomeScreen = ({
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <FlashList
+      <FlashList {...NO_SCROLL_BARS}
         data={data}
         renderItem={renderItem}
         keyExtractor={homeKeyOf}

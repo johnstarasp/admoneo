@@ -5,7 +5,7 @@ const ROLES: ColorRole[] = [
   'tint', 'onTint', 'background', 'card', 'cardPressed', 'text', 'textMuted', 'separator',
   'alarm', 'notification', 'repeat', 'done', 'overdue', 'heroBackground', 'onHero',
   'onHeroMuted', 'heroAction', 'chipAlarmBg', 'chipNotificationBg', 'chipRepeatBg',
-  'switchThumb', 'switchTrackOff',
+  'switchThumb', 'switchTrackOff', 'searchField', 'searchPlaceholder',
 ];
 
 const HEX = /^#[0-9A-F]{6}$/;
@@ -68,6 +68,40 @@ describe('getColors', () => {
         });
       }
     });
+  });
+
+  // Android searches in a field in the list, drawn with the theme's searchPlaceholder on searchField.
+  it('Android: keeps the in-list search placeholder readable on the search field (>=4.5:1), light and dark', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const highContrast of [false, true]) {
+        const c = getColors(scheme, { platform: 'android', highContrast });
+        expect(contrastRatio(c.searchPlaceholder, c.searchField)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('Android dark: makes the search placeholder brighter than other muted text, and the field a solid lifted surface', () => {
+    const c = getColors('dark', { platform: 'android', highContrast: false });
+    expect(contrastRatio(c.searchPlaceholder, c.searchField)).toBeGreaterThan(contrastRatio(c.textMuted, c.searchField));
+    expect(c.searchField).toBe(c.cardPressed);
+  });
+
+  // iOS's native header search bar only takes the field colour: UIKit draws the placeholder and magnifier itself.
+  // These are the greys it draws (sampled from iPhone 17 / iOS 26 screenshots, with the header in the app's scheme),
+  // so the check is on the pair iOS really shows.
+  it('iOS: UIKit search placeholder grey stays readable on the theme search field (>=4.5:1), light and dark', () => {
+    const uikitPlaceholder = { light: '#737373', dark: '#AAA9B3' } as const;
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const highContrast of [false, true]) {
+        const c = getColors(scheme, { platform: 'ios', highContrast });
+        expect(contrastRatio(uikitPlaceholder[scheme], c.searchField)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('iOS dark: the search field is the solid lifted surface', () => {
+    const c = getColors('dark', { platform: 'ios', highContrast: false });
+    expect(c.searchField).toBe(c.cardPressed);
   });
 
   it('keeps the switch thumb distinguishable from the off track (>=3:1)', () => {

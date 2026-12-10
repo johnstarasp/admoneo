@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
 import { initI18n } from '@/i18n';
-import { ThemeProvider } from '@/theme';
+import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HistoryScreenContainer as HistoryScreen } from '../HistoryScreenContainer';
@@ -16,6 +16,9 @@ jest.mock('@/services/app-services', () => ({ useServices: () => mockServices })
 type ScreenOptions = {
   headerSearchBarOptions?: {
     placeholder?: string;
+    barTintColor?: string;
+    textColor?: string;
+    tintColor?: string;
     ref?: { current: { blur: () => void } | null };
     onSearchButtonPress?: () => void;
   };
@@ -51,10 +54,10 @@ const missed: HomeItem = {
   }),
 };
 
-async function renderScreen() {
+async function renderScreen(preference: ThemePreference = 'light') {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <ThemeProvider preference="light">
+      <ThemeProvider preference={preference}>
         <HistoryScreen />
       </ThemeProvider>
     </SafeAreaProvider>,
@@ -131,6 +134,31 @@ describe('HistoryScreen', () => {
     bar!.ref!.current = { blur };
     bar!.onSearchButtonPress?.();
     expect(blur).toHaveBeenCalledTimes(1);
+  });
+
+  it('iOS dark: the native search bar sits on a solid theme field, so its placeholder and magnifier stay readable', async () => {
+    mockLoad.mockResolvedValue([]);
+    await renderScreen('dark');
+    const dark = getColors('dark', { platform: 'ios', highContrast: false });
+    expect(mockScreenOptions?.headerSearchBarOptions).toMatchObject({
+      barTintColor: dark.searchField,
+      textColor: dark.text,
+      tintColor: dark.tint,
+    });
+  });
+
+  it('Android dark: the search field uses the bright search placeholder on the search field colour', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      mockLoad.mockResolvedValue([]);
+      await renderScreen('dark');
+      const dark = getColors('dark', { platform: 'android', highContrast: false });
+      const search = screen.getByLabelText('Search reminders');
+      expect(search.props.placeholderTextColor).toBe(dark.searchPlaceholder);
+      expect(search).toHaveStyle({ backgroundColor: dark.searchField });
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('Android: the search field shows a Search key that closes the keyboard', async () => {

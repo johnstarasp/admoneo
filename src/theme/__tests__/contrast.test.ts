@@ -28,8 +28,8 @@ describe('palette contrast (>= 4.5:1)', () => {
           // Hero secondary buttons (onHero on heroAction) and the Done pill (heroBackground on onHero).
           expect(contrastRatio(c.onHero, c.heroAction)).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(c.heroBackground, c.onHero)).toBeGreaterThanOrEqual(4.5);
-          // Swipe actions and the done check mark: onTint on done / alarm fills.
-          for (const bg of ['done', 'alarm'] as const) {
+          // Swipe actions and the done check mark: onTint on done / alarm / notification (a note's Archive) fills.
+          for (const bg of ['done', 'alarm', 'notification'] as const) {
             expect(contrastRatio(c.onTint, c[bg])).toBeGreaterThanOrEqual(4.5);
           }
         });

@@ -6,7 +6,6 @@ import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
 import { ALL_NOTES, type Note, type NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
-import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
@@ -228,14 +227,14 @@ describe('useNotesViewModel', () => {
 
     it('keeps onMove and onMoveStep stable across reloads', async () => {
       const { result } = await loaded();
-      const { onMove, onMoveStep, openNote, onLongPress } = result.current;
+      const { onMove, onMoveStep, openNote, noteActions } = result.current;
       await act(async () => result.current.onMove('rest', 1, 0));
       mockNotes.listNotes.mockResolvedValue([...NOTES]);
       await act(async () => notifyChanged());
       expect(result.current.onMove).toBe(onMove);
       expect(result.current.onMoveStep).toBe(onMoveStep);
       expect(result.current.openNote).toBe(openNote);
-      expect(result.current.onLongPress).toBe(onLongPress);
+      expect(result.current.noteActions).toBe(noteActions);
     });
   });
 
@@ -288,94 +287,35 @@ describe('useNotesViewModel', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'w1' } });
   });
 
-  describe('long press (iOS action sheet)', () => {
-    const sheet = () => jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-    const choose = (spy: ReturnType<typeof sheet>, label: string) => {
-      const [options, callback] = spy.mock.calls[0];
-      callback(options.options.indexOf(label));
-    };
-
-    it('offers Pin, Archive, Delete and Cancel for a live note', async () => {
-      const spy = sheet();
+  describe('note actions (swipe, context menu, accessibility)', () => {
+    it('pins and unpins, logging only a pin', async () => {
       const { result } = await loaded();
-      result.current.onLongPress(NOTES[1]);
-      expect(spy.mock.calls[0][0].options).toEqual([
-        en.notes.pin,
-        en.notes.makeReminder,
-        en.notes.archive,
-        en.actions.delete,
-        en.actions.cancel,
-      ]);
-      await act(async () => choose(spy, en.notes.pin));
+      await act(async () => result.current.noteActions.onTogglePin(NOTES[1]));
       expect(mockNotes.pin).toHaveBeenCalledWith('w1', true);
+      await act(async () => result.current.noteActions.onTogglePin(makeNote({ id: 'p', pinned: true, pinnedPosition: 1 })));
+      expect(mockNotes.pin).toHaveBeenCalledWith('p', false);
       expect(loggedEvents()).toEqual([['note_pinned', undefined]]);
     });
 
-    it('offers Unpin for a pinned note, and Archive archives', async () => {
-      const spy = sheet();
+    it('archives and unarchives, logging only an archive', async () => {
       const { result } = await loaded();
-      result.current.onLongPress(makeNote({ id: 'p', pinned: true, pinnedPosition: 1 }));
-      expect(spy.mock.calls[0][0].options[0]).toBe(en.notes.unpin);
-      await act(async () => choose(spy, en.notes.unpin));
-      expect(mockNotes.pin).toHaveBeenCalledWith('p', false);
-      spy.mockClear();
-      result.current.onLongPress(NOTES[0]);
-      await act(async () => choose(spy, en.notes.archive));
+      await act(async () => result.current.noteActions.onToggleArchive(NOTES[0]));
       expect(mockNotes.archive).toHaveBeenCalledWith('h0', true);
+      await act(async () => result.current.noteActions.onToggleArchive(NOTES[4]));
+      expect(mockNotes.archive).toHaveBeenCalledWith('a1', false);
       expect(loggedEvents()).toEqual([['note_archived', undefined]]);
     });
 
     it('Make reminder opens a new reminder linked to the note', async () => {
-      const spy = sheet();
       const { result } = await loaded();
-      result.current.onLongPress(NOTES[1]);
-      await act(async () => choose(spy, en.notes.makeReminder));
+      result.current.noteActions.onMakeReminder(NOTES[1]);
       expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'w1' } });
     });
 
-    it('offers only Unarchive, Delete and Cancel for an archived note', async () => {
-      const spy = sheet();
+    it('deletes (the screen confirms first)', async () => {
       const { result } = await loaded();
-      result.current.onLongPress(NOTES[4]);
-      expect(spy.mock.calls[0][0].options).toEqual([en.notes.unarchive, en.actions.delete, en.actions.cancel]);
-      await act(async () => choose(spy, en.notes.unarchive));
-      expect(mockNotes.archive).toHaveBeenCalledWith('a1', false);
-      expect(mockNotes.pin).not.toHaveBeenCalled();
-    });
-
-    it('confirms before deleting', async () => {
-      const spy = sheet();
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-      const { result } = await loaded();
-      result.current.onLongPress(NOTES[1]);
-      choose(spy, en.actions.delete);
-      expect(mockNotes.remove).not.toHaveBeenCalled();
-      const buttons = alert.mock.calls[0][2] ?? [];
-      await act(async () => buttons.find((b) => b.style === 'destructive')?.onPress?.());
+      await act(async () => result.current.noteActions.onDelete(NOTES[1]));
       expect(mockNotes.remove).toHaveBeenCalledWith('w1');
-    });
-  });
-
-  describe('long press (Android alert)', () => {
-    it('keeps to three buttons: Pin, Make reminder, More actions, then Archive and Delete', async () => {
-      const platform = jest.requireActual<typeof import('react-native')>('react-native').Platform;
-      const original = platform.OS;
-      platform.OS = 'android';
-      try {
-        const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-        const { result } = await loaded();
-        result.current.onLongPress(NOTES[1]);
-        const first = alert.mock.calls[0][2] ?? [];
-        expect(first.map((b) => b.text)).toEqual([en.notes.pin, en.notes.makeReminder, en.notes.moreActions]);
-        first[2].onPress?.();
-        expect((alert.mock.calls[1][2] ?? []).map((b) => b.text)).toEqual([
-          en.actions.cancel,
-          en.notes.archive,
-          en.actions.delete,
-        ]);
-      } finally {
-        platform.OS = original;
-      }
     });
   });
 });

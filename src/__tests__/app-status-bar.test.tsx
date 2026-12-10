@@ -1,4 +1,4 @@
-import { renderRouter } from 'expo-router/testing-library';
+import { act, renderRouter, waitFor } from 'expo-router/testing-library';
 
 import { updateSettings } from '@/data/settings';
 import { appRoutes } from '@test/support/app-routes';
@@ -43,5 +43,37 @@ describe('stack status bar style follows the app theme', () => {
     const styles = screens(screen.toJSON()).map((p) => p.statusBarStyle);
     expect(styles.length).toBeGreaterThan(0);
     expect(styles.every((s) => s === expected)).toBe(true);
+  });
+});
+
+function headerStyles(tree: unknown): unknown[] {
+  const found: unknown[] = [];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node == null || typeof node !== 'object') return;
+    const n = node as JsonNode;
+    if (n.type === 'RNSScreenStackHeaderConfig') found.push(n.props.userInterfaceStyle);
+    n.children?.forEach(walk);
+  };
+  walk(tree);
+  return found;
+}
+
+// Left to the navigation theme the iOS header is always light, and UIKit then kept an already-mounted search bar's
+// placeholder and magnifier dark on the dark field after switching the app to Dark with the system in Light.
+describe('native header appearance follows the app theme (iOS search bar placeholder and magnifier)', () => {
+  it.each(['light', 'dark'] as const)('app theme %s: every header uses the %s interface style', async (theme) => {
+    updateSettings({ theme });
+    const screen = await renderRouter(routes, { initialUrl: '/' });
+    const styles = headerStyles(screen.toJSON());
+    expect(styles.length).toBeGreaterThan(0);
+    expect(styles.every((s) => s === theme)).toBe(true);
+  });
+
+  it('switches the mounted headers when the app theme changes', async () => {
+    updateSettings({ theme: 'light' });
+    const screen = await renderRouter(routes, { initialUrl: '/' });
+    act(() => updateSettings({ theme: 'dark' }));
+    await waitFor(() => expect(headerStyles(screen.toJSON()).every((s) => s === 'dark')).toBe(true));
   });
 });

@@ -16,7 +16,7 @@ import { Text } from '@/components/Text';
 import type { QuickTimeKey } from '@/domain/quick-times';
 import type { AlertMode } from '@/domain/types';
 import { useT } from '@/i18n';
-import { space, useTheme } from '@/theme';
+import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
 import { TEXT_SCALE_CAPS, useTextScale } from '@/theme/useTextScale';
 
 import { AlertModePickerContainer } from './components/AlertModePickerContainer';
@@ -111,7 +111,7 @@ export const EditReminderScreen = ({
       <TopBar title={t(vm.isEdit ? 'edit.titleEdit' : 'edit.titleNew')} onCancel={onClose} save={headerSave} />
 
       {/* Scrolls the focused input clear of the keyboard plus the sticky footer riding on top of it. */}
-      <KeyboardAwareScrollView
+      <KeyboardAwareScrollView {...NO_SCROLL_BARS}
         ref={scrollRef}
         onScroll={onScroll}
         onLayout={onScrollLayout}

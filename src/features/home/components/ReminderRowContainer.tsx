@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AccessibilityActionEvent } from 'react-native';
 import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import {
@@ -83,8 +83,12 @@ export const ReminderRowContainer = memo(
     // Keyed by occurrence, so a recycled row never shows another occurrence's actions as open.
     const actionsOpen = openFor === occId;
 
-    // FlashList recycles row components: never let an open swipe carry over to another occurrence.
-    useEffect(() => {
+    // FlashList recycles row components: never let an open swipe carry over to another occurrence, not even for a frame.
+    // A freshly mounted row starts closed: no reset then.
+    const shownId = useRef(occId);
+    useLayoutEffect(() => {
+      if (shownId.current === occId) return;
+      shownId.current = occId;
       swipeRef.current?.reset();
     }, [occId]);
 

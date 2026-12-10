@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { HomeItem } from '@/domain/home';
@@ -16,8 +16,9 @@ jest.mock('expo-localization', () => ({
 
 // The gesture itself is native; render the row content and the right actions, plus stand-ins for a
 // completed swipe to the right and for opening the right actions with a swipe to the left.
+const mockSwipeReset = jest.fn();
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
-  const { forwardRef } = jest.requireActual<typeof import('react')>('react');
+  const { forwardRef, useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   const Swipeable = forwardRef<
     unknown,
@@ -29,8 +30,9 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
     }
   >(function Swipeable(
     { children, renderRightActions, onSwipeableWillOpen, onSwipeableOpen },
-    _ref,
+    ref,
   ) {
+    useImperativeHandle(ref, () => ({ reset: mockSwipeReset, close: jest.fn() }));
     return (
       <View>
         {children}
@@ -111,6 +113,34 @@ describe('ReminderRow', () => {
     await fireEvent.press(screen.getByTestId('swipe-left'));
     expect(screen.getByLabelText('Snooze')).toBeTruthy();
     expect(screen.getByLabelText('Delete')).toBeTruthy();
+  });
+
+  it('does not reset a freshly mounted row: it starts closed', async () => {
+    mockSwipeReset.mockClear();
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
+    expect(mockSwipeReset).not.toHaveBeenCalled();
+  });
+
+  it('closes a recycled row before it is drawn with another occurrence, so it never shows open for a frame', async () => {
+    const resetsBeforeDraw: number[] = [];
+    const FrameProbe = ({ id }: { id: string }) => {
+      useLayoutEffect(() => {
+        resetsBeforeDraw.push(mockSwipeReset.mock.calls.length);
+      }, [id]);
+      return null;
+    };
+    const row = (id: string) =>
+      wrap(
+        <>
+          <ReminderRow item={makeItem({ id })} isOverdue={false} showDay={false} isLast {...handlers()} />
+          <FrameProbe id={id} />
+        </>,
+      );
+    const { rerender } = await render(row('r1@1'));
+    const before = mockSwipeReset.mock.calls.length;
+    resetsBeforeDraw.length = 0;
+    await rerender(row('r1@2'));
+    expect(resetsBeforeDraw).toEqual([before + 1]);
   });
 
   it('marks an overdue row in its accessibility label', async () => {

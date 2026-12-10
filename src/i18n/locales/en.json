@@ -387,7 +387,7 @@
       "button": "Filter: {{label}}"
     },
     "editCategories": "Edit categories",
-    "tip": "Press and hold a note to pin, archive or delete it.",
+    "tip": "Swipe a note to pin, archive or delete it. Press and hold for more.",
     "gotIt": "Got it",
     "emptyTitle": "No notes yet",
     "emptyBody": "Tap + to write your first note.",
@@ -403,6 +403,7 @@
     "unpin": "Unpin",
     "archive": "Archive",
     "unarchive": "Unarchive",
+    "swipeUnarchive": "Unarchive",
     "deleteConfirmTitle": "Delete note?",
     "deleteConfirmMessage": "“{{title}}” will be deleted.",
     "addNote": "Add note",

@@ -9,7 +9,7 @@ import { AlertModePickerContainer } from '@/features/edit/components/AlertModePi
 import { Chip } from '@/features/edit/components/Chip';
 import { SNOOZE_OPTIONS } from '@/features/edit/constants';
 import { useT } from '@/i18n';
-import { useTheme } from '@/theme';
+import { useTheme, NO_SCROLL_BARS } from '@/theme';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSectionContainer } from './components/AccountSectionContainer';
@@ -45,7 +45,7 @@ export const SettingsScreen = ({
   const { settings } = vm;
 
   return (
-    <ScrollView
+    <ScrollView {...NO_SCROLL_BARS}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[styles.content, { paddingBottom: listBottomPadding(Platform.OS, insets.bottom) }]}>
       <Section title={t('settings.account')}>

@@ -4,6 +4,9 @@ import { useReorderableDrag } from 'react-native-reorderable-list';
 import type { Note, NoteCategory } from '@/domain/notes';
 import type { NoteSection } from '@/services/note-service';
 
+import type { NoteActionHandlers } from '../note-menu';
+import type { SwipeGroup } from '../use-swipe-group';
+
 import { sameCategory } from './note-row-props';
 import { NoteRowContainer } from './NoteRowContainer';
 
@@ -16,7 +19,8 @@ type DraggableNoteRowContainerProps = {
   isFirst: boolean;
   isLast: boolean;
   onOpen: (id: string) => void;
-  onLongPress: (note: Note) => void;
+  noteActions: NoteActionHandlers;
+  swipeGroup: SwipeGroup;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
 };
 
@@ -36,6 +40,8 @@ const DraggableNoteRow = ({ canDrag, onMoveStep, ...row }: DraggableNoteRowConta
 const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainerProps): boolean =>
   a.note.id === b.note.id &&
   a.note.updatedAt === b.note.updatedAt &&
+  a.note.pinned === b.note.pinned &&
+  a.note.archived === b.note.archived &&
   sameCategory(a.category, b.category) &&
   a.canDrag === b.canDrag &&
   a.hasUpcomingReminder === b.hasUpcomingReminder &&
@@ -43,7 +49,8 @@ const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainer
   a.isFirst === b.isFirst &&
   a.isLast === b.isLast &&
   a.onOpen === b.onOpen &&
-  a.onLongPress === b.onLongPress &&
+  a.noteActions === b.noteActions &&
+  a.swipeGroup === b.swipeGroup &&
   a.onMoveStep === b.onMoveStep;
 
 export const DraggableNoteRowContainer = memo(DraggableNoteRow, sameRow);

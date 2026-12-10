@@ -38,12 +38,12 @@ export const NotesListHeader = ({
           value={query}
           onChangeText={onChangeQuery}
           placeholder={searchPlaceholder}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.searchPlaceholder}
           accessibilityLabel={t('notes.searchPlaceholder')}
           returnKeyType="search"
           submitBehavior="blurAndSubmit"
           clearButtonMode="while-editing"
-          style={[typography.body, styles.search, { backgroundColor: colors.cardPressed, color: colors.text }]}
+          style={[typography.body, styles.search, { backgroundColor: colors.searchField, color: colors.text }]}
         />
       )}
       <FilterButton label={filterLabel.text} icon={filterLabel.icon} color={filterLabel.color} onPress={onOpenFilter} />

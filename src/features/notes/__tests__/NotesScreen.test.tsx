@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef, type ComponentProps } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
@@ -7,20 +8,30 @@ import type { SearchBarCommands } from 'react-native-screens';
 import { ALL_NOTES, type NotesSort } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
-import { ThemeProvider } from '@/theme';
+import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 import { listHolding } from '@test/support/reorderable-list-mock';
 
 import { NotesScreen } from '../NotesScreen';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+let mockScreenOptions: { headerSearchBarOptions?: Record<string, unknown> } | undefined;
+jest.mock('expo-router', () => ({
+  Stack: {
+    Screen: ({ options }: { options: { headerSearchBarOptions?: Record<string, unknown> } }) => {
+      mockScreenOptions = options;
+      return null;
+    },
+  },
+}));
 jest.mock('expo-symbols', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { SymbolView: (props: { name: { ios: string } }) => <View testID={`symbol-${props.name.ios}`} /> };
 });
 // The drag list needs native gesture refs; in Jest it renders its items as a plain column.
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
+// The swipe gesture is native: a stand-in renders both action sides and fakes the swipes.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock'));
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -69,7 +80,8 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onEditCategories: jest.fn(),
   onDismissTip: jest.fn(),
   onOpenNote: jest.fn(),
-  onLongPressNote: jest.fn(),
+  noteActions: { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() },
+  swipeGroup: { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() },
   onMove: jest.fn(),
   onMoveStep: jest.fn(),
   onAdd: jest.fn(),
@@ -77,11 +89,11 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   ...over,
 });
 
-const renderScreen = (props: Props) =>
+const renderScreen = (props: Props, preference: ThemePreference = 'light') =>
   render(
     <GestureHandlerRootView>
       <SafeAreaProvider initialMetrics={metrics}>
-        <ThemeProvider preference="light">
+        <ThemeProvider preference={preference}>
           <NotesScreen {...props} />
         </ThemeProvider>
       </SafeAreaProvider>
@@ -144,13 +156,79 @@ describe('NotesScreen', () => {
     expect(screen.getByLabelText(/Trip.*3 of 8 done.*reminder set/)).toBeTruthy();
   });
 
-  it('opens a note on press and reports a long press', async () => {
+  it('opens a note on press', async () => {
     const props = baseProps();
     await renderScreen(props);
     await fireEvent.press(screen.getByText('Milk'));
     expect(props.onOpenNote).toHaveBeenCalledWith('g1');
-    await fireEvent(screen.getByText('Milk'), 'longPress');
-    expect(props.onLongPressNote).toHaveBeenCalledWith(milk);
+  });
+
+  describe('swipe actions', () => {
+    const rowOf = (id: string) => within(screen.getByTestId(`note-row-${id}`));
+
+    it.each(SORTS)('(%s) a full swipe right pins the note; a pinned note unpins', async (sort) => {
+      const props = baseProps({ sort, pinned: [pinnedNote] });
+      await renderScreen(props);
+      expect(rowOf('g1').getByTestId('swipe-left-actions')).toBeTruthy();
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
+      expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
+      await fireEvent.press(rowOf('p1').getByTestId('swipe-right'));
+      // The Pin / Unpin behind the swipe is only a visual: VoiceOver / TalkBack reach Pin through the row's actions.
+      expect(rowOf('g1').getByText(en.notes.pin, { includeHiddenElements: true })).toBeTruthy();
+      expect(rowOf('p1').getByText(en.notes.unpin, { includeHiddenElements: true })).toBeTruthy();
+      expect(rowOf('g1').queryByText(en.notes.pin)).toBeNull();
+    });
+
+    it.each(SORTS)('(%s) a swipe left reveals Archive and Delete, and keeps only this row open', async (sort) => {
+      const props = baseProps({ sort });
+      await renderScreen(props);
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-left'));
+      expect(props.swipeGroup.willOpen).toHaveBeenCalledTimes(1);
+      await fireEvent.press(rowOf('g1').getByRole('button', { name: en.notes.archive }));
+      expect(props.noteActions.onToggleArchive).toHaveBeenCalledWith(milk);
+      await fireEvent.press(rowOf('g1').getByRole('button', { name: en.actions.delete }));
+      expect(props.noteActions.onDelete).toHaveBeenCalledWith(milk);
+    });
+
+    it('an archived note: no swipe right; a swipe left reveals Unarchive and Delete', async () => {
+      const old = makeNote({ id: 'a1', title: 'Old', archived: true });
+      const props = baseProps({ rest: [old] });
+      await renderScreen(props);
+      expect(rowOf('a1').queryByTestId('swipe-left-actions')).toBeNull();
+      await fireEvent.press(rowOf('a1').getByTestId('swipe-left'));
+      await fireEvent.press(rowOf('a1').getByRole('button', { name: en.notes.swipeUnarchive }));
+      expect(props.noteActions.onToggleArchive).toHaveBeenCalledWith(old);
+    });
+
+    it('touching another row closes the open one (before a tap or a press-and-hold menu)', async () => {
+      const props = baseProps();
+      await renderScreen(props);
+      await fireEvent(screen.getByText('Milk'), 'pressIn');
+      expect(props.swipeGroup.closeOpen).toHaveBeenCalled();
+    });
+
+    it('hides the swipe-left actions from VoiceOver / TalkBack until the row is open', async () => {
+      await renderScreen(baseProps());
+      expect(screen.queryByRole('button', { name: en.notes.archive })).toBeNull();
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-left'));
+      expect(screen.getByRole('button', { name: en.notes.archive })).toBeTruthy();
+    });
+
+    it('with large text, the actions show only their icons and keep their labels for assistive tech', async () => {
+      mockFontScale = 2;
+      await renderScreen(baseProps());
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-left'));
+      expect(rowOf('g1').queryByText(en.notes.archive)).toBeNull();
+      expect(rowOf('g1').getByRole('button', { name: en.notes.archive })).toBeTruthy();
+      expect(rowOf('g1').queryByText(en.notes.pin)).toBeNull();
+    });
+
+    it('in My order, a swipe never starts on the drag handle', async () => {
+      await renderScreen(baseProps({ sort: 'manual', canDrag: true }));
+      expect(JSON.parse(rowOf('g1').getByTestId('swipeable').props.accessibilityHint)).toEqual({ right: -64 });
+      await renderScreen(baseProps({ sort: 'newest' }));
+      expect(JSON.parse(rowOf('g1').getByTestId('swipeable').props.accessibilityHint)).toBeNull();
+    });
   });
 
   it('shows the tip with Got it', async () => {
@@ -205,6 +283,36 @@ describe('NotesScreen', () => {
     expect(listHolding('g1').panGesture).toBe(dragPans.rest);
   });
 
+  it('in My order, keeps the page under the header while a row is lifted (insets do not follow scrollEnabled)', async () => {
+    // The drag turns the page's scrolling off; with "automatic" insets iOS then drops the header's top inset and
+    // the list jumps up under the search header, leaving the lifted row a thin strip.
+    await renderScreen(baseProps({ sort: 'manual', canDrag: true }));
+    expect(screen.getByTestId('notes-list').props.contentInsetAdjustmentBehavior).toBe('always');
+  });
+
+  it('iOS dark: the native search bar sits on a solid theme field, so its placeholder and magnifier stay readable', async () => {
+    await renderScreen(baseProps(), 'dark');
+    const dark = getColors('dark', { platform: 'ios', highContrast: false });
+    expect(mockScreenOptions?.headerSearchBarOptions).toMatchObject({
+      barTintColor: dark.searchField,
+      textColor: dark.text,
+      tintColor: dark.tint,
+    });
+  });
+
+  it('Android dark: the search field uses the bright search placeholder on the search field colour', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await renderScreen(baseProps(), 'dark');
+      const dark = getColors('dark', { platform: 'android', highContrast: false });
+      const search = screen.getByLabelText(en.notes.searchPlaceholder);
+      expect(search.props.placeholderTextColor).toBe(dark.searchPlaceholder);
+      expect(search).toHaveStyle({ backgroundColor: dark.searchField });
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
   it('reports a drop in My order with its section and indexes', async () => {
     const props = baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] });
     await renderScreen(props);
@@ -220,29 +328,44 @@ describe('NotesScreen', () => {
     const act11y = (label: string, actionName: string) =>
       fireEvent(screen.getByLabelText(label), 'accessibilityAction', { nativeEvent: { actionName } });
 
-    it('offers More actions, and Move up / down within the section while dragging is on', async () => {
+    it('offers the note actions, and Move up / down within the section while dragging is on', async () => {
       const props = baseProps({ sort: 'manual', canDrag: true });
       await renderScreen(props);
-      expect(actionsOf('Quarterly report, Work')).toEqual([en.notes.moreActions, en.notes.moveDown]);
-      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions, en.notes.moveUp]);
+      const live = [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
+      expect(actionsOf('Quarterly report, Work')).toEqual([...live, en.notes.moveDown]);
+      expect(actionsOf('Milk, Shop')).toEqual([...live, en.notes.moveUp]);
       await act11y('Milk, Shop', 'moveUp');
       expect(props.onMoveStep).toHaveBeenCalledWith('rest', 'g1', -1);
       await act11y('Quarterly report, Work', 'moveDown');
       expect(props.onMoveStep).toHaveBeenCalledWith('rest', 'w1', 1);
-      await act11y('Milk, Shop', 'moreActions');
-      expect(props.onLongPressNote).toHaveBeenCalledWith(milk);
+      await act11y('Milk, Shop', 'pin');
+      expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
+      await act11y('Milk, Shop', 'makeReminder');
+      expect(props.noteActions.onMakeReminder).toHaveBeenCalledWith(milk);
+      await act11y('Milk, Shop', 'archive');
+      expect(props.noteActions.onToggleArchive).toHaveBeenCalledWith(milk);
+      await act11y('Milk, Shop', 'delete');
+      expect(props.noteActions.onDelete).toHaveBeenCalledWith(milk);
     });
 
-    it('offers only More actions when dragging is off', async () => {
+    it('offers no moves when dragging is off', async () => {
+      const live = [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
       await renderScreen(baseProps({ sort: 'manual', canDrag: false }));
-      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions]);
+      expect(actionsOf('Milk, Shop')).toEqual(live);
       await renderScreen(baseProps({ sort: 'newest' }));
-      expect(actionsOf('Milk, Shop')).toEqual([en.notes.moreActions]);
+      expect(actionsOf('Milk, Shop')).toEqual(live);
     });
 
-    it('keeps a single pinned note without moves', async () => {
-      await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] }));
-      expect(actionsOf(`Wifi password, ${en.notes.pinnedNote}`)).toEqual([en.notes.moreActions]);
+    it('a pinned note offers Unpin; an archived note only Unarchive and Delete', async () => {
+      const old = makeNote({ id: 'a1', title: 'Old', archived: true });
+      await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote], rest: [old] }));
+      expect(actionsOf(`Wifi password, ${en.notes.pinnedNote}`)).toEqual([
+        en.notes.unpin,
+        en.notes.makeReminder,
+        en.notes.archive,
+        en.actions.delete,
+      ]);
+      expect(actionsOf('Old')).toEqual([en.notes.unarchive, en.actions.delete]);
     });
   });
 });

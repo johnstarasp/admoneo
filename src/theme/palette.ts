@@ -25,12 +25,17 @@ export type PaletteValues = {
   readonly chipAlarmBg: Pair;
   readonly chipNotificationBg: Pair;
   readonly chipRepeatBg: Pair;
+  /** Search field fill: white on iOS (as the native bar), lavender on Android (as before); a lifted solid surface in dark. */
+  readonly searchField: { readonly ios: Pair; readonly android: Pair };
 };
 
 /** Shared neutrals. */
 export const neutrals = {
   white: '#FFFFFF',
   black: '#000000',
+
+  /** Dims the screen behind a bottom sheet (black at 40%). */
+  scrim: '#00000066',
 
   /** Switch off-state track; >=3:1 against the white thumb (WCAG 1.4.11). */
   switchTrackOff: { light: '#8E8E93', dark: '#636366' },
@@ -41,6 +46,16 @@ export const neutrals = {
     dark: '#AEAEB2',
     darkHighContrast: '#D1D1D6',
   },
+  /**
+   * Android's in-list search field placeholder: brighter than textMuted in dark so an empty field reads clearly. iOS's
+   * native header search bar cannot take it (UIKit draws its own placeholder grey).
+   */
+  searchPlaceholder: {
+    light: '#5A5A5F',
+    lightHighContrast: '#48484A',
+    dark: '#C7C7CC',
+    darkHighContrast: '#E5E5EA',
+  },
   separator: {
     light: '#C6C6C8',
     lightHighContrast: '#8E8E93',
@@ -48,6 +63,9 @@ export const neutrals = {
     darkHighContrast: '#636366',
   },
 } as const;
+
+/** Dims the screen behind a bottom sheet. */
+export const scrim = neutrals.scrim;
 
 const ink = '#1C1C1E';
 const inkSoft = '#3A3A3C';
@@ -72,6 +90,7 @@ export const palette: PaletteValues = {
   chipAlarmBg: { light: '#FFE5E3', dark: '#3D1B19' },
   chipNotificationBg: { light: '#E6E6FF', dark: '#2A2750' },
   chipRepeatBg: { light: '#EFE3F7', dark: '#36264A' },
+  searchField: { ios: { light: '#FFFFFF', dark: '#2A2740' }, android: { light: '#E6E6FF', dark: '#2A2740' } },
 };
 
 /**
