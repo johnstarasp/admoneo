@@ -124,6 +124,19 @@ describe('SettingsScreen', () => {
     expect(mockVm.setDiagnosticsEnabled).toHaveBeenCalledWith(true);
   });
 
+  it('gives the diagnostics switch an id, so UI tests reach it on Android too (no "0"/"1" value text there)', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('diagnostics-switch')).toBe(
+      screen.getByRole('switch', { name: en.settings.shareDiagnostics }),
+    );
+  });
+
   it('shows the smoke-test rows only when the build enables them', async () => {
     const ui = (
       <SafeAreaProvider initialMetrics={metrics}>

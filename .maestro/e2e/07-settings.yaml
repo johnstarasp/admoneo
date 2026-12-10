@@ -75,7 +75,8 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
 # Default snooze 5 -> back to 10
 - tapOn: "5 min"
 - tapOn: "10 min"
-# Privacy switch toggle on/off (the Switch exposes its value "0"/"1"; tapping the label does nothing)
+# Privacy switch toggle on/off, by its id (iOS shows its value as "0"/"1", Android has no such text; tapping the
+# label does nothing)
 - scrollUntilVisible:
     element: "Privacy policy"
     direction: DOWN
@@ -85,9 +86,20 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
     element: "Helps fix bugs.*"
     direction: UP
     centerElement: true
-- tapOn: "0"
+- assertVisible:
+    id: diagnostics-switch
+    checked: false
+- tapOn:
+    id: diagnostics-switch
+- assertVisible:
+    id: diagnostics-switch
+    checked: true
 - takeScreenshot: 07l-privacy-on
-- tapOn: "1"
+- tapOn:
+    id: diagnostics-switch
+- assertVisible:
+    id: diagnostics-switch
+    checked: false
 - takeScreenshot: 07m-privacy-off
 - scrollUntilVisible:
     element: "Version.*"
