@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -54,8 +54,8 @@ const NoteRowContainerView = ({
    */
   const [openFor, setOpenFor] = useState<string | null>(null);
 
-  // FlashList recycles row components: never let an open swipe carry over to another note.
-  useEffect(() => {
+  // FlashList recycles row components: never let an open swipe carry over to another note, not even for a frame.
+  useLayoutEffect(() => {
     swipeRef.current?.reset();
   }, [note.id]);
 

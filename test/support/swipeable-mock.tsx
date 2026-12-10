@@ -16,9 +16,11 @@ type SwipeableProps = {
   hitSlop?: unknown;
 };
 
+export const swipeMethods = { close: jest.fn(), openLeft: jest.fn(), openRight: jest.fn(), reset: jest.fn() };
+
 const Swipeable = forwardRef<unknown, SwipeableProps>(
   ({ children, renderLeftActions, renderRightActions, onSwipeableWillOpen, onSwipeableOpen, hitSlop }, ref) => {
-    useImperativeHandle(ref, () => ({ close: jest.fn(), openLeft: jest.fn(), openRight: jest.fn(), reset: jest.fn() }));
+    useImperativeHandle(ref, () => swipeMethods);
     return (
       <View testID="swipeable" accessibilityHint={JSON.stringify(hitSlop ?? null)}>
         {children}
