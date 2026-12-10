@@ -5,6 +5,11 @@ export const MIN_TARGET = 44;
 
 /** A bottom sheet is as tall as its content, but never taller than this share of the screen; its rows scroll then. */
 export const SHEET_MAX_HEIGHT = '75%';
+/**
+ * An action sheet (a few actions under a long title) may grow taller, so at the largest text on a small phone its last
+ * action (Delete) still shows instead of scrolling out of sight.
+ */
+export const ACTION_SHEET_MAX_HEIGHT = '90%';
 
 /** A bottom sheet pads only the bottom edge (home indicator / gesture bar). */
 export const SHEET_EDGES: Edge[] = ['bottom'];

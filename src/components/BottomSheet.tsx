@@ -4,6 +4,7 @@ import {
   Pressable as RNPressable,
   StyleSheet,
   View,
+  type DimensionValue,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
@@ -36,6 +37,8 @@ type BottomSheetProps = {
   onClose: () => void;
   /** iOS: the sheet has finished sliding away. */
   onDismiss?: () => void;
+  /** The sheet's cap, as a share of the screen; 75% when left out. */
+  maxHeight?: DimensionValue;
   /** Slide, or fade with Reduce Motion. */
   animationType: 'slide' | 'fade';
   /** Drags the sheet down from its handle and header. */
@@ -65,6 +68,7 @@ export const BottomSheet = ({
   footer,
   onClose,
   onDismiss,
+  maxHeight,
   animationType,
   headerGesture,
   listGesture,
@@ -97,7 +101,7 @@ export const BottomSheet = ({
           accessibilityViewIsModal
           onAccessibilityEscape={onClose}
           onLayout={onSheetLayout}
-          style={[styles.sheet, { backgroundColor: colors.background }, sheetStyle]}>
+          style={[styles.sheet, { backgroundColor: colors.background }, maxHeight ? { maxHeight } : null, sheetStyle]}>
           {/* Measures its own bottom edge: the screen's insets include the tab bar the sheet covers. */}
           <SafeAreaView testID={`${testID}-body`} edges={SHEET_EDGES} style={styles.safe}>
             <GestureDetector gesture={headerGesture}>

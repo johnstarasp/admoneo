@@ -5,6 +5,7 @@ import { NO_SCROLL_BARS } from '@/theme';
 
 import { styles } from './ActionSheet.styles';
 import { BottomSheetContainer } from './BottomSheetContainer';
+import { ACTION_SHEET_MAX_HEIGHT } from './constants';
 import type { SheetAction } from './sheet-action';
 import { SheetActionRow } from './SheetActionRow';
 import { SheetCancelButton } from './SheetCancelButton';
@@ -51,7 +52,8 @@ export const ActionSheet = <K extends string>({
     divided
     footer={<SheetCancelButton testID={`${testID}-cancel`} label={cancelLabel} onPress={onClose} />}
     onClose={onClose}
-    onDismiss={onDismiss}>
+    onDismiss={onDismiss}
+    maxHeight={ACTION_SHEET_MAX_HEIGHT}>
     {(list) => (
       <Animated.ScrollView {...NO_SCROLL_BARS} {...list} testID={`${testID}-list`} style={styles.list} contentContainerStyle={styles.rows}>
         {actions.map((a) => (

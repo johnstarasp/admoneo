@@ -78,6 +78,11 @@ describe('ActionSheet', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('may grow to 90% of the screen, so a long title at large text leaves its actions in view', async () => {
+    await renderSheet(baseProps());
+    expect(StyleSheet.flatten(screen.getByTestId('demo-sheet').props.style).maxHeight).toBe('90%');
+  });
+
   it('has no header button: Cancel is the footer', async () => {
     await renderSheet(baseProps());
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);

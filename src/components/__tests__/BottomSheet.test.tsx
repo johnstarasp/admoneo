@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 import Animated from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -70,6 +70,13 @@ describe('BottomSheet', () => {
     expect(screen.getByText('Groceries')).toBeTruthy();
     expect(screen.getByText('Cancel row')).toBeTruthy();
     expect(screen.getByText('Pick one').props.numberOfLines).toBe(2);
+  });
+
+  it('is capped at 75% of the screen unless told otherwise', async () => {
+    await renderSheet();
+    expect(StyleSheet.flatten(screen.getByTestId('test-sheet').props.style).maxHeight).toBe('75%');
+    await renderSheet(jest.fn(), { maxHeight: '90%' });
+    expect(StyleSheet.flatten(screen.getByTestId('test-sheet').props.style).maxHeight).toBe('90%');
   });
 
   it('draws a separator under the header only when divided', async () => {

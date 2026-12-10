@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { DimensionValue } from 'react-native';
 
 import { BottomSheet } from './BottomSheet';
 import { useSheetDrag, type SheetListProps } from './use-sheet-drag';
@@ -20,6 +21,8 @@ type BottomSheetContainerProps = {
   onClose: () => void;
   /** iOS: the sheet has finished sliding away. */
   onDismiss?: () => void;
+  /** The sheet's cap, as a share of the screen; 75% when left out. */
+  maxHeight?: DimensionValue;
   /**
    * The rows: an Animated list styled to shrink (`flexGrow: 0, flexShrink: 1`), so it scrolls once the sheet is at
    * its cap. It spreads `list` (scroll events and no top bounce), so a pull down at its top drags the sheet.
@@ -39,6 +42,7 @@ export const BottomSheetContainer = ({
   footer,
   onClose,
   onDismiss,
+  maxHeight,
   children,
 }: BottomSheetContainerProps) => {
   const drag = useSheetDrag(visible, onClose);
@@ -54,6 +58,7 @@ export const BottomSheetContainer = ({
       footer={footer}
       onClose={onClose}
       onDismiss={onDismiss}
+      maxHeight={maxHeight}
       animationType={drag.animationType}
       headerGesture={drag.headerGesture}
       listGesture={drag.listGesture}
