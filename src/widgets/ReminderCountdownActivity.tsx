@@ -4,6 +4,7 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
   monospacedDigit,
   multilineTextAlignment,
   padding,
@@ -34,6 +35,10 @@ export const ReminderCountdownActivity = (
   const island = props.dark;
   const due = environment.isStale === true || Date.now() >= props.fireAt;
   const range = { lower: new Date(props.startedAt), upper: new Date(props.fireAt) };
+  // An hour or more away the timer reads H:MM:SS (or HH:MM:SS), three digits wider than MM:SS: it gets a smaller
+  // size and more room, and may shrink further rather than be cut ("21:57:…"). Literals, not module constants:
+  // this function runs on its own in the widget extension.
+  const hours = props.fireAt - Date.now() >= 3_600_000;
   const type = (size: number, weight: 'medium' | 'semibold' | 'bold', rounded?: boolean) =>
     font({ size, weight, design: rounded ? 'rounded' : 'default' });
   const timer = (size: number, color: string, maxWidth: number) =>
@@ -49,6 +54,7 @@ export const ReminderCountdownActivity = (
           foregroundStyle(color),
           multilineTextAlignment('trailing'),
           lineLimit(1),
+          minimumScaleFactor(0.6),
           frame({ maxWidth, alignment: 'trailing' }),
         ]}
       />
@@ -68,13 +74,13 @@ export const ReminderCountdownActivity = (
           <Text modifiers={[type(17, 'semibold'), foregroundStyle(primary), lineLimit(2)]}>{props.title}</Text>
         </VStack>
         <VStack alignment="trailing" spacing={2}>
-          {timer(30, props.accent, 130)}
+          {hours ? timer(26, props.accent, 150) : timer(30, props.accent, 130)}
           <Text modifiers={[type(13, 'medium'), foregroundStyle(secondary), lineLimit(1)]}>{props.at}</Text>
         </VStack>
       </HStack>
     ),
     compactLeading: bell(island.tint, 14),
-    compactTrailing: timer(15, island.tint, 56),
+    compactTrailing: hours ? timer(14, island.tint, 72) : timer(15, island.tint, 56),
     minimal: bell(island.tint, 13),
     expandedLeading: (
       <HStack spacing={6} modifiers={[padding({ leading: 6, top: 4 })]}>
@@ -86,7 +92,7 @@ export const ReminderCountdownActivity = (
     ),
     expandedTrailing: (
       <VStack alignment="trailing" spacing={0} modifiers={[padding({ trailing: 6, top: 2 })]}>
-        {timer(24, island.tint, 120)}
+        {hours ? timer(22, island.tint, 140) : timer(24, island.tint, 120)}
       </VStack>
     ),
     expandedBottom: (
