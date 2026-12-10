@@ -15,6 +15,15 @@ export const MARK_CAP_LIFT = 0.08;
 export const TITLE_MAX_SCALE = TEXT_SCALE_CAPS.largeTitle;
 
 
+/**
+ * The diagnostics consent card's texts grow only this far at large text sizes (instead of 2×): a one-time ask stays
+ * short, so Home's own content (All clear, Next up) still starts on the first screen of an iPhone SE.
+ */
+export const CONSENT_TEXT_SCALE_CAP_LARGE = 1.5;
+/** At large text its two answers share one row; a long label wraps to this many lines, then shrinks to fit. */
+export const CONSENT_ANSWER_LINES_LARGE = 2;
+export const CONSENT_ANSWER_MIN_SCALE = 0.7;
+
 /** Reminder row checkbox and alert badges, in points at the default text size. */
 export const CHECK = 26;
 export const CHECK_ICON = 18;
