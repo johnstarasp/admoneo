@@ -1,0 +1,14 @@
+appId: com.johnstarasp.reminderapp
+name: Widget Done - the app applies the Done tapped on the widget at its next launch
+# After 19-widget-done-tap.yaml: "Water the plants" is done on Home (under Done today), "Call the bank" is not.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Water the plants.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 19c-home-after-launch

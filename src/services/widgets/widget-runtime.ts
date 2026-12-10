@@ -1,17 +1,19 @@
+import * as AlarmKit from '@modules/alarm-kit';
 import { getCalendars } from 'expo-localization';
 import i18next, { getFixedT } from 'i18next';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { subscribe as subscribeChanges } from '@/data/changes';
 import { getSettings, subscribeSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
 import type { CountdownTrigger } from '@/domain/live-activity';
-import type { WidgetLocale } from '@/widgets/widget-props';
+import type { WidgetExtras, WidgetLocale } from '@/widgets/widget-props';
 
 import type { ReminderService } from '../reminder-service';
 import { getAppVersion } from '../system';
 import { telemetry } from '../telemetry';
-import { WIDGET_LAUNCH_DELAY_MS, WIDGET_WRITE_DEBOUNCE_MS } from './constants';
+import { MIN_INTERACTIVE_WIDGET_IOS, WIDGET_LAUNCH_DELAY_MS, WIDGET_WRITE_DEBOUNCE_MS } from './constants';
+import { getCountdownState } from './countdown-store';
 import { LockScreenCountdown } from './lock-screen-countdown';
 import { nativeBridge, type NativeBridge } from './native-bridge';
 import { WidgetSync } from './widget-sync';
@@ -38,6 +40,16 @@ const currentLocale = (): WidgetLocale => {
   return { lang, t: getFixedT(lang), uses24h: getCalendars()[0]?.uses24hourClock ?? true };
 };
 
+/** What the widget's Done buttons depend on, read at each write (see WidgetExtras). */
+const widgetExtras = (): WidgetExtras => {
+  const countdown = getCountdownState().current?.occurrenceId;
+  return {
+    done: AlarmKit.pendingWidgetDone().map((d) => d.occurrenceId),
+    interactive: Platform.OS === 'ios' && parseFloat(String(Platform.Version)) >= MIN_INTERACTIVE_WIDGET_IOS,
+    ...(countdown ? { countdown } : {}),
+  };
+};
+
 /**
  * One widget write with no app running: a Done or Snooze tapped on an Android notification while the app is closed
  * (the headless notification task). Skipped when unchanged, like every write. Never throws.
@@ -49,7 +61,9 @@ export const writeWidgetsOnce = async ({
 }: Omit<WidgetRuntimeDeps, 'appState'>): Promise<void> => {
   if (bridge.widgets === 'none') return;
   try {
-    new WidgetSync({ bridge, clock, locale: currentLocale, buildId: getAppVersion() }).write(await service.loadWidgetItems());
+    new WidgetSync({ bridge, clock, locale: currentLocale, extras: widgetExtras, buildId: getAppVersion() }).write(
+      await service.loadWidgetItems(),
+    );
   } catch (e) {
     telemetry.captureException(e, { op: 'widgets.writeOnce' });
   }
@@ -78,7 +92,7 @@ export const startWidgetRuntime = ({
       dispose: () => undefined,
     };
   }
-  const widgets = new WidgetSync({ bridge, clock, locale: currentLocale, buildId: getAppVersion() });
+  const widgets = new WidgetSync({ bridge, clock, locale: currentLocale, extras: widgetExtras, buildId: getAppVersion() });
   const countdown = new LockScreenCountdown({
     bridge,
     clock,
@@ -98,10 +112,19 @@ export const startWidgetRuntime = ({
     widgets.write(items);
     return items;
   };
+  // After the countdown changes, the widget's props change only for the reminder it counts down to (no Done on the
+  // widget for it): written again only then (WidgetSync skips an unchanged timeline, so no extra reload otherwise).
+  const afterCountdown = (current: readonly HomeItem[]) => {
+    if (!disposed) widgets.write(current);
+  };
   const run = (trigger: CountdownTrigger) => {
     const fresh = pending || items === null ? load() : Promise.resolve(items);
     fresh
-      .then((current) => (disposed ? undefined : countdown.evaluate(trigger, current)))
+      .then(async (current) => {
+        if (disposed) return;
+        await countdown.evaluate(trigger, current);
+        afterCountdown(current);
+      })
       .catch((e: unknown) => telemetry.captureException(e, { op: 'widgets.run' }));
   };
   const schedule = (delay = WIDGET_WRITE_DEBOUNCE_MS) => {
@@ -135,8 +158,16 @@ export const startWidgetRuntime = ({
 
   return {
     supported: true,
-    startCountdown: async (reminderId) => countdown.startFor(reminderId, await load()),
-    stopCountdown: () => countdown.stop(),
+    startCountdown: async (reminderId) => {
+      const current = await load();
+      const started = await countdown.startFor(reminderId, current);
+      afterCountdown(current);
+      return started;
+    },
+    stopCountdown: async () => {
+      await countdown.stop();
+      if (items) afterCountdown(items);
+    },
     dispose: () => {
       disposed = true;
       clearTimeout(timer);

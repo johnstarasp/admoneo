@@ -117,6 +117,14 @@ describe('app.json widgets config', () => {
     );
   });
 
+  it('adds its extension code after expo-widgets creates the target (plugins listed earlier run later)', () => {
+    const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    for (const plugin of ['./plugins/with-widget-done.js', './plugins/with-widget-fonts.js']) {
+      expect(names.indexOf(plugin)).toBeGreaterThanOrEqual(0);
+      expect(names.indexOf(plugin)).toBeLessThan(names.indexOf('expo-widgets'));
+    }
+  });
+
   it('uses no push (Live Activities run locally) and the App Group group.<bundle id>, iOS only', () => {
     expect(opts.enablePushNotifications).toBeUndefined();
     expect(opts.groupIdentifier).toBe(`group.${appJson.expo.ios.bundleIdentifier}`);
@@ -137,9 +145,8 @@ describe('app.json native locales (widget gallery name and description)', () => 
     const el = jest.requireActual<typeof import('@/i18n/locales/el.json')>('@/i18n/locales/el.json');
     const table = locales?.el.ios['Localizable.strings'] ?? {};
     expect(INITIAL_WIDGET_PROPS.localize).toBe(true);
-    expect(table[INITIAL_WIDGET_PROPS.emptyTitle]).toBe(el.home.emptyTitle);
-    expect(table[INITIAL_WIDGET_PROPS.inline]).toBe(el.home.emptyTitle);
-    expect(table[INITIAL_WIDGET_PROPS.emptyBody]).toBe(el.widget.nothingLeftToday);
+    expect(table[INITIAL_WIDGET_PROPS.allClear]).toBe(el.home.emptyTitle);
+    expect(table[INITIAL_WIDGET_PROPS.nothingLeftToday]).toBe(el.widget.nothingLeftToday);
     expect(table[INITIAL_WIDGET_PROPS.todayShort]).toBe(el.widget.todayShort);
   });
 

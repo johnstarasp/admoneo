@@ -17,45 +17,56 @@ export type WidgetPalette = {
   clear: string;
 };
 
-/** A reminder line: its title, its time ("09:00", or "Tomorrow 09:00" when not today) and the link that opens it. */
-export type WidgetRow = { title: string; time: string; url: string };
+/**
+ * A reminder line: the occurrence it stands for (what Done completes), its title, its time ("09:00", or
+ * "Tomorrow 09:00" when not today), the link that opens it, and whether the widget may offer Done for it.
+ */
+export type WidgetRow = { id: string; title: string; time: string; url: string; doneable: boolean };
 
+/**
+ * The widget's data and words for one timeline entry. The layout works out what to show from them, leaving out the
+ * reminders in `done`: a reminder marked done on the widget leaves every entry at once, before the app has run again
+ * (the app then marks it done in its database and writes a new timeline).
+ */
 export type NextRemindersProps = {
   light: WidgetPalette;
   dark: WidgetPalette;
-  /** Where a tap on the widget goes: Next up's reminder, or Home. */
-  url: string;
-  /** Home's Next up, any day; absent when nothing is ahead. */
-  next?: WidgetRow;
-  /** Next up is today: the Small widget shows it; otherwise the empty state (with `emptyBody` naming it). */
-  nextToday: boolean;
-  /** Up to 3 of today's upcoming reminders, soonest first (Medium). */
-  rows: WidgetRow[];
-  /** "+2 more" when today has more than `rows`; absent otherwise. */
-  more?: string;
+  /** Home, where a tap goes when no reminder is ahead. */
+  homeUrl: string;
+  /** Today's reminders still ahead, soonest first: Next up, then the Medium rows; spares stand in for done ones. */
+  today: WidgetRow[];
+  /** How many reminders are still ahead today, `today` included. */
+  todayTotal: number;
+  /** The first reminder after today, named once today has nothing left; absent when there is none. */
+  later?: WidgetRow;
+  /** The occurrences counted in "left today" (overdue plus still to come today, as on Home). */
+  open: string[];
+  /** Occurrences marked done on the widget that the app has not applied yet. */
+  done: string[];
   /** Width of the Medium rows' time column (wider for "12:00 PM" than for "12:00"). */
   timeWidth: number;
-  /** Left today (overdue plus still to come), as on Home. */
-  count: number;
-  /** "3 left today". */
-  countLabel: string;
+  /** "N left today" for every N from 0 to `open.length` (plural forms worked out by the app). */
+  countLabels: string[];
   /** "left today", under the Medium widget's big number. */
   countCaption: string;
   /** "today", under the circular Lock Screen count. */
   todayShort: string;
-  /** "Today", the Medium widget's heading. */
+  /** "TODAY", the Medium widget's heading. */
   todayTitle: string;
-  /** "Next up". */
+  /** "NEXT UP". */
   nextUpLabel: string;
-  /** "09:00 · Call mom" or "All clear": the inline Lock Screen line. */
+  /** "All clear". */
+  allClear: string;
+  /** "Nothing left today". */
+  nothingLeftToday: string;
+  /** "Nothing else coming up today" (only overdue ones are left). */
+  nothingElseToday: string;
+  /** Templates: "Next: {{when}}", "+{{count}} more", and the inline Lock Screen line "{{time}} · {{title}}". */
+  nextLater: string;
+  more: string;
   inline: string;
-  /** Empty state (nothing upcoming today): "All clear", or "2 left today" when only overdue ones remain. */
-  emptyTitle: string;
-  /** "Next: Tomorrow · 09:00", "Nothing left today" or "Nothing else coming up today". */
-  emptyBody: string;
-  /** The empty state's symbol and its colour: a check in tint, or an exclamation mark in the overdue red. */
-  emptyIcon: 'checkmark.circle.fill' | 'exclamationmark.circle.fill';
-  emptyTone: 'tint' | 'overdue';
+  /** "Done": the Done button's accessibility label. */
+  doneLabel: string;
   /**
    * Only in the build-time initial props (English): the All clear strings are keys the widget looks up in its own
    * Localizable.strings, so the gallery preview and a widget added before the app ever ran follow the iPhone's
@@ -88,16 +99,19 @@ export type CountdownProps = {
  * (modules/home-widgets) shows the last entry whose `at` has come, so it is right whenever Android draws it, even
  * with the app closed. Plain JSON (it travels as a string), so no `null` values either.
  */
+/** A reminder line on the Android widgets (no Done there): its title, its time and the link that opens it. */
+export type AndroidWidgetRow = Pick<WidgetRow, 'title' | 'time' | 'url'>;
+
 export type AndroidWidgetEntry = {
   at: number;
   /** Where a tap on the widget goes: Next up's reminder, or the app. */
   url: string;
   /** Home's Next up, any day; absent when nothing is ahead. */
-  next?: WidgetRow;
+  next?: AndroidWidgetRow;
   /** Next up is today: the small layout shows it; otherwise the empty state (with `emptyBody` naming it). */
   nextToday: boolean;
   /** Up to 3 of today's upcoming reminders, soonest first (the wide layout). */
-  rows: WidgetRow[];
+  rows: AndroidWidgetRow[];
   /** "+2 more"; absent otherwise. */
   more?: string;
   /** "3 left today" (overdue plus still to come, as on Home). */

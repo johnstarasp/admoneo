@@ -6,6 +6,7 @@ import type {
   AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,
+  WidgetDoneTap,
 } from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
 
@@ -17,6 +18,7 @@ export type {
   AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,
+  WidgetDoneTap,
 } from './AlarmKit.types';
 
 /**
@@ -133,4 +135,30 @@ export function addActionListener(cb: (a: AlarmAction) => void): { remove(): voi
     const action = toAlarmAction(raw);
     if (action) cb(action);
   });
+}
+
+/** Narrows one native widget-done entry; anything malformed is dropped. */
+export function toWidgetDoneTap(raw: unknown): WidgetDoneTap | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { occurrenceId, at } = raw as Record<string, unknown>;
+  if (typeof occurrenceId !== 'string' || occurrenceId.length === 0) return null;
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  return { occurrenceId, at };
+}
+
+/**
+ * iOS: the Done taps on the widget the app has not applied yet, oldest first. Native has already cancelled their
+ * notifications and alarms. Not cleared by reading: call `clearWidgetDone` once each is applied. Synchronous (one
+ * App Group read), so the alert plan can leave them out before anything is scheduled again.
+ */
+export function pendingWidgetDone(): WidgetDoneTap[] {
+  const mod = Platform.OS === 'ios' ? native() : null;
+  if (typeof mod?.pendingWidgetDone !== 'function') return [];
+  return mod.pendingWidgetDone().map(toWidgetDoneTap).filter((d): d is WidgetDoneTap => d !== null);
+}
+
+/** iOS: forgets Done taps on the widget that have been applied. */
+export function clearWidgetDone(occurrenceIds: string[]): void {
+  const mod = Platform.OS === 'ios' ? native() : null;
+  if (occurrenceIds.length > 0 && typeof mod?.clearWidgetDone === 'function') mod.clearWidgetDone(occurrenceIds);
 }

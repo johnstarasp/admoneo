@@ -54,16 +54,28 @@ describe('widgetStateAt', () => {
   const now = t(2026, 12, 10, 12);
 
   it('is empty on an empty day', () => {
-    expect(widgetStateAt([], now)).toEqual({ next: null, upcomingToday: [], moreToday: 0, openToday: 0 });
+    expect(widgetStateAt([], now)).toEqual({ next: null, upcomingToday: [], moreToday: 0, openToday: 0, openIds: [], later: null });
   });
 
-  it('lists today’s upcoming reminders soonest first, at most three, and counts the rest', () => {
-    const items = [15, 13, 18, 20, 14].map((h) => item(`r${h}`, t(2026, 12, 10, h)));
+  it('lists today’s upcoming reminders soonest first, three shown plus three spares, and counts the rest', () => {
+    const items = [15, 13, 18, 20, 14, 16, 17, 19].map((h) => item(`r${h}`, t(2026, 12, 10, h)));
     const state = widgetStateAt(items, now);
     expect(state.next?.reminderId).toBe('r13');
-    expect(state.upcomingToday.map((r) => r.reminderId)).toEqual(['r13', 'r14', 'r15']);
+    expect(state.upcomingToday.map((r) => r.reminderId)).toEqual(['r13', 'r14', 'r15', 'r16', 'r17', 'r18']);
     expect(state.moreToday).toBe(2);
-    expect(state.openToday).toBe(5);
+    expect(state.openToday).toBe(8);
+  });
+
+  it('names the occurrences it counts (what Done on the widget takes off) and the first one after today', () => {
+    const late = item('late', t(2026, 12, 10, 9));
+    const soon = item('soon', t(2026, 12, 10, 13));
+    const tmr = item('tmr', t(2026, 12, 11, 9));
+    const state = widgetStateAt([late, soon, tmr], now);
+    expect(state.openIds.sort()).toEqual([late.occurrence.id, soon.occurrence.id].sort());
+    expect(state.openIds).toHaveLength(state.openToday);
+    expect(state.upcomingToday[0].occurrenceId).toBe(soon.occurrence.id);
+    expect(state.later?.reminderId).toBe('tmr');
+    expect(widgetStateAt([tmr], now).later?.reminderId).toBe('tmr');
   });
 
   it('counts an overdue reminder as left today but never lists it as upcoming', () => {
@@ -84,13 +96,15 @@ describe('widgetStateAt', () => {
     expect(widgetStateAt([done], now).openToday).toBe(0);
   });
 
-  it('marks repeats', () => {
+  it('marks repeats, and reminders that ring an alarm', () => {
     const r = item('d', t(2026, 12, 10, 18), {}, { schedule: daily(18, 0, t(2026, 12, 1)) });
     expect(widgetStateAt([r], now).next).toEqual({
       reminderId: 'd',
+      occurrenceId: r.occurrence.id,
       title: 'Title d',
       fireAt: t(2026, 12, 10, 18),
       repeat: true,
+      alarm: r.reminder.alertMode !== 'notification',
     });
   });
 });
@@ -101,7 +115,7 @@ describe('buildWidgetTimeline', () => {
   it('has one entry for an empty day, with nothing after it', () => {
     const entries = buildWidgetTimeline([], now);
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toEqual({ at: now, state: { next: null, upcomingToday: [], moreToday: 0, openToday: 0 } });
+    expect(entries[0]).toEqual({ at: now, state: { next: null, upcomingToday: [], moreToday: 0, openToday: 0, openIds: [], later: null } });
   });
 
   it('moves to the next reminder at each one’s time', () => {
@@ -129,7 +143,7 @@ describe('buildWidgetTimeline', () => {
 
   it('treats a reminder already past due as overdue from the first entry', () => {
     const entries = buildWidgetTimeline([item('late', t(2026, 12, 10, 11, 30))], now);
-    expect(entries[0].state).toEqual({ next: null, upcomingToday: [], moreToday: 0, openToday: 1 });
+    expect(entries[0].state).toMatchObject({ next: null, upcomingToday: [], moreToday: 0, openToday: 1 });
   });
 
   it('shows a repeat’s next slot once today’s is done', () => {

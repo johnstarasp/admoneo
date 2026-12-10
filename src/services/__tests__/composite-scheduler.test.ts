@@ -10,6 +10,7 @@ import { createCompositeScheduler } from '../composite-scheduler';
 jest.mock('@modules/alarm-kit', () => ({
   isSupported: jest.fn(() => true),
   getAuthorization: jest.fn(() => 'authorized'),
+  pendingWidgetDone: jest.fn(() => []),
 }));
 
 const K = jest.mocked(AlarmKit);
@@ -52,6 +53,15 @@ beforeEach(() => {
 });
 
 describe('createCompositeScheduler', () => {
+  it('never schedules again what was marked done on the widget and is not applied yet', async () => {
+    K.pendingWidgetDone.mockReturnValue([{ occurrenceId: 'b@1', at: 5 }]);
+    const { notifications, alarms, composite } = setup();
+    await composite.apply(plan, new Set());
+    expect(alarms.apply).toHaveBeenCalledWith([plan[0]]);
+    expect(notifications.apply).toHaveBeenCalledWith([plan[1]], new Set());
+    K.pendingWidgetDone.mockReturnValue([]);
+  });
+
   it('routes alarm alerts to alarms, notification alerts to notifications, and Both to both', async () => {
     const { notifications, alarms, composite } = setup();
     await composite.apply(plan, new Set());

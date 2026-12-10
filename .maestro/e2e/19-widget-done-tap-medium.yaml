@@ -1,0 +1,17 @@
+appId: com.apple.springboard
+name: Widget Done - tap Done on the second row of the Medium widget
+# After 19-widget-done-setup.yaml and 18-home-widget.yaml on iPhone SE: the Medium widget is at the top of the first
+# Home Screen page. Its first row ("Water the plants") has a running Lock Screen countdown, so no Done; the second
+# ("Call the bank") has one.
+---
+- pressKey: Home
+- swipe:
+    direction: RIGHT
+- swipe:
+    direction: RIGHT
+- waitForAnimationToEnd
+- takeScreenshot: 19d-medium-before-done
+- tapOn:
+    point: "39%, 13%"
+- waitForAnimationToEnd
+- takeScreenshot: 19e-medium-after-done

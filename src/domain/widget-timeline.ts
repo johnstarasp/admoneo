@@ -1,21 +1,38 @@
 import { addDays, buildHome, openTodayCount, type HomeItem } from './home';
 import { reconcileReminder } from './occurrence-rules';
 import { nextTimes } from './recurrence';
-import { WIDGET_HORIZON_MS, WIDGET_MAX_ENTRIES, WIDGET_MAX_ROWS } from './widget-constants';
+import { WIDGET_HORIZON_MS, WIDGET_MAX_ENTRIES, WIDGET_MAX_ROWS, WIDGET_SPARE_ROWS } from './widget-constants';
 
-/** One reminder as the widget shows it. */
-export type WidgetReminder = { reminderId: string; title: string; fireAt: number; repeat: boolean };
+/**
+ * One reminder as the widget shows it. `occurrenceId` is what Done on the widget completes; `alarm`: it alerts with an
+ * alarm (Alarm or Both), which only the app can silence.
+ */
+export type WidgetReminder = {
+  reminderId: string;
+  occurrenceId: string;
+  title: string;
+  fireAt: number;
+  repeat: boolean;
+  alarm: boolean;
+};
 
 /** What the widget shows at one moment. */
 export type WidgetState = {
   /** Home's Next up (any day); null when nothing is ahead. */
   next: WidgetReminder | null;
-  /** Today's reminders still ahead, soonest first (Next up first when it is today); at most WIDGET_MAX_ROWS. */
+  /**
+   * Today's reminders still ahead, soonest first (Next up first when it is today); at most WIDGET_MAX_ROWS plus
+   * WIDGET_SPARE_ROWS.
+   */
   upcomingToday: WidgetReminder[];
   /** How many of today's upcoming reminders `upcomingToday` leaves out. */
   moreToday: number;
   /** Home's "left today": overdue plus still to come today; done never counts. */
   openToday: number;
+  /** The occurrences `openToday` counts, so a reminder marked done on the widget can be taken off the count. */
+  openIds: string[];
+  /** The first reminder after today: what the widget names once today has nothing left. */
+  later: WidgetReminder | null;
 };
 
 export type WidgetTimelineEntry = { at: number; state: WidgetState };
@@ -67,9 +84,11 @@ export const projectItems = (items: readonly HomeItem[], at: number): HomeItem[]
 
 const toWidgetReminder = ({ reminder, occurrence }: HomeItem): WidgetReminder => ({
   reminderId: reminder.id,
+  occurrenceId: occurrence.id,
   title: reminder.title,
   fireAt: occurrence.fireAt,
   repeat: reminder.schedule.type === 'repeat',
+  alarm: reminder.alertMode !== 'notification',
 });
 
 /** The widget's state at `at`, from items already projected to `at`. Same sections and count as Home. */
@@ -80,11 +99,21 @@ export const widgetStateAt = (items: readonly HomeItem[], at: number): WidgetSta
   const upcoming = [...(home.nextUp ? [home.nextUp] : []), ...laterToday].filter(
     (i) => i.occurrence.fireAt < tomorrow,
   );
+  const listed = WIDGET_MAX_ROWS + WIDGET_SPARE_ROWS;
+  const nextUpToday = home.nextUp !== null && home.nextUp.occurrence.fireAt < tomorrow;
+  // The same occurrences openTodayCount counts.
+  const openIds = [
+    ...(nextUpToday && home.nextUp ? [home.nextUp] : []),
+    ...home.today.filter((i) => i.occurrence.status !== 'done'),
+  ].map((i) => i.occurrence.id);
+  const later = home.nextUp && !nextUpToday ? home.nextUp : (home.tomorrow[0] ?? home.later[0] ?? null);
   return {
     next: home.nextUp ? toWidgetReminder(home.nextUp) : null,
-    upcomingToday: upcoming.slice(0, WIDGET_MAX_ROWS).map(toWidgetReminder),
-    moreToday: Math.max(0, upcoming.length - WIDGET_MAX_ROWS),
+    upcomingToday: upcoming.slice(0, listed).map(toWidgetReminder),
+    moreToday: Math.max(0, upcoming.length - listed),
     openToday: openTodayCount(home, at),
+    openIds,
+    later: later ? toWidgetReminder(later) : null,
   };
 };
 

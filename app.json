@@ -125,6 +125,7 @@
         }
       ],
       "./modules/alarm-kit/app.plugin.js",
+      "./plugins/with-widget-done.js",
       "./plugins/with-font-scale-config-changes.js",
       [
         "./plugins/with-android-accent-color.js",

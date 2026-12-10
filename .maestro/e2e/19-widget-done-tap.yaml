@@ -1,0 +1,17 @@
+appId: com.apple.springboard
+name: Widget Done - tap Done on the Small widget's Next up
+# After 19-widget-done-setup.yaml and 18-home-widget.yaml on iPhone SE: the widgets are on the first Home Screen page,
+# the Small one at the left under the Medium one, its Done circle at its bottom right.
+---
+- pressKey: Home
+# Back to the first page (swipes towards it; landing past it is not possible)
+- swipe:
+    direction: RIGHT
+- swipe:
+    direction: RIGHT
+- waitForAnimationToEnd
+- takeScreenshot: 19b-before-done
+- tapOn:
+    point: "39%, 48%"
+- waitForAnimationToEnd
+- takeScreenshot: 19c-after-done

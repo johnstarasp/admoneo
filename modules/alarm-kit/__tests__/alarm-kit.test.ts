@@ -60,6 +60,21 @@ describe('alarm-kit on iOS (native mock)', () => {
     await expect(api.drainActions()).resolves.toEqual([action]);
   });
 
+  it('reads the widget’s Done taps (dropping malformed ones) and clears applied ones', () => {
+    jest.mocked(native.pendingWidgetDone!).mockReturnValueOnce([{ occurrenceId: 'r1@1', at: 5 }, { at: 6 }, null]);
+    expect(api.pendingWidgetDone()).toEqual([{ occurrenceId: 'r1@1', at: 5 }]);
+    api.clearWidgetDone(['r1@1']);
+    expect(native.clearWidgetDone).toHaveBeenCalledWith(['r1@1']);
+    api.clearWidgetDone([]);
+    expect(native.clearWidgetDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no widget Done taps on Android', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    expect(api.pendingWidgetDone()).toEqual([]);
+    expect(native.pendingWidgetDone).not.toHaveBeenCalled();
+  });
+
   it('maps the native drain payload to AlarmAction, dropping malformed entries', async () => {
     const stop = { key: `${alarm.occurrenceId}:stop:7`, occurrenceId: alarm.occurrenceId, action: 'stop', at: 7 };
     jest.mocked(native.drainActions).mockResolvedValueOnce([stop, { key: 'x', action: 'stop' }, null]);

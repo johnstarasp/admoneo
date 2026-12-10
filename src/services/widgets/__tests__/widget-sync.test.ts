@@ -16,13 +16,21 @@ const item = (id: string, at: number, title = id): HomeItem => ({
 
 describe('WidgetSync', () => {
   let now = NOW;
+  let done: string[] = [];
   const make = (bridge = fakeBridge().bridge, buildId = '0.3.0 (5)') =>
-    new WidgetSync({ bridge, clock: () => now, buildId, locale: () => ({ t: getFixedT('en'), lang: 'en', uses24h: true }) });
+    new WidgetSync({
+      bridge,
+      clock: () => now,
+      buildId,
+      locale: () => ({ t: getFixedT('en'), lang: 'en', uses24h: true }),
+      extras: () => ({ done, interactive: true }),
+    });
 
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     Storage.clear();
     now = NOW;
+    done = [];
   });
 
   it('writes the timeline: an entry now and one at each reminder’s time', () => {
@@ -30,7 +38,7 @@ describe('WidgetSync', () => {
     expect(make(fake.bridge).write([item('a', NOW + 3_600_000, 'Call mom')])).toBe(true);
     expect(fake.timelines).toHaveLength(1);
     expect(fake.timelines[0].map((e) => e.date.getTime())).toEqual([NOW, NOW + 3_600_000]);
-    expect(fake.timelines[0][0].props.next?.title).toBe('Call mom');
+    expect(fake.timelines[0][0].props.today[0].title).toBe('Call mom');
   });
 
   it('skips the write (and the WidgetKit reload) when nothing the widget shows changed, even minutes later', () => {
@@ -58,6 +66,17 @@ describe('WidgetSync', () => {
     expect(sync.write([item('a', NOW + 3_600_000, 'Renamed')])).toBe(true);
     expect(make(fake.bridge, '0.3.0 (6)').write([item('a', NOW + 3_600_000, 'Renamed')])).toBe(true);
     expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(3);
+  });
+
+  it('writes again when the Done taps on the widget waiting for the app change, and carries them in every entry', () => {
+    const fake = fakeBridge();
+    const sync = make(fake.bridge);
+    const items = [item('a', NOW + 3_600_000), item('b', NOW + 7_200_000)];
+    sync.write(items);
+    done = [`a@${NOW + 3_600_000}`];
+    expect(sync.write(items)).toBe(true);
+    expect(fake.timelines[1].every((e) => e.props.done.join() === done.join())).toBe(true);
+    expect(sync.write(items)).toBe(false);
   });
 
   it('does nothing where widgets are not supported', () => {
