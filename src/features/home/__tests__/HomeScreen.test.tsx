@@ -9,7 +9,7 @@ import type { HomeItem } from '@/domain/home';
 import type { Note } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
-import { ThemeProvider } from '@/theme';
+import { space, ThemeProvider } from '@/theme';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
@@ -224,6 +224,26 @@ describe('HomeScreen', () => {
       await fireEvent.press(await screen.findByRole('button', { name: en.consent.no }));
       expect(getSettings().diagnosticsConsent).toBe('denied');
       expect(screen.queryByText(en.consent.title)).toBeNull();
+    });
+
+    it('large text: All clear starts right under the card, without the badge, so it is on the first screen', async () => {
+      await renderHome();
+      await screen.findByText(en.consent.title);
+      expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
+      expect(screen.queryByTestId('empty-illustration')).toBeNull();
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
+      // Answered: the card goes and the empty state has its badge and room again.
+      await fireEvent.press(screen.getByRole('button', { name: en.consent.no }));
+      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
+    });
+
+    it('default text: the empty state under the card keeps its badge and room', async () => {
+      mockFontScale = 1;
+      await renderHome();
+      await screen.findByText(en.consent.title);
+      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
     });
 
     it.each(['granted', 'denied'] as const)('is not shown once the answer is %s', async (consent) => {

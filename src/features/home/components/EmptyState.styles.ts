@@ -4,6 +4,7 @@ import { radii, space } from '@/theme';
 
 export const styles = StyleSheet.create({
   container: { alignItems: 'center', paddingTop: space.xxl * 2, paddingHorizontal: space.xl, gap: space.md },
+  compact: { paddingTop: space.sm },
   badge: {
     width: 80,
     height: 80,

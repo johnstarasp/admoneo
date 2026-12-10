@@ -112,7 +112,15 @@ export const HomeScreen = ({
         getItemType={homeTypeOf}
         extraData={now}
         ListHeaderComponent={header}
-        ListEmptyComponent={isEmpty ? <EmptyState onAdd={addReminder} illustrationStyle={emptyIllustrationStyle} /> : null}
+        ListEmptyComponent={
+          isEmpty ? (
+            <EmptyState
+              onAdd={addReminder}
+              illustrationStyle={emptyIllustrationStyle}
+              compact={showConsentCard || showSignInCard}
+            />
+          ) : null
+        }
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingTop: insets.top + space.sm,

@@ -255,6 +255,7 @@
   "consent": {
     "title": "Help improve the app?",
     "body": "Share anonymous usage and crash reports — never your reminders or notes. You can change this anytime in Settings.",
+    "bodyShort": "Anonymous usage and crash reports — never your reminders or notes. Change it anytime in Settings.",
     "yes": "Yes, share",
     "no": "No thanks"
   },
