@@ -8,6 +8,16 @@
     "icon": "./assets/images/icon.png",
     "scheme": "reminderapp",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "el": {
+        "ios": {
+          "Localizable.strings": {
+            "Next reminders": "Επόμενες υπενθυμίσεις",
+            "Your next reminders and how many are left today.": "Οι επόμενες υπενθυμίσεις σου και πόσες απομένουν σήμερα."
+          }
+        }
+      }
+    },
     "ios": {
       "bundleIdentifier": "com.johnstarasp.reminderapp",
       "googleServicesFile": "./GoogleService-Info.plist",

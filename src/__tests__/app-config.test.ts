@@ -124,3 +124,21 @@ describe('app.json widgets config', () => {
     expect(opts.widgets[0].android).toBeNull();
   });
 });
+
+describe('app.json native locales (widget gallery name and description)', () => {
+  const opts = pluginOptions('expo-widgets') as { widgets: { displayName: string; description: string }[] };
+  // Inline objects, not JSON file paths: the alarm-kit plugin merges its Greek usage string into `locales.el`, which it
+  // cannot do for a file path. English needs no table: the keys are app.json's English text.
+  const locales = (appJson.expo as { locales?: Record<string, { ios: Record<string, Record<string, string>> }> })
+    .locales;
+
+  it('translates every widget gallery string into Greek', () => {
+    const table = locales?.el.ios['Localizable.strings'] ?? {};
+    for (const widget of opts.widgets) {
+      for (const key of [widget.displayName, widget.description]) {
+        expect(table[key]).toEqual(expect.any(String));
+        expect(table[key]).not.toBe(key);
+      }
+    }
+  });
+});
