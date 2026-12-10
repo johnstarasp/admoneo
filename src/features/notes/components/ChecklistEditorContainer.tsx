@@ -25,6 +25,8 @@ type ChecklistEditorContainerProps = {
   onMoveOpenItem: (fromIndex: number, toIndex: number) => void;
   onUntickAll: () => void;
   onItemFocused: (id: string) => void;
+  /** The item just ticked (useChecklistTick): its strike-through sweeps in. */
+  tickedId?: string | null;
 };
 
 /** The checklist's behaviour: splits open and done items, keeps each item's field to move focus, and the drag pan. */
@@ -43,6 +45,7 @@ export const ChecklistEditorContainer = ({
   onMoveOpenItem,
   onUntickAll,
   onItemFocused,
+  tickedId = null,
 }: ChecklistEditorContainerProps) => {
   const dragPan = useHandleDragPan();
   const openItems = useMemo(() => items.filter((i) => !i.done), [items]);
@@ -114,6 +117,7 @@ export const ChecklistEditorContainer = ({
       editable={editable}
       onAddItem={onAddItem}
       onUntickAll={onUntickAll}
+      tickedId={tickedId}
     />
   );
 };

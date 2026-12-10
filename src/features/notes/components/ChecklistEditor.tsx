@@ -32,6 +32,8 @@ type ChecklistEditorProps = {
   editable: boolean;
   onAddItem: () => void;
   onUntickAll: () => void;
+  /** The item just ticked: its strike-through sweeps in. */
+  tickedId?: string | null;
 };
 
 const keyOf = (item: ChecklistItem) => item.id;
@@ -49,6 +51,7 @@ export const ChecklistEditor = ({
   editable,
   onAddItem,
   onUntickAll,
+  tickedId = null,
 }: ChecklistEditorProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -100,6 +103,7 @@ export const ChecklistEditor = ({
               inputRef={inputRefFor(item.id)}
               handlers={handlers}
               editable={editable}
+              animateTick={item.id === tickedId}
             />
           ))}
           <Pressable onPress={onUntickAll} accessibilityLabel={t('notes.untickAll')} style={styles.untick}>

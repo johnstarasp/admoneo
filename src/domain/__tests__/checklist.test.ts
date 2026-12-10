@@ -8,6 +8,7 @@ import {
   reminderPrefillFrom,
   removeItem,
   textToItems,
+  tickOutcome,
   toggleItem,
   untickAll,
 } from '../checklist';
@@ -146,5 +147,20 @@ describe('noteReminderState', () => {
   });
   it('is none without a pending or settled occurrence', () => {
     expect(noteReminderState(reminder('active'), [occ('skipped', 1)])).toEqual({ kind: 'none', at: null });
+  });
+});
+
+describe('tickOutcome', () => {
+  it('ticking an open item while others stay open is a tick', () => {
+    expect(tickOutcome([item('a'), item('b'), item('c', true)], 'a')).toBe('tick');
+  });
+  it('ticking the last open item is the last one', () => {
+    expect(tickOutcome([item('a'), item('b', true)], 'a')).toBe('last');
+  });
+  it('unticking a done item is an untick', () => {
+    expect(tickOutcome([item('a'), item('b', true)], 'b')).toBe('untick');
+  });
+  it('an unknown id is nothing', () => {
+    expect(tickOutcome([item('a')], 'zz')).toBeNull();
   });
 });
