@@ -1,6 +1,8 @@
+import { useIsFocused } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import { useIdleFloat } from '@/components/delight/use-idle-float';
 import { displayTitle } from '@/domain/notes';
 import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
@@ -68,6 +70,9 @@ export const NotesScreenContainer = () => {
   // One actions sheet for the whole list: a long press on a row opens it for that note.
   const noteSheet = useNoteActionsSheet(vm.categories, noteActions);
   const empty = vm.isEmpty ? emptyTexts(vm.hasNotes, vm.filter, vm.query.trim() !== '', t) : null;
+  // The empty state's illustration floats only while Notes is the screen in front.
+  const isFocused = useIsFocused();
+  const emptyIllustrationStyle = useIdleFloat(isFocused && empty !== null);
 
   return (
     <NotesScreen
@@ -84,6 +89,7 @@ export const NotesScreenContainer = () => {
       filterSheetOpen={vm.filterSheetOpen}
       showTip={vm.showTip}
       empty={empty}
+      emptyIllustrationStyle={emptyIllustrationStyle}
       query={vm.query}
       searchPlaceholder={searchPlaceholder}
       searchBarRef={searchBarRef}

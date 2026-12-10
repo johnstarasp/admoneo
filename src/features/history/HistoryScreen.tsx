@@ -1,7 +1,8 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { Stack } from 'expo-router';
 import type { RefObject } from 'react';
-import { Platform, TextInput, View } from 'react-native';
+import { Platform, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
@@ -22,6 +23,8 @@ type HistoryScreenProps = {
   data: HistoryListItem[];
   query: string;
   filter: Filter;
+  /** The empty state's illustration float (still while the screen is not focused). */
+  emptyIllustrationStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** The empty state's texts, or null while there are results. */
   empty: { title: string; body: string | null } | null;
   searchPlaceholder: string;
@@ -39,6 +42,7 @@ export const HistoryScreen = ({
   query,
   filter,
   empty,
+  emptyIllustrationStyle,
   searchPlaceholder,
   searchBarRef,
   onChangeQuery,
@@ -102,7 +106,7 @@ export const HistoryScreen = ({
         keyExtractor={historyKeyOf}
         getItemType={historyTypeOf}
         ListHeaderComponent={header}
-        ListEmptyComponent={empty ? <HistoryEmpty title={empty.title} body={empty.body} /> : null}
+        ListEmptyComponent={empty ? <HistoryEmpty title={empty.title} body={empty.body} illustrationStyle={emptyIllustrationStyle} /> : null}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
