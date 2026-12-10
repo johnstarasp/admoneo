@@ -12,6 +12,8 @@ import ReanimatedSwipeable, {
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
+import { AnimatedCheck } from '@/components/delight/AnimatedCheck';
+import type { useCheckDraw } from '@/components/delight/use-check-draw';
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -23,6 +25,8 @@ import { ACTION_WIDTH, CHECK, CHECK_ICON, CHECK_SCALE_CAP, CHIP, CHIP_ICON, CHIP
 import { styles } from './ReminderRow.styles';
 import type { RowChip } from './row-chips';
 import { SwipeAction } from './SwipeAction';
+
+type AnimatedViewStyle = StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
 
 type ReminderRowProps = {
   title: string;
@@ -42,7 +46,14 @@ type ReminderRowProps = {
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (e: AccessibilityActionEvent) => void;
   swipeRef: RefObject<SwipeableMethods | null>;
-  checkStyle: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
+  /** The circle's tap pop. */
+  checkStyle: AnimatedViewStyle;
+  /** A Done is being drawn: the circle fills and the check draws itself (then the data changes). */
+  checking: boolean;
+  checkProps: ReturnType<typeof useCheckDraw>['checkProps'];
+  fillStyle: AnimatedViewStyle;
+  /** The card fades and shrinks a little as it leaves, and fades back in at its new place. */
+  rowStyle: AnimatedViewStyle;
   onOpen: () => void;
   onCheck: () => void;
   onSnooze: () => void;
@@ -69,6 +80,10 @@ export const ReminderRow = ({
   onAccessibilityAction,
   swipeRef,
   checkStyle,
+  checking,
+  checkProps,
+  fillStyle,
+  rowStyle,
   onOpen,
   onCheck,
   onSnooze,
@@ -120,7 +135,7 @@ export const ReminderRow = ({
   return (
     // The shadow lives on an outer card: the swipeable clips its actions to the rounded corners, and a
     // clipping view cannot cast an iOS shadow.
-    <View style={[styles.card, { backgroundColor: colors.card }, shadows.card, !isLast && styles.gap]}>
+    <Animated.View style={[styles.card, { backgroundColor: colors.card }, shadows.card, !isLast && styles.gap, rowStyle]}>
       <ReanimatedSwipeable
         ref={swipeRef}
         friction={1.6}
@@ -181,6 +196,15 @@ export const ReminderRow = ({
                 checkStyle,
               ]}>
               {isDone ? <Icon name="check" size={checkIcon} color="onTint" fixedSize /> : null}
+              {!isDone && checking ? (
+                <Animated.View
+                  testID="reminder-row-check-fill"
+                  style={[styles.checkFill, { borderRadius: checkSize / 2, backgroundColor: colors.done }, fillStyle]}
+                />
+              ) : null}
+              {!isDone && checking ? (
+                <AnimatedCheck size={checkIcon} color={colors.onTint} checkProps={checkProps} testID="reminder-row-check-draw" />
+              ) : null}
             </Animated.View>
           </Pressable>
           <Pressable
@@ -213,6 +237,6 @@ export const ReminderRow = ({
           </Pressable>
         </View>
       </ReanimatedSwipeable>
-    </View>
+    </Animated.View>
   );
 };

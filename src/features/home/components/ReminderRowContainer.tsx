@@ -1,22 +1,14 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { AccessibilityActionEvent } from 'react-native';
 import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 
 import type { HomeItem } from '@/domain/home';
 import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
-import { motion } from '@/theme';
 
 import { joinMeta, repeatMeta } from '../format';
+import { useCompleteWithCheck } from '../use-complete-with-check';
 import type { HomeActionSource } from '../use-home-view-model';
 import { ReminderRow } from './ReminderRow';
 import { chipsFor } from './row-chips';
@@ -39,17 +31,14 @@ export type ReminderRowContainerProps = {
 };
 
 /**
- * One reminder card's behaviour: texts, swipe (right = Done; left reveals Snooze / Delete), the checkbox
- * pop, and the accessibility actions. Draws ReminderRow.
+ * One reminder card's behaviour: texts, swipe (right = Done; left reveals Snooze / Delete), the Done check
+ * animation, and the accessibility actions. Draws ReminderRow.
  */
 export const ReminderRowContainer = memo(
   ({ item, isOverdue, showDay, isLast, onPress, onDone, onSnooze, onDelete }: ReminderRowContainerProps) => {
     const t = useT();
     const { lang, uses24h } = useLocale();
-    const reduceMotion = useReducedMotion();
     const swipeRef = useRef<SwipeableMethods>(null);
-    const scale = useSharedValue(1);
-    const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 
     const { reminder, occurrence } = item;
     const occId = occurrence.id;
@@ -92,16 +81,14 @@ export const ReminderRowContainer = memo(
       swipeRef.current?.reset();
     }, [occId]);
 
-    const done = useCallback(
-      (source: RowSource) => {
-        if (isDone) return;
-        if (!reduceMotion) {
-          scale.set(withSequence(withTiming(1.25, { duration: motion.fast }), withSpring(1, motion.spring)));
-        }
-        onDone(occId, source);
-      },
-      [isDone, reduceMotion, scale, onDone, occId],
-    );
+    // The check draws itself, then the data changes (≤ 300 ms later); see useCompleteWithCheck.
+    const commitDone = useCallback((source: RowSource) => onDone(occId, source), [onDone, occId]);
+    const { complete, checking, checkProps, circleStyle, fillStyle, rowStyle } = useCompleteWithCheck({
+      occId,
+      isDone,
+      onCommit: commitDone,
+    });
+    const done = complete;
     const doneFromRow = useCallback(() => done('row'), [done]);
 
     const snoozeFromSwipe = useCallback(() => {
@@ -164,7 +151,11 @@ export const ReminderRowContainer = memo(
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
         swipeRef={swipeRef}
-        checkStyle={checkStyle}
+        checkStyle={circleStyle}
+        checking={checking}
+        checkProps={checkProps}
+        fillStyle={fillStyle}
+        rowStyle={rowStyle}
         onOpen={open}
         onCheck={doneFromRow}
         onSnooze={snoozeFromSwipe}

@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import * as Reanimated from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { HomeItem } from '@/domain/home';
+import { COMPLETE_COMMIT_MS } from '@/components/delight/constants';
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
@@ -70,8 +72,45 @@ function makeItem(partial: Partial<HomeItem['occurrence']> = {}): HomeItem {
 
 const handlers = () => ({ onPress: jest.fn(), onDone: jest.fn(), onSnooze: jest.fn(), onDelete: jest.fn() });
 
+const makeSharedValue = Reanimated.useSharedValue;
+
 describe('ReminderRow', () => {
   beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    // Reanimated's mock makes a new shared value each render; the real one is stable (the Done timing relies on it).
+    jest
+      .spyOn(Reanimated, 'useSharedValue')
+      .mockImplementation(((init: unknown) => useState(() => makeSharedValue(init))[0]) as never);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('draws the check on a tap on the circle, then reports Done within ~300 ms, once', async () => {
+    jest.useFakeTimers();
+    const h = handlers();
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
+    const row = screen.getByLabelText(/Pick up package/);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'markDone' } });
+    expect(screen.getByTestId('reminder-row-check-draw', { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'markDone' } });
+    expect(h.onDone).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(COMPLETE_COMMIT_MS));
+    expect(h.onDone).toHaveBeenCalledTimes(1);
+    expect(h.onDone).toHaveBeenCalledWith('r1@1', 'row');
+  });
+
+  it('with Reduce Motion reports Done at once, with no drawing', async () => {
+    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+    const h = handlers();
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
+    await fireEvent(screen.getByLabelText(/Pick up package/), 'accessibilityAction', {
+      nativeEvent: { actionName: 'markDone' },
+    });
+    expect(h.onDone).toHaveBeenCalledWith('r1@1', 'row');
+    expect(screen.queryByTestId('reminder-row-check-draw', { includeHiddenElements: true })).toBeNull();
+  });
 
   it('renders the title and the snooze count', async () => {
     await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
@@ -86,21 +125,25 @@ describe('ReminderRow', () => {
   });
 
   it('exposes done and snooze as accessibility actions', async () => {
+    jest.useFakeTimers();
     const h = handlers();
     await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
     const row = screen.getByLabelText(/Pick up package/);
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'markDone' } });
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'snooze' } });
+    await act(async () => jest.advanceTimersByTime(COMPLETE_COMMIT_MS));
     expect(h.onDone).toHaveBeenCalledWith('r1@1', 'row');
     expect(h.onSnooze).toHaveBeenCalledWith('r1@1', 'row');
   });
 
   it('tells where done / snooze came from: swipe or row', async () => {
+    jest.useFakeTimers();
     const h = handlers();
     await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...h} />));
     await fireEvent.press(screen.getByTestId('swipe-right'));
     await fireEvent.press(screen.getByTestId('swipe-left'));
     await fireEvent.press(screen.getByLabelText('Snooze'));
+    await act(async () => jest.advanceTimersByTime(COMPLETE_COMMIT_MS));
     expect(h.onDone).toHaveBeenCalledWith('r1@1', 'swipe');
     expect(h.onSnooze).toHaveBeenCalledWith('r1@1', 'swipe');
   });
