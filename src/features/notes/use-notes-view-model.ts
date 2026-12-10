@@ -23,7 +23,8 @@ import type { NoteSection } from '@/services/note-service';
 import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
-import { confirmDeleteNote, showNoteActions } from './note-actions';
+import { confirmDeleteNote } from './note-actions';
+import type { NoteActionHandlers } from './note-menu';
 import { openNewNote, openNewReminderFromNote, openNote } from './notes-navigation';
 
 export type NotesViewModel = {
@@ -67,7 +68,8 @@ export type NotesViewModel = {
   upcomingNoteIds: ReadonlySet<string>;
   /** Opens a new text note, stored only when Save is pressed, in `newNoteCategoryId`. */
   addNote: () => void;
-  onLongPress: (note: Note) => void;
+  /** Pin / Unpin, Make reminder, Archive / Unarchive, Delete (asks first): a row's swipe, menu and accessibility actions. Stable identity. */
+  noteActions: NoteActionHandlers;
 };
 
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
@@ -206,25 +208,22 @@ export const useNotesViewModel = (): NotesViewModel => {
   const newNoteCategoryId = categoryForNewNote(filter);
   const addNote = useCallback(() => openNewNote(newNoteCategoryId), [newNoteCategoryId]);
 
-  const onLongPress = useCallback(
-    (note: Note) => {
-      const heading = displayTitle(note) || t('notes.untitled');
-      showNoteActions(note, heading, t, {
-        onTogglePin: () => {
-          service.pin(note.id, !note.pinned).catch(report('notes.pin'));
-          if (!note.pinned) analytics.event('note_pinned');
-        },
-        onMakeReminder: () => openNewReminderFromNote(note.id),
-        onToggleArchive: () => {
-          service.archive(note.id, !note.archived).catch(report('notes.archive'));
-          if (!note.archived) analytics.event('note_archived');
-        },
-        onDelete: () =>
-          confirmDeleteNote(heading, t, () => {
-            service.remove(note.id).catch(report('notes.remove'));
-          }),
-      });
-    },
+  const noteActions = useMemo<NoteActionHandlers>(
+    () => ({
+      onTogglePin: (note) => {
+        service.pin(note.id, !note.pinned).catch(report('notes.pin'));
+        if (!note.pinned) analytics.event('note_pinned');
+      },
+      onMakeReminder: (note) => openNewReminderFromNote(note.id),
+      onToggleArchive: (note) => {
+        service.archive(note.id, !note.archived).catch(report('notes.archive'));
+        if (!note.archived) analytics.event('note_archived');
+      },
+      onDelete: (note) =>
+        confirmDeleteNote(displayTitle(note) || t('notes.untitled'), t, () => {
+          service.remove(note.id).catch(report('notes.remove'));
+        }),
+    }),
     [service, t],
   );
 
@@ -257,6 +256,6 @@ export const useNotesViewModel = (): NotesViewModel => {
     openNote,
     upcomingNoteIds,
     addNote,
-    onLongPress,
+    noteActions,
   };
 };

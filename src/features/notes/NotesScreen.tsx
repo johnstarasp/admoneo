@@ -19,6 +19,8 @@ import { NotesListHeader } from './components/NotesListHeader';
 import { SortedNotesList } from './components/SortedNotesList';
 import { SortMenuButton } from './components/SortMenuButton';
 import { FAB_CLEARANCE } from './constants';
+import type { NoteActionHandlers } from './note-menu';
+import type { SwipeGroup } from './use-swipe-group';
 import type { FilterLabel } from './filter-label';
 import { styles } from './NotesScreen.styles';
 
@@ -53,7 +55,10 @@ type NotesScreenProps = {
   onEditCategories: () => void;
   onDismissTip: () => void;
   onOpenNote: (id: string) => void;
-  onLongPressNote: (note: Note) => void;
+  /** A row's swipe, menu and accessibility actions. */
+  noteActions: NoteActionHandlers;
+  /** Keeps one row swiped open at a time. */
+  swipeGroup: SwipeGroup;
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onAdd: () => void;
@@ -90,7 +95,8 @@ export const NotesScreen = ({
   onEditCategories,
   onDismissTip,
   onOpenNote,
-  onLongPressNote,
+  noteActions,
+  swipeGroup,
   onMove,
   onMoveStep,
   onAdd,
@@ -118,7 +124,7 @@ export const NotesScreen = ({
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,
     paddingHorizontal: space.lg,
   };
-  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, onLongPressNote };
+  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, noteActions, swipeGroup };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>

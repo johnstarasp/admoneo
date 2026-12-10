@@ -1,16 +1,32 @@
+import type { RefObject } from 'react';
 import { View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import ReanimatedSwipeable, {
+  type SwipeDirection,
+  type SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import type { IconSpec } from '@/components/icons';
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { CategoryColor } from '@/domain/notes';
+import { ACTION_WIDTH } from '@/features/home/components/constants';
+import { SwipeAction } from '@/features/home/components/SwipeAction';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { useTextScale } from '@/theme/useTextScale';
 
-import { DRAG_DELAY_MS, DRAG_ICON_SIZE, NOTE_TITLE_LINES, NOTE_TITLE_LINES_LARGE, ROW_ICON_SIZE } from '../constants';
+import {
+  DRAG_DELAY_MS,
+  DRAG_HANDLE_STRIP_WIDTH,
+  DRAG_ICON_SIZE,
+  NOTE_TITLE_LINES,
+  NOTE_TITLE_LINES_LARGE,
+  ROW_ICON_SIZE,
+} from '../constants';
+import type { NoteMenuAction } from '../note-menu';
+import { NoteContextMenu } from './NoteContextMenu';
 import { styles } from './NoteRow.styles';
 
 type NoteRowProps = {
@@ -25,17 +41,38 @@ type NoteRowProps = {
   progress: { done: number; total: number } | null;
   /** The note has an upcoming reminder: a small alarm mark. */
   hasUpcomingReminder: boolean;
+  /** Swipe right offers Unpin instead of Pin. */
+  pinned: boolean;
+  /** An archived note: no swipe right, and swipe left offers Unarchive instead of Archive. */
+  archived: boolean;
   a11yLabel: string;
-  /** More actions, and Move up / down while dragging is on. */
+  /** The note actions, and Move up / down while dragging is on. */
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (e: AccessibilityActionEvent) => void;
   onPress: () => void;
-  onLongPress: () => void;
+  /** Android: opens the context menu. iOS: none (the native menu opens itself). */
+  onLongPress?: () => void;
   /** Starts a drag from the handle; no handle when dragging is off. */
   onDragStart?: () => void;
+  /** The long-press menu: Pin / Unpin, Make reminder, Archive / Unarchive, Delete. */
+  menuActions: NoteMenuAction[];
+  /** Android: the menu is showing. */
+  menuOpen: boolean;
+  onMenuDismiss: () => void;
+  /** The swipe-left actions are open (only then are they visible to assistive tech). */
+  actionsOpen: boolean;
+  swipeRef: RefObject<SwipeableMethods | null>;
+  onArchive: () => void;
+  onDelete: () => void;
+  onSwipeOpen: (direction: SwipeDirection) => void;
+  onSwipeClose: () => void;
+  onSwipeWillOpen: (direction: SwipeDirection) => void;
 };
 
-/** One note card: category colour bar, icon and title, a preview line, and a drag handle in My order. */
+/**
+ * One note card: category colour bar, icon and title, a preview line, and a drag handle in My order. Swipe right
+ * pins it, swipe left reveals Archive and Delete; a long press opens the native context menu.
+ */
 export const NoteRow = ({
   testID,
   title,
@@ -44,58 +81,126 @@ export const NoteRow = ({
   icon,
   progress,
   hasUpcomingReminder,
+  pinned,
+  archived,
   a11yLabel,
   accessibilityActions,
   onAccessibilityAction,
   onPress,
   onLongPress,
   onDragStart,
+  menuActions,
+  menuOpen,
+  onMenuDismiss,
+  actionsOpen,
+  swipeRef,
+  onArchive,
+  onDelete,
+  onSwipeOpen,
+  onSwipeClose,
+  onSwipeWillOpen,
 }: NoteRowProps) => {
   const t = useT();
   const { colors, scheme, shadows } = useTheme();
   const { isLarge } = useTextScale();
   const tint = color ? categoryColor(color, scheme) : undefined;
+  // Large text: the actions show their icons only (a long Greek label would not fit); assistive tech keeps the label.
+  const showLabel = !isLarge;
   return (
     <View testID={testID} style={[styles.card, { backgroundColor: colors.card }, shadows.card]}>
-      <View testID="note-category-bar" style={[styles.bar, { backgroundColor: tint ?? 'transparent' }]} />
-      <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        accessibilityLabel={a11yLabel}
-        accessibilityActions={accessibilityActions}
-        onAccessibilityAction={onAccessibilityAction}
-        style={styles.main}>
-        <View style={styles.titleRow}>
-          {icon ? (
-            <View style={styles.icon}>
-              <Icon name={icon} size={ROW_ICON_SIZE} tint={tint} />
+      <ReanimatedSwipeable
+        ref={swipeRef}
+        friction={1.6}
+        leftThreshold={ACTION_WIDTH * 0.8}
+        rightThreshold={ACTION_WIDTH * 0.6}
+        overshootLeft={false}
+        overshootRight={false}
+        // In My order the handle's strip belongs to the drag: a swipe never starts there.
+        hitSlop={onDragStart ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
+        containerStyle={[styles.swipe, { backgroundColor: colors.card }]}
+        renderLeftActions={
+          archived
+            ? undefined
+            : () => (
+                <SwipeAction
+                  icon={pinned ? 'pin-slash' : 'pin'}
+                  label={t(pinned ? 'notes.unpin' : 'notes.pin')}
+                  bg="tint"
+                  showLabel={showLabel}
+                />
+              )
+        }
+        renderRightActions={() => (
+          <View
+            style={styles.actions}
+            accessibilityElementsHidden={!actionsOpen}
+            importantForAccessibility={actionsOpen ? 'auto' : 'no-hide-descendants'}>
+            <SwipeAction
+              icon={archived ? 'unarchive' : 'archive'}
+              label={t(archived ? 'notes.swipeUnarchive' : 'notes.archive')}
+              bg="notification"
+              onPress={onArchive}
+              showLabel={showLabel}
+            />
+            <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={onDelete} showLabel={showLabel} />
+          </View>
+        )}
+        onSwipeableOpen={onSwipeOpen}
+        onSwipeableClose={onSwipeClose}
+        onSwipeableWillOpen={onSwipeWillOpen}>
+        <View style={[styles.row, { backgroundColor: colors.card }]}>
+          <NoteContextMenu actions={menuActions} open={menuOpen} onDismiss={onMenuDismiss}>
+            <View style={[styles.row, { backgroundColor: colors.card }]}>
+              <View testID="note-category-bar" style={[styles.bar, { backgroundColor: tint ?? 'transparent' }]} />
+              <Pressable
+                onPress={onPress}
+                onLongPress={onLongPress}
+                accessibilityLabel={a11yLabel}
+                accessibilityActions={accessibilityActions}
+                onAccessibilityAction={onAccessibilityAction}
+                style={styles.main}>
+                <View style={styles.titleRow}>
+                  {icon ? (
+                    <View style={styles.icon}>
+                      <Icon name={icon} size={ROW_ICON_SIZE} tint={tint} />
+                    </View>
+                  ) : null}
+                  <Text
+                    variant="headline"
+                    numberOfLines={isLarge ? NOTE_TITLE_LINES_LARGE : NOTE_TITLE_LINES}
+                    style={styles.title}>
+                    {title}
+                  </Text>
+                  {progress ? (
+                    <Text variant="callout" color="textMuted" style={styles.progress}>
+                      {`${progress.done}/${progress.total}`}
+                    </Text>
+                  ) : null}
+                  {hasUpcomingReminder ? (
+                    <View style={styles.icon}>
+                      <Icon name="alarm" size={ROW_ICON_SIZE} color="textMuted" />
+                    </View>
+                  ) : null}
+                </View>
+                {preview ? (
+                  <Text variant="callout" color="textMuted" numberOfLines={1}>
+                    {preview}
+                  </Text>
+                ) : null}
+              </Pressable>
             </View>
-          ) : null}
-          <Text variant="headline" numberOfLines={isLarge ? NOTE_TITLE_LINES_LARGE : NOTE_TITLE_LINES} style={styles.title}>
-            {title}
-          </Text>
-          {progress ? (
-            <Text variant="callout" color="textMuted" style={styles.progress}>
-              {`${progress.done}/${progress.total}`}
-            </Text>
-          ) : null}
-          {hasUpcomingReminder ? (
-            <View style={styles.icon}>
-              <Icon name="alarm" size={ROW_ICON_SIZE} color="textMuted" />
-            </View>
+          </NoteContextMenu>
+          {onDragStart ? (
+            <Pressable
+              onLongPress={onDragStart}
+              delayLongPress={DRAG_DELAY_MS}
+              accessibilityLabel={t('notes.reorder')}
+              style={styles.handle}>
+              <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
+            </Pressable>
           ) : null}
         </View>
-        {preview ? (
-          <Text variant="callout" color="textMuted" numberOfLines={1}>
-            {preview}
-          </Text>
-        ) : null}
-      </Pressable>
-      {onDragStart ? (
-        <Pressable onLongPress={onDragStart} delayLongPress={DRAG_DELAY_MS} accessibilityLabel={t('notes.reorder')} style={styles.handle}>
-          <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
-        </Pressable>
-      ) : null}
+      </ReanimatedSwipeable>
     </View>
   );
 };

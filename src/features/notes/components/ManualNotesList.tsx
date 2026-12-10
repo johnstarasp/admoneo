@@ -14,6 +14,8 @@ import type { NoteSection } from '@/services/note-service';
 import { useT } from '@/i18n';
 
 import { SECTION_TITLE_KEYS } from '../constants';
+import type { NoteActionHandlers } from '../note-menu';
+import type { SwipeGroup } from '../use-swipe-group';
 import { DraggableNoteRowContainer } from './DraggableNoteRowContainer';
 import { DRAG_SCROLL_INSETS, NO_SCROLL_BARS } from '@/theme';
 
@@ -31,14 +33,15 @@ type ManualNotesListProps = {
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onOpenNote: (id: string) => void;
-  onLongPressNote: (note: Note) => void;
+  noteActions: NoteActionHandlers;
+  swipeGroup: SwipeGroup;
 };
 
 const keyOf = (note: Note) => note.id;
 
 /**
  * My order: Pinned and the rest are each reorderable within themselves, inside one scroll view. Their drag pans
- * only start on the handles, so a swipe on a row scrolls the page and a long press opens the row's menu.
+ * only start on the handles, so a swipe on a row scrolls the page or swipes the row, and a long press opens its menu.
  */
 export const ManualNotesList = ({
   pinned,
@@ -53,7 +56,8 @@ export const ManualNotesList = ({
   onMove,
   onMoveStep,
   onOpenNote,
-  onLongPressNote,
+  noteActions,
+  swipeGroup,
 }: ManualNotesListProps) => {
   const t = useT();
   const byId = new Map(categories.map((c) => [c.id, c]));
@@ -67,7 +71,8 @@ export const ManualNotesList = ({
       isFirst={index === 0}
       isLast={index === count - 1}
       onOpen={onOpenNote}
-      onLongPress={onLongPressNote}
+      noteActions={noteActions}
+      swipeGroup={swipeGroup}
       onMoveStep={onMoveStep}
     />
   );
@@ -78,6 +83,7 @@ export const ManualNotesList = ({
       testID="notes-list"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      onScrollBeginDrag={swipeGroup.closeOpen}
       contentContainerStyle={contentContainerStyle}>
       {header}
       {pinned.length > 0 ? (
