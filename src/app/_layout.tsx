@@ -10,6 +10,7 @@ import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settin
 import { PromptHost } from '@/features/shared/PromptHost';
 import { initI18n, setLanguage } from '@/i18n';
 import { AppStack } from '@/navigation/AppStack';
+import { ROOT_ROUTE_SETTINGS } from '@/navigation/constants';
 import { styles } from '@/navigation/root-layout.styles';
 import { AppServicesProvider } from '@/services/app-services';
 import { applyConsentAndTrack } from '@/services/diagnostics';
@@ -87,3 +88,6 @@ const RootLayout = () => {
 
 // The ErrorBoundary inside AppServicesProvider is the "Try again" screen and reports via telemetry.
 export default RootLayout;
+
+// The name expo-router reads route settings from.
+export const unstable_settings = ROOT_ROUTE_SETTINGS;
