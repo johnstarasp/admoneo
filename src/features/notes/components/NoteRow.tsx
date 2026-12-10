@@ -10,7 +10,6 @@ import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { CategoryColor } from '@/domain/notes';
-import { ACTION_WIDTH } from '@/features/home/components/constants';
 import { SwipeAction } from '@/features/home/components/SwipeAction';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
@@ -21,6 +20,9 @@ import {
   DRAG_DELAY_MS,
   DRAG_HANDLE_STRIP_WIDTH,
   DRAG_ICON_SIZE,
+  NOTE_ACTIONS_SWIPE_THRESHOLD,
+  NOTE_PIN_SWIPE_THRESHOLD,
+  NOTE_SWIPE_FRICTION,
   NOTE_TITLE_LINES,
   NOTE_TITLE_LINES_LARGE,
   ROW_ICON_SIZE,
@@ -113,9 +115,9 @@ export const NoteRow = ({
     <View testID={testID} style={[styles.card, { backgroundColor: colors.card }, shadows.card]}>
       <ReanimatedSwipeable
         ref={swipeRef}
-        friction={1.6}
-        leftThreshold={ACTION_WIDTH * 0.8}
-        rightThreshold={ACTION_WIDTH * 0.6}
+        friction={NOTE_SWIPE_FRICTION}
+        leftThreshold={NOTE_PIN_SWIPE_THRESHOLD}
+        rightThreshold={NOTE_ACTIONS_SWIPE_THRESHOLD}
         overshootLeft={false}
         overshootRight={false}
         // In My order the handle's strip belongs to the drag: a swipe never starts there.

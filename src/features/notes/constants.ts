@@ -1,5 +1,6 @@
 import type { IconSpec } from '@/components/icons';
 import type { ChecklistItem } from '@/domain/notes';
+import { ACTION_WIDTH } from '@/features/home/components/constants';
 import type { NoteMenuActionKey, NoteMenuIcon } from './note-menu';
 import { space } from '@/theme';
 
@@ -82,6 +83,11 @@ export const DRAG_DELAY_MS = 150;
 export const DRAG_HANDLE_STRIP_WIDTH = 64;
 /** The header sort button's glyph, in points. */
 export const SORT_ICON_SIZE = 20;
+
+/** A note row's swipe: how stiff it feels, and how far it must go to pin (right) or stay open on Archive / Delete (left). */
+export const NOTE_SWIPE_FRICTION = 1.6;
+export const NOTE_PIN_SWIPE_THRESHOLD = ACTION_WIDTH * 0.8;
+export const NOTE_ACTIONS_SWIPE_THRESHOLD = ACTION_WIDTH * 0.6;
 
 /** A note row's Move up / down accessibility actions (VoiceOver / TalkBack rotor), by action name. */
 export const ROW_ACTIONS = { up: 'moveUp', down: 'moveDown' } as const;
