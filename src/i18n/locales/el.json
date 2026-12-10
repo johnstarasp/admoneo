@@ -108,6 +108,20 @@
       "message": "Οι αλλαγές σου δεν θα αποθηκευτούν.",
       "keepEditing": "Συνέχεια επεξεργασίας",
       "discard": "Απόρριψη"
+    },
+    "quickParse": {
+      "use": "Εφαρμογή",
+      "dismiss": "Απόρριψη πρότασης",
+      "a11y": "Κατάλαβα: {{summary}}. Πάτησε δύο φορές για εφαρμογή.",
+      "spoken": "{{day}} στις {{time}}",
+      "today": "Σήμερα",
+      "tomorrow": "Αύριο",
+      "daily": "Κάθε μέρα",
+      "weekdays": "Καθημερινές",
+      "weekly": "Κάθε εβδομάδα · {{days}}",
+      "monthly": "Κάθε μήνα · ημέρα {{day}}",
+      "everyNDays_one": "Κάθε {{count}} μέρα",
+      "everyNDays_other": "Κάθε {{count}} μέρες"
     }
   },
   "history": {

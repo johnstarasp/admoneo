@@ -108,6 +108,20 @@
       "message": "Your changes won't be saved.",
       "keepEditing": "Keep editing",
       "discard": "Discard"
+    },
+    "quickParse": {
+      "use": "Use",
+      "dismiss": "Dismiss suggestion",
+      "a11y": "Understood: {{summary}}. Double-tap to use.",
+      "spoken": "{{day}} at {{time}}",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "daily": "Every day",
+      "weekdays": "Weekdays",
+      "weekly": "Every week · {{days}}",
+      "monthly": "Every month · day {{day}}",
+      "everyNDays_one": "Every {{count}} day",
+      "everyNDays_other": "Every {{count}} days"
     }
   },
   "history": {

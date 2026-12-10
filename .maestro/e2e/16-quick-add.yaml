@@ -1,0 +1,149 @@
+appId: com.johnstarasp.reminderapp
+name: Quick add - type a phrase (EN, then Greek in dark), Use fills the time, repeat and title
+# Precondition: the app has launched once (any data). Answers the consent card if it shows, so it does not need
+# flow 01. Saves nothing (both sheets are discarded). Ends on Home in theme System default, English.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "No thanks|Όχι, ευχαριστώ"
+    commands:
+      - tapOn: "No thanks|Όχι, ευχαριστώ"
+- runFlow:
+    # Not sub/set-theme-lang.yaml: it centres "Ελληνικά", which can leave "English" under the header in the Greek
+    # UI, and taps the theme without scrolling to it. Centre each option instead.
+    commands:
+      - tapOn: "Settings|Ρυθμίσεις"
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "ACCOUNT|ΛΟΓΑΡΙΑΣΜΟΣ|Account|Λογαριασμός"
+          direction: UP
+      - scrollUntilVisible:
+          element: "System default|Προεπιλογή συστήματος"
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          text: "System default|Προεπιλογή συστήματος"
+          index: 0
+      - scrollUntilVisible:
+          element: "English"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "English"
+      - waitForAnimationToEnd
+      - runFlow: sub/go-home-tab.yaml
+
+# English, light: "Call mom tomorrow at 6" -> Tomorrow · 18:00, title "Call mom"
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- inputText: "Call mom tomorrow at 6"
+- extendedWaitUntil:
+    visible: "Understood: Tomorrow at (18:00|6:00.PM)\\. Double-tap to use\\."
+    timeout: 3000
+# 12-hour times carry a narrow no-break space before AM/PM, hence "." in the patterns.
+# Typing alone changes nothing: no time is chosen yet.
+- assertVisible: "Call mom tomorrow at 6"
+- waitForAnimationToEnd # the sheet scrolls the chip clear of the keyboard
+- takeScreenshot: 16a-chip-en-light-keyboard
+- tapOn: "Understood: Tomorrow at .*"
+- assertVisible: "Call mom"
+- assertNotVisible: "Call mom tomorrow at 6"
+- assertNotVisible: "Understood: .*"
+- assertVisible: "Add · (18:00|6:00.PM) tomorrow"
+- runFlow: sub/dismiss-keyboard.yaml
+- takeScreenshot: 16b-filled-after-use-en
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    notVisible: "New reminder"
+    timeout: 5000
+- waitForAnimationToEnd
+
+# Greek, dark: "Πλήρωσε ρεύμα κάθε μήνα στις 5" -> monthly on the 5th, 09:00, title "Πλήρωσε ρεύμα"
+# Relaunch first: right after the sheet closes, a tap on the Settings tab can land on Notes (SE, largest text).
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    # Each option is scrolled into view first: at the largest text on an SE the theme row starts off screen.
+    commands:
+      - tapOn: "Settings"
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Dark"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Dark"
+      - scrollUntilVisible:
+          element: "Ελληνικά"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Ελληνικά"
+      - waitForAnimationToEnd
+      - runFlow: sub/go-home-tab.yaml
+- tapOn: "Προσθήκη υπενθύμισης|Πρόσθεσε υπενθύμιση"
+- extendedWaitUntil:
+    visible: "Νέα υπενθύμιση"
+    timeout: 5000
+- inputText: "Πλήρωσε ρεύμα κάθε μήνα στις 5"
+- extendedWaitUntil:
+    visible: "Κατάλαβα: Κάθε μήνα, ημέρα 5 στις .*"
+    timeout: 3000
+- waitForAnimationToEnd
+- takeScreenshot: 16c-chip-el-dark-keyboard
+- tapOn: "Κατάλαβα: .*"
+- assertVisible: "Πλήρωσε ρεύμα"
+- assertNotVisible: "Πλήρωσε ρεύμα κάθε μήνα στις 5"
+- assertVisible: "Προσθήκη · (09:00|9:00.πμ), κάθε μήνα"
+- runFlow: sub/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element: ".*Μηνιαία, στις 5.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 16d-filled-after-use-el-dark
+- tapOn: "Ακύρωση"
+- tapOn: "Απόρριψη"
+- extendedWaitUntil:
+    notVisible: "Νέα υπενθύμιση"
+    timeout: 5000
+- waitForAnimationToEnd
+
+# Leave the app as found: theme System default, English.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Υπενθυμίσεις"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    # Not sub/set-theme-lang.yaml: it centres "Ελληνικά", which can leave "English" under the header in the Greek
+    # UI, and taps the theme without scrolling to it. Centre each option instead.
+    commands:
+      - tapOn: "Settings|Ρυθμίσεις"
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "ACCOUNT|ΛΟΓΑΡΙΑΣΜΟΣ|Account|Λογαριασμός"
+          direction: UP
+      - scrollUntilVisible:
+          element: "System default|Προεπιλογή συστήματος"
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          text: "System default|Προεπιλογή συστήματος"
+          index: 0
+      - scrollUntilVisible:
+          element: "English"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "English"
+      - waitForAnimationToEnd
+      - runFlow: sub/go-home-tab.yaml

@@ -14,7 +14,7 @@ import { makeNote, makeReminder } from '@test/support/fixtures';
 import { shownPrompt } from '@test/support/prompts';
 
 import { EditReminderScreenContainer as EditReminderScreen } from '../EditReminderScreenContainer';
-import { keyboardBottomOffset, revealOffset } from '../scroll-offsets';
+import { aboveKeyboardOffset, keyboardBottomOffset, revealOffset } from '../scroll-offsets';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 
@@ -471,5 +471,86 @@ describe('EditReminderScreen', () => {
     it('a card taller than the viewport is aligned by its top, never scrolled past it', () => {
       expect(revealOffset(400, 900, 0, 600, 16)).toBe(384);
     });
+  });
+});
+
+describe('EditReminderScreen quick add', () => {
+  beforeAll(() => initI18n('en'));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    jest.clearAllMocks();
+    mockNavigation.listeners = [];
+    Storage.clear();
+    updateSettings({});
+    mockService.create.mockImplementation(async (d) => ({ ok: true, value: makeReminder({ title: d.title }) }));
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  const typeTitle = async (text: string) => {
+    await fireEvent.changeText(screen.getByLabelText(en.edit.what), text);
+    await act(async () => {
+      jest.advanceTimersByTime(150);
+    });
+  };
+
+  it('Use fills the time and strips the understood words from the title', async () => {
+    await renderSheet();
+    await typeTitle('Call mom tomorrow at 6');
+    // Typing alone changes nothing.
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom tomorrow at 6');
+    await fireEvent.press(screen.getByLabelText('Understood: Tomorrow at 18:00. Double-tap to use.'));
+
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom');
+    expect(screen.getByText('Add · 18:00 tomorrow')).toBeTruthy();
+    expect(screen.queryByTestId('quick-parse-chip')).toBeNull();
+    await fireEvent.press(screen.getByText('Add · 18:00 tomorrow'));
+    await waitFor(() =>
+      expect(mockService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Call mom',
+          schedule: { type: 'once', dueAt: new Date(2026, 11, 4, 18, 0).getTime() },
+        }),
+      ),
+    );
+  });
+
+  it('Use fills a repeat', async () => {
+    await renderSheet();
+    await typeTitle('Vitamins every day 9am');
+    await fireEvent.press(screen.getByText(en.edit.quickParse.use));
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Vitamins');
+    expect(screen.getByText('Every day')).toBeTruthy();
+    expect(screen.getByText('Add · 09:00, every day')).toBeTruthy();
+  });
+
+  it('× hides the suggestion and leaves the form alone', async () => {
+    await renderSheet();
+    await typeTitle('Call mom tomorrow at 6');
+    await fireEvent.press(screen.getByLabelText(en.edit.quickParse.dismiss));
+    expect(screen.queryByTestId('quick-parse-chip')).toBeNull();
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom tomorrow at 6');
+    expect(screen.getByText(en.actions.add)).toBeTruthy();
+  });
+});
+
+describe('aboveKeyboardOffset', () => {
+  it('scrolls a card under the keyboard up by its overflow', () => {
+    // screen 667, keyboard 300, 8 pt kept above it: the limit is 359; a card ending at 450 overflows by 91.
+    expect(aboveKeyboardOffset({ top: 300, bottom: 450 }, 100, 667, 300, 8, 20)).toBe(111);
+  });
+
+  it('aligns a card taller than the room by its top, under the top of the scroll view', () => {
+    // Overflow 241, but the card's top may only rise 192 (to 8 pt under the view top at 100).
+    expect(aboveKeyboardOffset({ top: 300, bottom: 600 }, 100, 667, 300, 8, 20)).toBe(212);
+  });
+
+  it('leaves a card that already clears the keyboard', () => {
+    expect(aboveKeyboardOffset({ top: 250, bottom: 350 }, 100, 667, 300, 8, 20)).toBeNull();
+  });
+
+  it('does nothing while the keyboard is down', () => {
+    expect(aboveKeyboardOffset({ top: 800, bottom: 900 }, 100, 667, 0, 8, 20)).toBeNull();
   });
 });
