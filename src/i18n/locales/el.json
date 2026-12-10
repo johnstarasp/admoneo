@@ -474,7 +474,9 @@
     "nextLater": "Επόμενο: {{when}}",
     "more": "+{{count}} ακόμη",
     "inline": "{{time}} · {{title}}",
-    "dayTime": "{{day}} {{time}}"
+    "dayTime": "{{day}} {{time}}",
+    "staleTitle": "Admoneo",
+    "staleBody": "Άνοιξε την εφαρμογή για να δεις τι ακολουθεί"
   },
   "lockCountdown": {
     "overline": "Υπενθύμιση",

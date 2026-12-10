@@ -474,7 +474,9 @@
     "nextLater": "Next: {{when}}",
     "more": "+{{count}} more",
     "inline": "{{time}} · {{title}}",
-    "dayTime": "{{day}} {{time}}"
+    "dayTime": "{{day}} {{time}}",
+    "staleTitle": "Admoneo",
+    "staleBody": "Open the app to see what’s next"
   },
   "lockCountdown": {
     "overline": "Reminder",

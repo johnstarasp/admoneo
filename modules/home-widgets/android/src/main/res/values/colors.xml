@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12 (no dynamic colour): the app's own palette (src/theme/palette.ts), light. -->
+<resources>
+  <color name="hw_surface">#F5F5FF</color>
+  <color name="hw_on_surface">#1C1C1E</color>
+  <color name="hw_on_surface_variant">#6C6C70</color>
+  <color name="hw_accent">#8E5BB8</color>
+  <color name="hw_overdue">#D70015</color>
+</resources>

@@ -106,24 +106,34 @@ const nextChangeAfter = (items: readonly HomeItem[], at: number): number => {
 
 const sameState = (a: WidgetState, b: WidgetState) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A timeline and the moment its last entry stops being true (the first change it does not cover). */
+export type WidgetTimelinePlan = { entries: WidgetTimelineEntry[]; validUntil: number };
+
 /**
  * The widget's timeline from `now`: an entry at `now`, then one at every moment its content changes (each
  * reminder's time, each repeat's next slot, each midnight), up to WIDGET_HORIZON_MS or WIDGET_MAX_ENTRIES.
  * Moments that change nothing are dropped, so the widget only re-renders when it must.
+ *
+ * `validUntil` is the first moment the entries do not cover: past it the last entry may show a reminder whose time
+ * has gone (Android has no WidgetKit to stop at the end of a timeline, so it shows a "open the app" state instead).
  */
-export const buildWidgetTimeline = (items: readonly HomeItem[], now: number): WidgetTimelineEntry[] => {
+export const planWidgetTimeline = (items: readonly HomeItem[], now: number): WidgetTimelinePlan => {
   const entries: WidgetTimelineEntry[] = [];
   const end = now + WIDGET_HORIZON_MS;
   const projectAt = createProjector(items);
   let at = now;
-  while (entries.length < WIDGET_MAX_ENTRIES) {
+  for (;;) {
     const projected = projectAt(at);
     const state = widgetStateAt(projected, at);
     const last = entries.at(-1);
     if (!last || !sameState(last.state, state)) entries.push({ at, state });
     const next = nextChangeAfter(projected, at);
-    if (next > end) break;
+    // Past the horizon, or out of entries: `next` is the first change left out.
+    if (next > end || entries.length >= WIDGET_MAX_ENTRIES) return { entries, validUntil: next };
     at = next;
   }
-  return entries;
 };
+
+/** The timeline's entries (see planWidgetTimeline). */
+export const buildWidgetTimeline = (items: readonly HomeItem[], now: number): WidgetTimelineEntry[] =>
+  planWidgetTimeline(items, now).entries;

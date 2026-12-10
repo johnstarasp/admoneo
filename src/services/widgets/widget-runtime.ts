@@ -17,7 +17,7 @@ import { nativeBridge, type NativeBridge } from './native-bridge';
 import { WidgetSync } from './widget-sync';
 
 export type WidgetRuntime = {
-  /** iOS with widgets and Live Activities. */
+  /** Widgets or Live Activities exist here (iOS 16.2+, Android). */
   supported: boolean;
   /** "Countdown on Lock Screen" for this reminder; false when there is nothing ahead to count down to, or iOS refused. */
   startCountdown: (reminderId: string) => Promise<boolean>;
@@ -39,7 +39,25 @@ const currentLocale = (): WidgetLocale => {
 };
 
 /**
- * Keeps the widget and the Lock Screen countdown in step with the reminders:
+ * One widget write with no app running: a Done or Snooze tapped on an Android notification while the app is closed
+ * (the headless notification task). Skipped when unchanged, like every write. Never throws.
+ */
+export const writeWidgetsOnce = async ({
+  service,
+  bridge = nativeBridge,
+  clock = Date.now,
+}: Omit<WidgetRuntimeDeps, 'appState'>): Promise<void> => {
+  if (bridge.widgets === 'none') return;
+  try {
+    new WidgetSync({ bridge, clock, locale: currentLocale, buildId: getAppVersion() }).write(await service.loadWidgetItems());
+  } catch (e) {
+    telemetry.captureException(e, { op: 'widgets.writeOnce' });
+  }
+};
+
+/**
+ * Keeps the widget and the Lock Screen countdown in step with the reminders (iOS and Android; Android has no
+ * countdown):
  * - data or language changes are coalesced (WIDGET_WRITE_DEBOUNCE_MS), then one read feeds both;
  * - leaving the app (inactive / background) writes any pending change at once and lets the countdown start by
  *   itself — the last moment iOS allows that without push;
@@ -52,7 +70,7 @@ export const startWidgetRuntime = ({
   clock = Date.now,
   appState = AppState,
 }: WidgetRuntimeDeps): WidgetRuntime => {
-  if (!bridge.supported) {
+  if (bridge.widgets === 'none' && !bridge.countdowns) {
     return {
       supported: false,
       startCountdown: () => Promise.resolve(false),

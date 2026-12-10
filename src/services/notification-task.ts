@@ -14,6 +14,7 @@ import { ACTION_DONE, ACTION_SNOOZE, createNotificationScheduler } from './notif
 import { ReminderService } from './reminder-service';
 import { getAppService } from './service-registry';
 import { telemetry } from './telemetry';
+import { writeWidgetsOnce } from './widgets/widget-runtime';
 
 export const NOTIFICATION_TASK = 'reminder-notification-actions';
 
@@ -71,8 +72,13 @@ export async function handleBackgroundNotification(
   const response = asActionResponse(data);
   if (response === null) return Result.NoData;
   try {
-    const outcome = await applyResponseOnce(response, await serviceForTask());
-    return outcome === 'duplicate' ? Result.NoData : Result.NewData;
+    const appRunning = getAppService() !== null;
+    const service = await serviceForTask();
+    const outcome = await applyResponseOnce(response, service);
+    if (outcome === 'duplicate') return Result.NoData;
+    // With the app closed nothing else redraws the home screen widgets (a running app's widget runtime does).
+    if (!appRunning) await writeWidgetsOnce({ service });
+    return Result.NewData;
   } catch (e) {
     // The claim was released; persist it so the next launch applies it even if the OS dropped it.
     queueResponse(response, tappedAt);

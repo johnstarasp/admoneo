@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Next reminder", 2x2. updatePeriodMillis is 0: the widget never wakes the phone on a timer; it is redrawn when
+  the app writes and at each moment it changes (WidgetUpdater). Resizable; from 250dp wide it shows the wide layout.
+  minResizeHeight 80dp: the launcher honours the 2-row target only if the minimum fits two rows in every profile it
+  supports, landscape included (on a small phone 110dp needs three rows there); one row (about 74dp) stays out.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/hw_next_widget_description"
+  android:initialLayout="@layout/hw_widget_small"
+  android:minWidth="110dp"
+  android:minHeight="110dp"
+  android:minResizeWidth="110dp"
+  android:minResizeHeight="80dp"
+  android:previewLayout="@layout/hw_widget_small"
+  android:resizeMode="horizontal|vertical"
+  android:targetCellWidth="2"
+  android:targetCellHeight="2"
+  android:updatePeriodMillis="0"
+  android:widgetCategory="home_screen" />

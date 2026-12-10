@@ -39,7 +39,7 @@ export class LockScreenCountdown {
   /** "Countdown on Lock Screen": counts down to the reminder's next occurrence, replacing any other. */
   startFor(reminderId: string, items: readonly HomeItem[]): Promise<boolean> {
     return this.serial(async () => {
-      if (!this.deps.bridge.supported) return false;
+      if (!this.deps.bridge.countdowns) return false;
       const target = manualCountdownTarget(items, reminderId, this.deps.clock());
       if (!target) return false;
       await this.endCurrent();
@@ -57,7 +57,7 @@ export class LockScreenCountdown {
 
   private async apply(trigger: CountdownTrigger, items: readonly HomeItem[]): Promise<void> {
     const { bridge, clock, autoEnabled } = this.deps;
-    if (!bridge.supported) return;
+    if (!bridge.countdowns) return;
     this.syncWithSystem();
     const { current, dismissedKey } = getCountdownState();
     const decision = decideCountdown({ current, items, now: clock(), autoEnabled: autoEnabled(), trigger, dismissedKey });

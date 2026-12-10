@@ -37,6 +37,10 @@ jest.mock('expo-notifications', () => ({
   getLastNotificationResponse: jest.fn(),
 }));
 const mockApply = jest.fn().mockResolvedValue(undefined);
+const mockWriteWidgets = jest.fn().mockResolvedValue(undefined);
+jest.mock('../widgets/widget-runtime', () => ({
+  writeWidgetsOnce: (...args: unknown[]) => mockWriteWidgets(...args),
+}));
 jest.mock('../notification-scheduler', () => ({
   ...jest.requireActual<object>('../notification-scheduler'),
   createNotificationScheduler: () => ({
@@ -280,6 +284,27 @@ describe('handleBackgroundNotification (killed app, Android)', () => {
     expect(logEvent).toHaveBeenCalledTimes(1);
     expect(logEvent).toHaveBeenCalledWith(expect.anything(), 'reminder_done', { source: 'notification' });
     updateSettings({ diagnosticsConsent: 'unknown' });
+  });
+
+  it('redraws the home screen widgets once after an applied action, never for a duplicate', async () => {
+    await handleBackgroundNotification(response('snooze', occId));
+    await handleBackgroundNotification(response('snooze', occId));
+    expect(mockWriteWidgets).toHaveBeenCalledTimes(1);
+    expect(mockWriteWidgets).toHaveBeenCalledWith({ service: expect.any(ReminderService) });
+  });
+
+  it('leaves the widgets to the running app’s widget runtime', async () => {
+    const app = new ReminderService({
+      db: mockDb,
+      reminders: new ReminderRepository(mockDb),
+      occurrences: new OccurrenceRepository(mockDb),
+      scheduler: { isAlarmSupported: () => false, presentedOccurrenceIds: async () => [], apply: async () => undefined },
+      clock: () => NOW,
+    });
+    setAppService(app);
+    await handleBackgroundNotification(response('done', occId));
+    expect(await stored()).toMatchObject({ status: 'done' });
+    expect(mockWriteWidgets).not.toHaveBeenCalled();
   });
 
   it('Snooze is applied once and re-plans the re-ring', async () => {

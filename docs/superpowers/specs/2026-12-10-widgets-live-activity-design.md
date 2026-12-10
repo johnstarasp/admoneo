@@ -23,7 +23,7 @@ hand-written native code: everything native comes from the `expo-widgets` config
 | Props with `null` | Native takes props as `[String: Any]`; a `null` value throws ("Exception in HostFunction"). Found on the simulator: a module-level `createWidget` with a null prop crashed the app at launch (module-load errors are fatal in release) | Props never hold `null` (absent = missing key; unit-tested); registration is a function called lazily from caught paths, never at module load |
 | Live Activity colour scheme | `environment.colorScheme` is read from the widget configuration, not the view, so it is always `light` (verified: a dark-mode Lock Screen still got the light colours) | The banner keeps the **system** background (adapts by itself), system primary/secondary text and one accent (brand violet `#9572CC`) readable on both; the Dynamic Island always uses the dark palette |
 | `areActivitiesEnabled` | Not exposed; `start` throws when Live Activities are off | We try and ignore the failure; the Settings switch is still shown (we cannot read the system setting) |
-| Android | Widgets: Jetpack Compose layouts, a different component set, no timelines (so no "move to next reminder" without the app). Live Activities: iOS only | **iOS only** for 0.3.0. Android widgets would be a second set of layouts plus a periodic update path — a separate task |
+| Android | Widgets: Jetpack Compose layouts, a different component set, no timelines (so no "move to next reminder" without the app). Live Activities: iOS only | **iOS only** here. Android widgets: see `2026-12-10-android-widgets-design.md` (a native RemoteViews module; expo-widgets' Android side has no tap-to-open and no timed redraw) |
 
 ## 2. Widgets
 

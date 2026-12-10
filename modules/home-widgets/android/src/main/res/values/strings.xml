@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The widget picker's names and descriptions, and the texts shown before the app has run once, follow the system
+  language. Everything else on the widgets comes from the app, in the app's language. The preview texts are the
+  sample the picker shows (the layouts' default texts).
+-->
+<resources>
+  <string name="hw_next_widget_label">Next reminder</string>
+  <string name="hw_next_widget_description">Your next reminder and how many are left today.</string>
+  <string name="hw_today_widget_label">Today</string>
+  <string name="hw_today_widget_description">Today’s next reminders and how many are left.</string>
+
+  <string name="hw_setup_title">Admoneo</string>
+  <string name="hw_setup_body">Open the app to see your reminders</string>
+
+  <string name="hw_preview_next_up">Next up</string>
+  <string name="hw_preview_title_1">Call mom</string>
+  <string name="hw_preview_title_2">Water the plants</string>
+  <string name="hw_preview_title_3">Take vitamins</string>
+  <string name="hw_preview_count">3 left today</string>
+  <string name="hw_preview_today">Today</string>
+  <string name="hw_preview_time_1" translatable="false">18:30</string>
+  <string name="hw_preview_time_2" translatable="false">19:00</string>
+  <string name="hw_preview_time_3" translatable="false">21:00</string>
+</resources>

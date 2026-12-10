@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="hw_next_widget_label">Επόμενη υπενθύμιση</string>
+  <string name="hw_next_widget_description">Η επόμενη υπενθύμισή σου και πόσες απομένουν σήμερα.</string>
+  <string name="hw_today_widget_label">Σήμερα</string>
+  <string name="hw_today_widget_description">Οι επόμενες υπενθυμίσεις της ημέρας και πόσες απομένουν.</string>
+
+  <string name="hw_setup_title">Admoneo</string>
+  <string name="hw_setup_body">Άνοιξε την εφαρμογή για να δεις τις υπενθυμίσεις σου</string>
+
+  <string name="hw_preview_next_up">Επόμενο</string>
+  <string name="hw_preview_title_1">Τηλεφώνημα στη μαμά</string>
+  <string name="hw_preview_title_2">Πότισμα φυτών</string>
+  <string name="hw_preview_title_3">Βιταμίνες</string>
+  <string name="hw_preview_count">3 ακόμη σήμερα</string>
+  <string name="hw_preview_today">Σήμερα</string>
+</resources>

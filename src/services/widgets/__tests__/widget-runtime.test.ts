@@ -129,11 +129,27 @@ describe('startWidgetRuntime', () => {
     expect(service.loadWidgetItems).not.toHaveBeenCalled();
   });
 
-  it('is inert where widgets are not supported', () => {
-    fake.bridge.supported = false;
+  it('is inert where neither widgets nor Live Activities exist', () => {
+    fake = fakeBridge('none');
+    fake.bridge.countdowns = false;
     const runtime = start();
     expect(runtime.supported).toBe(false);
     expect(appState.addEventListener).not.toHaveBeenCalled();
+    runtime.dispose();
+  });
+
+  it('on Android writes the widgets’ snapshot and never starts a countdown', async () => {
+    fake = fakeBridge('snapshot');
+    const runtime = start();
+    expect(runtime.supported).toBe(true);
+    jest.advanceTimersByTime(WIDGET_LAUNCH_DELAY_MS);
+    await flush();
+    expect(fake.snapshots).toHaveLength(1);
+    expect(fake.snapshots[0].entries[0].next?.title).toBe('Call mom');
+    appStateListener('background');
+    await flush();
+    expect(fake.bridge.startCountdown).not.toHaveBeenCalled();
+    expect(fake.bridge.writeTimeline).not.toHaveBeenCalled();
     runtime.dispose();
   });
 });

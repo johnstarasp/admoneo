@@ -61,10 +61,43 @@ describe('WidgetSync', () => {
   });
 
   it('does nothing where widgets are not supported', () => {
-    const fake = fakeBridge();
-    fake.bridge.supported = false;
+    const fake = fakeBridge('none');
     expect(make(fake.bridge).write([item('a', NOW + 1)])).toBe(false);
     expect(fake.bridge.writeTimeline).not.toHaveBeenCalled();
+    expect(fake.bridge.writeSnapshot).not.toHaveBeenCalled();
+  });
+
+  describe('Android (snapshot)', () => {
+    it('writes one snapshot: entries at now and at each reminder’s time, valid until the plan ends', () => {
+      const fake = fakeBridge('snapshot');
+      expect(make(fake.bridge).write([item('a', NOW + 3_600_000, 'Call mom')])).toBe(true);
+      expect(fake.bridge.writeTimeline).not.toHaveBeenCalled();
+      const [snapshot] = fake.snapshots;
+      expect(snapshot.entries.map((e) => e.at)).toEqual([NOW, NOW + 3_600_000]);
+      expect(snapshot.entries[0].next).toEqual({ title: 'Call mom', time: '13:00', url: 'reminderapp://reminder/a' });
+      expect(snapshot.entries[1].next).toBeUndefined();
+      expect(snapshot.validUntil).toBeGreaterThan(NOW + 3_600_000);
+    });
+
+    it('skips an unchanged snapshot minutes later, and writes when a reminder changes', () => {
+      const fake = fakeBridge('snapshot');
+      const sync = make(fake.bridge);
+      sync.write([item('a', NOW + 3_600_000)]);
+      now = NOW + 5 * 60_000;
+      expect(sync.write([item('a', NOW + 3_600_000)])).toBe(false);
+      expect(sync.write([item('a', NOW + 3_600_000, 'Renamed')])).toBe(true);
+      expect(fake.bridge.writeSnapshot).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries after a refused write', () => {
+      const fake = fakeBridge('snapshot');
+      (fake.bridge.writeSnapshot as jest.Mock).mockImplementationOnce(() => {
+        throw new Error('module missing');
+      });
+      const sync = make(fake.bridge);
+      expect(sync.write([item('a', NOW + 1)])).toBe(false);
+      expect(sync.write([item('a', NOW + 1)])).toBe(true);
+    });
   });
 
   it('never throws when the extension refuses the timeline', () => {

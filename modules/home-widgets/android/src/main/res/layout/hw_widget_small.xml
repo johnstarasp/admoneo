@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Next reminder" (and any widget narrower than the wide layout): Next up today, or the empty state.
+  The default texts are the widget picker's preview (android:previewLayout); the app replaces all of them.
+  @android:id/background: Android 12+ animates the app launch from it.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/hw_background"
+  android:clipToOutline="true"
+  android:padding="@dimen/hw_padding">
+
+  <LinearLayout
+    android:id="@+id/hw_next"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+      <ImageView
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/hw_ic_bell" />
+
+      <TextView
+        android:id="@+id/hw_next_label"
+        style="@style/HwText.Label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:text="@string/hw_preview_next_up" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/hw_next_title"
+      style="@style/HwText.Title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:lineSpacingExtra="1dp"
+      android:maxLines="2"
+      android:text="@string/hw_preview_title_1" />
+
+    <TextView
+      android:id="@+id/hw_next_time"
+      style="@style/HwText.Number"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:text="@string/hw_preview_time_1"
+      android:textColor="@color/hw_accent"
+      android:textSize="24sp" />
+
+    <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1" />
+
+    <TextView
+      android:id="@+id/hw_next_count"
+      style="@style/HwText.Caption"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:text="@string/hw_preview_count" />
+  </LinearLayout>
+
+  <include layout="@layout/hw_empty" />
+</FrameLayout>

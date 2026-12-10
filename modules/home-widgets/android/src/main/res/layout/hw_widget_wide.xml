@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Today" (and any widget at least 250dp wide): a header ("Today", "3 left today") over today's next three, each
+  opening its reminder; the empty state in their place when none is ahead. A header over full-width rows (not a
+  count column beside them, as on iOS) leaves the titles room on a small phone, where 4 cells are about 250dp.
+  The default texts are the widget picker's preview; the app replaces all of them.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/hw_background"
+  android:clipToOutline="true"
+  android:orientation="vertical"
+  android:padding="@dimen/hw_padding">
+
+  <LinearLayout
+    android:id="@+id/hw_list"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="6dp"
+      android:paddingEnd="6dp">
+
+      <ImageView
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/hw_ic_bell" />
+
+      <TextView
+        android:id="@+id/hw_today_label"
+        style="@style/HwText.Label"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:text="@string/hw_preview_today" />
+
+      <TextView
+        android:id="@+id/hw_count_label"
+        style="@style/HwText.Caption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="@string/hw_preview_count" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/hw_row_1"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="6dp"
+      android:background="@drawable/hw_row_ripple"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="6dp"
+      android:paddingTop="5dp"
+      android:paddingEnd="6dp"
+      android:paddingBottom="5dp">
+
+      <TextView
+        android:id="@+id/hw_row_1_time"
+        style="@style/HwText.Number"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:minEms="3"
+        android:text="@string/hw_preview_time_1"
+        android:textColor="@color/hw_accent"
+        android:textSize="14sp" />
+
+      <TextView
+        android:id="@+id/hw_row_1_title"
+        style="@style/HwText.Title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/hw_preview_title_1"
+        android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/hw_row_2"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@drawable/hw_row_ripple"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="6dp"
+      android:paddingTop="5dp"
+      android:paddingEnd="6dp"
+      android:paddingBottom="5dp">
+
+      <TextView
+        android:id="@+id/hw_row_2_time"
+        style="@style/HwText.Number"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:minEms="3"
+        android:text="@string/hw_preview_time_2"
+        android:textColor="@color/hw_accent"
+        android:textSize="14sp" />
+
+      <TextView
+        android:id="@+id/hw_row_2_title"
+        style="@style/HwText.Title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/hw_preview_title_2"
+        android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/hw_row_3"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@drawable/hw_row_ripple"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="6dp"
+      android:paddingTop="5dp"
+      android:paddingEnd="6dp"
+      android:paddingBottom="5dp">
+
+      <TextView
+        android:id="@+id/hw_row_3_time"
+        style="@style/HwText.Number"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:minEms="3"
+        android:text="@string/hw_preview_time_3"
+        android:textColor="@color/hw_accent"
+        android:textSize="14sp" />
+
+      <TextView
+        android:id="@+id/hw_row_3_title"
+        style="@style/HwText.Title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="@string/hw_preview_title_3"
+        android:textSize="14sp" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/hw_more"
+      style="@style/HwText.Caption"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="2dp"
+      android:paddingStart="6dp"
+      android:paddingEnd="6dp"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <include layout="@layout/hw_empty" />
+</LinearLayout>

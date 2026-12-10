@@ -10,3 +10,10 @@ export const TABS = [
   { name: 'history', labelKey: 'tabs.history', sf: { default: 'clock.arrow.circlepath', selected: 'clock.arrow.circlepath' }, md: 'history' },
   { name: 'settings', labelKey: 'tabs.settings', sf: { default: 'gearshape', selected: 'gearshape.fill' }, md: 'settings' },
 ] as const;
+
+/**
+ * The root stack's route settings (expo-router `unstable_settings`, re-exported by app/_layout.tsx): a link opened
+ * on a cold start (a home screen widget's reminder, `reminderapp://reminder/<id>`) lands on that screen with Home
+ * under it, so Back goes Home instead of leaving the app.
+ */
+export const ROOT_ROUTE_SETTINGS = { initialRouteName: '(tabs)' };
