@@ -16,7 +16,10 @@ type SwipeActionProps = {
   showLabel?: boolean;
 };
 
-/** One coloured action revealed behind a swiped reminder row. Without `onPress` it is only a visual. */
+/**
+ * One coloured action revealed behind a swiped row. Without `onPress` it is only a visual (a full swipe does the
+ * action): hidden from VoiceOver / TalkBack, which reach the action through the row's accessibility actions.
+ */
 export const SwipeAction = ({ icon, label, bg, onPress, showLabel = true }: SwipeActionProps) => {
   const { colors } = useTheme();
   const content = (
@@ -31,7 +34,14 @@ export const SwipeAction = ({ icon, label, bg, onPress, showLabel = true }: Swip
     </>
   );
   if (!onPress) {
-    return <View style={[styles.action, { backgroundColor: colors[bg] }]}>{content}</View>;
+    return (
+      <View
+        style={[styles.action, { backgroundColor: colors[bg] }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
+        {content}
+      </View>
+    );
   }
   return (
     <Pressable onPress={onPress} accessibilityLabel={label} style={[styles.action, { backgroundColor: colors[bg] }]}>

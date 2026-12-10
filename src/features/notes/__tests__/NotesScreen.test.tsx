@@ -170,8 +170,10 @@ describe('NotesScreen', () => {
       const props = baseProps({ sort, pinned: [pinnedNote] });
       await renderScreen(props);
       expect(rowOf('g1').getByTestId('swipe-left-actions')).toBeTruthy();
-      expect(rowOf('g1').getByText(en.notes.pin)).toBeTruthy();
-      expect(rowOf('p1').getByText(en.notes.unpin)).toBeTruthy();
+      // The Pin / Unpin behind the swipe is only a visual: VoiceOver / TalkBack reach Pin through the row's actions.
+      expect(rowOf('g1').getByText(en.notes.pin, { includeHiddenElements: true })).toBeTruthy();
+      expect(rowOf('p1').getByText(en.notes.unpin, { includeHiddenElements: true })).toBeTruthy();
+      expect(rowOf('g1').queryByText(en.notes.pin)).toBeNull();
       await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
       expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
     });
