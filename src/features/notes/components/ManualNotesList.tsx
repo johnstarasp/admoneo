@@ -1,9 +1,7 @@
 import type { ReactElement } from 'react';
 import type { PanGesture } from 'react-native-gesture-handler';
 import type { StyleProp, ViewStyle } from 'react-native';
-import {
-  NestedReorderableList,
-  ScrollViewContainer,
+import ReorderableList, {
   type ReorderableListRenderItemInfo,
   type ReorderableListReorderEvent,
 } from 'react-native-reorderable-list';
@@ -12,12 +10,13 @@ import type { Note, NoteCategory } from '@/domain/notes';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import type { NoteSection } from '@/services/note-service';
 import { useT } from '@/i18n';
+import { DRAG_SCROLL_INSETS, NO_SCROLL_BARS } from '@/theme';
 
-import { SECTION_TITLE_KEYS } from '../constants';
+import { MANUAL_LIST_INITIAL_ROWS, MANUAL_LIST_WINDOW_SIZE, SECTION_TITLE_KEYS } from '../constants';
 import type { NoteActionHandlers } from '../note-menu';
+import { flattenNotes, notesKeyOf, sectionMoveOf, type NotesListItem } from '../notes-list';
 import type { SwipeGroup } from '../use-swipe-group';
 import { DraggableNoteRowContainer } from './DraggableNoteRowContainer';
-import { DRAG_SCROLL_INSETS, NO_SCROLL_BARS } from '@/theme';
 
 type ManualNotesListProps = {
   pinned: Note[];
@@ -25,8 +24,8 @@ type ManualNotesListProps = {
   categories: NoteCategory[];
   upcomingNoteIds: ReadonlySet<string>;
   canDrag: boolean;
-  /** Each list's drag pan (limited to the handles), from the container. */
-  dragPans: { pinned: PanGesture; rest: PanGesture };
+  /** The list's drag pan (limited to the handles), from the container. */
+  dragPan: PanGesture;
   header: ReactElement;
   empty: ReactElement | null;
   contentContainerStyle: StyleProp<ViewStyle>;
@@ -39,11 +38,11 @@ type ManualNotesListProps = {
   swipeGroup: SwipeGroup;
 };
 
-const keyOf = (note: Note) => note.id;
-
 /**
- * My order: Pinned and the rest are each reorderable within themselves, inside one scroll view. Their drag pans
- * only start on the handles, so a swipe on a row scrolls the page or swipes the row, and a long press opens its actions sheet.
+ * My order: one virtualized reorderable list (Pinned header, pinned notes, Notes header, the rest), so only the rows
+ * near the screen are drawn, however many notes there are. Each note moves within its own section; a drop past the
+ * section's edge lands on that edge. The drag pan only starts on the handles, so a swipe on a row scrolls the list or
+ * swipes the row, and a long press opens its actions sheet.
  */
 export const ManualNotesList = ({
   pinned,
@@ -51,7 +50,7 @@ export const ManualNotesList = ({
   categories,
   upcomingNoteIds,
   canDrag,
-  dragPans,
+  dragPan,
   header,
   empty,
   contentContainerStyle,
@@ -64,56 +63,50 @@ export const ManualNotesList = ({
 }: ManualNotesListProps) => {
   const t = useT();
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const renderRow = (section: NoteSection, count: number, { item, index }: ReorderableListRenderItemInfo<Note>) => (
-    <DraggableNoteRowContainer
-      note={item}
-      category={item.categoryId ? byId.get(item.categoryId) : undefined}
-      canDrag={canDrag}
-      dragPan={dragPans[section]}
-      hasUpcomingReminder={upcomingNoteIds.has(item.id)}
-      section={section}
-      isFirst={index === 0}
-      isLast={index === count - 1}
-      onOpen={onOpenNote}
-      onShowActions={onShowNoteActions}
-      noteActions={noteActions}
-      swipeGroup={swipeGroup}
-      onMoveStep={onMoveStep}
-    />
-  );
-  const onReorderPinned = ({ from, to }: ReorderableListReorderEvent) => onMove('pinned', from, to);
-  const onReorderRest = ({ from, to }: ReorderableListReorderEvent) => onMove('rest', from, to);
+  const items = flattenNotes(pinned, rest);
+  const renderItem = ({ item }: ReorderableListRenderItemInfo<NotesListItem>) =>
+    item.type === 'header' ? (
+      <SectionHeader title={t(SECTION_TITLE_KEYS[item.key])} />
+    ) : (
+      <DraggableNoteRowContainer
+        note={item.note}
+        category={item.note.categoryId ? byId.get(item.note.categoryId) : undefined}
+        canDrag={canDrag}
+        dragPan={dragPan}
+        hasUpcomingReminder={upcomingNoteIds.has(item.note.id)}
+        section={item.section}
+        isFirst={item.index === 0}
+        isLast={item.isLast}
+        onOpen={onOpenNote}
+        onShowActions={onShowNoteActions}
+        noteActions={noteActions}
+        swipeGroup={swipeGroup}
+        onMoveStep={onMoveStep}
+      />
+    );
+  const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
+    const move = sectionMoveOf(items, from, to);
+    if (move) onMove(move.section, move.from, move.to);
+  };
   return (
-    <ScrollViewContainer {...NO_SCROLL_BARS} {...DRAG_SCROLL_INSETS}
+    <ReorderableList
+      {...NO_SCROLL_BARS}
+      {...DRAG_SCROLL_INSETS}
       testID="notes-list"
+      data={items}
+      renderItem={renderItem}
+      keyExtractor={notesKeyOf}
+      onReorder={onReorder}
+      dragEnabled={canDrag}
+      panGesture={dragPan}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty ?? undefined}
+      initialNumToRender={MANUAL_LIST_INITIAL_ROWS}
+      windowSize={MANUAL_LIST_WINDOW_SIZE}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       onScrollBeginDrag={swipeGroup.closeOpen}
-      contentContainerStyle={contentContainerStyle}>
-      {header}
-      {pinned.length > 0 ? (
-        <>
-          <SectionHeader title={t(SECTION_TITLE_KEYS.pinned)} />
-          <NestedReorderableList
-            data={pinned}
-            renderItem={(info) => renderRow('pinned', pinned.length, info)}
-            keyExtractor={keyOf}
-            onReorder={onReorderPinned}
-            dragEnabled={canDrag}
-            panGesture={dragPans.pinned}
-          />
-          {rest.length > 0 ? <SectionHeader title={t(SECTION_TITLE_KEYS.others)} /> : null}
-        </>
-      ) : null}
-      <NestedReorderableList
-        data={rest}
-        renderItem={(info) => renderRow('rest', rest.length, info)}
-        keyExtractor={keyOf}
-        onReorder={onReorderRest}
-        dragEnabled={canDrag}
-        panGesture={dragPans.rest}
-      />
-      {pinned.length === 0 && rest.length === 0 ? empty : null}
-    </ScrollViewContainer>
+      contentContainerStyle={contentContainerStyle}
+    />
   );
 };

@@ -31,7 +31,8 @@ import { styles } from './NotesScreen.styles';
 type NotesScreenProps = {
   sort: NotesSort;
   canDrag: boolean;
-  dragPans: { pinned: PanGesture; rest: PanGesture };
+  /** My order's drag pan (limited to the handles). */
+  dragPan: PanGesture;
   pinned: Note[];
   rest: Note[];
   categories: NoteCategory[];
@@ -86,7 +87,7 @@ type NotesScreenProps = {
 export const NotesScreen = ({
   sort,
   canDrag,
-  dragPans,
+  dragPan,
   pinned,
   rest,
   categories,
@@ -168,7 +169,7 @@ export const NotesScreen = ({
             : undefined,
         }}
       />
-      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} dragPans={dragPans} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
+      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} dragPan={dragPan} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
       <FilterSheet
         visible={filterSheetOpen}
         categories={categories}

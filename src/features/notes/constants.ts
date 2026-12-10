@@ -73,6 +73,13 @@ export const DRAG_ICON_SIZE = 20;
 export const SECTION_TITLE_KEYS = { pinned: 'notes.pinned', others: 'notes.others' } as const;
 /** Extra room below the last note so the floating + never covers it. */
 export const FAB_CLEARANCE = 96;
+/** My order's list draws this many rows first: a screenful on a tall phone at the default text size. */
+export const MANUAL_LIST_INITIAL_ROWS = 12;
+/**
+ * My order's list keeps rows drawn this many screens around the visible one (FlatList windowSize; 21 is its
+ * default). A lifted row must stay drawn while the list auto-scrolls away from where it started.
+ */
+export const MANUAL_LIST_WINDOW_SIZE = 21;
 /** How long the drag handle is held before the row lifts, in ms. */
 export const DRAG_DELAY_MS = 150;
 /**
