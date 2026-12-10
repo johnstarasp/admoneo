@@ -59,8 +59,10 @@ export type NextRemindersProps = {
 };
 
 export type CountdownProps = {
-  light: WidgetPalette;
+  /** The Dynamic Island's colours (it is always black). */
   dark: WidgetPalette;
+  /** The Lock Screen banner's accent: the system draws its background, light or dark, so one tint readable on both. */
+  accent: string;
   title: string;
   /** When the countdown started and when it reaches zero (ms since epoch). */
   startedAt: number;

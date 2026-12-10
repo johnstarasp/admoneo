@@ -9,6 +9,7 @@ import { formatRelativeDay, formatTime } from '@/i18n/format';
 
 import {
   APP_URL,
+  COUNTDOWN_ACCENT,
   REMINDER_URL_PREFIX,
   TIME_WIDTH_12H,
   TIME_WIDTH_24H,
@@ -84,8 +85,8 @@ export const countdownProps = (
   startedAt: number,
   { t, lang, uses24h }: WidgetLocale,
 ): CountdownProps => ({
-  light: WIDGET_LIGHT,
   dark: WIDGET_DARK,
+  accent: COUNTDOWN_ACCENT,
   title: target.title,
   startedAt: Math.min(startedAt, target.fireAt),
   fireAt: target.fireAt,

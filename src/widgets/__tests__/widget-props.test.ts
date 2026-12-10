@@ -3,7 +3,7 @@ import { getFixedT } from 'i18next';
 import type { WidgetState } from '@/domain/widget-timeline';
 import { initI18n } from '@/i18n';
 
-import { APP_URL, TIME_WIDTH_12H, TIME_WIDTH_24H, WIDGET_DARK, WIDGET_LIGHT } from '../constants';
+import { APP_URL, COUNTDOWN_ACCENT, TIME_WIDTH_12H, TIME_WIDTH_24H, WIDGET_DARK, WIDGET_LIGHT } from '../constants';
 import { countdownProps, nextRemindersProps, reminderUrl, widgetTimelineProps, type WidgetLocale } from '../widget-props';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -143,8 +143,8 @@ describe('widgetTimelineProps', () => {
 describe('countdownProps', () => {
   it('has the title, the time it counts down to, and its words', () => {
     expect(countdownProps({ title: 'Call mom', fireAt: t(2026, 12, 10, 12, 30) }, now, en())).toEqual({
-      light: WIDGET_LIGHT,
       dark: WIDGET_DARK,
+      accent: COUNTDOWN_ACCENT,
       title: 'Call mom',
       startedAt: now,
       fireAt: t(2026, 12, 10, 12, 30),

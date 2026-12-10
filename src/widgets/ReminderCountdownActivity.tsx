@@ -1,6 +1,5 @@
 import { HStack, Image, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  activityBackgroundTint,
   font,
   foregroundStyle,
   frame,
@@ -27,7 +26,10 @@ export const ReminderCountdownActivity = (
   environment: LiveActivityEnvironment,
 ): LiveActivityLayout => {
   'widget';
-  const c = environment.colorScheme === 'dark' ? props.dark : props.light;
+  // The Lock Screen banner keeps the system's own background, which follows light and dark by itself (expo-widgets
+  // does not report the Lock Screen's colour scheme), with system text colours and an accent readable on both.
+  const primary = { type: 'hierarchical', style: 'primary' } as const;
+  const secondary = { type: 'hierarchical', style: 'secondary' } as const;
   // The Dynamic Island is always black: it always uses the dark colours.
   const island = props.dark;
   const due = environment.isStale === true || Date.now() >= props.fireAt;
@@ -55,19 +57,19 @@ export const ReminderCountdownActivity = (
 
   return {
     banner: (
-      <HStack spacing={12} modifiers={[padding({ horizontal: 18, vertical: 16 }), activityBackgroundTint(c.background)]}>
+      <HStack spacing={12} modifiers={[padding({ horizontal: 18, vertical: 16 })]}>
         <VStack alignment="leading" spacing={4} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
           <HStack spacing={5}>
-            {bell(c.tint, 12)}
-            <Text modifiers={[type(12, 'bold'), foregroundStyle(c.tint), lineLimit(1)]}>
+            {bell(props.accent, 12)}
+            <Text modifiers={[type(12, 'bold'), foregroundStyle(props.accent), lineLimit(1)]}>
               {props.overline}
             </Text>
           </HStack>
-          <Text modifiers={[type(17, 'semibold'), foregroundStyle(c.text), lineLimit(2)]}>{props.title}</Text>
+          <Text modifiers={[type(17, 'semibold'), foregroundStyle(primary), lineLimit(2)]}>{props.title}</Text>
         </VStack>
         <VStack alignment="trailing" spacing={2}>
-          {timer(30, c.tint, 130)}
-          <Text modifiers={[type(13, 'medium'), foregroundStyle(c.muted), lineLimit(1)]}>{props.at}</Text>
+          {timer(30, props.accent, 130)}
+          <Text modifiers={[type(13, 'medium'), foregroundStyle(secondary), lineLimit(1)]}>{props.at}</Text>
         </VStack>
       </HStack>
     ),

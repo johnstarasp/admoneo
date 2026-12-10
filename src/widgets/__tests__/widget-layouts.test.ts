@@ -1,7 +1,7 @@
 import * as swiftUi from '@expo/ui/swift-ui';
 import * as modifiers from '@expo/ui/swift-ui/modifiers';
 
-import { INITIAL_WIDGET_PROPS, WIDGET_DARK, WIDGET_LIGHT } from '../constants';
+import { COUNTDOWN_ACCENT, INITIAL_WIDGET_PROPS, WIDGET_DARK } from '../constants';
 import { NextRemindersWidget } from '../NextRemindersWidget';
 import { ReminderCountdownActivity } from '../ReminderCountdownActivity';
 import type { CountdownProps, NextRemindersProps } from '../types';
@@ -94,8 +94,8 @@ describe('NextRemindersWidget layout', () => {
 describe('ReminderCountdownActivity layout', () => {
   const layout = evaluate(ReminderCountdownActivity);
   const props: CountdownProps = {
-    light: WIDGET_LIGHT,
     dark: WIDGET_DARK,
+    accent: COUNTDOWN_ACCENT,
     title: 'Call mom',
     startedAt: Date.now(),
     fireAt: Date.now() + 30 * 60_000,
