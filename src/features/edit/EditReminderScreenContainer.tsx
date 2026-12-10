@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { QuickTimeKey } from '@/domain/quick-times';
 import type { AlertMode } from '@/domain/types';
 import { haptics } from '@/features/shared/haptics';
-import { showAlert } from '@/features/shared/native-alert';
+import { showAlert } from '@/features/shared/prompts';
 import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
 import { openAlarmSettings } from '@/services/alarm-permissions';

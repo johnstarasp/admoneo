@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, Platform, type AlertButton } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -7,8 +7,10 @@ import { updateSettings } from '@/data/settings';
 import { haptics } from '@/features/shared/haptics';
 import type { Note } from '@/domain/notes';
 import { initI18n } from '@/i18n';
+import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 import { makeNote } from '@test/support/fixtures';
+import { pressPromptButton, shownPrompt } from '@test/support/prompts';
 import { listHolding } from '@test/support/reorderable-list-mock';
 
 import { DRAG_HANDLE_STRIP_WIDTH } from '../constants';
@@ -70,26 +72,23 @@ describe('NotesScreenContainer', () => {
 
   it('confirms a delete, with the tap of feedback only once it is confirmed', async () => {
     const light = jest.spyOn(haptics, 'light').mockImplementation(() => undefined);
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderNotes();
     await waitFor(() => expect(rowOrder()).toHaveLength(3));
     const deleteB = () => fireEvent(screen.getByTestId('note-row-b'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
-    const button = (style: AlertButton['style']) => (alert.mock.lastCall?.[2] ?? []).find((b) => b.style === style);
 
     await deleteB();
-    await act(async () => button('cancel')?.onPress?.());
+    await pressPromptButton(en.actions.cancel);
     expect(light).not.toHaveBeenCalled();
     expect(mockNotes.remove).not.toHaveBeenCalled();
 
     await deleteB();
-    await act(async () => button('destructive')?.onPress?.());
+    await pressPromptButton(en.actions.delete);
     expect(light).toHaveBeenCalledTimes(1);
     expect(mockNotes.remove).toHaveBeenCalledWith('b');
   });
 
   it("a long press opens the one actions sheet with a light tap; Delete closes it, then asks first", async () => {
     const light = jest.spyOn(haptics, 'light').mockImplementation(() => undefined);
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderNotes();
     await waitFor(() => expect(rowOrder()).toHaveLength(3));
     await fireEvent(screen.getByLabelText(/^Bravo/), 'longPress');
@@ -100,18 +99,16 @@ describe('NotesScreenContainer', () => {
     await fireEvent.press(screen.getByTestId('note-actions-sheet-delete'));
     // The sheet closes; the confirm waits for it to be gone (on iOS, until the modal reports it: use-sheet-choice).
     expect(screen.queryByTestId('note-actions-sheet')).toBeNull();
-    expect(alert).not.toHaveBeenCalled();
+    expect(shownPrompt()).toBeNull();
   });
 
-  it('Android: a pick in the actions sheet runs right after it closes', async () => {
+  it('Android: a pick in the actions sheet runs once its panel is down', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderNotes();
     await waitFor(() => expect(rowOrder()).toHaveLength(3));
     await fireEvent(screen.getByLabelText(/^Bravo/), 'longPress');
     await fireEvent.press(screen.getByTestId('note-actions-sheet-delete'));
     expect(screen.queryByTestId('note-actions-sheet')).toBeNull();
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.lastCall?.[1]).toContain('Bravo');
+    expect(shownPrompt()?.message).toContain('Bravo');
   });
 });

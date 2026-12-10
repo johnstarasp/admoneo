@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
 
 import { notifyChanged } from '@/data/changes';
 import type { Note, NoteCategory } from '@/domain/notes';
@@ -9,6 +8,7 @@ import en from '@/i18n/locales/en.json';
 import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
+import { pressPromptButton, shownPrompt } from '@test/support/prompts';
 
 import { RETURN_CARRY_MS } from '../constants';
 import { useNoteViewModel } from '../use-note-view-model';
@@ -52,19 +52,12 @@ const loaded = async (id: string) => {
   return hook;
 };
 
-/** Presses the alert button with this text in the latest native alert. */
-const pressAlertButton = async (text: string) => {
-  const buttons = (jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? []) as { text?: string; onPress?: () => void }[];
-  await act(async () => buttons.find((b) => b.text === text)?.onPress?.());
-};
-
 describe('useNoteViewModel', () => {
   beforeAll(() => initI18n('en'));
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockListeners.clear();
-    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockStored = [fresh, existing];
     mockIdCount = 0;
     mockNotes.listCategories.mockResolvedValue([work, home, gone]);
@@ -138,7 +131,7 @@ describe('useNoteViewModel', () => {
     } else {
       mockNotes.remove.mockImplementationOnce(async () => notifyChanged());
       await act(async () => result.current.deleteNote());
-      await pressAlertButton('Delete');
+      await pressPromptButton('Delete');
     }
     await waitFor(() => expect(mockNotes.getNote).toHaveBeenCalledTimes(2));
     await act(async () => undefined);
@@ -217,9 +210,9 @@ describe('useNoteViewModel', () => {
   it('Delete asks first, then removes and pops back', async () => {
     const { result } = await loaded('n2');
     await act(async () => result.current.deleteNote());
-    expect(Alert.alert).toHaveBeenCalledWith('Delete note?', '“Groceries” will be deleted.', expect.any(Array));
+    expect(shownPrompt()).toMatchObject({ title: 'Delete note?', message: '“Groceries” will be deleted.' });
     expect(mockNotes.remove).not.toHaveBeenCalled();
-    await pressAlertButton('Delete');
+    await pressPromptButton('Delete');
     expect(mockNotes.remove).toHaveBeenCalledWith('n2');
     expect(router.back).toHaveBeenCalled();
   });
@@ -227,7 +220,7 @@ describe('useNoteViewModel', () => {
   it('Cancel on the delete confirm keeps the note', async () => {
     const { result } = await loaded('n2');
     await act(async () => result.current.deleteNote());
-    await pressAlertButton('Cancel');
+    await pressPromptButton('Cancel');
     expect(mockNotes.remove).not.toHaveBeenCalled();
     expect(router.back).not.toHaveBeenCalled();
   });
@@ -453,8 +446,8 @@ describe('useNoteViewModel', () => {
     it('switching a checklist with a ticked item to text asks first, and Cancel changes nothing', async () => {
       const { result } = await loaded('c1');
       await act(async () => result.current.switchKind());
-      expect(Alert.alert).toHaveBeenCalledWith(en.notes.convertToTextTitle, en.notes.convertToTextMessage, expect.any(Array));
-      await pressAlertButton(en.actions.cancel);
+      expect(shownPrompt()).toMatchObject({ title: en.notes.convertToTextTitle, message: en.notes.convertToTextMessage });
+      await pressPromptButton(en.actions.cancel);
       expect(mockNotes.setKind).not.toHaveBeenCalled();
       expect(result.current.kind).toBe('checklist');
     });
@@ -467,7 +460,7 @@ describe('useNoteViewModel', () => {
         return 'ok';
       });
       await act(async () => result.current.switchKind());
-      await pressAlertButton(en.notes.convert);
+      await pressPromptButton(en.notes.convert);
       expect(mockNotes.save).toHaveBeenCalledWith('c1', { title: 'Shop', items: expect.any(Array) });
       expect(mockNotes.save.mock.invocationCallOrder[0]).toBeLessThan(mockNotes.setKind.mock.invocationCallOrder[0]);
       expect(mockNotes.setKind).toHaveBeenCalledWith('c1', 'text');
@@ -479,7 +472,7 @@ describe('useNoteViewModel', () => {
       mockStored = [{ ...list, items: list.items.map((i) => ({ ...i, done: false })) }, existing];
       const a = await loaded('c1');
       await act(async () => a.result.current.switchKind());
-      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(shownPrompt()).toBeNull();
       expect(mockNotes.setKind).toHaveBeenCalledWith('c1', 'text');
       const b = await loaded('n2');
       mockNotes.setKind.mockImplementationOnce(async () => {
@@ -500,9 +493,7 @@ describe('useNoteViewModel', () => {
       mockNotes.setKind.mockResolvedValueOnce('tooLong');
       await act(async () => result.current.switchKind());
       expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
-      expect(Alert.alert).toHaveBeenCalledWith(en.notes.tooLongForChecklistTitle, en.notes.tooLongForChecklistMessage, [
-        { text: en.notes.gotIt },
-      ]);
+      expect(shownPrompt()).toMatchObject({ title: en.notes.tooLongForChecklistTitle, message: en.notes.tooLongForChecklistMessage, buttons: [{ text: en.notes.gotIt }] });
       expect(result.current.kind).toBe('text');
       expect(result.current.body).toBe('Milk');
       expect(result.current.items).toEqual([]);
@@ -927,9 +918,7 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.switchKind());
       expect(result.current.kind).toBe('text');
       expect(result.current.body).toBe(tooMany);
-      expect(Alert.alert).toHaveBeenCalledWith(en.notes.tooLongForChecklistTitle, en.notes.tooLongForChecklistMessage, [
-        { text: en.notes.gotIt },
-      ]);
+      expect(shownPrompt()).toMatchObject({ title: en.notes.tooLongForChecklistTitle, message: en.notes.tooLongForChecklistMessage, buttons: [{ text: en.notes.gotIt }] });
       expectNothingWritten();
     });
 
@@ -940,7 +929,7 @@ describe('useNoteViewModel', () => {
       await act(async () => result.current.toggleItem(result.current.items[0].id));
       await act(async () => result.current.switchKind());
       expect(result.current.kind).toBe('checklist');
-      await pressAlertButton(en.notes.convert);
+      await pressPromptButton(en.notes.convert);
       expect(result.current.kind).toBe('text');
       expect(result.current.body).toBe('Milk');
       expectNothingWritten();

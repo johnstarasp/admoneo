@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Alert, Platform, type AlertButton } from 'react-native';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DEFAULT_SETTINGS } from '@/data/settings';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
+import { pressPromptButton, shownPrompt } from '@test/support/prompts';
 
 import { SettingsScreenContainer as SettingsScreen } from '../SettingsScreenContainer';
 import type { AccountViewModel, SettingsViewModel } from '../use-settings-view-model';
@@ -217,11 +218,6 @@ describe('SettingsScreen', () => {
         </ThemeProvider>
       </SafeAreaProvider>
     );
-    /** Presses the button labelled `label` in the last native alert. */
-    const pressAlertButton = (spy: jest.SpyInstance, label: string) => {
-      const buttons = spy.mock.calls.at(-1)?.[2] as AlertButton[];
-      buttons.find((b) => b.text === label)?.onPress?.();
-    };
     afterEach(() => jest.restoreAllMocks());
 
     it('signed out: Not backed up, why to sign in, and the Apple and Google buttons', async () => {
@@ -255,7 +251,6 @@ describe('SettingsScreen', () => {
     it('signed in: status, Sync now, and Sign out after a confirm that says reminders stay', async () => {
       const account = { ...signedOut(), signedIn: true, status: 'Backed up · last sync just now' };
       mockVm = { ...mockVm, account };
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       await render(ui);
       expect(screen.getByText('Backed up · last sync just now')).toBeTruthy();
       expect(screen.queryByRole('button', { name: en.account.signInWithGoogle })).toBeNull();
@@ -263,24 +258,24 @@ describe('SettingsScreen', () => {
       expect(account.syncNow).toHaveBeenCalled();
 
       await fireEvent.press(screen.getByRole('button', { name: en.account.signOut }));
-      expect(alert).toHaveBeenCalledWith(en.account.signOutTitle, en.account.signOutMessage, expect.any(Array));
+      expect(shownPrompt()).toMatchObject({ title: en.account.signOutTitle, message: en.account.signOutMessage });
       expect(account.signOut).not.toHaveBeenCalled();
-      pressAlertButton(alert, en.account.signOutConfirm);
+      await pressPromptButton(en.account.signOutConfirm);
       expect(account.signOut).toHaveBeenCalledTimes(1);
     });
 
     it('Delete account asks a destructive confirm first', async () => {
       const account = { ...signedOut(), signedIn: true, status: en.account.syncing };
       mockVm = { ...mockVm, account };
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       await render(ui);
-      await fireEvent.press(screen.getByRole('button', { name: en.account.deleteAccount }));
-      expect(alert).toHaveBeenCalledWith(en.account.deleteTitle, en.account.deleteMessage, expect.any(Array));
-      const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[];
-      expect(buttons.find((b) => b.text === en.account.deleteConfirm)?.style).toBe('destructive');
-      pressAlertButton(alert, en.actions.cancel);
+      const askDelete = () => fireEvent.press(screen.getByRole('button', { name: en.account.deleteAccount }));
+      await askDelete();
+      expect(shownPrompt()).toMatchObject({ title: en.account.deleteTitle, message: en.account.deleteMessage });
+      expect(shownPrompt()!.buttons.find((b) => b.text === en.account.deleteConfirm)?.style).toBe('destructive');
+      await pressPromptButton(en.actions.cancel);
       expect(account.deleteAccount).not.toHaveBeenCalled();
-      pressAlertButton(alert, en.account.deleteConfirm);
+      await askDelete();
+      await pressPromptButton(en.account.deleteConfirm);
       expect(account.deleteAccount).toHaveBeenCalledTimes(1);
     });
 

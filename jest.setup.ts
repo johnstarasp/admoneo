@@ -152,3 +152,9 @@ afterEach(() => {
   analyticsViolations = [];
   if (found.length > 0) throw new Error(`Analytics params outside the allowlist: ${found.join(', ')}`);
 });
+
+// The app's prompts queue at module level (showAlert): each test starts with none showing.
+afterEach(() => {
+  const { resetPrompts } = require('@/features/shared/prompts') as typeof import('@/features/shared/prompts');
+  resetPrompts();
+});

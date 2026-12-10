@@ -1,4 +1,5 @@
 import type { NoteCategory } from '@/domain/notes';
+import { PromptHost } from '@/features/shared/PromptHost';
 import { useT } from '@/i18n';
 
 import { categoryIconSpec } from '../constants';
@@ -42,6 +43,7 @@ export const CategoryEditorContainer = ({ category, onClose }: CategoryEditorCon
       onSave={editor.save}
       onCancel={onClose}
       onDelete={editor.remove}
+      prompts={<PromptHost />}
     />
   );
 };

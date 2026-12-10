@@ -1,5 +1,9 @@
 import type { Edge } from 'react-native-safe-area-context';
 
+import type { ColorRole } from '@/theme';
+
+import type { PromptDialogTone } from './prompt-dialog-button';
+
 /** Smallest touch target for any pressable, in points (Apple HIG / Material: 44–48). */
 export const MIN_TARGET = 44;
 
@@ -47,3 +51,14 @@ export const SIGN_IN_BUTTON_SCALE_CAP = 1.6;
 
 /** An action sheet row's icon (and its check), in points at the default text size. */
 export const SHEET_ACTION_ICON_SIZE = 22;
+
+/** A prompt dialog's card is at most this wide, in points; narrower screens leave a margin on each side. */
+export const DIALOG_MAX_WIDTH = 340;
+/** A prompt dialog's card grows from this scale as it fades in. */
+export const DIALOG_START_SCALE = 0.95;
+/** A prompt dialog button's label colour: the action in the tint, Delete in red, Cancel muted. */
+export const PROMPT_TONE_COLOR: Record<PromptDialogTone, ColorRole> = {
+  default: 'tint',
+  cancel: 'textMuted',
+  destructive: 'alarm',
+};

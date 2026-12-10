@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, type TextProps } from 'react-native';
 import { useLocale } from '@/i18n/use-locale';
 import { useTheme, type ColorRole, type TypographyVariant } from '@/theme';
@@ -8,6 +9,7 @@ import { uppercase } from './text-case';
 export type AppTextProps = TextProps & {
   variant?: TypographyVariant;
   color?: ColorRole;
+  ref?: Ref<ComponentRef<typeof RNText>>;
 };
 
 /** Themed text. Grows with the system text size up to its variant's cap (TEXT_SCALE_CAPS); callers may override. */

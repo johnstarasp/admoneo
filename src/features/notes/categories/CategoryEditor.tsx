@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Modal, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -32,6 +33,8 @@ type CategoryEditorProps = {
   onSave: () => void;
   onCancel: () => void;
   onDelete: () => void;
+  /** Drawn inside the sheet, which is its own iOS presentation: the prompt host for its confirm (Delete category?). */
+  prompts?: ReactElement | null;
 };
 
 /** The category form as a sheet (iOS page sheet, Android full screen): name, colours, icons, Save / Cancel / Delete. */
@@ -49,6 +52,7 @@ export const CategoryEditor = ({
   onSave,
   onCancel,
   onDelete,
+  prompts,
 }: CategoryEditorProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -116,6 +120,7 @@ export const CategoryEditor = ({
           </View>
         </ScrollView>
       </View>
+      {prompts}
     </Modal>
   );
 };

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Alert, Keyboard, Platform } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import en from '@/i18n/locales/en.json';
 import type { NoteReminder } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeCategory, makeNote, makeReminder } from '@test/support/fixtures';
+import { shownPrompt } from '@test/support/prompts';
 
 import { NoteScreenContainer } from '../NoteScreenContainer';
 import type { NoteSource } from '../use-note-view-model';
@@ -187,10 +188,6 @@ describe('NoteScreenContainer', () => {
     };
     const saveButton = () => screen.getByRole('button', { name: en.actions.save });
 
-    beforeEach(() => {
-      jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    });
-
     it('shows Cancel and Save, with Save disabled until something is typed', async () => {
       await renderNew();
       expect(screen.getByRole('button', { name: en.actions.cancel })).toBeTruthy();
@@ -273,7 +270,7 @@ describe('NoteScreenContainer', () => {
       const onRemoved = mockListeners.get('removed');
       await view.unmount();
       await act(async () => onRemoved?.());
-      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(shownPrompt()).toBeNull();
       expect(mockNotes.save).not.toHaveBeenCalled();
       expect(mockNotes.createWith).not.toHaveBeenCalled();
       expect(mockNotes.deleteIfEmpty).not.toHaveBeenCalled();
@@ -285,7 +282,7 @@ describe('NoteScreenContainer', () => {
       expect(latestPrevention().prevent).toBe(true);
       const repeat = jest.fn();
       await act(async () => latestPrevention().onPrevented({ repeat }));
-      const [title, message, buttons] = jest.mocked(Alert.alert).mock.calls.at(-1)!;
+      const { title: title, message: message, buttons: buttons } = shownPrompt()!;
       expect(title).toBe(en.notes.discardNewTitle);
       expect(message).toBeUndefined();
       expect(buttons?.map((b) => [b.text, b.style])).toEqual([
