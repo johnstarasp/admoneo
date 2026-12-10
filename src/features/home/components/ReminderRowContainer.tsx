@@ -84,7 +84,11 @@ export const ReminderRowContainer = memo(
     const actionsOpen = openFor === occId;
 
     // FlashList recycles row components: never let an open swipe carry over to another occurrence, not even for a frame.
+    // A freshly mounted row starts closed: no reset then.
+    const shownId = useRef(occId);
     useLayoutEffect(() => {
+      if (shownId.current === occId) return;
+      shownId.current = occId;
       swipeRef.current?.reset();
     }, [occId]);
 

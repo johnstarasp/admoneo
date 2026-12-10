@@ -115,6 +115,12 @@ describe('ReminderRow', () => {
     expect(screen.getByLabelText('Delete')).toBeTruthy();
   });
 
+  it('does not reset a freshly mounted row: it starts closed', async () => {
+    mockSwipeReset.mockClear();
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
+    expect(mockSwipeReset).not.toHaveBeenCalled();
+  });
+
   it('closes a recycled row before it is drawn with another occurrence, so it never shows open for a frame', async () => {
     const resetsBeforeDraw: number[] = [];
     const FrameProbe = ({ id }: { id: string }) => {

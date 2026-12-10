@@ -42,6 +42,12 @@ const row = (id: string): ReactElement => {
 describe('NoteRowContainer recycling', () => {
   beforeAll(() => initI18n('en'));
 
+  it('does not reset a freshly mounted row: it starts closed, and a long list mounts hundreds', async () => {
+    swipeMethods.reset.mockClear();
+    await render(row('a'));
+    expect(swipeMethods.reset).not.toHaveBeenCalled();
+  });
+
   it('closes a recycled row before it is drawn with another note, so it never shows open for a frame', async () => {
     const { rerender } = await render(row('a'));
     const before = swipeMethods.reset.mock.calls.length;

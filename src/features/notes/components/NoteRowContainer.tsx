@@ -61,7 +61,11 @@ const NoteRowContainerView = ({
   const onSwipeStart = useCallback(() => setSwipedFor(note.id), [note.id]);
 
   // FlashList recycles row components: never let an open swipe carry over to another note, not even for a frame.
+  // A freshly mounted row starts closed: no reset then (a long list mounts hundreds of rows at once).
+  const shownId = useRef(note.id);
   useLayoutEffect(() => {
+    if (shownId.current === note.id) return;
+    shownId.current = note.id;
     swipeRef.current?.reset();
   }, [note.id]);
 
