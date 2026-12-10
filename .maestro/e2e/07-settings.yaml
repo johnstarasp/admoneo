@@ -13,9 +13,14 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
     timeout: 5000
 - waitForAnimationToEnd
 - assertVisible: "Not backed up"
-- assertVisible: "Your reminders stay on this phone. Sign in to back them up."
+- assertVisible: "Your reminders and notes stay on this phone. Sign in to back them up."
 - takeScreenshot: 07a-settings-top
-# Theme
+# Theme. At large text on a small phone the row sits under the tab bar: bring it to the middle first, so a tap
+# never lands on a tab.
+- scrollUntilVisible:
+    element: "Dark"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Dark"
 - waitForAnimationToEnd
 - takeScreenshot: 07b-dark
@@ -63,7 +68,7 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
 - takeScreenshot: 07j-english-tabs
 - tapOn: "History|Ιστορικό"
 - extendedWaitUntil:
-    visible: "Search reminders"
+    visible: "Search reminders|Search"  # short placeholder at large text
     timeout: 5000
 - tapOn: "Settings|Ρυθμίσεις"
 - waitForAnimationToEnd

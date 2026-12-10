@@ -1,0 +1,31 @@
+appId: com.johnstarasp.reminderapp
+name: Notes sync upgrade (1 of 2) - on the PREVIOUS release, make notes, a category and a pin
+# Run on the last released build (schema v5), then install the new build over it (data kept) and run
+# 18b-notes-upgrade-verify.yaml: migration v6 must keep every note, category and pin.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Notes|Σημειώσεις"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 5000
+- runFlow:
+    file: sub/new-note.yaml
+    env:
+      TITLE: "Upgrade alpha"
+- runFlow:
+    file: sub/new-pinned-note.yaml
+    env:
+      TITLE: "Upgrade beta"
+- takeScreenshot: 18a-seeded
