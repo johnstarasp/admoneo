@@ -458,5 +458,29 @@
     "reminderStopped": "Stopped",
     "reminderNone": "Not scheduled",
     "reminderStateAt": "{{state}} · {{when}}"
+  },
+  "widget": {
+    "leftToday_one": "{{count}} left today",
+    "leftToday_other": "{{count}} left today",
+    "leftTodayCaption": "left today",
+    "todayShort": "today",
+    "nothingLeftToday": "Nothing left today",
+    "nothingElseToday": "Nothing else coming up today",
+    "nextLater": "Next: {{when}}",
+    "more": "+{{count}} more",
+    "inline": "{{time}} · {{title}}",
+    "dayTime": "{{day}} {{time}}"
+  },
+  "lockCountdown": {
+    "overline": "Reminder",
+    "at": "at {{time}}",
+    "due": "It’s time",
+    "start": "Countdown on Lock Screen",
+    "stop": "Stop countdown",
+    "setting": "Lock Screen countdown",
+    "settingHint": "When your next reminder is due within an hour, a live countdown shows on the Lock Screen as you leave the app.",
+    "offTitle": "Couldn’t start the countdown",
+    "offMessage": "Live Activities may be turned off for Admoneo. You can turn them on in the iPhone’s Settings › Admoneo.",
+    "ok": "OK"
   }
 }

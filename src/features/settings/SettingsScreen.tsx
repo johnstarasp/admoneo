@@ -1,4 +1,4 @@
-import { Platform, ScrollView, Switch, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { listBottomPadding } from '@/components/list-bottom-padding';
@@ -10,13 +10,13 @@ import { Chip } from '@/features/edit/components/Chip';
 import { SNOOZE_OPTIONS } from '@/features/edit/constants';
 import { useT } from '@/i18n';
 import { useTheme, NO_SCROLL_BARS } from '@/theme';
-import { useTextScale } from '@/theme/useTextScale';
 
 import { AccountSectionContainer } from './components/AccountSectionContainer';
 import { Choice } from './components/Choice';
 import { NameCardContainer } from './components/NameCardContainer';
 import { Section } from './components/Section';
 import { SettingsLinkRow } from './components/SettingsLinkRow';
+import { SwitchRow } from './components/SwitchRow';
 import { LANGUAGES, THEMES } from './constants';
 import { styles } from './SettingsScreen.styles';
 import type { SettingsViewModel } from './use-settings-view-model';
@@ -41,7 +41,6 @@ export const SettingsScreen = ({
   const t = useT();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { isLarge } = useTextScale();
   const { settings } = vm;
 
   return (
@@ -85,6 +84,15 @@ export const SettingsScreen = ({
             ))}
           </View>
         </View>
+        {vm.lockScreenCountdownSupported ? (
+          <SwitchRow
+            label={t('lockCountdown.setting')}
+            hint={t('lockCountdown.settingHint')}
+            value={settings.lockScreenCountdown}
+            onValueChange={vm.setLockScreenCountdown}
+            testID="lock-screen-countdown-switch"
+          />
+        ) : null}
       </Section>
 
       <Section title={t('settings.notifications')}>
@@ -113,25 +121,13 @@ export const SettingsScreen = ({
       </Section>
 
       <Section title={t('settings.privacy')}>
-        {/* Large text: the switch goes under the text, which then gets the full width. */}
-        <View style={[styles.switchRow, isLarge && styles.switchRowLarge]}>
-          <View style={styles.switchText}>
-            <Text variant="body">{t('settings.shareDiagnostics')}</Text>
-            <Text variant="callout" color="textMuted">
-              {t('settings.shareDiagnosticsHint')}
-            </Text>
-          </View>
-          <Switch
-            testID="diagnostics-switch"
-            value={vm.diagnosticsEnabled}
-            onValueChange={vm.setDiagnosticsEnabled}
-            accessibilityLabel={t('settings.shareDiagnostics')}
-            accessibilityRole="switch"
-            thumbColor={colors.switchThumb}
-            trackColor={{ true: colors.tint, false: colors.switchTrackOff }}
-            ios_backgroundColor={colors.switchTrackOff}
-          />
-        </View>
+        <SwitchRow
+          label={t('settings.shareDiagnostics')}
+          hint={t('settings.shareDiagnosticsHint')}
+          value={vm.diagnosticsEnabled}
+          onValueChange={vm.setDiagnosticsEnabled}
+          testID="diagnostics-switch"
+        />
       </Section>
 
       <View style={styles.section}>

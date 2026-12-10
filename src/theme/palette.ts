@@ -33,6 +33,8 @@ export type PaletteValues = {
 export const neutrals = {
   white: '#FFFFFF',
   black: '#000000',
+  /** Fully transparent: the Lock Screen widgets' container background (the system draws its own). */
+  transparent: '#00000000',
 
   /**
    * Dims the screen behind a sheet or a dialog. Light: black at 40%. Dark: black at 72%, since the dark screens are

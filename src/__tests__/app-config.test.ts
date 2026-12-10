@@ -100,3 +100,27 @@ describe('eas.json build profiles', () => {
     expect(eas.submit.production.ios.ascAppId).toMatch(/^\d+$/);
   });
 });
+
+describe('app.json widgets config', () => {
+  const opts = pluginOptions('expo-widgets') as {
+    enablePushNotifications?: boolean;
+    bundleIdentifier: string;
+    groupIdentifier: string;
+    widgets: { name: string; ios: { supportedFamilies: string[] }; android: null }[];
+  };
+
+  it('declares the Next reminders widget under the name the app registers, in every size we design', () => {
+    const { NEXT_REMINDERS_WIDGET } = jest.requireActual<typeof import('@/widgets/constants')>('@/widgets/constants');
+    expect(opts.widgets.map((w) => w.name)).toEqual([NEXT_REMINDERS_WIDGET]);
+    expect(opts.widgets[0].ios.supportedFamilies.sort()).toEqual(
+      ['accessoryCircular', 'accessoryInline', 'accessoryRectangular', 'systemMedium', 'systemSmall'].sort(),
+    );
+  });
+
+  it('uses no push (Live Activities run locally) and the App Group group.<bundle id>, iOS only', () => {
+    expect(opts.enablePushNotifications).toBeUndefined();
+    expect(opts.groupIdentifier).toBe(`group.${appJson.expo.ios.bundleIdentifier}`);
+    expect(opts.bundleIdentifier).toBe(`${appJson.expo.ios.bundleIdentifier}.ExpoWidgetsTarget`);
+    expect(opts.widgets[0].android).toBeNull();
+  });
+});

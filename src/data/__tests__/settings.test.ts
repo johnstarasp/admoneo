@@ -12,6 +12,7 @@ const DEFAULTS = {
   signInNudge: { dismissCount: 0, lastDismissedAt: null },
   notesSort: 'manual',
   notesTipDismissed: false,
+  lockScreenCountdown: true,
 };
 
 beforeEach(() => {
@@ -112,5 +113,13 @@ describe('settings', () => {
       updateSettings({});
       expect(getSettings()).toEqual({ ...DEFAULTS, theme: 'dark' });
     }
+  });
+
+  it('keeps the Lock Screen countdown switch, on by default, off only when stored as false', () => {
+    updateSettings({ lockScreenCountdown: false });
+    expect(getSettings().lockScreenCountdown).toBe(false);
+    Storage.setItemSync('settings.v1', JSON.stringify({ lockScreenCountdown: 'no' }));
+    updateSettings({});
+    expect(getSettings().lockScreenCountdown).toBe(true);
   });
 });

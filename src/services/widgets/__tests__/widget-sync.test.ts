@@ -1,0 +1,77 @@
+import Storage from 'expo-sqlite/kv-store';
+import { getFixedT } from 'i18next';
+
+import type { HomeItem } from '@/domain/home';
+import { initI18n } from '@/i18n';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+
+import { WidgetSync } from '../widget-sync';
+import { fakeBridge } from '@test/support/fake-widget-bridge';
+
+const NOW = new Date(2026, 11, 10, 12).getTime();
+const item = (id: string, at: number, title = id): HomeItem => ({
+  reminder: makeReminder({ id, title, schedule: { type: 'once', dueAt: at } }),
+  occurrence: makeOccurrence({ id: `${id}@${at}`, reminderId: id, scheduledAt: at, fireAt: at }),
+});
+
+describe('WidgetSync', () => {
+  let now = NOW;
+  const make = (bridge = fakeBridge().bridge, buildId = '0.3.0 (5)') =>
+    new WidgetSync({ bridge, clock: () => now, buildId, locale: () => ({ t: getFixedT('en'), lang: 'en', uses24h: true }) });
+
+  beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    Storage.clear();
+    now = NOW;
+  });
+
+  it('writes the timeline: an entry now and one at each reminder’s time', () => {
+    const fake = fakeBridge();
+    expect(make(fake.bridge).write([item('a', NOW + 3_600_000, 'Call mom')])).toBe(true);
+    expect(fake.timelines).toHaveLength(1);
+    expect(fake.timelines[0].map((e) => e.date.getTime())).toEqual([NOW, NOW + 3_600_000]);
+    expect(fake.timelines[0][0].props.next?.title).toBe('Call mom');
+  });
+
+  it('skips the write (and the WidgetKit reload) when nothing the widget shows changed, even minutes later', () => {
+    const fake = fakeBridge();
+    const sync = make(fake.bridge);
+    const items = [item('a', NOW + 3_600_000)];
+    sync.write(items);
+    now = NOW + 5 * 60_000;
+    expect(sync.write(items)).toBe(false);
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers the last write across launches', () => {
+    const items = [item('a', NOW + 3_600_000)];
+    make().write(items);
+    const fake = fakeBridge();
+    expect(make(fake.bridge).write(items)).toBe(false);
+    expect(fake.bridge.writeTimeline).not.toHaveBeenCalled();
+  });
+
+  it('writes again when a reminder changes, and once for a new app build', () => {
+    const fake = fakeBridge();
+    const sync = make(fake.bridge);
+    sync.write([item('a', NOW + 3_600_000)]);
+    expect(sync.write([item('a', NOW + 3_600_000, 'Renamed')])).toBe(true);
+    expect(make(fake.bridge, '0.3.0 (6)').write([item('a', NOW + 3_600_000, 'Renamed')])).toBe(true);
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(3);
+  });
+
+  it('does nothing where widgets are not supported', () => {
+    const fake = fakeBridge();
+    fake.bridge.supported = false;
+    expect(make(fake.bridge).write([item('a', NOW + 1)])).toBe(false);
+    expect(fake.bridge.writeTimeline).not.toHaveBeenCalled();
+  });
+
+  it('never throws when the extension refuses the timeline', () => {
+    const fake = fakeBridge();
+    (fake.bridge.writeTimeline as jest.Mock).mockImplementation(() => {
+      throw new Error('no layout');
+    });
+    expect(make(fake.bridge).write([item('a', NOW + 1)])).toBe(false);
+  });
+});

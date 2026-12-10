@@ -1,0 +1,35 @@
+appId: com.johnstarasp.reminderapp
+name: Lock Screen countdown starts by itself - stop the manual one, then leave the app
+# Precondition: 17-lock-screen-countdown ("Pick up the parcel" exists; Next up is due within the hour).
+# Works in English or Greek. Leaves the phone locked: the caller screenshots the Lock Screen.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Pick up the parcel.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Pick up the parcel.*"
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+# Whatever runs now, end with none running here: the automatic rule then picks Next up on leaving.
+- runFlow:
+    when:
+      visible: "Countdown on Lock Screen|Αντίστροφη μέτρηση στην οθόνη κλειδώματος"
+    commands:
+      - tapOn:
+          id: "detail-countdown"
+      - extendedWaitUntil:
+          visible: "Stop countdown|Διακοπή αντίστροφης μέτρησης"
+          timeout: 5000
+- tapOn:
+    id: "detail-countdown"
+- extendedWaitUntil:
+    visible: "Countdown on Lock Screen|Αντίστροφη μέτρηση στην οθόνη κλειδώματος"
+    timeout: 5000
+- pressKey: Lock

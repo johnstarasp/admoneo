@@ -1,0 +1,60 @@
+// Relative imports only: kept loadable by expo-widgets' build-time layout bundler (app.json `initialLayout`), where
+// `@/` paths do not resolve. See the spec for why `initialLayout` is not used yet.
+import en from '../i18n/locales/en.json';
+import { brand, neutrals, palette } from '../theme/palette';
+
+import type { NextRemindersProps, WidgetPalette } from './types';
+
+/** Names the widget extension knows them by. `NEXT_REMINDERS_WIDGET` must match app.json's expo-widgets entry. */
+export const NEXT_REMINDERS_WIDGET = 'NextReminders';
+export const COUNTDOWN_ACTIVITY = 'ReminderCountdown';
+
+/** The app's URL scheme (app.json `scheme`): taps on a widget or the countdown open these. */
+export const APP_URL = 'reminderapp://';
+export const REMINDER_URL_PREFIX = `${APP_URL}reminder/`;
+
+/** Time column width of the Medium widget's rows, for 24-hour ("09:00") and 12-hour ("9:00 AM") times. */
+export const TIME_WIDTH_24H = 42;
+export const TIME_WIDTH_12H = 62;
+
+export const WIDGET_LIGHT: WidgetPalette = {
+  background: palette.background.light,
+  text: palette.onHero.light,
+  muted: neutrals.textMuted.light,
+  tint: palette.tint.light,
+  overdue: palette.overdue.light,
+  clear: neutrals.transparent,
+};
+
+export const WIDGET_DARK: WidgetPalette = {
+  background: palette.card.iosDark,
+  text: neutrals.white,
+  muted: neutrals.textMuted.dark,
+  tint: palette.tint.dark,
+  overdue: palette.overdue.dark,
+  clear: neutrals.transparent,
+};
+
+/** The countdown banner's accent: the brand violet, readable on the system's light and dark Lock Screen backgrounds. */
+export const COUNTDOWN_ACCENT = brand.check;
+
+/** What the widget shows before the app has run once (the widget gallery preview): All clear, in English. */
+export const INITIAL_WIDGET_PROPS: NextRemindersProps = {
+  light: WIDGET_LIGHT,
+  dark: WIDGET_DARK,
+  url: APP_URL,
+  nextToday: false,
+  rows: [],
+  timeWidth: TIME_WIDTH_24H,
+  count: 0,
+  countLabel: en.widget.leftToday_other.replace('{{count}}', '0'),
+  countCaption: en.widget.leftTodayCaption,
+  todayShort: en.widget.todayShort,
+  todayTitle: en.home.today.toUpperCase(),
+  nextUpLabel: en.home.nextUp.toUpperCase(),
+  inline: en.home.emptyTitle,
+  emptyTitle: en.home.emptyTitle,
+  emptyBody: en.widget.nothingLeftToday,
+  emptyIcon: 'checkmark.circle.fill',
+  emptyTone: 'tint',
+};

@@ -1,0 +1,62 @@
+appId: com.johnstarasp.reminderapp
+name: Lock Screen countdown - start from the reminder, the Settings switch, then lock the phone
+# iOS only (Live Activities). Fresh state; adds three reminders today. Leaves the countdown running and the phone
+# locked: the caller screenshots the Lock Screen (xcrun simctl io screenshot), then unlocks.
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn:
+    text: "No thanks"
+    optional: true
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Call mom about the weekend", CHIP: "In 30 min", MODE: "Notification", REPEAT: "Never" }
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Pick up the parcel", CHIP: "In 1 h", MODE: "Notification", REPEAT: "Never" }
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Water the plants", CHIP: "Tonight .*|Tomorrow (8|20):.*", MODE: "Notification", REPEAT: "Daily" }
+- takeScreenshot: 17a-home
+# Settings: the switch is there, on by default
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "lock-screen-countdown-switch"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Lock Screen countdown"
+- takeScreenshot: 17b-settings-switch
+- tapOn: "Home"
+- waitForAnimationToEnd
+# Start it from the reminder's detail
+- scrollUntilVisible:
+    element: "Pick up the parcel.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Pick up the parcel.*"
+- extendedWaitUntil:
+    visible: "Up next"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Countdown on Lock Screen"
+- takeScreenshot: 17c-detail-action
+- tapOn:
+    id: "detail-countdown"
+- extendedWaitUntil:
+    visible: "Stop countdown"
+    timeout: 5000
+- takeScreenshot: 17d-detail-running
+- pressKey: Lock

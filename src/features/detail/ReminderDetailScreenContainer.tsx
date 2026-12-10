@@ -3,6 +3,7 @@ import { AccessibilityInfo, View, type HostInstance, type ScrollViewInstance } f
 
 import { askSkipOrDelete, confirmDelete, confirmStopRepeating } from '@/features/shared/delete-prompts';
 import { haptics } from '@/features/shared/haptics';
+import { showAlert } from '@/features/shared/prompts';
 import { outcomeLabel, snoozedLabel } from '@/features/shared/outcome';
 import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
@@ -75,6 +76,18 @@ export const ReminderDetailScreenContainer = ({
     }
   }, [reminder, onDelete, onSkip, onDeleteReminder, t]);
   const edit = useCallback(() => editReminder(reminderId), [reminderId]);
+  const { isCountingDown, onStartCountdown, onStopCountdown } = vm;
+  const toggleCountdown = useCallback(() => {
+    haptics.light();
+    if (isCountingDown) {
+      onStopCountdown();
+      return;
+    }
+    onStartCountdown().then((started) => {
+      if (started) haptics.success();
+      else showAlert(t('lockCountdown.offTitle'), t('lockCountdown.offMessage'), [{ text: t('lockCountdown.ok') }]);
+    });
+  }, [isCountingDown, onStartCountdown, onStopCountdown, t]);
   const fromNoteId = fromNote?.id ?? null;
   const openFromNote = useCallback(() => {
     if (fromNoteId) openNote(fromNoteId, openedFromNoteId);
@@ -108,6 +121,10 @@ export const ReminderDetailScreenContainer = ({
       onFocusLayout={setFocusY}
       onDone={done}
       onEdit={edit}
+      countdownLabel={
+        vm.isCountingDown ? t('lockCountdown.stop') : vm.canCountdown ? t('lockCountdown.start') : null
+      }
+      onToggleCountdown={toggleCountdown}
       onStopRepeating={stop}
       onDelete={remove}
     />

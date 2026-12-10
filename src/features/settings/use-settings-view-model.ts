@@ -77,6 +77,9 @@ export type SettingsViewModel = {
   /** Privacy: share anonymous usage + crash reports. Only 'granted' is on. */
   diagnosticsEnabled: boolean;
   setDiagnosticsEnabled: (enabled: boolean) => void;
+  /** iOS: the "Lock Screen countdown" switch is offered (Live Activities exist here). */
+  lockScreenCountdownSupported: boolean;
+  setLockScreenCountdown: (enabled: boolean) => void;
   alertModeOptions: AlertMode[];
   notificationPermission: NotificationPermission;
   /** Refreshed whenever the app returns to the foreground (the user may have changed it in Settings). */
@@ -208,7 +211,7 @@ function useAccountViewModel(): AccountViewModel {
 
 export function useSettingsViewModel(): SettingsViewModel {
   const stored = useSettings();
-  const { service } = useServices();
+  const { service, countdown } = useServices();
   const account = useAccountViewModel();
   const { lang } = useLocale();
   // Scheduled alarms carry their labels (both platforms) and colours (Android only): re-plan so they follow a change.
@@ -292,6 +295,14 @@ export function useSettingsViewModel(): SettingsViewModel {
     updateSettings({ diagnosticsConsent: enabled ? 'granted' : 'denied' });
   }, []);
 
+  const setLockScreenCountdown = useCallback((lockScreenCountdown: boolean) => {
+    const changed = getSettings().lockScreenCountdown !== lockScreenCountdown;
+    updateSettings({ lockScreenCountdown });
+    if (changed) {
+      analytics.event('setting_changed', { setting: 'lock_screen_countdown', value: lockScreenCountdown ? 'on' : 'off' });
+    }
+  }, []);
+
   const canCrash = stored.diagnosticsConsent === 'granted';
   const smokeTest = useMemo<SmokeTest | null>(
     () => (isDiagnosticsSmokeBuild() ? { sendTestError, canCrash, crash: crashForSmokeTest } : null),
@@ -306,6 +317,8 @@ export function useSettingsViewModel(): SettingsViewModel {
     setDefaultSnooze,
     diagnosticsEnabled: stored.diagnosticsConsent === 'granted',
     setDiagnosticsEnabled,
+    lockScreenCountdownSupported: countdown.supported,
+    setLockScreenCountdown,
     alertModeOptions,
     notificationPermission,
     alarmStatus,

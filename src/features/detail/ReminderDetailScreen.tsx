@@ -36,6 +36,9 @@ type ReminderDetailScreenProps = {
   onFocusLayout: (y: number) => void;
   onDone: () => void;
   onEdit: () => void;
+  /** "Countdown on Lock Screen" / "Stop countdown"; null hides the action. */
+  countdownLabel: string | null;
+  onToggleCountdown: () => void;
   onStopRepeating: () => void;
   onDelete: () => void;
 };
@@ -58,6 +61,8 @@ export const ReminderDetailScreen = ({
   onFocusLayout,
   onDone,
   onEdit,
+  countdownLabel,
+  onToggleCountdown,
   onStopRepeating,
   onDelete,
 }: ReminderDetailScreenProps) => {
@@ -173,6 +178,9 @@ export const ReminderDetailScreen = ({
       )}
 
       <View style={styles.actions}>
+        {countdownLabel !== null ? (
+          <ActionButton label={countdownLabel} onPress={onToggleCountdown} tone="plain" testID="detail-countdown" />
+        ) : null}
         <ActionButton label={t('actions.edit')} onPress={onEdit} tone="plain" />
         {canStop ? <ActionButton label={t('actions.stopRepeating')} onPress={onStopRepeating} tone="plain" /> : null}
         <ActionButton label={t('actions.delete')} onPress={onDelete} tone="destructive" />

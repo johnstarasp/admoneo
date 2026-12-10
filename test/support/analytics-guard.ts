@@ -28,8 +28,8 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   quick_time_chip: { chip: ['in30', 'in1h', 'tonight', 'tomorrow_evening', 'tomorrow_morning'] },
   date_picker_opened: {},
   setting_changed: {
-    setting: ['theme', 'palette', 'language', 'default_alert_mode', 'default_snooze', 'diagnostics'],
-    value: ['system', 'light', 'dark', 'periwinkle', 'orange', 'en', 'el', 'alarm', 'notification', 'both', 'granted', 'denied', 5, 10, 15, 30].map(
+    setting: ['theme', 'palette', 'language', 'default_alert_mode', 'default_snooze', 'diagnostics', 'lock_screen_countdown'],
+    value: ['system', 'light', 'dark', 'periwinkle', 'orange', 'en', 'el', 'alarm', 'notification', 'both', 'granted', 'denied', 'on', 'off', 5, 10, 15, 30].map(
       String,
     ),
   },
@@ -45,6 +45,7 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   notes_reordered: {},
   category_created: {},
   note_to_reminder: {},
+  live_activity_started: { origin: ['manual', 'auto'] },
 };
 
 export const SCREEN_NAMES: readonly string[] = [
