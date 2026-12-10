@@ -104,8 +104,9 @@ describe('eas.json build profiles', () => {
 describe('app.json widgets config', () => {
   const opts = pluginOptions('expo-widgets') as {
     enablePushNotifications?: boolean;
-    groupIdentifier?: string;
-    widgets: { name: string; ios: { supportedFamilies: string[]; initialLayout: string }; android: null }[];
+    bundleIdentifier: string;
+    groupIdentifier: string;
+    widgets: { name: string; ios: { supportedFamilies: string[] }; android: null }[];
   };
 
   it('declares the Next reminders widget under the name the app registers, in every size we design', () => {
@@ -114,12 +115,12 @@ describe('app.json widgets config', () => {
     expect(opts.widgets[0].ios.supportedFamilies.sort()).toEqual(
       ['accessoryCircular', 'accessoryInline', 'accessoryRectangular', 'systemMedium', 'systemSmall'].sort(),
     );
-    expect(existsSync(join(root, opts.widgets[0].ios.initialLayout))).toBe(true);
   });
 
-  it('uses no push (Live Activities run locally) and the default App Group, iOS only', () => {
+  it('uses no push (Live Activities run locally) and the App Group group.<bundle id>, iOS only', () => {
     expect(opts.enablePushNotifications).toBeUndefined();
-    expect(opts.groupIdentifier).toBeUndefined(); // the plugin's default: group.<bundle id>
+    expect(opts.groupIdentifier).toBe(`group.${appJson.expo.ios.bundleIdentifier}`);
+    expect(opts.bundleIdentifier).toBe(`${appJson.expo.ios.bundleIdentifier}.ExpoWidgetsTarget`);
     expect(opts.widgets[0].android).toBeNull();
   });
 });

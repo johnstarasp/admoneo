@@ -1,5 +1,5 @@
-// Registers the widget's layout with the widget extension. Also the widget's `initialLayout` in app.json: at build
-// time this file is bundled on its own (relative imports only) to give the widget its first render.
+// Registers the widget's layout with the widget extension (stored in the App Group; until the app has run once the
+// widget shows an empty background). Relative imports only, so it could also serve as app.json's `initialLayout`.
 import { createWidget } from 'expo-widgets';
 
 import { INITIAL_WIDGET_PROPS, NEXT_REMINDERS_WIDGET } from './constants';

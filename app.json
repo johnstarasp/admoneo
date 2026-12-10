@@ -119,6 +119,8 @@
       [
         "expo-widgets",
         {
+          "bundleIdentifier": "com.johnstarasp.reminderapp.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.johnstarasp.reminderapp",
           "widgets": [
             {
               "name": "NextReminders",
@@ -131,8 +133,7 @@
                   "accessoryRectangular",
                   "accessoryCircular",
                   "accessoryInline"
-                ],
-                "initialLayout": "./src/widgets/next-reminders.ts"
+                ]
               },
               "android": null
             }

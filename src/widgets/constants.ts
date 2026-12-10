@@ -1,5 +1,5 @@
-// Relative imports only: this file is also bundled at build time for the widget's first render (app.json
-// `initialLayout`), where `@/` paths do not resolve.
+// Relative imports only: kept loadable by expo-widgets' build-time layout bundler (app.json `initialLayout`), where
+// `@/` paths do not resolve. See the spec for why `initialLayout` is not used yet.
 import en from '../i18n/locales/en.json';
 import { neutrals, palette } from '../theme/palette';
 
