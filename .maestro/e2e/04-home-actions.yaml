@@ -44,7 +44,7 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
 - runFlow:
     file: sub/reminder-swipe-action.yaml
     env:
-      ACTION: "Snooze"
+      ACTION: snooze
 - waitForAnimationToEnd
 - takeScreenshot: 04c-after-snooze
 # Delete a one-time reminder: confirm prompt, Cancel first, then Delete
@@ -61,7 +61,7 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
 - runFlow:
     file: sub/reminder-swipe-action.yaml
     env:
-      ACTION: "Delete"
+      ACTION: delete
 - assertVisible: "Delete reminder?"
 - takeScreenshot: 04d-delete-confirm
 - tapOn:
@@ -83,7 +83,7 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
 - runFlow:
     file: sub/reminder-swipe-action.yaml
     env:
-      ACTION: "Delete"
+      ACTION: delete
 # The app's confirm dialog
 - runFlow: sub/confirm-alert-delete.yaml
 - waitForAnimationToEnd
@@ -103,7 +103,7 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
 - runFlow:
     file: sub/reminder-swipe-action.yaml
     env:
-      ACTION: "Delete"
+      ACTION: delete
 - extendedWaitUntil:
     visible:
       id: "prompt-sheet-skip"
