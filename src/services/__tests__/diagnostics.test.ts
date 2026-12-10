@@ -4,6 +4,7 @@ import { crash, deleteUnsentReports, setCrashlyticsCollectionEnabled } from '@re
 import { updateSettings } from '@/data/settings';
 
 import { applyConsentAndTrack, applyDiagnosticsConsent, crashForSmokeTest } from '../diagnostics';
+import { isRealDevice } from '../real-device';
 import { loggedEvents } from '@test/support/analytics-guard';
 
 beforeEach(() => {
@@ -18,6 +19,13 @@ describe('applyDiagnosticsConsent', () => {
     await applyDiagnosticsConsent('granted');
     expect(setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
     expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it('keeps both off on a simulator or emulator even when granted', async () => {
+    jest.mocked(isRealDevice).mockReturnValueOnce(false);
+    await applyDiagnosticsConsent('granted');
+    expect(setCrashlyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
+    expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
   });
 
   it.each(['unknown', 'denied'] as const)('disables both when consent is %s', async (consent) => {

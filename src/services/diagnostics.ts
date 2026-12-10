@@ -9,6 +9,7 @@ import {
 import { getSettings, type DiagnosticsConsent } from '@/data/settings';
 
 import { analytics, type ScreenName } from './analytics';
+import { isRealDevice } from './real-device';
 
 /** The stored consent right now; a failed settings read counts as no consent. */
 function stillGranted(): boolean {
@@ -33,7 +34,8 @@ async function applyCrashlytics(enabled: boolean, dropCached: boolean): Promise<
 }
 
 /**
- * Turns Crashlytics + Analytics collection on only for 'granted'; 'unknown' and 'denied' turn it off.
+ * Turns Crashlytics + Analytics collection on only for 'granted' on a physical phone; 'unknown', 'denied' and
+ * simulators or emulators turn it off.
  * `previous` is the consent this was last applied with in this session (null on cold start); it is used to
  * drop cached Crashlytics reports on 'denied' and on any switch to 'granted' from a non-granted state.
  * firebase.json keeps both off by default, and the native SDKs persist the last value across launches
@@ -59,7 +61,8 @@ function enqueue(step: () => Promise<void>): Promise<void> {
 }
 
 async function applyNow(consent: DiagnosticsConsent, previous: DiagnosticsConsent | null): Promise<void> {
-  const enabled = consent === 'granted';
+  // Simulators and emulators never collect, whatever the consent: test runs would count as users and crashes.
+  const enabled = consent === 'granted' && isRealDevice();
   const dropCached = consent === 'denied' || (enabled && previous !== null && previous !== 'granted');
   await Promise.allSettled([
     Promise.resolve().then(() => applyCrashlytics(enabled, dropCached)),
