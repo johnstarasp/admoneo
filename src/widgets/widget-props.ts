@@ -91,6 +91,7 @@ export const countdownProps = (
   startedAt: Math.min(startedAt, target.fireAt),
   fireAt: target.fireAt,
   at: t('lockCountdown.at', { time: formatTime(target.fireAt, lang, uses24h) }),
+  inLabel: t('lockCountdown.in'),
   overline: uppercase(t('lockCountdown.overline'), lang),
   due: t('lockCountdown.due'),
 });

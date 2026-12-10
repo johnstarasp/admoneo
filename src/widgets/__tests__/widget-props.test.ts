@@ -149,11 +149,13 @@ describe('countdownProps', () => {
       startedAt: now,
       fireAt: t(2026, 12, 10, 12, 30),
       at: 'at 12:30',
+      inLabel: 'in',
       overline: 'REMINDER',
       due: 'It’s time',
     });
     expect(countdownProps({ title: 'x', fireAt: t(2026, 12, 10, 12, 30) }, now, el(false))).toMatchObject({
       at: 'στις 12:30 μ.μ.',
+      inLabel: 'σε',
       overline: 'ΥΠΕΝΘΥΜΙΣΗ',
       due: 'Ήρθε η ώρα',
     });

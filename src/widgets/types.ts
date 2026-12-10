@@ -69,6 +69,8 @@ export type CountdownProps = {
   fireAt: number;
   /** "at 09:30". */
   at: string;
+  /** "in", before the running timer ("in 14:17"), so it does not read as a clock time. */
+  inLabel: string;
   /** "Reminder": the small heading. */
   overline: string;
   /** "It's time", shown once the reminder's time has come. */

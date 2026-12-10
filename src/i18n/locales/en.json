@@ -481,6 +481,7 @@
   "lockCountdown": {
     "overline": "Reminder",
     "at": "at {{time}}",
+    "in": "in",
     "due": "It’s time",
     "start": "Countdown on Lock Screen",
     "stop": "Stop countdown",

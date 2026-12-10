@@ -100,6 +100,7 @@ describe('ReminderCountdownActivity layout', () => {
     startedAt: Date.now(),
     fireAt: Date.now() + 30 * 60_000,
     at: 'at 13:00',
+    inLabel: 'in',
     overline: 'Reminder',
     due: 'It’s time',
   };
@@ -110,6 +111,15 @@ describe('ReminderCountdownActivity layout', () => {
       ['banner', 'compactLeading', 'compactTrailing', 'expandedBottom', 'expandedLeading', 'expandedTrailing', 'minimal'].sort(),
     );
     expect(texts(sections.banner)).toEqual(expect.arrayContaining(['Reminder', 'Call mom', 'at 13:00']));
+  });
+
+  it('puts "in" before the running timer on the Lock Screen and in the expanded island, not in the compact one', () => {
+    const sections = layout(props, { colorScheme: 'light', isStale: false });
+    expect(texts(sections.banner)).toContain('in ');
+    expect(texts(sections.expandedTrailing)).toContain('in ');
+    expect(texts(sections.compactTrailing)).not.toContain('in ');
+    const due = layout(props, { colorScheme: 'light', isStale: true });
+    expect(texts(due.banner)).not.toContain('in ');
   });
 
   it('reads "It’s time" once the reminder is due', () => {
