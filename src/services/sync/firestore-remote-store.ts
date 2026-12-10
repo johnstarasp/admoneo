@@ -15,6 +15,8 @@ import {
   type Firestore,
 } from '@react-native-firebase/firestore';
 
+import type { OutboxKind } from '@/data/sync-repository';
+import { fromCategoryDoc, fromNoteDoc, toCategoryDoc, toNoteDoc } from '@/domain/note-sync';
 import { fromOccurrenceDoc, fromReminderDoc, toOccurrenceDoc, toReminderDoc } from '@/domain/sync-docs';
 
 import {
@@ -28,8 +30,24 @@ import {
   type RemoteStore,
 } from './remote-store';
 
-type Collection = 'reminders' | 'occurrences';
-type WriteItem = { coll: Collection; id: string; data: Record<string, unknown> };
+type Collection = 'reminders' | 'occurrences' | 'notes' | 'noteCategories';
+type WriteItem = { id: string; data: Record<string, unknown> };
+
+const KIND_OF: Record<Collection, OutboxKind> = {
+  reminders: 'reminder',
+  occurrences: 'occurrence',
+  notes: 'note',
+  noteCategories: 'category',
+};
+
+/** Every collection under the user's doc; account deletion empties them all. */
+const ALL_COLLECTIONS: readonly Collection[] = ['noteCategories', 'notes', 'reminders', 'occurrences'];
+
+/**
+ * After a denied batch, docs are written one by one. This many denials in a row with none accepted means the
+ * collection (rules not deployed yet) or the account is refused, not single docs: the rest is deferred unwritten.
+ */
+const PROBE_DENIALS = 3;
 
 let db: Firestore | null = null;
 
@@ -53,44 +71,61 @@ const collectionPath = (uid: string, coll: Collection) => collection(firestore()
 const isPermissionDenied = (e: unknown): boolean =>
   typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'firestore/permission-denied';
 
-function commitWrites(uid: string, items: WriteItem[]): Promise<void> {
+function commitWrites(uid: string, coll: Collection, items: WriteItem[]): Promise<void> {
   const batch = writeBatch(firestore());
-  for (const { coll, id, data } of items) {
+  for (const { id, data } of items) {
     batch.set(doc(collectionPath(uid, coll), id), { ...data, syncedAt: serverTimestamp() });
   }
   return withTimeout(batch.commit());
 }
 
-async function pushAll(uid: string, changes: RemoteChanges): Promise<PushResult> {
-  const items: WriteItem[] = [
-    ...changes.reminders.map((r) => ({ coll: 'reminders' as const, id: r.id, data: toReminderDoc(r) })),
-    ...changes.occurrences.map((o) => ({ coll: 'occurrences' as const, id: o.id, data: toOccurrenceDoc(o) })),
-  ];
-  let rejected = 0;
+/**
+ * Writes one collection's docs in batches. A denied batch is retried doc by doc: docs denied on their own are
+ * rejected (dropped). A batch refused as a whole (every doc, or PROBE_DENIALS in a row with none accepted) is
+ * deferred together with every later batch of the collection: those rows stay queued until the rules allow them.
+ */
+async function pushCollection(uid: string, coll: Collection, items: WriteItem[], out: PushResult): Promise<void> {
+  const defer = (rest: WriteItem[]) => {
+    for (const { id } of rest) out.deferred.push({ kind: KIND_OF[coll], id });
+  };
   for (let i = 0; i < items.length; i += PUSH_BATCH_SIZE) {
     const chunk = items.slice(i, i + PUSH_BATCH_SIZE);
     try {
-      await commitWrites(uid, chunk);
+      await commitWrites(uid, coll, chunk);
+      continue;
     } catch (e) {
       if (!isPermissionDenied(e)) throw e;
-      // One doc the rules refuse fails its whole batch: write them one by one and skip the refused ones.
-      let accepted = 0;
-      let refused = 0;
-      for (const item of chunk) {
-        try {
-          await commitWrites(uid, [item]);
-          accepted += 1;
-        } catch (single) {
-          if (!isPermissionDenied(single)) throw single;
-          refused += 1;
-        }
-      }
-      // Every doc refused: the account (auth) is denied, not the docs. Fail so the outbox is kept.
-      if (accepted === 0) throw e;
-      rejected += refused;
     }
+    let accepted = 0;
+    let refused = 0;
+    for (const item of chunk) {
+      if (accepted === 0 && refused >= PROBE_DENIALS) break;
+      try {
+        await commitWrites(uid, coll, [item]);
+        accepted += 1;
+      } catch (single) {
+        if (!isPermissionDenied(single)) throw single;
+        refused += 1;
+      }
+    }
+    if (accepted === 0) {
+      defer(items.slice(i));
+      return;
+    }
+    out.rejected += refused;
   }
-  return { rejected };
+}
+
+async function pushAll(uid: string, changes: RemoteChanges): Promise<PushResult> {
+  const out: PushResult = { rejected: 0, deferred: [] };
+  const byCollection: [Collection, WriteItem[]][] = [
+    ['noteCategories', changes.categories.map((c) => ({ id: c.id, data: toCategoryDoc(c) }))],
+    ['notes', changes.notes.map((n) => ({ id: n.id, data: toNoteDoc(n) }))],
+    ['reminders', changes.reminders.map((r) => ({ id: r.id, data: toReminderDoc(r) }))],
+    ['occurrences', changes.occurrences.map((o) => ({ id: o.id, data: toOccurrenceDoc(o) }))],
+  ];
+  for (const [coll, items] of byCollection) if (items.length > 0) await pushCollection(uid, coll, items, out);
+  return out;
 }
 
 type Decoded<T> = { rows: T[]; skipped: number; maxSyncedAt: number | null };
@@ -120,17 +155,24 @@ async function pullCollection<T>(
   }
 }
 
-async function pullAll(uid: string, since: number): Promise<PullResult> {
+const cursorOf = (since: number, ...decoded: Decoded<unknown>[]): number =>
+  Math.max(since, ...decoded.map((d) => d.maxSyncedAt).filter((t): t is number => t !== null));
+
+async function pullAll(uid: string, since: number, notesSince: number): Promise<PullResult> {
+  // Collections are read one after another (notes before the reminders that link to them), so a doc committed in
+  // between can sit below a cursor; the PULL_OVERLAP_MS re-read window covers it while a pull stays under a minute.
+  const categories = await pullCollection(uid, 'noteCategories', notesSince, fromCategoryDoc);
+  const notes = await pullCollection(uid, 'notes', notesSince, fromNoteDoc);
   const reminders = await pullCollection(uid, 'reminders', since, fromReminderDoc);
   const occurrences = await pullCollection(uid, 'occurrences', since, fromOccurrenceDoc);
-  const seen = [reminders.maxSyncedAt, occurrences.maxSyncedAt].filter((t): t is number => t !== null);
   return {
+    categories: categories.rows,
+    notes: notes.rows,
     reminders: reminders.rows,
     occurrences: occurrences.rows,
-    skipped: reminders.skipped + occurrences.skipped,
-    // Reminders are read before occurrences, so a doc committed in between can sit below this cursor;
-    // the PULL_OVERLAP_MS re-read window covers it as long as a whole pull stays well under a minute.
-    cursor: Math.max(since, ...seen),
+    skipped: categories.skipped + notes.skipped + reminders.skipped + occurrences.skipped,
+    cursor: cursorOf(since, reminders, occurrences),
+    notesCursor: cursorOf(notesSince, categories, notes),
   };
 }
 
@@ -165,8 +207,7 @@ export function createFirestoreRemoteStore(): RemoteStore {
     push: pushAll,
     pruneHistory,
     deleteAll: async (uid) => {
-      await deleteCollection(uid, 'reminders');
-      await deleteCollection(uid, 'occurrences');
+      for (const coll of ALL_COLLECTIONS) await deleteCollection(uid, coll);
     },
   };
 }

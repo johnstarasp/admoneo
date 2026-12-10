@@ -15,6 +15,9 @@ import { SyncEngine, type SyncMetaStore } from '../sync-engine';
 import { deleteAccountSafely, startSyncLifecycle, type ResumeSource } from '../sync-lifecycle';
 import { setSyncState, type SyncMeta } from '../sync-status';
 
+/** Lifecycle tests sync reminders only. */
+const NO_NOTES = { applyRemote: async () => 0 };
+
 let mockSeq = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockSeq}` }));
 
@@ -81,7 +84,7 @@ async function setup(user: string | null) {
   const remote = new FakeRemoteStore();
   const auth = new FakeAuth(user);
   const meta: SyncMetaStore & { value: SyncMeta } = {
-    value: { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null },
+    value: { uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null },
     load() {
       return this.value;
     },
@@ -98,6 +101,7 @@ async function setup(user: string | null) {
   });
   const engine = new SyncEngine({
     service,
+    notes: NO_NOTES,
     repo: new SyncRepository(db),
     remote,
     clock: () => T0,
@@ -202,7 +206,7 @@ describe('startSyncLifecycle', () => {
     t.remote.calls.length = 0;
 
     t.auth.setUser(null);
-    expect(t.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
+    expect(t.meta.value).toEqual({ uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null });
     notifyChanged();
     t.resume.fire();
     await settle(10_000);
@@ -222,6 +226,7 @@ describe('startSyncLifecycle', () => {
     const b = await setup('u1');
     const bEngine = new SyncEngine({
       service: b.service,
+      notes: NO_NOTES,
       repo: new SyncRepository(b.db),
       remote: a.remote,
       clock: () => T0,
@@ -274,7 +279,7 @@ describe('startSyncLifecycle', () => {
   it('startup recovery waits for auth: currentUser null at first, the first callback delivers the user', async () => {
     const t = await setup(null);
     const r = await createReminder(t.service);
-    t.meta.value = { uid: 'u1', cursor: 0, lastSyncAt: 1, lastPruneAt: null };
+    t.meta.value = { uid: 'u1', cursor: 0, notesCursor: 0, lastSyncAt: 1, lastPruneAt: null };
     await t.engine.syncNow(); // skipped, signed out
     Storage.setItemSync(FLAG, '1');
     const stop = startSyncLifecycle({ engine: t.engine, auth: t.authService, appState: t.resume });
@@ -302,13 +307,13 @@ describe('startSyncLifecycle', () => {
 describe('deleteAccountSafely', () => {
   it('deleted: flag set during the call, engine reset, flag cleared', async () => {
     const t = await setup('u1');
-    t.meta.value = { uid: 'u1', cursor: 5, lastSyncAt: 1, lastPruneAt: null };
+    t.meta.value = { uid: 'u1', cursor: 5, notesCursor: 0, lastSyncAt: 1, lastPruneAt: null };
     let flagDuring: string | null = null;
     t.auth.onDelete = () => (flagDuring = Storage.getItemSync(FLAG));
     const result = await deleteAccountSafely({ auth: t.authService, engine: t.engine, remote: t.remote });
     expect(result).toBe('deleted');
     expect(flagDuring).toBe('1');
-    expect(t.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
+    expect(t.meta.value).toEqual({ uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null });
     expect(Storage.getItemSync(FLAG)).toBeNull();
   });
 
@@ -327,11 +332,11 @@ describe('deleteAccountSafely', () => {
 
   it('cancelled: nothing is reset or synced, flag cleared', async () => {
     const t = await setup('u1');
-    t.meta.value = { uid: 'u1', cursor: 5, lastSyncAt: 1, lastPruneAt: null };
+    t.meta.value = { uid: 'u1', cursor: 5, notesCursor: 0, lastSyncAt: 1, lastPruneAt: null };
     t.auth.deleteResult = 'cancelled';
     const result = await deleteAccountSafely({ auth: t.authService, engine: t.engine, remote: t.remote });
     expect(result).toBe('cancelled');
-    expect(t.meta.value).toEqual({ uid: 'u1', cursor: 5, lastSyncAt: 1, lastPruneAt: null });
+    expect(t.meta.value).toEqual({ uid: 'u1', cursor: 5, notesCursor: 0, lastSyncAt: 1, lastPruneAt: null });
     expect(t.remote.calls).toEqual([]);
     expect(Storage.getItemSync(FLAG)).toBeNull();
   });
@@ -343,9 +348,9 @@ describe('deleteAccountSafely', () => {
     await createReminder(t.service); // schedules a debounced push
     let releasePull: () => void = () => {};
     const realPull = t.remote.pull.bind(t.remote);
-    t.remote.pull = async (uid, since) => {
+    t.remote.pull = async (uid, since, notesSince) => {
       await new Promise<void>((r) => (releasePull = r));
-      return realPull(uid, since);
+      return realPull(uid, since, notesSince);
     };
     t.remote.calls.length = 0;
     const inFlight = t.engine.syncNow();

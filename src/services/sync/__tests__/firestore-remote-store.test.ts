@@ -1,7 +1,8 @@
 import * as fs from '@react-native-firebase/firestore';
 
+import { toCategoryDoc, toNoteDoc } from '@/domain/note-sync';
 import { toOccurrenceDoc, toReminderDoc } from '@/domain/sync-docs';
-import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { makeCategory, makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { createFirestoreRemoteStore } from '../firestore-remote-store';
 import { PULL_OVERLAP_MS, PULL_PAGE_SIZE, PUSH_BATCH_SIZE, REMOTE_TIMEOUT_MS } from '../remote-store';
@@ -31,28 +32,28 @@ beforeEach(() => {
 });
 
 describe('push', () => {
-  it('commits 450 rows as two batches (400 + 50) at users/{uid}/{collection}/{id} with serverTimestamp', async () => {
+  it('commits each collection in batches of at most 400 at users/{uid}/{collection}/{id} with serverTimestamp', async () => {
     const batches = recordBatches();
-    const reminders = Array.from({ length: 300 }, (_, i) => makeReminder({ id: `r${i}` }));
+    const reminders = Array.from({ length: 450 }, (_, i) => makeReminder({ id: `r${i}` }));
     const occurrences = Array.from({ length: 150 }, (_, i) => makeOccurrence({ id: `o${i}`, reminderId: 'r0' }));
 
-    await createFirestoreRemoteStore().push('u1', { reminders, occurrences });
+    await createFirestoreRemoteStore().push('u1', { reminders, occurrences, notes: [], categories: [] });
 
-    expect(batches).toHaveLength(2);
-    expect(batches.map((b) => b.set.mock.calls.length)).toEqual([PUSH_BATCH_SIZE, 50]);
+    expect(batches).toHaveLength(3);
+    expect(batches.map((b) => b.set.mock.calls.length)).toEqual([PUSH_BATCH_SIZE, 50, 150]);
     batches.forEach((b) => expect(b.commit).toHaveBeenCalledTimes(1));
     const sentinel = m.serverTimestamp();
     const [ref, data] = batches[0].set.mock.calls[0];
     expect(ref).toEqual({ path: 'users/u1/reminders/r0' });
     expect(data).toEqual({ ...toReminderDoc(reminders[0]), syncedAt: sentinel });
-    const [oref, odata] = batches[1].set.mock.calls[49];
+    const [oref, odata] = batches[2].set.mock.calls[149];
     expect(oref).toEqual({ path: 'users/u1/occurrences/o149' });
     expect(odata).toEqual({ ...toOccurrenceDoc(occurrences[149]), syncedAt: sentinel });
   });
 
   it('writes nothing for empty changes', async () => {
     const batches = recordBatches();
-    await createFirestoreRemoteStore().push('u1', { reminders: [], occurrences: [] });
+    await createFirestoreRemoteStore().push('u1', { reminders: [], occurrences: [], notes: [], categories: [] });
     expect(batches).toHaveLength(0);
   });
 
@@ -64,7 +65,7 @@ describe('push', () => {
         delete: jest.fn(),
         commit: jest.fn(() => new Promise<void>(() => undefined)),
       }));
-      const p = createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] });
+      const p = createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [], notes: [], categories: [] });
       const assertion = expect(p).rejects.toThrow(/timed out/i);
       await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS);
       await assertion;
@@ -93,9 +94,9 @@ describe('push denied by the security rules', () => {
     });
     const reminders = ['a', 'bad', 'c'].map((id) => makeReminder({ id }));
 
-    const result = await createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] });
+    const result = await createFirestoreRemoteStore().push('u1', { reminders, occurrences: [], notes: [], categories: [] });
 
-    expect(result).toEqual({ rejected: 1 });
+    expect(result).toEqual({ rejected: 1, deferred: [] });
     const committedSingles = batches.slice(1).filter((b) => b.set.mock.calls.length === 1);
     expect(committedSingles.map((b) => b.set.mock.calls[0][0].path)).toEqual([
       'users/u1/reminders/a',
@@ -104,16 +105,58 @@ describe('push denied by the security rules', () => {
     ]);
   });
 
-  it('a batch whose docs are all denied one by one is an auth failure: the push fails', async () => {
+  it('a batch whose docs are all denied one by one is refused as a whole: its rows are deferred, not dropped', async () => {
     m.writeBatch.mockImplementation(() => ({ set: jest.fn(), delete: jest.fn(), commit: jest.fn(() => Promise.reject(denied)) }));
     const reminders = ['a', 'b'].map((id) => makeReminder({ id }));
-    await expect(createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] })).rejects.toBe(denied);
+    await expect(createFirestoreRemoteStore().push('u1', { reminders, occurrences: [], notes: [], categories: [] })).resolves.toEqual({
+      rejected: 0,
+      deferred: [
+        { kind: 'reminder', id: 'a' },
+        { kind: 'reminder', id: 'b' },
+      ],
+    });
+  });
+
+  it('rules not deployed for notes yet: notes are deferred after a short probe while reminders still go through', async () => {
+    const batches: Batch[] = [];
+    m.writeBatch.mockImplementation(() => {
+      const b: Batch = {
+        set: jest.fn(),
+        delete: jest.fn(),
+        commit: jest.fn(() =>
+          b.set.mock.calls.some(([ref]) => (ref.path as string).includes('/notes/')) ? Promise.reject(denied) : Promise.resolve(),
+        ),
+      };
+      batches.push(b);
+      return b;
+    });
+    const notes = Array.from({ length: 450 }, (_, i) => makeNote({ id: `n${i}` }));
+    const result = await createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [], notes, categories: [] });
+    expect(result.rejected).toBe(0);
+    expect(result.deferred).toHaveLength(450);
+    expect(result.deferred[0]).toEqual({ kind: 'note', id: 'n0' });
+    // One denied batch and three single-doc probes, then nothing more for notes; the reminder batch commits.
+    const notesCommits = batches.filter((b) => b.set.mock.calls.some(([ref]) => (ref.path as string).includes('/notes/')));
+    expect(notesCommits).toHaveLength(4);
+    expect(batches.some((b) => b.set.mock.calls.some(([ref]) => ref.path === 'users/u1/reminders/r1'))).toBe(true);
+  });
+
+  it('writes notes and categories as their docs', async () => {
+    const batches = recordBatches();
+    const note = makeNote({ id: 'n1', title: 'Shop' });
+    const category = makeCategory({ id: 'c1' });
+    await createFirestoreRemoteStore().push('u1', { reminders: [], occurrences: [], notes: [note], categories: [category] });
+    const sets = batches.flatMap((b) => b.set.mock.calls);
+    expect(sets.map(([ref]) => ref.path)).toEqual(['users/u1/noteCategories/c1', 'users/u1/notes/n1']);
+    expect(sets[1][1]).toEqual({ ...toNoteDoc(note), syncedAt: m.serverTimestamp() });
+    expect(sets[0][1]).toEqual({ ...toCategoryDoc(category), syncedAt: m.serverTimestamp() });
   });
 
   it('a successful push reports nothing rejected', async () => {
     recordBatches();
-    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] })).resolves.toEqual({
+    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [], notes: [], categories: [] })).resolves.toEqual({
       rejected: 0,
+      deferred: [],
     });
   });
 
@@ -123,7 +166,7 @@ describe('push denied by the security rules', () => {
       delete: jest.fn(),
       commit: jest.fn(() => Promise.reject(Object.assign(new Error('offline'), { code: 'firestore/unavailable' }))),
     }));
-    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [] })).rejects.toThrow(
+    await expect(createFirestoreRemoteStore().push('u1', { reminders: [makeReminder()], occurrences: [], notes: [], categories: [] })).rejects.toThrow(
       'offline',
     );
   });
@@ -190,25 +233,40 @@ describe('pull', () => {
           snap('bad', { v: 1, title: 42, syncedAt: ts(150_000) }),
         );
       }
+      if (q.source.path !== 'users/u1/occurrences') return page();
       return page(snap('o1', { ...toOccurrenceDoc(o), syncedAt: ts(130_000) }));
     });
 
-    const result = await createFirestoreRemoteStore().pull('u1', 100_000);
+    const result = await createFirestoreRemoteStore().pull('u1', 100_000, 0);
 
-    expect(result).toEqual({ reminders: [r], occurrences: [o], cursor: 150_000, skipped: 1 });
+    expect(result).toEqual({ reminders: [r], occurrences: [o], notes: [], categories: [], cursor: 150_000, notesCursor: 0, skipped: 1 });
     expect(m.where).toHaveBeenCalledWith('syncedAt', '>', ts(100_000 - PULL_OVERLAP_MS));
     expect(m.limit).toHaveBeenCalledWith(PULL_PAGE_SIZE);
   });
 
   it('never moves the cursor below `since`', async () => {
     m.getDocs.mockResolvedValue(page(snap('r1', { ...toReminderDoc(makeReminder({ id: 'r1' })), syncedAt: ts(50) })));
-    const result = await createFirestoreRemoteStore().pull('u1', 100);
+    const result = await createFirestoreRemoteStore().pull('u1', 100, 0);
     expect(result.cursor).toBe(100);
   });
 
   it('keeps `since` as the cursor when nothing is returned', async () => {
-    const result = await createFirestoreRemoteStore().pull('u1', 123);
-    expect(result).toEqual({ reminders: [], occurrences: [], cursor: 123, skipped: 0 });
+    const result = await createFirestoreRemoteStore().pull('u1', 123, 45);
+    expect(result).toEqual({ reminders: [], occurrences: [], notes: [], categories: [], cursor: 123, notesCursor: 45, skipped: 0 });
+  });
+
+  it('reads notes and categories from their own cursor', async () => {
+    const note = makeNote({ id: 'n1' });
+    const category = makeCategory({ id: 'c1' });
+    m.getDocs.mockImplementation(async (q: { source: { path: string } }) => {
+      if (q.source.path === 'users/u1/notes') return page(snap('n1', { ...toNoteDoc(note), syncedAt: ts(7_000) }));
+      if (q.source.path === 'users/u1/noteCategories') return page(snap('c1', { ...toCategoryDoc(category), syncedAt: ts(8_000) }));
+      return page();
+    });
+    const result = await createFirestoreRemoteStore().pull('u1', 900_000, 0);
+    expect(result).toMatchObject({ notes: [note], categories: [category], cursor: 900_000, notesCursor: 8_000 });
+    expect(m.where).toHaveBeenCalledWith('syncedAt', '>', ts(0));
+    expect(m.where).toHaveBeenCalledWith('syncedAt', '>', ts(900_000 - PULL_OVERLAP_MS));
   });
 
   it('follows pages with startAfter until a short page', async () => {
@@ -223,7 +281,7 @@ describe('pull', () => {
       return reminderCalls === 1 ? page(...full) : page(last);
     });
 
-    const result = await createFirestoreRemoteStore().pull('u1', 0);
+    const result = await createFirestoreRemoteStore().pull('u1', 0, 0);
 
     expect(result.reminders).toHaveLength(PULL_PAGE_SIZE + 1);
     expect(result.cursor).toBe(99_999);
@@ -234,7 +292,7 @@ describe('pull', () => {
     jest.useFakeTimers();
     try {
       m.getDocs.mockImplementation(() => new Promise(() => undefined));
-      const p = createFirestoreRemoteStore().pull('u1', 0);
+      const p = createFirestoreRemoteStore().pull('u1', 0, 0);
       const assertion = expect(p).rejects.toThrow(/timed out/i);
       await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS);
       await assertion;
@@ -259,8 +317,8 @@ describe('timeouts are per request', () => {
       m.getDocs.mockImplementation((q: { source: { path: string } }) =>
         q.source.path === 'users/u1/reminders' ? slow(pages[n++]) : slow(page()),
       );
-      const p = createFirestoreRemoteStore().pull('u1', 0);
-      await jest.advanceTimersByTimeAsync(4 * 15_000);
+      const p = createFirestoreRemoteStore().pull('u1', 0, 0);
+      await jest.advanceTimersByTimeAsync(6 * 15_000);
       await expect(p).resolves.toMatchObject({ skipped: 0 });
       expect((await p).reminders).toHaveLength(2 * PULL_PAGE_SIZE + 1);
     } finally {
@@ -272,7 +330,7 @@ describe('timeouts are per request', () => {
     jest.useFakeTimers();
     try {
       m.getDocs.mockImplementation(() => new Promise(() => undefined));
-      const p = createFirestoreRemoteStore().pull('u1', 0);
+      const p = createFirestoreRemoteStore().pull('u1', 0, 0);
       const assertion = expect(p).rejects.toThrow(/timed out/i);
       await jest.advanceTimersByTimeAsync(REMOTE_TIMEOUT_MS + 1);
       await assertion;
@@ -286,9 +344,9 @@ describe('timeouts are per request', () => {
     try {
       m.writeBatch.mockImplementation(() => ({ set: jest.fn(), delete: jest.fn(), commit: jest.fn(() => slow(undefined)) }));
       const reminders = Array.from({ length: 450 }, (_, i) => makeReminder({ id: `r${i}` }));
-      const p = createFirestoreRemoteStore().push('u1', { reminders, occurrences: [] });
+      const p = createFirestoreRemoteStore().push('u1', { reminders, occurrences: [], notes: [], categories: [] });
       await jest.advanceTimersByTimeAsync(2 * 15_000);
-      await expect(p).resolves.toEqual({ rejected: 0 });
+      await expect(p).resolves.toEqual({ rejected: 0, deferred: [] });
     } finally {
       jest.useRealTimers();
     }
@@ -296,7 +354,7 @@ describe('timeouts are per request', () => {
 });
 
 describe('deleteAll', () => {
-  it('deletes every doc in both collections, page by page', async () => {
+  it('deletes every doc in all four collections, page by page', async () => {
     const batches = recordBatches();
     const served: Record<string, number> = {};
     m.getDocs.mockImplementation(async (q: { source: { path: string } }) => {
@@ -309,6 +367,10 @@ describe('deleteAll', () => {
 
     const deleted = batches.flatMap((b) => b.delete.mock.calls.map(([ref]) => ref.path)).sort();
     expect(deleted).toEqual([
+      'users/u1/noteCategories/a',
+      'users/u1/noteCategories/b',
+      'users/u1/notes/a',
+      'users/u1/notes/b',
       'users/u1/occurrences/a',
       'users/u1/occurrences/b',
       'users/u1/reminders/a',

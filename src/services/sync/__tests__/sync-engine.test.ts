@@ -5,6 +5,9 @@ import { makeOccurrence } from '@test/support/fixtures';
 import { createNodeDb } from '@test/support/node-db';
 
 import { migrate } from '@/data/db/migrations';
+import { createSerialQueue } from '@/data/db/serial-queue';
+import { NoteCategoryRepository } from '@/data/note-category-repository';
+import { NoteRepository } from '@/data/note-repository';
 import { OccurrenceRepository } from '@/data/occurrence-repository';
 import { ReminderRepository } from '@/data/reminder-repository';
 import { updateSettings } from '@/data/settings';
@@ -14,6 +17,7 @@ import { HISTORY_RETENTION_DAYS } from '@/domain/history';
 import { occurrenceId } from '@/domain/ids';
 import { toOccurrenceDoc } from '@/domain/sync-docs';
 import type { AlertScheduler } from '@/services/alert-scheduler';
+import { NoteService } from '@/services/note-service';
 import { type ReminderDraft, ReminderService } from '@/services/reminder-service';
 import { SyncEngine, type SyncMetaStore } from '@/services/sync/sync-engine';
 import { getSyncState, loadSyncMeta, setSyncState, type SyncMeta } from '@/services/sync/sync-status';
@@ -57,7 +61,7 @@ class RecordingScheduler implements AlertScheduler {
 /** Per-device sync meta, so two engines in one test do not share the kv-store key. */
 function memoryMeta(): SyncMetaStore & { value: SyncMeta } {
   return {
-    value: { uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null },
+    value: { uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null },
     load() {
       return this.value;
     },
@@ -69,6 +73,7 @@ function memoryMeta(): SyncMetaStore & { value: SyncMeta } {
 
 type Device = {
   service: ReminderService;
+  notes: NoteService;
   repo: SyncRepository;
   scheduler: RecordingScheduler;
   engine: SyncEngine;
@@ -86,15 +91,27 @@ async function makeDevice(remote: FakeRemoteStore, opts: { uid?: string | null; 
   const meta = memoryMeta();
   const onFailed = jest.fn();
   const d = { scheduler, repo, meta, now: T0, uid: opts.uid === undefined ? UID : opts.uid, onFailed } as Device;
+  const queue = createSerialQueue();
   d.service = new ReminderService({
     db,
     reminders: new ReminderRepository(db),
     occurrences: new OccurrenceRepository(db),
     scheduler,
     clock: () => d.now,
+    queue,
+  });
+  const service = d.service;
+  d.notes = new NoteService({
+    db,
+    queue,
+    notes: new NoteRepository(db),
+    categories: new NoteCategoryRepository(db),
+    unlinkNote: (noteId) => service.unlinkNote(noteId),
+    clock: () => d.now,
   });
   d.engine = new SyncEngine({
     service: d.service,
+    notes: d.notes,
     repo,
     remote,
     clock: () => d.now,
@@ -158,7 +175,7 @@ describe('SyncEngine.syncNow', () => {
     expect(remote.occurrenceIdsOf(UID, r2.id)).toEqual([occurrenceId(r2.id, T0 + 2 * HOUR)]);
     expect(await a.repo.outboxSize()).toBe(0);
     expect(getSyncState()).toEqual({ phase: 'idle', lastSyncAt: T0 });
-    expect(a.meta.value).toEqual({ uid: UID, cursor: 0, lastSyncAt: T0, lastPruneAt: T0 });
+    expect(a.meta.value).toEqual({ uid: UID, cursor: 0, notesCursor: 0, lastSyncAt: T0, lastPruneAt: T0 });
   });
 
   it('queues every local row again when the signed-in user changes', async () => {
@@ -496,7 +513,7 @@ describe('SyncEngine rejected docs and remote history', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it('a batch whose docs are all rejected one by one is an auth failure: the run fails and the outbox is kept', async () => {
+  it('a batch whose docs are all rejected one by one is refused as a whole: the run fails and the outbox is kept', async () => {
     const capture = jest.spyOn(telemetry, 'captureCount');
     const a = await makeDevice(remote);
     const r = await createOn(a);
@@ -507,7 +524,9 @@ describe('SyncEngine rejected docs and remote history', () => {
     expect(await a.engine.syncNow()).toBe('failed');
     expect(await a.repo.outboxSize()).toBe(queued);
     expect(a.onFailed).toHaveBeenCalledTimes(1);
-    expect(capture).not.toHaveBeenCalled();
+    // Kept, not rejected: only the deferral is counted.
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith('sync.docsDeferred', 2, 'sync.push');
   });
 
   it('prunes remote history at most once per 24 h per account', async () => {
@@ -630,7 +649,7 @@ describe('SyncEngine.schedulePush and reset', () => {
     await jest.advanceTimersByTimeAsync(10_000);
 
     expect(remote.count('pull')).toBe(1);
-    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
+    expect(a.meta.value).toEqual({ uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null });
     expect(getSyncState()).toEqual({ phase: 'off', lastSyncAt: null });
     expect(await a.repo.outboxSize()).toBe(queued);
   });
@@ -678,7 +697,7 @@ describe('SyncEngine.schedulePush and reset', () => {
       a.engine.reset();
     };
     await a.engine.syncNow();
-    expect(a.meta.value).toEqual({ uid: null, cursor: 0, lastSyncAt: null, lastPruneAt: null });
+    expect(a.meta.value).toEqual({ uid: null, cursor: 0, notesCursor: 0, lastSyncAt: null, lastPruneAt: null });
     expect(getSyncState().phase).toBe('off');
   });
 });

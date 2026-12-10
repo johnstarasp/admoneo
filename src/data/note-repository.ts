@@ -16,6 +16,8 @@ type Row = {
   pinned_position: number | null;
   created_at: number;
   updated_at: number;
+  position_updated_at: number;
+  pin_updated_at: number;
   deleted_at: number | null;
   search_text: string;
 };
@@ -49,6 +51,8 @@ const fromRow = (r: Row): Note => ({
   pinnedPosition: r.pinned_position,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  positionUpdatedAt: r.position_updated_at,
+  pinUpdatedAt: r.pin_updated_at,
   deletedAt: r.deleted_at,
   searchText: r.search_text,
 });
@@ -72,16 +76,23 @@ export class NoteRepository {
     return row ? fromRow(row) : null;
   }
 
+  /** Like `get`, but also returns a tombstoned (deleted) note. */
+  async getIncludingDeleted(id: string): Promise<Note | null> {
+    const row = await this.db.getFirstAsync<Row>('SELECT * FROM notes WHERE id = ?', id);
+    return row ? fromRow(row) : null;
+  }
+
   async upsert(n: Note): Promise<void> {
     await this.db.runAsync(
-      `INSERT INTO notes (id, kind, title, body, items_json, category_id, pinned, archived, position, pinned_position, search_text, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO notes (id, kind, title, body, items_json, category_id, pinned, archived, position, pinned_position, search_text, created_at, updated_at, position_updated_at, pin_updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          kind = excluded.kind, title = excluded.title, body = excluded.body,
          items_json = excluded.items_json, category_id = excluded.category_id,
          pinned = excluded.pinned, archived = excluded.archived, position = excluded.position,
          pinned_position = excluded.pinned_position, search_text = excluded.search_text,
          created_at = excluded.created_at, updated_at = excluded.updated_at,
+         position_updated_at = excluded.position_updated_at, pin_updated_at = excluded.pin_updated_at,
          deleted_at = excluded.deleted_at`,
       n.id,
       n.kind,
@@ -96,6 +107,8 @@ export class NoteRepository {
       searchTextOf(n),
       n.createdAt,
       n.updatedAt,
+      n.positionUpdatedAt,
+      n.pinUpdatedAt,
       n.deletedAt,
     );
   }
@@ -104,14 +117,15 @@ export class NoteRepository {
     await this.db.runAsync('UPDATE notes SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id);
   }
 
-  /** Writes 1..n into `field` following the order of `ids`, in one transaction. */
+  /**
+   * Writes 1..n into `field` following the order of `ids`. Only that field's clock moves (never `updated_at`), so a
+   * renumber can't overwrite an edit made on another device. Call inside the caller's transaction.
+   */
   async renumber(ids: string[], field: 'position' | 'pinnedPosition', now: number): Promise<void> {
-    const column = field === 'position' ? 'position' : 'pinned_position';
-    await this.db.withTransactionAsync(async () => {
-      for (const [i, id] of ids.entries()) {
-        await this.db.runAsync(`UPDATE notes SET ${column} = ?, updated_at = ? WHERE id = ?`, i + 1, now, id);
-      }
-    });
+    const [column, clock] = field === 'position' ? ['position', 'position_updated_at'] : ['pinned_position', 'pin_updated_at'];
+    for (const [i, id] of ids.entries()) {
+      await this.db.runAsync(`UPDATE notes SET ${column} = ?, ${clock} = ? WHERE id = ?`, i + 1, now, id);
+    }
   }
 
   /** Detaches every note of a deleted category. */

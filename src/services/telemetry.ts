@@ -42,6 +42,7 @@ export function redactError(e: unknown): Error {
 const COUNT_REPORTS = {
   'sync.malformedDocsSkipped': 'malformed remote docs skipped',
   'sync.docsRejected': 'docs rejected by the security rules',
+  'sync.docsDeferred': 'docs kept queued: their collection was refused as a whole',
 } as const;
 export type CountReport = keyof typeof COUNT_REPORTS;
 

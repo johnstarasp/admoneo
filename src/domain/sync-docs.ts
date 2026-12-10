@@ -27,7 +27,18 @@ export type ReminderDoc = {
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
+  /** The note the reminder was made from; null when none (an explicit unlink). Absent in docs from app 0.2.0 and older. */
+  noteId: string | null;
 };
+
+/**
+ * A reminder read from the cloud. `noteId` is undefined when the doc predates the field (an older app wrote it): the
+ * local link is then kept. An explicit null clears it.
+ */
+export type RemoteReminder = Omit<Reminder, 'noteId'> & { noteId: string | null | undefined };
+
+/** The longest note id a reminder doc may link to. */
+const MAX_NOTE_ID = 64;
 
 export type OccurrenceDoc = {
   v: number;
@@ -54,6 +65,7 @@ export function toReminderDoc(r: Reminder): ReminderDoc {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     deletedAt: r.deletedAt,
+    noteId: r.noteId,
   };
 }
 
@@ -129,7 +141,7 @@ function supportedVersion(v: unknown): boolean {
 }
 
 /** Null for anything that is not a well-formed, supported reminder document. */
-export function fromReminderDoc(id: string, d: unknown): Reminder | null {
+export function fromReminderDoc(id: string, d: unknown): RemoteReminder | null {
   if (!isObj(d) || !supportedVersion(d.v)) return null;
   const { title, note, alertMode, snoozeMinutes, status } = d;
   if (typeof title !== 'string' || title.trim() === '' || title.length > MAX_TITLE) return null;
@@ -140,6 +152,10 @@ export function fromReminderDoc(id: string, d: unknown): Reminder | null {
   const schedule = parseSchedule(d.schedule);
   if (!schedule) return null;
   if (!isNum(d.createdAt) || !isNum(d.updatedAt) || !isNumOrNull(d.deletedAt)) return null;
+  const noteId = 'noteId' in d ? d.noteId : undefined;
+  if (noteId !== undefined && noteId !== null && (typeof noteId !== 'string' || noteId === '' || noteId.length > MAX_NOTE_ID)) {
+    return null;
+  }
   return {
     id,
     title,
@@ -151,8 +167,7 @@ export function fromReminderDoc(id: string, d: unknown): Reminder | null {
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     deletedAt: d.deletedAt,
-    // Remote docs carry no note link yet (plan 10); null keeps the local link on upsert.
-    noteId: null,
+    noteId,
   };
 }
 

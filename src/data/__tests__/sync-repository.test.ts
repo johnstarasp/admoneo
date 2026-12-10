@@ -213,7 +213,7 @@ describe('migrate v3 → v4', () => {
     await insertLegacyReminder(old, makeReminder());
     await migrate(old);
     const row = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(5);
+    expect(row?.user_version).toBe(6);
     expect(await new ReminderRepository(old).get('r1')).toEqual(makeReminder());
     expect(await new SyncRepository(old).outboxSize()).toBe(0);
   });

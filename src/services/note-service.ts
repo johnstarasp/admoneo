@@ -1,9 +1,12 @@
 import type { TFunction } from 'i18next';
 
 import { notifyChanged } from '@/data/changes';
+import { createSerialQueue, type SerialQueue } from '@/data/db/serial-queue';
 import type { Db } from '@/data/db/types';
 import type { NoteCategoryRepository } from '@/data/note-category-repository';
 import type { NoteRepository } from '@/data/note-repository';
+import { publishRemoteNoteChanges } from '@/data/remote-note-changes';
+import { SyncRepository } from '@/data/sync-repository';
 import { itemsToText, textToItems } from '@/domain/checklist';
 import { newId } from '@/domain/ids';
 import {
@@ -28,7 +31,12 @@ export type NoteServiceDeps = {
   /** Clears the link on the note's reminders (ReminderService.unlinkNote). */
   unlinkNote: (noteId: string) => Promise<void>;
   clock: () => number;
+  /** The connection's write queue, shared with ReminderService (one is made when left out, for tests). */
+  queue?: SerialQueue;
 };
+
+/** Remote notes are applied this many per transaction, so a save waits behind one chunk at most. */
+export const REMOTE_APPLY_CHUNK = 100;
 
 export type NoteSection = 'pinned' | 'rest';
 /** `tooLong`: the text needs more checklist items than a checklist holds, so nothing was changed. */
@@ -39,11 +47,19 @@ export type NotePatch = Partial<Pick<Note, 'title' | 'body' | 'items' | 'categor
 export type CategoryDraft = { name: string; color: CategoryColor; icon: CategoryIcon };
 export type CategoryPatch = Partial<Pick<NoteCategory, 'name' | 'color' | 'icon'>>;
 
-/** The only place notes and note categories change. Writes run one at a time and notify once. */
+/**
+ * The only place notes and note categories change. Writes run one at a time on the connection's shared queue, each
+ * in one transaction, and notify once. Each change moves only its own sync clock (spec 2026-12-10-notes-sync §5.2):
+ * content changes `updatedAt`, My order `positionUpdatedAt`, the pin `pinUpdatedAt`.
+ */
 export class NoteService {
-  private tail: Promise<void> = Promise.resolve();
+  private readonly queue: SerialQueue;
+  private readonly sync: SyncRepository;
 
-  constructor(private readonly deps: NoteServiceDeps) {}
+  constructor(private readonly deps: NoteServiceDeps) {
+    this.queue = deps.queue ?? createSerialQueue();
+    this.sync = new SyncRepository(deps.db);
+  }
 
   /** Stores a new note, written in full and once, at the top of My order (a new note is saved only by Save). */
   createWith(input: NewNote): Promise<Note> {
@@ -64,6 +80,8 @@ export class NoteService {
         pinnedPosition: null,
         createdAt: now,
         updatedAt: now,
+        positionUpdatedAt: now,
+        pinUpdatedAt: now,
         deletedAt: null,
         searchText: '',
       };
@@ -95,12 +113,15 @@ export class NoteService {
         const others = (await this.deps.notes.listAll()).filter((n) => n.pinned && n.id !== id);
         pinnedPosition = Math.max(0, ...others.map((n) => n.pinnedPosition ?? 0)) + 1;
       }
-      await this.deps.notes.upsert({ ...note, pinned, pinnedPosition, updatedAt: this.deps.clock() });
+      await this.deps.notes.upsert({ ...note, pinned, pinnedPosition, pinUpdatedAt: this.deps.clock() });
     });
   }
 
+  /** Archiving also unpins (a pin change); unarchiving changes only the content. */
   archive(id: string, archived: boolean): Promise<void> {
-    return this.update(id, (n) => (archived ? { archived, pinned: false, pinnedPosition: null } : { archived }));
+    return this.update(id, (_note, now) =>
+      archived ? { archived, pinned: false, pinnedPosition: null, pinUpdatedAt: now } : { archived },
+    );
   }
 
   /**
@@ -160,8 +181,8 @@ export class NoteService {
       };
       const position = positionBetween(lookup(beforeId), lookup(afterId));
       const moved: Note = pinnedSection
-        ? { ...note, pinnedPosition: position, updatedAt: now }
-        : { ...note, position, updatedAt: now };
+        ? { ...note, pinnedPosition: position, pinUpdatedAt: now }
+        : { ...note, position, positionUpdatedAt: now };
       await this.deps.notes.upsert(moved);
       const members = all
         .map((n) => (n.id === id ? moved : n))
@@ -199,6 +220,7 @@ export class NoteService {
         position: Math.max(0, ...all.map((c) => c.position)) + 1,
         createdAt: now,
         updatedAt: now,
+        positionUpdatedAt: now,
         deletedAt: null,
       };
       await this.deps.categories.upsert(category);
@@ -223,15 +245,13 @@ export class NoteService {
       const category = all.find((c) => c.id === id);
       if (!category) return;
       const lookup = (cid: string | null): number | null => all.find((c) => c.id === cid)?.position ?? null;
-      const moved = { ...category, position: positionBetween(lookup(beforeId), lookup(afterId)), updatedAt: now };
+      const moved = { ...category, position: positionBetween(lookup(beforeId), lookup(afterId)), positionUpdatedAt: now };
       const next = all.map((c) => (c.id === id ? moved : c));
       if (needsRenumber(next.map((c) => c.position))) {
         const ordered = [...next].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
-        await this.deps.db.withTransactionAsync(async () => {
-          for (const [i, c] of ordered.entries()) {
-            await this.deps.categories.upsert({ ...c, position: i + 1, updatedAt: now });
-          }
-        });
+        for (const [i, c] of ordered.entries()) {
+          await this.deps.categories.upsert({ ...c, position: i + 1, positionUpdatedAt: now });
+        }
       } else {
         await this.deps.categories.upsert(moved);
       }
@@ -242,10 +262,8 @@ export class NoteService {
   deleteCategory(id: string): Promise<void> {
     return this.write(async () => {
       const now = this.deps.clock();
-      await this.deps.db.withTransactionAsync(async () => {
-        await this.deps.categories.tombstone(id, now);
-        await this.deps.notes.clearCategory(id, now);
-      });
+      await this.deps.categories.tombstone(id, now);
+      await this.deps.notes.clearCategory(id, now);
     });
   }
 
@@ -262,25 +280,63 @@ export class NoteService {
     });
   }
 
-  private update(id: string, patchOf: (n: Note) => Partial<Note>): Promise<void> {
+  /**
+   * Merges notes and categories pulled from the cloud, REMOTE_APPLY_CHUNK docs per transaction (categories first),
+   * so a note save waits behind one chunk at most. Notifies once when anything changed, and tells an open editor
+   * which notes changed or were deleted. Returns the number of rows written.
+   */
+  async applyRemote(changes: { notes: Note[]; categories: NoteCategory[] }): Promise<number> {
+    const chunks: { notes: Note[]; categories: NoteCategory[] }[] = [];
+    for (let i = 0; i < changes.categories.length; i += REMOTE_APPLY_CHUNK) {
+      chunks.push({ notes: [], categories: changes.categories.slice(i, i + REMOTE_APPLY_CHUNK) });
+    }
+    for (let i = 0; i < changes.notes.length; i += REMOTE_APPLY_CHUNK) {
+      chunks.push({ notes: changes.notes.slice(i, i + REMOTE_APPLY_CHUNK), categories: [] });
+    }
+    let applied = 0;
+    const changed: string[] = [];
+    const deleted: string[] = [];
+    try {
+      for (const chunk of chunks) {
+        const result = await this.transaction(() => this.sync.applyRemoteNotes(chunk));
+        applied += result.applied;
+        changed.push(...result.changedNoteIds);
+        deleted.push(...result.deletedNoteIds);
+      }
+    } finally {
+      // Chunks already committed are shown even when a later one failed.
+      if (applied > 0) {
+        notifyChanged();
+        publishRemoteNoteChanges({ changed, deleted });
+      }
+    }
+    return applied;
+  }
+
+  private update(id: string, patchOf: (n: Note, now: number) => Partial<Note>): Promise<void> {
     return this.write(async () => {
       const note = await this.deps.notes.get(id);
       if (!note) return;
-      await this.deps.notes.upsert({ ...note, ...patchOf(note), updatedAt: this.deps.clock() });
+      const now = this.deps.clock();
+      await this.deps.notes.upsert({ ...note, ...patchOf(note, now), updatedAt: now });
     });
   }
 
-  /** A serialized write that notifies listeners once it has settled. */
-  private write<T>(op: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(async () => {
-      const result = await op();
-      notifyChanged();
+  /** `op` in one transaction, on the shared queue (never call from inside another queued op). */
+  private transaction<T>(op: () => Promise<T>): Promise<T> {
+    return this.queue.run(async () => {
+      let result!: T;
+      await this.deps.db.withTransactionAsync(async () => {
+        result = await op();
+      });
       return result;
     });
-    this.tail = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
+  }
+
+  /** A serialized write in one transaction that notifies listeners once it has committed. */
+  private async write<T>(op: () => Promise<T>): Promise<T> {
+    const result = await this.transaction(op);
+    notifyChanged();
+    return result;
   }
 }

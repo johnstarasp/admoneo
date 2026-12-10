@@ -25,6 +25,8 @@ const makeNote = (over: Partial<Note> = {}): Note => ({
   pinnedPosition: null,
   createdAt: 100,
   updatedAt: 100,
+  positionUpdatedAt: 100,
+  pinUpdatedAt: 100,
   deletedAt: null,
   searchText: '',
   ...over,
@@ -55,7 +57,7 @@ describe('migration v5', () => {
     expect(rBefore).toHaveLength(2);
     expect(oBefore).toHaveLength(3);
 
-    await migrate(old);
+    await migrateTo(old, 5);
     const after = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(after?.user_version).toBe(5);
     const rAfter = await old.getAllAsync<Record<string, unknown>>('SELECT * FROM reminders ORDER BY id');
@@ -133,10 +135,19 @@ describe('NoteRepository', () => {
     await notes.renumber(['c', 'a', 'b'], 'position', 700);
     const byId = Object.fromEntries((await notes.listAll()).map((n) => [n.id, n]));
     expect([byId.c.position, byId.a.position, byId.b.position]).toEqual([1, 2, 3]);
-    expect(byId.a.updatedAt).toBe(700);
+    // A renumber is an order change: only the order clock moves, so it can never overwrite an edit elsewhere.
+    expect(byId.a).toMatchObject({ updatedAt: 100, positionUpdatedAt: 700, pinUpdatedAt: 100 });
     await notes.renumber(['b', 'a'], 'pinnedPosition', 800);
     const again = Object.fromEntries((await notes.listAll()).map((n) => [n.id, n]));
     expect([again.b.pinnedPosition, again.a.pinnedPosition]).toEqual([1, 2]);
+    expect(again.a).toMatchObject({ updatedAt: 100, positionUpdatedAt: 700, pinUpdatedAt: 800 });
+  });
+
+  it('getIncludingDeleted returns a tombstone too', async () => {
+    await notes.upsert(makeNote({ id: 'a' }));
+    await notes.tombstone('a', 50);
+    expect(await notes.get('a')).toBeNull();
+    expect(await notes.getIncludingDeleted('a')).toMatchObject({ id: 'a', deletedAt: 50, updatedAt: 50 });
   });
 
   it('maxPosition is null when empty, else the highest live position', async () => {
@@ -159,7 +170,8 @@ describe('NoteCategoryRepository', () => {
       'default-work',
       'default-ideas',
     ]);
-    expect(all[0]).toMatchObject({ name: null, defaultKey: 'general', position: 1 });
+    // Seeded at clock 0: any version of a default in the backup (renamed, moved, deleted) wins over a fresh seed.
+    expect(all[0]).toMatchObject({ name: null, defaultKey: 'general', position: 1, createdAt: 10, updatedAt: 0, positionUpdatedAt: 0 });
     await categories.tombstone('default-work', 20);
     expect(await categories.seedDefaults(30)).toBe(0);
     expect(await categories.get('default-work')).toBeNull();
@@ -178,6 +190,7 @@ describe('NoteCategoryRepository', () => {
       position: 7,
       createdAt: 1,
       updatedAt: 2,
+      positionUpdatedAt: 3,
       deletedAt: null,
     };
     await categories.upsert(c);

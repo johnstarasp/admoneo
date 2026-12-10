@@ -114,7 +114,7 @@ describe('text <-> checklist', () => {
 describe('reminderPrefillFrom', () => {
   const note = (o: Partial<Note>): Note => ({
     id: 'n', kind: 'text', title: '', body: '', items: [], categoryId: null, pinned: false, archived: false,
-    position: 0, pinnedPosition: null, createdAt: 0, updatedAt: 0, deletedAt: null, searchText: '', ...o,
+    position: 0, pinnedPosition: null, createdAt: 0, updatedAt: 0, positionUpdatedAt: 0, pinUpdatedAt: 0, deletedAt: null, searchText: '', ...o,
   });
   it('uses the title and the body for a titled text note', () => {
     expect(reminderPrefillFrom(note({ title: 'Call', body: ' details ' }))).toEqual({ title: 'Call', note: 'details' });

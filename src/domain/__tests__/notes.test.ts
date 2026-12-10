@@ -40,6 +40,8 @@ const note = (id: string, o: Partial<Note> = {}): Note => withSearchText({
   pinnedPosition: null,
   createdAt: 0,
   updatedAt: 0,
+  positionUpdatedAt: 0,
+  pinUpdatedAt: 0,
   deletedAt: null,
   searchText: '',
   ...o,
@@ -225,6 +227,7 @@ describe('categoryDisplayName', () => {
     position: 0,
     createdAt: 0,
     updatedAt: 0,
+    positionUpdatedAt: 0,
     deletedAt: null,
     ...o,
   });
