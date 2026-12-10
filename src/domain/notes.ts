@@ -113,22 +113,26 @@ const comparatorFor = (sort: NotesSort) => (a: Note, b: Note) => {
   return d !== 0 ? d : byId(a, b);
 };
 
+/**
+ * The Notes list's two sections. Pinned holds every pinned note that matches the search, whatever categories the
+ * filter picks (pinned notes always stay on top), and none under the Archived filter. The rest follow the filter.
+ */
 export const arrangeNotes = (
   notes: Note[],
   opts: { sort: NotesSort; filter: NotesFilter; query: string; validCategoryIds: ReadonlySet<string> },
 ): { pinned: Note[]; rest: Note[] } => {
   const queryWords = words(normalizeForSearch(opts.query));
-  const selected = notes.filter(
-    (n) => n.deletedAt === null && matchesFilter(n, opts.filter, opts.validCategoryIds) && matchesQuery(n, queryWords),
-  );
+  const live = notes.filter((n) => n.deletedAt === null && matchesQuery(n, queryWords));
   const isPinned = (n: Note) => n.pinned && !n.archived;
-  const pinned = selected
-    .filter(isPinned)
-    .sort((a, b) => {
-      const d = (a.pinnedPosition ?? 0) - (b.pinnedPosition ?? 0);
-      return d !== 0 ? d : byId(a, b);
-    });
-  const rest = selected.filter((n) => !isPinned(n)).sort(comparatorFor(opts.sort));
+  const pinned = opts.filter.archived
+    ? []
+    : live.filter(isPinned).sort((a, b) => {
+        const d = (a.pinnedPosition ?? 0) - (b.pinnedPosition ?? 0);
+        return d !== 0 ? d : byId(a, b);
+      });
+  const rest = live
+    .filter((n) => !isPinned(n) && matchesFilter(n, opts.filter, opts.validCategoryIds))
+    .sort(comparatorFor(opts.sort));
   return { pinned, rest };
 };
 
