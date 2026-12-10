@@ -1,8 +1,10 @@
 import type { ReactElement } from 'react';
-import type { DimensionValue } from 'react-native';
+import type { DimensionValue, LayoutChangeEvent } from 'react-native';
+import { useAnimatedStyle } from 'react-native-reanimated';
 
 import { BottomSheet } from './BottomSheet';
 import { useSheetDrag, type SheetListProps } from './use-sheet-drag';
+import { useSheetPresence } from './use-sheet-presence';
 
 type BottomSheetContainerProps = {
   visible: boolean;
@@ -19,7 +21,7 @@ type BottomSheetContainerProps = {
   /** Under the list: a Cancel button. */
   footer?: ReactElement | null;
   onClose: () => void;
-  /** iOS: the sheet has finished sliding away. */
+  /** The sheet has finished sliding away (iOS: the modal reports it; Android: once the panel is down). */
   onDismiss?: () => void;
   /** The sheet's cap, as a share of the screen; 75% when left out. */
   maxHeight?: DimensionValue;
@@ -30,7 +32,10 @@ type BottomSheetContainerProps = {
   children: (list: SheetListProps) => ReactElement;
 };
 
-/** A bottom sheet's behaviour: drag down to close (handle, header, or the list at its top). Draws BottomSheet. */
+/**
+ * A bottom sheet's behaviour: the dim at once and the panel sliding in and out (useSheetPresence), and drag down to
+ * close (handle, header, or the list at its top). Draws BottomSheet.
+ */
 export const BottomSheetContainer = ({
   visible,
   testID,
@@ -45,10 +50,22 @@ export const BottomSheetContainer = ({
   maxHeight,
   children,
 }: BottomSheetContainerProps) => {
+  const presence = useSheetPresence(visible, onDismiss);
   const drag = useSheetDrag(visible, onClose);
+  const { enter, fade, scrim } = presence;
+  const { offset } = drag;
+  const sheetStyle = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [{ translateY: enter.get() + offset.get() }],
+  }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.get() }));
+  const onSheetLayout = (e: LayoutChangeEvent) => {
+    drag.onSheetLayout(e);
+    presence.onPanelLayout(e.nativeEvent.layout.height);
+  };
   return (
     <BottomSheet
-      visible={visible}
+      visible={presence.mounted}
       testID={testID}
       title={title}
       titleLines={titleLines}
@@ -59,11 +76,11 @@ export const BottomSheetContainer = ({
       onClose={onClose}
       onDismiss={onDismiss}
       maxHeight={maxHeight}
-      animationType={drag.animationType}
+      scrimStyle={scrimStyle}
       headerGesture={drag.headerGesture}
       listGesture={drag.listGesture}
-      sheetStyle={drag.sheetStyle}
-      onSheetLayout={drag.onSheetLayout}>
+      sheetStyle={sheetStyle}
+      onSheetLayout={onSheetLayout}>
       {children(drag.list)}
     </BottomSheet>
   );

@@ -16,7 +16,7 @@ describe('useSheetChoice', () => {
     expect(result.current).toMatchObject({ visible: false, target: 'n1' });
   });
 
-  it('iOS: a choice closes the sheet and runs once the sheet has gone, only once', async () => {
+  it('a choice closes the sheet and runs once the sheet has gone, only once', async () => {
     const run = jest.fn();
     const { result } = await renderHook(() => useSheetChoice<string>());
     await act(async () => result.current.open('n1'));
@@ -40,13 +40,15 @@ describe('useSheetChoice', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('Android (no dismiss event): a choice runs right after the sheet closes', async () => {
+  it('Android too waits until the sheet has gone (the sheet reports it once its panel is down)', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const run = jest.fn();
     const { result } = await renderHook(() => useSheetChoice<string>());
     await act(async () => result.current.open('n1'));
     await act(async () => result.current.choose(run));
     expect(result.current.visible).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    await act(async () => result.current.onDismiss());
     expect(run).toHaveBeenCalledTimes(1);
   });
 });

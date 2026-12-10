@@ -35,17 +35,17 @@ type BottomSheetProps = {
   /** Under the list, outside it: a Cancel button. */
   footer?: ReactElement | null;
   onClose: () => void;
-  /** iOS: the sheet has finished sliding away. */
+  /** iOS: the modal has gone (the sheet has finished sliding away). */
   onDismiss?: () => void;
   /** The sheet's cap, as a share of the screen; 75% when left out. */
   maxHeight?: DimensionValue;
-  /** Slide, or fade with Reduce Motion. */
-  animationType: 'slide' | 'fade';
+  /** The dim over the whole screen: there at once on open, fading out with the closing panel. */
+  scrimStyle: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** Drags the sheet down from its handle and header. */
   headerGesture: PanGesture;
   /** Scrolls the list, and drags the sheet down once the list is at its top. */
   listGesture: ComposedGesture;
-  /** Moves the sheet with the drag. */
+  /** Slides the sheet in and out, and moves it with the drag. */
   sheetStyle: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   onSheetLayout: (e: LayoutChangeEvent) => void;
   /** The rows: one list. */
@@ -69,7 +69,7 @@ export const BottomSheet = ({
   onClose,
   onDismiss,
   maxHeight,
-  animationType,
+  scrimStyle,
   headerGesture,
   listGesture,
   sheetStyle,
@@ -82,20 +82,23 @@ export const BottomSheet = ({
       testID="sheet-modal"
       visible={visible}
       transparent
-      animationType={animationType}
+      // The modal itself does not animate: the dim covers the screen at once and only the panel slides.
+      animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}
       onDismiss={onDismiss}>
       {/* A modal is its own root: gestures inside it need their own gesture root. */}
       <GestureHandlerRootView style={styles.root}>
-        <RNPressable
-          testID="sheet-backdrop"
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-          style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim }, scrimStyle]}>
+          <RNPressable
+            testID="sheet-backdrop"
+            onPress={onClose}
+            accessible={false}
+            importantForAccessibility="no"
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
         <Animated.View
           testID={testID}
           accessibilityViewIsModal

@@ -3,7 +3,6 @@ import type { LayoutChangeEvent } from 'react-native';
 import { useNativeGesture, usePanGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import {
   useAnimatedScrollHandler,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
@@ -82,17 +81,16 @@ export const useSheetDrag = (visible: boolean, onClose: () => void) => {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.set(e.contentOffset.y);
   });
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
   const onSheetLayout = (e: LayoutChangeEvent) => height.set(e.nativeEvent.layout.height);
 
   return {
+    /** How far the sheet is pulled down: the sheet's style adds it to its slide. */
+    offset,
     headerGesture: headerPan,
     listGesture,
-    sheetStyle,
     onSheetLayout,
     /** What the sheet's list spreads: scroll position for the pull-down, and no bounce at the top (it would fight it). */
     list: { onScroll, scrollEventThrottle: SHEET_SCROLL_EVENT_THROTTLE, bounces: false },
-    animationType: reduceMotion ? ('fade' as const) : ('slide' as const),
   };
 };
 

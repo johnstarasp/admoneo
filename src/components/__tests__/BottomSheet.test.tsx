@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 import Animated from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -52,12 +52,32 @@ describe('BottomSheet', () => {
     expect(list.props.onScroll).toBeDefined();
   });
 
-  it('slides in and out, or fades with Reduce Motion', async () => {
+  it('the modal does not animate (the dim is there at once, only the panel slides), with or without Reduce Motion', async () => {
     await renderSheet();
-    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('slide');
+    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('none');
     jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
     await renderSheet();
-    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('fade');
+    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('none');
+  });
+
+  it('stays up while it closes and goes once the panel is down; Android then reports it has gone', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const onDismiss = jest.fn();
+    const ui = (visible: boolean) => (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <BottomSheetContainer visible={visible} testID="test-sheet" title="Pick one" onClose={jest.fn()} onDismiss={onDismiss}>
+            {(list) => <Animated.FlatList {...list} data={['a']} renderItem={({ item }) => <Text>{item}</Text>} />}
+          </BottomSheetContainer>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+    const { rerender } = await render(ui(true));
+    await fireEvent(screen.getByTestId('test-sheet'), 'layout', { nativeEvent: { layout: { height: 300 } } });
+    await rerender(ui(false));
+    // Reanimated's jest mock finishes animations at once.
+    expect(screen.queryByTestId('test-sheet')).toBeNull();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it('without an action label has no header button; shows a subtitle under the title and a footer under the list', async () => {

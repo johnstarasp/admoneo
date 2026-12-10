@@ -9,12 +9,10 @@ type Callbacks = { onActivate: (e: object) => void; onUpdate: (e: object) => voi
 type Drag = ReturnType<typeof useSheetDrag>;
 
 /**
- * Reanimated's jest mock makes a new shared value on every render, never re-runs a style and never calls a scroll
- * handler: keep shared values across renders, and read the style and scroll by hand.
+ * Reanimated's jest mock makes a new shared value on every render and never calls a scroll handler: keep shared
+ * values across renders, and scroll by hand.
  */
 const makeSharedValue = Reanimated.useSharedValue;
-let sheetStyle: () => { transform: { translateY: number }[] } = () => ({ transform: [{ translateY: 0 }] });
-const sheetOffset = () => sheetStyle().transform[0].translateY;
 
 const listPan = (drag: Drag) => (drag.listGesture as unknown as { gestures: { config: Callbacks }[] }).gestures[1].config;
 const headerPan = (drag: Drag) => (drag.headerGesture as unknown as { config: Callbacks }).config;
@@ -27,10 +25,6 @@ describe('useSheetDrag', () => {
       .mockImplementation(((init: unknown) => useState(() => makeSharedValue(init))[0]) as never);
     jest.spyOn(Reanimated, 'useAnimatedScrollHandler').mockImplementation(((handler: (e: object) => void) =>
       (e: object) => handler(e)) as never);
-    jest.spyOn(Reanimated, 'useAnimatedStyle').mockImplementation(((style: typeof sheetStyle) => {
-      sheetStyle = style;
-      return style();
-    }) as never);
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -39,10 +33,10 @@ describe('useSheetDrag', () => {
     scrollTo(result.current, 300);
     listPan(result.current).onActivate({ translationY: 0 });
     listPan(result.current).onUpdate({ translationY: 40 });
-    expect(sheetOffset()).toBe(0);
+    expect(result.current.offset.get()).toBe(0);
     scrollTo(result.current, 0);
     listPan(result.current).onUpdate({ translationY: 70 });
-    expect(sheetOffset()).toBe(30);
+    expect(result.current.offset.get()).toBe(30);
   });
 
   it('forgets the list scroll of the last opening: a pull down at the top of a reopened sheet moves it', async () => {
@@ -55,7 +49,7 @@ describe('useSheetDrag', () => {
 
     listPan(result.current).onActivate({ translationY: 0 });
     listPan(result.current).onUpdate({ translationY: 40 });
-    expect(sheetOffset()).toBe(40);
+    expect(result.current.offset.get()).toBe(40);
   });
 
   it('puts a sheet closed by a drag back in place before a reopened one is drawn', async () => {
@@ -65,8 +59,8 @@ describe('useSheetDrag', () => {
         const drag = useSheetDrag(p.visible, jest.fn());
         // Runs after the hook's own layout effects, before the frame is drawn.
         useLayoutEffect(() => {
-          if (p.visible) seen.push(sheetOffset());
-        }, [p.visible]);
+          if (p.visible) seen.push(drag.offset.get());
+        }, [p.visible, drag.offset]);
         return drag;
       },
       { initialProps: { visible: true } },
