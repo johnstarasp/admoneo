@@ -65,6 +65,7 @@
     "firebase": "13.3.0",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -75,7 +76,8 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "test:rules": "scripts/test-rules.sh"
+    "test:rules": "scripts/test-rules.sh",
+    "postinstall": "patch-package"
   },
   "private": true
 }

@@ -132,6 +132,25 @@ describe('app.json native locales (widget gallery name and description)', () => 
   const locales = (appJson.expo as { locales?: Record<string, { ios: Record<string, Record<string, string>> }> })
     .locales;
 
+  it('translates the initial (gallery) All clear strings into the app’s own Greek', () => {
+    const { INITIAL_WIDGET_PROPS } = jest.requireActual<typeof import('@/widgets/constants')>('@/widgets/constants');
+    const el = jest.requireActual<typeof import('@/i18n/locales/el.json')>('@/i18n/locales/el.json');
+    const table = locales?.el.ios['Localizable.strings'] ?? {};
+    expect(INITIAL_WIDGET_PROPS.localize).toBe(true);
+    expect(table[INITIAL_WIDGET_PROPS.emptyTitle]).toBe(el.home.emptyTitle);
+    expect(table[INITIAL_WIDGET_PROPS.inline]).toBe(el.home.emptyTitle);
+    expect(table[INITIAL_WIDGET_PROPS.emptyBody]).toBe(el.widget.nothingLeftToday);
+    expect(table[INITIAL_WIDGET_PROPS.todayShort]).toBe(el.widget.todayShort);
+  });
+
+  it('builds the widget’s initial layout from a file that registers it (expo-widgets patched to bundle it)', () => {
+    const widget = (pluginOptions('expo-widgets') as { widgets: { ios: { initialLayout: string } }[] }).widgets[0];
+    expect(readFileSync(join(root, widget.ios.initialLayout), 'utf8')).toMatch(/registerNextRemindersWidget\(\);/);
+    // patches/expo-widgets+*.patch, applied by `postinstall`: without it the Xcode build fails ("__d is not defined").
+    const registryConfig = readFileSync(join(root, 'node_modules/expo-widgets/layout-registry.metro.config.js'), 'utf8');
+    expect(registryConfig).toContain("moduleName.startsWith('metro:')");
+  });
+
   it('translates every widget gallery string into Greek', () => {
     const table = locales?.el.ios['Localizable.strings'] ?? {};
     for (const widget of opts.widgets) {

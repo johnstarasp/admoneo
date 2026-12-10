@@ -1,5 +1,5 @@
-// Relative imports only: kept loadable by expo-widgets' build-time layout bundler (app.json `initialLayout`), where
-// `@/` paths do not resolve. See the spec for why `initialLayout` is not used yet.
+// Relative imports only: loaded by expo-widgets' build-time layout bundler (app.json `initialLayout`, through
+// initial-layout.ts), where `@/` paths do not resolve.
 import en from '../i18n/locales/en.json';
 import { brand, neutrals, palette } from '../theme/palette';
 
@@ -41,7 +41,10 @@ export const WIDGET_DARK: WidgetPalette = {
 /** The countdown banner's accent: the brand violet, readable on the system's light and dark Lock Screen backgrounds. */
 export const COUNTDOWN_ACCENT = brand.check;
 
-/** What the widget shows before the app has run once (the widget gallery preview): All clear, in English. */
+/**
+ * What the widget shows before the app has run once and in the widget gallery (app.json `initialLayout`): All clear.
+ * English keys, looked up in the widget's Localizable.strings (app.json `locales`), so it reads in the iPhone's language.
+ */
 export const INITIAL_WIDGET_PROPS: NextRemindersProps = {
   light: WIDGET_LIGHT,
   dark: WIDGET_DARK,
@@ -60,4 +63,5 @@ export const INITIAL_WIDGET_PROPS: NextRemindersProps = {
   emptyBody: en.widget.nothingLeftToday,
   emptyIcon: 'checkmark.circle.fill',
   emptyTone: 'tint',
+  localize: true,
 };

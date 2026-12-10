@@ -1,0 +1,17 @@
+diff --git a/node_modules/expo-widgets/layout-registry.metro.config.js b/node_modules/expo-widgets/layout-registry.metro.config.js
+index 8b3e1c7..ca323c0 100644
+--- a/node_modules/expo-widgets/layout-registry.metro.config.js
++++ b/node_modules/expo-widgets/layout-registry.metro.config.js
+@@ -20,6 +20,12 @@ config.resolver = {
+     if (isFileSpecifier(moduleName)) {
+       return baseResolveRequest(context, moduleName, platform);
+     }
++    // Metro's own `metro:` scheme (Metro 0.88 names its module system `metro:runtime/polyfills/require`) must reach
++    // Metro's resolver: stubbed as empty, the bundle has no `__d`/`__r` and evaluating it throws
++    // `ReferenceError: __d is not defined`.
++    if (moduleName.startsWith('metro:')) {
++      return context.resolveRequest(context, moduleName, platform);
++    }
+     if (moduleName === 'expo-widgets') {
+       return { type: 'sourceFile', filePath: expoWidgetsStubPath };
+     }

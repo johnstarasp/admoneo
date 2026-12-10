@@ -38,9 +38,12 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
   const type = (size: number, weight: 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy', rounded?: boolean) =>
     font({ size, weight, design: rounded ? 'rounded' : 'default' });
   const tone = props.emptyTone === 'overdue' ? c.overdue : c.tint;
+  // Build-time initial props only: their All clear strings are looked up in the widget's Localizable.strings (SwiftUI
+  // reads a markdown-enabled Text as a localized key), so the gallery follows the iPhone's language.
+  const lookUp = props.localize === true;
 
   if (family === 'accessoryInline') {
-    return <Text modifiers={[widgetURL(props.url), clear]}>{props.inline}</Text>;
+    return <Text markdownEnabled={lookUp} modifiers={[widgetURL(props.url), clear]}>{props.inline}</Text>;
   }
 
   if (family === 'accessoryCircular') {
@@ -53,7 +56,7 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
           ) : (
             <Image systemName="checkmark" size={20} />
           )}
-          <Text modifiers={[type(10, 'semibold'), lineLimit(1)]}>{props.todayShort}</Text>
+          <Text markdownEnabled={lookUp} modifiers={[type(10, 'semibold'), lineLimit(1)]}>{props.todayShort}</Text>
         </VStack>
       </ZStack>
     );
@@ -75,9 +78,9 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
       <VStack alignment="leading" spacing={1} modifiers={[fill, widgetURL(props.url), clear]}>
         <HStack spacing={4}>
           <Image systemName={props.emptyIcon} size={13} />
-          <Text modifiers={[type(15, 'bold', true), lineLimit(1)]}>{props.emptyTitle}</Text>
+          <Text markdownEnabled={lookUp} modifiers={[type(15, 'bold', true), lineLimit(1)]}>{props.emptyTitle}</Text>
         </HStack>
-        <Text modifiers={[type(13, 'regular'), lineLimit(2)]}>{props.emptyBody}</Text>
+        <Text markdownEnabled={lookUp} modifiers={[type(13, 'regular'), lineLimit(2)]}>{props.emptyBody}</Text>
       </VStack>
     );
   }
@@ -87,8 +90,8 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
     <VStack alignment="leading" spacing={2} modifiers={[fill]}>
       <Image systemName={props.emptyIcon} size={26} color={tone} />
       <Spacer />
-      <Text modifiers={[type(17, 'bold', true), foregroundStyle(c.text), lineLimit(2)]}>{props.emptyTitle}</Text>
-      <Text modifiers={[type(12, 'medium'), foregroundStyle(c.muted), lineLimit(2)]}>{props.emptyBody}</Text>
+      <Text markdownEnabled={lookUp} modifiers={[type(17, 'bold', true), foregroundStyle(c.text), lineLimit(2)]}>{props.emptyTitle}</Text>
+      <Text markdownEnabled={lookUp} modifiers={[type(12, 'medium'), foregroundStyle(c.muted), lineLimit(2)]}>{props.emptyBody}</Text>
     </VStack>
   );
 

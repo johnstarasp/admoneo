@@ -56,6 +56,12 @@ export type NextRemindersProps = {
   /** The empty state's symbol and its colour: a check in tint, or an exclamation mark in the overdue red. */
   emptyIcon: 'checkmark.circle.fill' | 'exclamationmark.circle.fill';
   emptyTone: 'tint' | 'overdue';
+  /**
+   * Only in the build-time initial props (English): the All clear strings are keys the widget looks up in its own
+   * Localizable.strings, so the gallery preview and a widget added before the app ever ran follow the iPhone's
+   * language. The app's props arrive translated and never set it (a lookup would ignore the app's own language).
+   */
+  localize?: true;
 };
 
 export type CountdownProps = {

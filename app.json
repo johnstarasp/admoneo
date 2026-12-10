@@ -13,7 +13,10 @@
         "ios": {
           "Localizable.strings": {
             "Next reminders": "Επόμενες υπενθυμίσεις",
-            "Your next reminders and how many are left today.": "Οι επόμενες υπενθυμίσεις σου και πόσες απομένουν σήμερα."
+            "Your next reminders and how many are left today.": "Οι επόμενες υπενθυμίσεις σου και πόσες απομένουν σήμερα.",
+            "All clear": "Όλα εντάξει",
+            "Nothing left today": "Τίποτα άλλο για σήμερα",
+            "today": "σήμερα"
           }
         }
       }
@@ -137,6 +140,7 @@
               "displayName": "Next reminders",
               "description": "Your next reminders and how many are left today.",
               "ios": {
+                "initialLayout": "./src/widgets/initial-layout.ts",
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
