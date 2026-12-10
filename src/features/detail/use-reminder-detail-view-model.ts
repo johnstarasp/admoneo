@@ -10,6 +10,7 @@ import { useT } from '@/i18n';
 import { useLocale } from '@/i18n/use-locale';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
+import { useRunningCountdown } from '@/services/widgets/countdown-store';
 import { telemetry } from '@/services/telemetry';
 
 import { scheduleLabel } from './schedule-label';
@@ -38,6 +39,13 @@ export type ReminderDetailViewModel = {
   onStopRepeating: () => void;
   onDelete: () => DeleteIntent;
   onDeleteReminder: () => void;
+  /** "Countdown on Lock Screen" can be offered: iOS, and the reminder has a pending occurrence still ahead. */
+  canCountdown: boolean;
+  /** This reminder's countdown is on the Lock Screen now (the action then reads "Stop countdown"). */
+  isCountingDown: boolean;
+  /** Starts the countdown; resolves false when iOS refused it (Live Activities off). */
+  onStartCountdown: () => Promise<boolean>;
+  onStopCountdown: () => void;
 };
 
 export type FromNote = { id: string; title: string };
@@ -49,7 +57,8 @@ type Detail = { reminder: Reminder | null; occurrences: Occurrence[]; fromNote: 
  *   so the screen can navigate back.
  */
 export function useReminderDetailViewModel(id: string, onGone?: () => void): ReminderDetailViewModel {
-  const { service, notes } = useServices();
+  const { service, notes, countdown } = useServices();
+  const running = useRunningCountdown();
   const t = useT();
   const { lang, uses24h } = useLocale();
   const now = useNow(60_000);
@@ -127,6 +136,19 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     [isRepeat, pendingId],
   );
 
+  const onStartCountdown = useCallback(
+    () =>
+      countdown.start(id).catch((e: unknown) => {
+        telemetry.captureException(e, { op: 'detail.countdown' });
+        return false;
+      }),
+    [countdown, id],
+  );
+  const onStopCountdown = useCallback(() => {
+    countdown.stop().catch((e: unknown) => telemetry.captureException(e, { op: 'detail.countdownStop' }));
+  }, [countdown]);
+  const isCountingDown = running !== null && running.reminderId === id;
+
   return {
     isLoaded,
     reminder,
@@ -143,5 +165,10 @@ export function useReminderDetailViewModel(id: string, onGone?: () => void): Rem
     onStopRepeating,
     onDelete,
     onDeleteReminder,
+    canCountdown:
+      countdown.supported && reminder?.status === 'active' && pending !== null && pending.fireAt > now,
+    isCountingDown,
+    onStartCountdown,
+    onStopCountdown,
   };
 }

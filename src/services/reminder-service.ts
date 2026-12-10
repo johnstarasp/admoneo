@@ -7,7 +7,7 @@ import { SyncRepository } from '@/data/sync-repository';
 import { buildAlertPlan, type PlannedAlert } from '@/domain/alert-plan';
 import { noteReminderState, type NoteReminderState } from '@/domain/checklist';
 import { HISTORY_RETENTION_DAYS, isInHistoryWindow } from '@/domain/history';
-import type { HomeItem } from '@/domain/home';
+import { startOfDay, type HomeItem } from '@/domain/home';
 import { newId, occurrenceId, parseOccurrenceId } from '@/domain/ids';
 import { nextPendingBySlot } from '@/domain/next-occurrence';
 import { complete, reconcileReminder, skipOccurrence, snooze } from '@/domain/occurrence-rules';
@@ -349,6 +349,22 @@ export class ReminderService {
         this.deps.occurrences.listPast(now - HISTORY_RETENTION_DAYS * DAY_MS),
       ]);
       return join([...pending, ...past.filter((o) => o.status === 'done')], reminders);
+    });
+  }
+
+  /**
+   * What the widget and the Lock Screen countdown plan from: every pending occurrence plus every settled one since
+   * yesterday (done ones for today's count; all of them so projecting a repeat ahead sees the slots it already has).
+   */
+  loadWidgetItems(): Promise<HomeItem[]> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const [reminders, pending, past] = await Promise.all([
+        this.deps.reminders.listAll(),
+        this.deps.occurrences.listPending(),
+        this.deps.occurrences.listPast(startOfDay(now) - DAY_MS),
+      ]);
+      return join([...pending, ...past], reminders);
     });
   }
 

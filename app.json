@@ -115,6 +115,29 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.131807257690-b1ed53me64tiah2tdn86pb3ck3rinrot"
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "NextReminders",
+              "displayName": "Next reminders",
+              "description": "Your next reminders and how many are left today.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryCircular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./src/widgets/next-reminders.ts"
+              },
+              "android": null
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

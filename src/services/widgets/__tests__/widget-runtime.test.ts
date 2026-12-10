@@ -1,0 +1,139 @@
+import Storage from 'expo-sqlite/kv-store';
+import { changeLanguage } from 'i18next';
+import type { AppStateStatus } from 'react-native';
+
+import { notifyChanged } from '@/data/changes';
+import { updateSettings } from '@/data/settings';
+import type { HomeItem } from '@/domain/home';
+import { initI18n } from '@/i18n';
+import { fakeBridge } from '@test/support/fake-widget-bridge';
+import { makeOccurrence, makeReminder } from '@test/support/fixtures';
+
+import { WIDGET_LAUNCH_DELAY_MS, WIDGET_WRITE_DEBOUNCE_MS } from '../constants';
+import { resetCountdownStateCache } from '../countdown-store';
+import { startWidgetRuntime } from '../widget-runtime';
+
+const NOW = new Date(2026, 11, 10, 12).getTime();
+const MIN = 60_000;
+const item = (id: string, at: number, title = id): HomeItem => ({
+  reminder: makeReminder({ id, title, schedule: { type: 'once', dueAt: at } }),
+  occurrence: makeOccurrence({ id: `${id}@${at}`, reminderId: id, scheduledAt: at, fireAt: at }),
+});
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
+
+describe('startWidgetRuntime', () => {
+  let items: HomeItem[] = [];
+  let fake = fakeBridge();
+  let appStateListener: (s: AppStateStatus) => void = () => undefined;
+  const service = { loadWidgetItems: jest.fn(() => Promise.resolve(items)) };
+  const appState = {
+    addEventListener: jest.fn((_: 'change', l: (s: AppStateStatus) => void) => {
+      appStateListener = l;
+      return { remove: jest.fn() };
+    }),
+  };
+  const start = () => startWidgetRuntime({ service, bridge: fake.bridge, clock: () => Date.now(), appState: appState as never });
+
+  beforeAll(() => initI18n('en'));
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    Storage.clear();
+    resetCountdownStateCache();
+    updateSettings({ lockScreenCountdown: true });
+    jest.clearAllMocks();
+    fake = fakeBridge();
+    items = [item('a', NOW + 30 * MIN, 'Call mom')];
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('writes nothing during launch, then once after the launch delay', async () => {
+    const runtime = start();
+    jest.advanceTimersByTime(WIDGET_LAUNCH_DELAY_MS - 1);
+    expect(service.loadWidgetItems).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    await flush();
+    expect(service.loadWidgetItems).toHaveBeenCalledTimes(1);
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(1);
+    runtime.dispose();
+  });
+
+  it('coalesces a burst of changes into one read and one write', async () => {
+    const runtime = start();
+    jest.advanceTimersByTime(WIDGET_LAUNCH_DELAY_MS);
+    await flush();
+    items = [item('a', NOW + 30 * MIN, 'Renamed')];
+    for (let i = 0; i < 5; i++) {
+      notifyChanged();
+      jest.advanceTimersByTime(100);
+    }
+    jest.advanceTimersByTime(WIDGET_WRITE_DEBOUNCE_MS);
+    await flush();
+    expect(service.loadWidgetItems).toHaveBeenCalledTimes(2);
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(2);
+    runtime.dispose();
+  });
+
+  it('on leaving the app writes a pending change at once and starts the countdown', async () => {
+    const runtime = start();
+    appStateListener('inactive');
+    await flush();
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(1);
+    expect([...fake.running.values()].map((a) => a.props.title)).toEqual(['Call mom']);
+    appStateListener('background');
+    await flush();
+    expect(fake.running.size).toBe(1);
+    runtime.dispose();
+  });
+
+  it('does not start a countdown when the setting is off', async () => {
+    updateSettings({ lockScreenCountdown: false });
+    const runtime = start();
+    appStateListener('background');
+    await flush();
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('rewrites the widget in the new language', async () => {
+    const runtime = start();
+    jest.advanceTimersByTime(WIDGET_LAUNCH_DELAY_MS);
+    await flush();
+    await changeLanguage('el');
+    jest.advanceTimersByTime(WIDGET_WRITE_DEBOUNCE_MS);
+    await flush();
+    const last = fake.timelines.at(-1)!;
+    expect(last[0].props.nextUpLabel).toBe('Επόμενο');
+    await changeLanguage('en');
+    runtime.dispose();
+  });
+
+  it('starts a manual countdown from fresh data', async () => {
+    const runtime = start();
+    expect(await runtime.startCountdown('a')).toBe(true);
+    expect(service.loadWidgetItems).toHaveBeenCalledTimes(1);
+    expect(fake.running.size).toBe(1);
+    await runtime.stopCountdown();
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('stops listening once disposed', async () => {
+    const runtime = start();
+    runtime.dispose();
+    notifyChanged();
+    jest.advanceTimersByTime(WIDGET_LAUNCH_DELAY_MS + WIDGET_WRITE_DEBOUNCE_MS);
+    await flush();
+    expect(service.loadWidgetItems).not.toHaveBeenCalled();
+  });
+
+  it('is inert where widgets are not supported', () => {
+    fake.bridge.supported = false;
+    const runtime = start();
+    expect(runtime.supported).toBe(false);
+    expect(appState.addEventListener).not.toHaveBeenCalled();
+    runtime.dispose();
+  });
+});

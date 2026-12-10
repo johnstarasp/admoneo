@@ -37,6 +37,8 @@ let mockVm: SettingsViewModel = {
   openAlarmSettings: jest.fn(),
   diagnosticsEnabled: false,
   setDiagnosticsEnabled: jest.fn(),
+  lockScreenCountdownSupported: false,
+  setLockScreenCountdown: jest.fn(),
   smokeTest: null,
   privacyPolicyUrl: 'https://example.invalid/privacy',
   version: '1.0.0',
@@ -135,6 +137,35 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('diagnostics-switch')).toBe(
       screen.getByRole('switch', { name: en.settings.shareDiagnostics }),
     );
+  });
+
+  describe('Lock Screen countdown switch', () => {
+    const ui = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider preference="light">
+          <SettingsScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+    afterEach(() => {
+      mockVm = { ...mockVm, lockScreenCountdownSupported: false };
+    });
+
+    it('is offered where Live Activities exist, on by default, with what it does', async () => {
+      mockVm = { ...mockVm, lockScreenCountdownSupported: true, settings: DEFAULT_SETTINGS };
+      await render(ui);
+      const toggle = screen.getByRole('switch', { name: en.lockCountdown.setting });
+      expect(toggle.props.value).toBe(true);
+      expect(screen.getByText(en.lockCountdown.settingHint)).toBeTruthy();
+      expect(screen.getByTestId('lock-screen-countdown-switch')).toBe(toggle);
+      await fireEvent(toggle, 'valueChange', false);
+      expect(mockVm.setLockScreenCountdown).toHaveBeenCalledWith(false);
+    });
+
+    it('is hidden where there are no Live Activities (Android, older iOS)', async () => {
+      await render(ui);
+      expect(screen.queryByRole('switch', { name: en.lockCountdown.setting })).toBeNull();
+    });
   });
 
   it('shows the smoke-test rows only when the build enables them', async () => {

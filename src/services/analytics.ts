@@ -26,7 +26,8 @@ export type SettingChange =
   | { setting: 'language'; value: 'system' | 'en' | 'el' }
   | { setting: 'default_alert_mode'; value: 'alarm' | 'notification' | 'both' }
   | { setting: 'default_snooze'; value: 5 | 10 | 15 | 30 }
-  | { setting: 'diagnostics'; value: 'granted' | 'denied' };
+  | { setting: 'diagnostics'; value: 'granted' | 'denied' }
+  | { setting: 'lock_screen_countdown'; value: 'on' | 'off' };
 
 /**
  * Every event and its params. Params are enums, numbers and 0/1 flags only: never titles, notes,
@@ -67,6 +68,8 @@ export type EventParams = {
   note_to_reminder: undefined;
   /** A sync run failed; no row counts. */
   sync_failed: undefined;
+  /** A Lock Screen countdown started: from the reminder's action, or by itself as the app was left. */
+  live_activity_started: { origin: 'manual' | 'auto' };
 };
 
 export type EventName = keyof EventParams;

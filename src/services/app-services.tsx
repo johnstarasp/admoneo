@@ -39,6 +39,8 @@ import { createFirestoreRemoteStore } from './sync/firestore-remote-store';
 import { SyncEngine } from './sync/sync-engine';
 import { deleteAccountSafely, startSyncLifecycle } from './sync/sync-lifecycle';
 import { telemetry } from './telemetry';
+import { nativeBridge } from './widgets/native-bridge';
+import { startWidgetRuntime, type WidgetRuntime } from './widgets/widget-runtime';
 
 export type Services = {
   service: ReminderService;
@@ -48,6 +50,14 @@ export type Services = {
   sync: SyncEngine;
   /** Deletes the account and its backup; local reminders stay on the device. */
   deleteAccount: () => Promise<DeleteResult>;
+  /** The Lock Screen countdown (iOS Live Activity); `supported` is false elsewhere. */
+  countdown: CountdownActions;
+};
+
+export type CountdownActions = {
+  supported: boolean;
+  start: (reminderId: string) => Promise<boolean>;
+  stop: () => Promise<void>;
 };
 
 const ServicesContext = createContext<Services | null>(null);
@@ -69,6 +79,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
   const db = useSQLiteContext();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
+  const widgetRuntime = useRef<WidgetRuntime | null>(null);
   useEffect(() => {
     pathnameRef.current = pathname;
   }, [pathname]);
@@ -99,8 +110,32 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
       currentUid: auth.uid,
       onFailed: () => analytics.event('sync_failed'),
     });
-    return { service, notes, scheduler, auth, sync, deleteAccount: () => deleteAccountSafely({ auth, engine: sync, remote }) };
+    const countdown: CountdownActions = {
+      supported: nativeBridge.supported,
+      start: (reminderId) => widgetRuntime.current?.startCountdown(reminderId) ?? Promise.resolve(false),
+      stop: () => widgetRuntime.current?.stopCountdown() ?? Promise.resolve(),
+    };
+    return {
+      service,
+      notes,
+      scheduler,
+      auth,
+      sync,
+      deleteAccount: () => deleteAccountSafely({ auth, engine: sync, remote }),
+      countdown,
+    };
   }, [db]);
+
+  // Widgets and the Lock Screen countdown follow the reminders (iOS; a no-op elsewhere). Its first write waits
+  // until after launch.
+  useEffect(() => {
+    const runtime = startWidgetRuntime({ service: services.service });
+    widgetRuntime.current = runtime;
+    return () => {
+      runtime.dispose();
+      widgetRuntime.current = null;
+    };
+  }, [services]);
 
   useEffect(() => {
     const { service, notes, auth, sync } = services;

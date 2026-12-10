@@ -1,0 +1,98 @@
+import { HStack, Image, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  activityBackgroundTint,
+  font,
+  foregroundStyle,
+  frame,
+  lineLimit,
+  monospacedDigit,
+  multilineTextAlignment,
+  padding,
+  textCase,
+} from '@expo/ui/swift-ui/modifiers';
+import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
+
+import type { CountdownProps } from './types';
+
+/**
+ * The Lock Screen countdown (a Live Activity): the Lock Screen / banner view every iPhone shows (on iPhone SE the
+ * only one), plus the Dynamic Island's compact, minimal and expanded views.
+ *
+ * The countdown is SwiftUI's timer text: it counts down by itself, with no updates from the app. Once the reminder's
+ * time has come (the activity's stale date), it reads "It's time" instead.
+ *
+ * `'widget'`: runs in the widget extension's own JS runtime; see NextRemindersWidget for what that allows.
+ */
+export const ReminderCountdownActivity = (
+  props: CountdownProps,
+  environment: LiveActivityEnvironment,
+): LiveActivityLayout => {
+  'widget';
+  const c = environment.colorScheme === 'dark' ? props.dark : props.light;
+  // The Dynamic Island is always black: it always uses the dark colours.
+  const island = props.dark;
+  const due = environment.isStale === true || Date.now() >= props.fireAt;
+  const range = { lower: new Date(props.startedAt), upper: new Date(props.fireAt) };
+  const type = (size: number, weight: 'medium' | 'semibold' | 'bold', rounded?: boolean) =>
+    font({ size, weight, design: rounded ? 'rounded' : 'default' });
+  const timer = (size: number, color: string, maxWidth: number) =>
+    due ? (
+      <Text modifiers={[type(size, 'bold', true), foregroundStyle(color), lineLimit(1)]}>{props.due}</Text>
+    ) : (
+      <Text
+        timerInterval={range}
+        countsDown
+        modifiers={[
+          type(size, 'bold', true),
+          monospacedDigit(),
+          foregroundStyle(color),
+          multilineTextAlignment('trailing'),
+          lineLimit(1),
+          frame({ maxWidth, alignment: 'trailing' }),
+        ]}
+      />
+    );
+  const bell = (color: string, size: number) => <Image systemName="bell.fill" size={size} color={color} />;
+
+  return {
+    banner: (
+      <HStack spacing={12} modifiers={[padding({ horizontal: 18, vertical: 16 }), activityBackgroundTint(c.background)]}>
+        <VStack alignment="leading" spacing={4} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
+          <HStack spacing={5}>
+            {bell(c.tint, 12)}
+            <Text modifiers={[type(12, 'bold'), textCase('uppercase'), foregroundStyle(c.tint), lineLimit(1)]}>
+              {props.overline}
+            </Text>
+          </HStack>
+          <Text modifiers={[type(17, 'semibold'), foregroundStyle(c.text), lineLimit(2)]}>{props.title}</Text>
+        </VStack>
+        <VStack alignment="trailing" spacing={2}>
+          {timer(30, c.tint, 130)}
+          <Text modifiers={[type(13, 'medium'), foregroundStyle(c.muted), lineLimit(1)]}>{props.at}</Text>
+        </VStack>
+      </HStack>
+    ),
+    compactLeading: bell(island.tint, 14),
+    compactTrailing: timer(15, island.tint, 56),
+    minimal: bell(island.tint, 13),
+    expandedLeading: (
+      <HStack spacing={6} modifiers={[padding({ leading: 6, top: 4 })]}>
+        {bell(island.tint, 16)}
+        <Text modifiers={[type(13, 'bold'), textCase('uppercase'), foregroundStyle(island.tint), lineLimit(1)]}>
+          {props.overline}
+        </Text>
+      </HStack>
+    ),
+    expandedTrailing: (
+      <VStack alignment="trailing" spacing={0} modifiers={[padding({ trailing: 6, top: 2 })]}>
+        {timer(24, island.tint, 120)}
+      </VStack>
+    ),
+    expandedBottom: (
+      <VStack alignment="leading" spacing={2} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' }), padding({ horizontal: 6, bottom: 4 })]}>
+        <Text modifiers={[type(17, 'semibold'), foregroundStyle(island.text), lineLimit(2)]}>{props.title}</Text>
+        <Text modifiers={[type(13, 'medium'), foregroundStyle(island.muted), lineLimit(1)]}>{props.at}</Text>
+      </VStack>
+    ),
+  };
+};

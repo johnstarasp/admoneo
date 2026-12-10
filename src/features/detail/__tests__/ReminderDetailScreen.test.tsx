@@ -12,6 +12,8 @@ import { ThemeProvider } from '@/theme';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 import { shownPrompt } from '@test/support/prompts';
 
+import { setCountdownState } from '@/services/widgets/countdown-store';
+
 import { ReminderDetailScreenContainer as ReminderDetailScreen } from '../ReminderDetailScreenContainer';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
@@ -26,8 +28,13 @@ const mockService = {
   deleteReminder: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
 };
 const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>(() => Promise.resolve(null)) };
+const mockCountdown = {
+  supported: true,
+  start: jest.fn<Promise<boolean>, [string]>(() => Promise.resolve(true)),
+  stop: jest.fn<Promise<void>, []>(() => Promise.resolve()),
+};
 jest.mock('@/services/app-services', () => ({
-  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: {} }),
+  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: {}, countdown: mockCountdown }),
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 jest.mock('@/features/shared/haptics', () => ({ haptics: { success: jest.fn(), light: jest.fn() } }));
@@ -62,6 +69,7 @@ describe('ReminderDetailScreen', () => {
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     jest.clearAllMocks();
+    setCountdownState({ current: null, dismissedKey: null });
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     mockService.get.mockResolvedValue(repeat);
     mockNotes.getNote.mockResolvedValue(null);
@@ -82,6 +90,45 @@ describe('ReminderDetailScreen', () => {
     expect(screen.getByText('✓\u00a0Done at 18:12 · snoozed 2×', { normalizer: (text) => text })).toBeOnTheScreen();
     expect(screen.getByText('Missed')).toBeOnTheScreen();
     expect(screen.getByText('Stop repeating')).toBeOnTheScreen();
+  });
+
+  describe('Countdown on Lock Screen', () => {
+    beforeEach(() => {
+      mockService.loadReminderOccurrences.mockResolvedValue([occ(1, { status: 'pending' })]);
+    });
+
+    it('is offered for a reminder still ahead and starts its countdown', async () => {
+      await renderDetail();
+      fireEvent.press(await screen.findByLabelText('Countdown on Lock Screen'));
+      expect(mockCountdown.start).toHaveBeenCalledWith('r1');
+    });
+
+    it('says so in the app’s own dialog when iOS refuses (Live Activities off)', async () => {
+      mockCountdown.start.mockResolvedValueOnce(false);
+      await renderDetail();
+      const action = await screen.findByLabelText('Countdown on Lock Screen');
+      await act(async () => {
+        fireEvent.press(action);
+      });
+      expect(shownPrompt()).toMatchObject({ title: 'Couldn’t start the countdown' });
+    });
+
+    it('reads "Stop countdown" while it runs, and stops it', async () => {
+      setCountdownState({
+        current: { activityId: 'a1', origin: 'manual', reminderId: 'r1', occurrenceId: 'o', title: 't', fireAt: NOW + DAY },
+      });
+      await renderDetail();
+      fireEvent.press(await screen.findByLabelText('Stop countdown'));
+      expect(mockCountdown.stop).toHaveBeenCalled();
+      expect(mockCountdown.start).not.toHaveBeenCalled();
+    });
+
+    it('is not offered when the pending occurrence is already past due', async () => {
+      mockService.loadReminderOccurrences.mockResolvedValue([occ(0, { status: 'pending' })]);
+      await renderDetail();
+      expect(await screen.findByText('Water plants')).toBeOnTheScreen();
+      expect(screen.queryByLabelText('Countdown on Lock Screen')).toBeNull();
+    });
   });
 
   it('Done marks the pending occurrence done', async () => {

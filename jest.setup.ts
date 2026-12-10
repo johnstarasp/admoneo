@@ -158,3 +158,6 @@ afterEach(() => {
   const { resetPrompts } = require('@/features/shared/prompts') as typeof import('@/features/shared/prompts');
   resetPrompts();
 });
+
+// Widgets and Live Activities (expo-widgets) are native-only: tests get the no-op bridge; widget tests inject fakes.
+jest.mock('@/services/widgets/native-bridge', () => jest.requireActual('@/services/widgets/native-bridge.ts'));

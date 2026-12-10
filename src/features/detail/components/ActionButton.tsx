@@ -13,14 +13,16 @@ type ActionButtonProps = {
   tone: 'primary' | 'plain' | 'destructive';
   hint?: string;
   ref?: Ref<HostInstance>;
+  testID?: string;
 };
 
 /** A full-width detail action: filled (primary), plain, or red (destructive). */
-export const ActionButton = ({ label, onPress, tone, hint, ref }: ActionButtonProps) => {
+export const ActionButton = ({ label, onPress, tone, hint, ref, testID }: ActionButtonProps) => {
   const { colors } = useTheme();
   return (
     <Pressable
       ref={ref}
+      testID={testID}
       onPress={onPress}
       accessibilityLabel={label}
       accessibilityHint={hint}

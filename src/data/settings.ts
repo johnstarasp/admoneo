@@ -25,6 +25,8 @@ export type Settings = {
   notesSort: NotesSort;
   /** The Notes tab's "press and hold" tip was dismissed. */
   notesTipDismissed: boolean;
+  /** iOS: start the Lock Screen countdown by itself when Next up is due within the hour. */
+  lockScreenCountdown: boolean;
 };
 
 const KEY = 'settings.v1';
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   signInNudge: { dismissCount: 0, lastDismissedAt: null },
   notesSort: 'manual',
   notesTipDismissed: false,
+  lockScreenCountdown: true,
 };
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
@@ -81,6 +84,8 @@ function parse(raw: string | null): Settings {
     signInNudge: parseSignInNudge(d.signInNudge),
     notesSort: pick(NOTES_SORTS, d.notesSort, d0.notesSort),
     notesTipDismissed: typeof d.notesTipDismissed === 'boolean' ? d.notesTipDismissed : d0.notesTipDismissed,
+    lockScreenCountdown:
+      typeof d.lockScreenCountdown === 'boolean' ? d.lockScreenCountdown : d0.lockScreenCountdown,
   };
 }
 
@@ -103,7 +108,7 @@ const listeners = new Set<() => void>();
 function emit(): void {
   for (const l of [...listeners]) l();
 }
-function subscribeSettings(l: () => void): () => void {
+export function subscribeSettings(l: () => void): () => void {
   listeners.add(l);
   return () => {
     listeners.delete(l);

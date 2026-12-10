@@ -23,7 +23,12 @@ const mockService = {
 };
 const mockNotes = { getNote: jest.fn<Promise<Note | null>, [string]>(() => Promise.resolve(null)) };
 jest.mock('@/services/app-services', () => ({
-  useServices: () => ({ service: mockService, notes: mockNotes, scheduler: {} }),
+  useServices: () => ({
+    service: mockService,
+    notes: mockNotes,
+    scheduler: {},
+    countdown: { supported: false, start: jest.fn(), stop: jest.fn() },
+  }),
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 

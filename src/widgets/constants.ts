@@ -1,0 +1,59 @@
+// Relative imports only: this file is also bundled at build time for the widget's first render (app.json
+// `initialLayout`), where `@/` paths do not resolve.
+import en from '../i18n/locales/en.json';
+import { neutrals, palette } from '../theme/palette';
+
+import type { NextRemindersProps, WidgetPalette } from './types';
+
+/** Names the widget extension knows them by. `NEXT_REMINDERS_WIDGET` must match app.json's expo-widgets entry. */
+export const NEXT_REMINDERS_WIDGET = 'NextReminders';
+export const COUNTDOWN_ACTIVITY = 'ReminderCountdown';
+
+/** The app's URL scheme (app.json `scheme`): taps on a widget or the countdown open these. */
+export const APP_URL = 'reminderapp://';
+export const REMINDER_URL_PREFIX = `${APP_URL}reminder/`;
+
+/** Time column width of the Medium widget's rows, for 24-hour ("09:00") and 12-hour ("9:00 AM") times. */
+export const TIME_WIDTH_24H = 42;
+export const TIME_WIDTH_12H = 62;
+
+export const WIDGET_LIGHT: WidgetPalette = {
+  background: palette.background.light,
+  text: palette.onHero.light,
+  muted: neutrals.textMuted.light,
+  tint: palette.tint.light,
+  overdue: palette.overdue.light,
+  clear: neutrals.transparent,
+};
+
+export const WIDGET_DARK: WidgetPalette = {
+  background: palette.card.iosDark,
+  text: neutrals.white,
+  muted: neutrals.textMuted.dark,
+  tint: palette.tint.dark,
+  overdue: palette.overdue.dark,
+  clear: neutrals.transparent,
+};
+
+/** What the widget shows before the app has run once (the widget gallery preview): All clear, in English. */
+export const INITIAL_WIDGET_PROPS: NextRemindersProps = {
+  light: WIDGET_LIGHT,
+  dark: WIDGET_DARK,
+  url: APP_URL,
+  next: null,
+  nextToday: false,
+  rows: [],
+  more: null,
+  timeWidth: TIME_WIDTH_24H,
+  count: 0,
+  countLabel: en.widget.leftToday_other.replace('{{count}}', '0'),
+  countCaption: en.widget.leftTodayCaption,
+  todayShort: en.widget.todayShort,
+  todayTitle: en.home.today,
+  nextUpLabel: en.home.nextUp,
+  inline: en.home.emptyTitle,
+  emptyTitle: en.home.emptyTitle,
+  emptyBody: en.widget.nothingLeftToday,
+  emptyIcon: 'checkmark.circle.fill',
+  emptyTone: 'tint',
+};

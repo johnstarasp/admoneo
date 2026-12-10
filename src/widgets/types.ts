@@ -1,0 +1,71 @@
+/**
+ * Props of the widget and the Lock Screen countdown. Their layouts run in the widget extension's own JS runtime,
+ * which sees nothing but these props, so every colour and every visible string travels in them.
+ */
+
+/** One colour scheme of the app's look, as the widget extension needs it. */
+export type WidgetPalette = {
+  background: string;
+  text: string;
+  muted: string;
+  tint: string;
+  overdue: string;
+  /** Fully transparent (Lock Screen widgets draw no background of their own). */
+  clear: string;
+};
+
+/** A reminder line: its title, its time ("09:00", or "Tomorrow 09:00" when not today) and the link that opens it. */
+export type WidgetRow = { title: string; time: string; url: string };
+
+export type NextRemindersProps = {
+  light: WidgetPalette;
+  dark: WidgetPalette;
+  /** Where a tap on the widget goes: Next up's reminder, or Home. */
+  url: string;
+  /** Home's Next up, any day; null when nothing is ahead. */
+  next: WidgetRow | null;
+  /** Next up is today: the Small widget shows it; otherwise the empty state (with `emptyBody` naming it). */
+  nextToday: boolean;
+  /** Up to 3 of today's upcoming reminders, soonest first (Medium). */
+  rows: WidgetRow[];
+  /** "+2 more" when today has more than `rows`; null otherwise. */
+  more: string | null;
+  /** Width of the Medium rows' time column (wider for "12:00 PM" than for "12:00"). */
+  timeWidth: number;
+  /** Left today (overdue plus still to come), as on Home. */
+  count: number;
+  /** "3 left today". */
+  countLabel: string;
+  /** "left today", under the Medium widget's big number. */
+  countCaption: string;
+  /** "today", under the circular Lock Screen count. */
+  todayShort: string;
+  /** "Today", the Medium widget's heading. */
+  todayTitle: string;
+  /** "Next up". */
+  nextUpLabel: string;
+  /** "09:00 · Call mom" or "All clear": the inline Lock Screen line. */
+  inline: string;
+  /** Empty state (nothing upcoming today): "All clear", or "2 left today" when only overdue ones remain. */
+  emptyTitle: string;
+  /** "Next: Tomorrow · 09:00", "Nothing left today" or "Nothing else coming up today". */
+  emptyBody: string;
+  /** The empty state's symbol and its colour: a check in tint, or an exclamation mark in the overdue red. */
+  emptyIcon: 'checkmark.circle.fill' | 'exclamationmark.circle.fill';
+  emptyTone: 'tint' | 'overdue';
+};
+
+export type CountdownProps = {
+  light: WidgetPalette;
+  dark: WidgetPalette;
+  title: string;
+  /** When the countdown started and when it reaches zero (ms since epoch). */
+  startedAt: number;
+  fireAt: number;
+  /** "at 09:30". */
+  at: string;
+  /** "Reminder": the small heading. */
+  overline: string;
+  /** "It's time", shown once the reminder's time has come. */
+  due: string;
+};

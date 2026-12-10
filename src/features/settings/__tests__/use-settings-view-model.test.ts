@@ -39,6 +39,7 @@ const mockServices = {
   auth: mockAuth,
   sync: mockSync,
   deleteAccount: () => mockDeleteAccount(),
+  countdown: { supported: true, start: jest.fn(), stop: jest.fn() },
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 
@@ -215,6 +216,16 @@ describe('useSettingsViewModel', () => {
       ['setting_changed', { setting: 'default_snooze', value: 15 }],
     ]);
     await act(async () => result.current.setLanguage('en'));
+  });
+
+  it('persists the Lock Screen countdown switch and logs only real changes', async () => {
+    updateSettings({ ...DEFAULT_SETTINGS, diagnosticsConsent: 'granted' });
+    const { result } = await renderHook(() => useSettingsViewModel());
+    expect(result.current.lockScreenCountdownSupported).toBe(true);
+    await act(() => result.current.setLockScreenCountdown(true));
+    await act(() => result.current.setLockScreenCountdown(false));
+    expect(result.current.settings.lockScreenCountdown).toBe(false);
+    expect(loggedEvents()).toEqual([['setting_changed', { setting: 'lock_screen_countdown', value: 'off' }]]);
   });
 
   it('does not log setting_changed when the same value is re-selected', async () => {
