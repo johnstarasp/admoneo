@@ -83,7 +83,7 @@ name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe
     file: sub/note-swipe-action.yaml
     env:
       ACTION: "Archive"
-      ROW: 1
+      ROW: 0
 - extendedWaitUntil:
     notVisible: "Swipe one"
     timeout: 5000
