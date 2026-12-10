@@ -147,10 +147,7 @@ name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe
     visible: "Delete note?"
     timeout: 5000
 - takeScreenshot: 15d-delete-confirm
-- runFlow:
-    file: sub/confirm-alert-delete.yaml
-    env:
-      ABOVE: "Home"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Swipe two.*"
     timeout: 5000

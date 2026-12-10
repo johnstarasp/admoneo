@@ -88,10 +88,7 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
 - extendedWaitUntil:
     visible: "Delete note?"
     timeout: 5000
-- runFlow:
-    file: sub/confirm-alert-delete.yaml
-    env:
-      ABOVE: "Archive"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Category: No category"
     timeout: 5000

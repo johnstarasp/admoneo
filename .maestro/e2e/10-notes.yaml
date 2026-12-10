@@ -43,7 +43,8 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
     visible: "Discard this note\\?"
     timeout: 5000
 - takeScreenshot: 10a3-discard-prompt
-- tapOn: "Keep editing"
+- tapOn:
+    id: "prompt-dialog-cancel"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
@@ -52,7 +53,8 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - extendedWaitUntil:
     visible: "Discard this note\\?"
     timeout: 5000
-- tapOn: "Discard"
+- tapOn:
+    id: "prompt-dialog-destructive"
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
@@ -262,11 +264,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
     visible: "Delete note?"
     timeout: 5000
 - takeScreenshot: 10k-delete-confirm
-# The alert's Delete: the editor's own Delete (bottom row, next to Archive) is in the tree too on iOS.
-- runFlow:
-    file: sub/confirm-alert-delete.yaml
-    env:
-      ABOVE: "Archive"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Καφές με φίλους"
     timeout: 5000
