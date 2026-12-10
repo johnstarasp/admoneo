@@ -36,7 +36,7 @@ description: |
   Light and dark themes, and full English and Greek.
 
   WORKS WITHOUT AN ACCOUNT
-  Your reminders and notes live on your phone and work offline. If you want, sign in with Apple or Google to back up your reminders and keep them in sync on your devices; notes stay on this phone for now. You can delete your account and backup at any time from Settings.
+  Your reminders and notes live on your phone and work offline. If you want, sign in with Apple or Google to back up your reminders and notes and keep them in sync on your devices. You can delete your account and backup at any time from Settings.
 
   PRIVATE BY DESIGN
   No ads. No tracking. Your data is not sold. Anonymous usage and crash reports are off until you turn them on, and your reminder and note text is never sent.
