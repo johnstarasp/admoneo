@@ -1,11 +1,8 @@
 appId: com.johnstarasp.reminderapp
-# After a long press on a note: tap ACTION in its menu (Pin, Unpin, Make reminder, Archive, Unarchive, Delete).
-# Android's alert holds three buttons, so Archive and Delete sit behind "More actions" there.
+# After a long press on a note: tap ACTION in its context menu (Pin, Unpin, Make reminder, Archive, Unarchive, Delete).
+# iOS: the native SwiftUI context menu. Android: a Material menu anchored to the row.
 ---
-- runFlow:
-    when:
-      platform: Android
-      notVisible: ${ACTION}
-    commands:
-      - tapOn: "More actions"
+- extendedWaitUntil:
+    visible: ${ACTION}
+    timeout: 5000
 - tapOn: ${ACTION}

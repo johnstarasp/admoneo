@@ -1,15 +1,30 @@
 appId: com.johnstarasp.reminderapp
 # Tap Delete in a native delete confirm. iOS: the screen's own Delete stays in the tree, so the alert's is the one
-# right of the alert's Cancel and above ABOVE (a label of the screen under the alert). Android: the positive button.
+# right of the alert's Cancel and above ABOVE (a label of the screen under the alert); with large text the alert
+# stacks its buttons, and then it is the one above Cancel. Android: the positive button.
 ---
 - runFlow:
     when:
       platform: iOS
+      visible:
+        text: "Delete"
+        rightOf: "Cancel"
+        above: ${ABOVE}
     commands:
       - tapOn:
           text: "Delete"
           rightOf: "Cancel"
           above: ${ABOVE}
+- runFlow:
+    when:
+      platform: iOS
+      visible:
+        text: "Delete"
+        above: "Cancel"
+    commands:
+      - tapOn:
+          text: "Delete"
+          above: "Cancel"
 - runFlow:
     when:
       platform: Android

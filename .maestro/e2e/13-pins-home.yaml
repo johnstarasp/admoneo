@@ -85,11 +85,11 @@ name: Home pins - four pinned notes show as three plus See all; a pin opens its 
 - assertVisible: "Pinned"
 - takeScreenshot: 13d-see-all-notes
 # Unpinning the first on Notes leaves exactly three: the fourth moves up and See all goes away.
-- longPressOn: "Gate code, pinned"
-- runFlow:
-    file: sub/note-menu-action.yaml
-    env:
-      ACTION: "Unpin"
+- swipe:
+    from:
+      text: "Gate code, pinned"
+    direction: RIGHT
+    duration: 600
 - extendedWaitUntil:
     visible: "Gate code"
     timeout: 5000
