@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The empty state of both layouts: "All clear" with what comes next, "2 left today" when only overdue ones remain,
+  or "open the app" (before its first run, or once the app's plan has run out).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/hw_empty"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:visibility="gone">
+
+  <ImageView
+    android:id="@+id/hw_empty_icon"
+    android:layout_width="26dp"
+    android:layout_height="26dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/hw_ic_check" />
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+
+  <TextView
+    android:id="@+id/hw_empty_title"
+    style="@style/HwText"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:maxLines="2"
+    android:textSize="17sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/hw_empty_body"
+    style="@style/HwText.Caption"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:maxLines="3" />
+</LinearLayout>

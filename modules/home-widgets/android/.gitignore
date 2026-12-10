@@ -1,0 +1,4 @@
+# Gradle output of the module when built inside the prebuilt android/ project.
+build/
+.gradle/
+.cxx/

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget text: the device's own font (DeviceDefault: Google Sans on Pixels, the maker's font elsewhere), as system
+  widgets use. Sizes in sp follow the user's font size; every text has a line limit so large text truncates instead
+  of pushing the layout out of the widget.
+-->
+<resources>
+  <style name="HwText" parent="@android:style/TextAppearance.DeviceDefault">
+    <item name="android:textColor">@color/hw_on_surface</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+  </style>
+
+  <!-- Small headings ("Next up", "Today"): accent colour, medium weight. -->
+  <style name="HwText.Label">
+    <item name="android:textSize">12sp</item>
+    <item name="android:textColor">@color/hw_accent</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textFontWeight">500</item>
+  </style>
+
+  <!-- Secondary lines ("3 left today", "Next: Tomorrow 09:00"). -->
+  <style name="HwText.Caption">
+    <item name="android:textSize">12sp</item>
+    <item name="android:textColor">@color/hw_on_surface_variant</item>
+  </style>
+
+  <!-- A reminder's title. -->
+  <style name="HwText.Title">
+    <item name="android:textSize">15sp</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textFontWeight">500</item>
+  </style>
+
+  <!-- Times and counts: bold, tabular digits so they do not shift between values. -->
+  <style name="HwText.Number">
+    <item name="android:textStyle">bold</item>
+    <item name="android:textFontWeight">700</item>
+    <item name="android:fontFeatureSettings">tnum</item>
+  </style>
+</resources>
