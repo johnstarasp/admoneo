@@ -1,0 +1,13 @@
+appId: com.johnstarasp.reminderapp
+# After a swipe left on a Home reminder: tap ACTION (Snooze or Delete) on the row that is open. Android: closed rows
+# keep their Snooze / Delete in the UI tree behind them (hidden from TalkBack, not from UI tests), so the open row's
+# are picked by their container, which only the open row names reminder-row-actions-open.
+---
+- extendedWaitUntil:
+    visible:
+      id: reminder-row-actions-open
+    timeout: 5000
+- tapOn:
+    text: ${ACTION}
+    childOf:
+      id: reminder-row-actions-open

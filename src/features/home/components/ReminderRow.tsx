@@ -133,7 +133,8 @@ export const ReminderRow = ({
         renderRightActions={() => (
           <View
             style={styles.actions}
-            testID="reminder-row-actions"
+            // Android UI tests see the closed rows' actions too (TalkBack does not): the open ones are named apart.
+            testID={actionsOpen ? 'reminder-row-actions-open' : 'reminder-row-actions'}
             accessibilityElementsHidden={!actionsOpen}
             importantForAccessibility={actionsOpen ? 'auto' : 'no-hide-descendants'}>
             {canSnooze ? <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={onSnooze} /> : null}
