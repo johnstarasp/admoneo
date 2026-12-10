@@ -16,7 +16,7 @@ export const useAutosave = <T,>(
   value: T | null,
   save: (value: T) => Promise<void>,
   delayMs: number = AUTOSAVE_DELAY_MS,
-): { flush: () => Promise<void>; markSaved: (value: T) => void } => {
+): { flush: () => Promise<void>; markSaved: (value: T) => void; hasPending: () => boolean } => {
   const latest = useRef<T | typeof UNSET>(UNSET);
   const saved = useRef<T | typeof UNSET>(UNSET);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +65,12 @@ export const useAutosave = <T,>(
     saved.current = stored;
   }, []);
 
+  /** A change not stored yet: waiting for its timer, being saved, or typed since the last save. */
+  const hasPending = useCallback(
+    () => timer.current !== null || inflight.current !== null || !Object.is(latest.current, saved.current),
+    [],
+  );
+
   useEffect(() => {
     if (value === null) return;
     latest.current = value;
@@ -87,5 +93,5 @@ export const useAutosave = <T,>(
     };
   }, [flushQuietly]);
 
-  return { flush, markSaved };
+  return { flush, markSaved, hasPending };
 };

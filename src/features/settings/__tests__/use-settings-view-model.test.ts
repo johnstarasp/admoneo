@@ -308,6 +308,7 @@ describe('useSettingsViewModel', () => {
       await waitFor(() => expect(result.current.account.appleAvailable).toBe(true));
       expect(result.current.account.signedIn).toBe(false);
       expect(result.current.account.status).toBe(en.account.notBackedUp);
+      expect(result.current.account.scope).toBeNull();
       expect(result.current.account.error).toBeNull();
     });
 
@@ -325,6 +326,7 @@ describe('useSettingsViewModel', () => {
         mockAccount = { provider: 'google' };
         const { result } = await renderHook(() => useSettingsViewModel());
         expect(result.current.account.signedIn).toBe(true);
+        expect(result.current.account.scope).toBe(en.account.scope);
         await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 5 * 60_000 }));
         expect(result.current.account.status).toBe('Backed up · last sync 5 min ago');
         await act(async () => setSyncState({ phase: 'idle', lastSyncAt: Date.now() - 10_000 }));

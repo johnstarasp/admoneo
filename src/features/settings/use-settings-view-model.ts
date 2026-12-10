@@ -52,6 +52,8 @@ export type AccountViewModel = {
   signedIn: boolean;
   /** "Not backed up", "Backed up · last sync …", "Syncing…" or "Couldn't sync — will retry". */
   status: string;
+  /** What the backup holds (reminders, notes, categories), shown under the status while signed in; else null. */
+  scope: string | null;
   /** Sign in with Apple is offered (iOS with it available). */
   appleAvailable: boolean;
   /** An account action (sign-in, sign-out, deletion) is running: the others are ignored until it ends. */
@@ -198,6 +200,7 @@ function useAccountViewModel(): AccountViewModel {
   return {
     signedIn,
     status,
+    scope: signedIn ? t('account.scope') : null,
     appleAvailable,
     busy,
     syncing: phase === 'syncing',

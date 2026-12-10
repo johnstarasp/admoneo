@@ -15,7 +15,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 jest.mock('@/i18n/use-locale', () => ({ useLocale: () => ({ lang: 'en', uses24h: true }) }));
 
-const BODY = 'Sign in to keep them safe if you lose or change your phone.';
+const BODY = 'Sign in to keep your reminders and notes safe if you lose or change your phone.';
 const actions = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
 const wrap = (node: ReactNode) => <ThemeProvider preference="light">{node}</ThemeProvider>;
 
