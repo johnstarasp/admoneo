@@ -46,7 +46,10 @@ export const neutrals = {
     dark: '#AEAEB2',
     darkHighContrast: '#D1D1D6',
   },
-  /** Search placeholder (and the field's magnifier): brighter than textMuted in dark so an empty field reads clearly. */
+  /**
+   * Android's in-list search field placeholder: brighter than textMuted in dark so an empty field reads clearly. iOS's
+   * native header search bar cannot take it (UIKit draws its own placeholder grey).
+   */
   searchPlaceholder: {
     light: '#5A5A5F',
     lightHighContrast: '#48484A',
