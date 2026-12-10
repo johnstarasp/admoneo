@@ -36,19 +36,35 @@ Two widgets in the picker (both resizable, same drawing, they differ in default 
 discoverable the way iOS offers Small and Medium:
 
 - **Next reminder** (2×2): bell + "Next up" (accent); the title (2 lines, ellipsized); the time (24 sp, bold,
-  accent, tabular digits); at the bottom "3 left today". When nothing is left today: a check, "All clear" and
-  "Next: Tomorrow 09:00" (or "Nothing left today"); with only overdue ones left: a red exclamation mark, "2 left today",
-  "Nothing else coming up today". Exactly the iOS Small rules — the same props function builds both.
-- **Today** (4×2): left column "Today", the big count and "left today"; right column up to three of today's next
-  reminders (time in accent, title one line), "+2 more" below. All clear: the whole widget is the empty state (a big
-  "0" would only repeat it). Every row opens its reminder; the rest of the widget opens Next up (or the app).
+  accent, tabular digits; a 12-hour "AM"/"PM"/"π.μ." drawn at 55 % so "12:32 AM" fits two cells of a small phone
+  instead of being cut to "12:32 …", as seen on the emulator); at the bottom "3 left today". When nothing is left
+  today: a check, "All clear" and "Next: Tomorrow 09:00" (or "Nothing left today"); with only overdue ones left: a red
+  exclamation mark, "2 left today", "Nothing else coming up today". Exactly the iOS Small rules — the same props
+  function builds both.
+- **Today** (4×2): a header (bell, "Today", and "3 left today" on the right) over up to three of today's next
+  reminders (time in accent, title one line), "+2 more" below. Nothing ahead today: the whole widget is the empty
+  state. Every row opens its reminder; the rest of the widget opens Next up (or the app).
+  - Problem: iOS Medium puts the big count in a left column. On a small phone (5-column grid) 4 cells are about
+    250 dp: with an 84 dp count column the titles were cut after ~9 characters (seen on the emulator).
+  - Chosen: header + full-width rows (the Material list-widget pattern). Cost: no big number on Android; the count is
+    the header's "3 left today".
 - Any widget at least 250 dp wide shows the wide layout, narrower the small one (Android 12+ picks per size by itself
   from both; before 12 the provider picks on resize).
+- Default size on small phones: the Pixel launcher honours `targetCellHeight = 2` only if `minResizeHeight` fits two
+  rows in **every** grid profile it supports, landscape included; with 110 dp it fell back to 2×3 / 4×3 on the
+  small-phone emulator. `minResizeHeight = 80dp` gives 2×2 / 4×2 there while one portrait row (~74 dp) stays out.
+  Cost: a launcher that allows a height between 80 and ~110 dp squeezes the small layout (the bottom line goes first).
 - Headings in sentence case ("Next up", "Today"), as Material labels are (iOS uses capitals).
 - Text: the device's own font (`TextAppearance.DeviceDefault`), sizes in sp with a line limit on every text, so large
   font sizes truncate instead of breaking the layout.
 - Tap: `reminderapp://reminder/<id>` (the route notifications open) with an explicit package; the app's launch intent
-  when there is no reminder. Rows have a rounded ripple.
+  when there is no reminder (brought back as the user left it). Rows have a rounded ripple.
+  - Found on the emulator: after Android killed the app but kept its task, a row opened the reminder of an *older*
+    tap (the task's first intent is replayed and React Native drops the new link). Reminder links therefore use
+    `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK` (a fresh task); a warm app just navigates.
+  - A cold-start link used to land on the reminder with nothing under it (Back left the app). The root stack now has
+    `initialRouteName: '(tabs)'` (expo-router `unstable_settings`), so Back goes Home. This also applies to the iOS
+    widget's links (not run on iOS here).
 - Before the app has run once: the bell, "Admoneo" and "Open the app to see your reminders" in the system language
   (no blank widget, unlike iOS). The picker preview is the real layout with sample texts (`previewLayout`, EN/EL).
 
@@ -134,6 +150,6 @@ discoverable the way iOS offers Small and Medium:
 
 1. Native RemoteViews module instead of expo-widgets on Android (section 1).
 2. Material You on Android 12+, app palette before (section 2).
-3. Two picker entries (Next reminder 2×2, Today 4×2), both resizable, instead of one.
+3. Two picker entries (Next reminder 2×2, Today 4×2), both resizable, instead of one; Today as header + list.
 4. Non-waking exact alarm at each change; "open the app" past the 48 h / 40-entry plan.
 5. The countdown notification left as a follow-up (section 5).
