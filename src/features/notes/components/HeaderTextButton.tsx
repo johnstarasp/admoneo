@@ -28,6 +28,7 @@ export const HeaderTextButton = memo(
       accessibilityState={{ disabled }}
       style={[
         styles.button,
+        Platform.OS === 'ios' ? styles.ios : null,
         leading && Platform.OS === 'android' ? styles.leadingAndroid : null,
         disabled ? styles.disabled : null,
       ]}>
