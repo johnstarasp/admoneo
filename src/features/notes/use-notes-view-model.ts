@@ -6,7 +6,6 @@ import {
   ALL_NOTES,
   arrangeNotes,
   categoryForNewNote,
-  displayTitle,
   prunedFilter,
   toggleArchived,
   toggleCategory,
@@ -16,14 +15,12 @@ import {
   type NotesFilter,
   type NotesSort,
 } from '@/domain/notes';
-import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
 import type { NoteSection } from '@/services/note-service';
 import { telemetry } from '@/services/telemetry';
 
 import { moveAnchors } from './move-anchors';
-import { confirmDeleteNote } from './note-actions';
 import type { NoteActionHandlers } from './note-menu';
 import { openNewNote, openNewReminderFromNote, openNote } from './notes-navigation';
 
@@ -114,7 +111,6 @@ const report = (op: string) => (e: unknown) => telemetry.captureException(e, { o
 
 export const useNotesViewModel = (): NotesViewModel => {
   const { notes: service, service: reminders } = useServices();
-  const t = useT();
   const { notesSort: sort, notesTipDismissed } = useSettings();
   const [chosenFilter, setChosenFilter] = useState<NotesFilter>(ALL_NOTES);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -219,12 +215,12 @@ export const useNotesViewModel = (): NotesViewModel => {
         service.archive(note.id, !note.archived).catch(report('notes.archive'));
         if (!note.archived) analytics.event('note_archived');
       },
-      onDelete: (note) =>
-        confirmDeleteNote(displayTitle(note) || t('notes.untitled'), t, () => {
-          service.remove(note.id).catch(report('notes.remove'));
-        }),
+      // Deletes at once: the Notes screen confirms first.
+      onDelete: (note) => {
+        service.remove(note.id).catch(report('notes.remove'));
+      },
     }),
-    [service, t],
+    [service],
   );
 
   return {

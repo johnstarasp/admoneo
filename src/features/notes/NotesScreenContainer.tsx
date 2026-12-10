@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import { displayTitle } from '@/domain/notes';
 import { haptics } from '@/features/shared/haptics';
 import { useT } from '@/i18n';
 import { useTextScale } from '@/theme/useTextScale';
 
 import { emptyTexts } from './empty-texts';
 import { filterLabel } from './filter-label';
-import { showSortSheet } from './note-actions';
+import { confirmDeleteNote, showSortSheet } from './note-actions';
 import { openCategories } from './notes-navigation';
 import type { NoteActionHandlers } from './note-menu';
 import { NotesScreen } from './NotesScreen';
@@ -15,7 +16,10 @@ import { useHandleDragPan } from './use-handle-drag-pan';
 import { useNotesViewModel } from './use-notes-view-model';
 import { useSwipeGroup } from './use-swipe-group';
 
-/** The Notes tab's behaviour: the view model, haptics on the note actions, the sort sheet, search blur and the empty-state texts. */
+/**
+ * The Notes tab's behaviour: the view model, haptics and the delete confirm around the note actions, the sort sheet,
+ * search blur and the empty-state texts.
+ */
 export const NotesScreenContainer = () => {
   const vm = useNotesViewModel();
   const t = useT();
@@ -38,7 +42,8 @@ export const NotesScreenContainer = () => {
     openCategories();
   }, [closeFilterSheet]);
   const swipeGroup = useSwipeGroup();
-  // Same feedback as Home's rows: a success tap for a pin (like Done), a light one for the rest.
+  // Same feedback as Home's rows: a success tap for a pin (like Done), a light one for the rest (a delete's only once
+  // it is confirmed, never on Cancel).
   const { noteActions: actions } = vm;
   const noteActions = useMemo<NoteActionHandlers>(
     () => ({
@@ -51,12 +56,13 @@ export const NotesScreenContainer = () => {
         haptics.light();
         actions.onToggleArchive(note);
       },
-      onDelete: (note) => {
-        haptics.light();
-        actions.onDelete(note);
-      },
+      onDelete: (note) =>
+        confirmDeleteNote(displayTitle(note) || t('notes.untitled'), t, () => {
+          haptics.light();
+          actions.onDelete(note);
+        }),
     }),
-    [actions],
+    [actions, t],
   );
   const empty = vm.isEmpty ? emptyTexts(vm.hasNotes, vm.filter, vm.query.trim() !== '', t) : null;
 

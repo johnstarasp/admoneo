@@ -6,7 +6,6 @@ import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
 import { ALL_NOTES, type Note, type NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
-import en from '@/i18n/locales/en.json';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 
@@ -313,14 +312,9 @@ describe('useNotesViewModel', () => {
       expect(router.push).toHaveBeenCalledWith({ pathname: '/reminder/new', params: { noteId: 'w1' } });
     });
 
-    it('confirms before deleting', async () => {
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    it('deletes (the screen confirms first)', async () => {
       const { result } = await loaded();
-      result.current.noteActions.onDelete(NOTES[1]);
-      expect(mockNotes.remove).not.toHaveBeenCalled();
-      expect(alert.mock.calls[0][0]).toBe(en.notes.deleteConfirmTitle);
-      const buttons = alert.mock.calls[0][2] ?? [];
-      await act(async () => buttons.find((b) => b.style === 'destructive')?.onPress?.());
+      await act(async () => result.current.noteActions.onDelete(NOTES[1]));
       expect(mockNotes.remove).toHaveBeenCalledWith('w1');
     });
   });
