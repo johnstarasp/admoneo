@@ -22,6 +22,8 @@ type SortedNotesListProps = {
   empty: ReactElement | null;
   contentContainerStyle: StyleProp<ViewStyle>;
   onOpenNote: (id: string) => void;
+  /** A long press on a row: the screen's actions sheet for that note. */
+  onShowNoteActions: (note: Note) => void;
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
 };
@@ -36,6 +38,7 @@ export const SortedNotesList = ({
   empty,
   contentContainerStyle,
   onOpenNote,
+  onShowNoteActions,
   noteActions,
   swipeGroup,
 }: SortedNotesListProps) => {
@@ -50,6 +53,7 @@ export const SortedNotesList = ({
         category={item.note.categoryId ? byId.get(item.note.categoryId) : undefined}
         hasUpcomingReminder={upcomingNoteIds.has(item.note.id)}
         onOpen={onOpenNote}
+        onShowActions={onShowNoteActions}
         noteActions={noteActions}
         swipeGroup={swipeGroup}
       />

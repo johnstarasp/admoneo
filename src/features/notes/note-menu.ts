@@ -1,12 +1,11 @@
-import type { SFSymbol } from 'expo-symbols';
 import type { TFunction } from 'i18next';
-import type { ImageSourcePropType } from 'react-native';
 
+import type { IconName } from '@/components/icons';
 import type { Note } from '@/domain/notes';
 
 import { NOTE_MENU_ICONS } from './constants';
 
-/** What can be done to a note from its row: swipe, context menu, or accessibility action. Stable identities. */
+/** What can be done to a note from its row: swipe, the actions sheet, or accessibility action. Stable identities. */
 export type NoteActionHandlers = {
   onTogglePin: (note: Note) => void;
   onMakeReminder: (note: Note) => void;
@@ -15,12 +14,10 @@ export type NoteActionHandlers = {
 };
 
 export type NoteMenuActionKey = 'pin' | 'unpin' | 'makeReminder' | 'archive' | 'unarchive' | 'delete';
-/** SF Symbol in the iOS menu; a vector drawable in the Android (Compose) menu. */
-export type NoteMenuIcon = { ios: SFSymbol; android: ImageSourcePropType };
 export type NoteMenuAction = {
   key: NoteMenuActionKey;
   label: string;
-  icon: NoteMenuIcon;
+  icon: IconName;
   destructive: boolean;
   onPress: () => void;
 };
@@ -35,7 +32,7 @@ const LABEL_KEYS: Record<NoteMenuActionKey, string> = {
 };
 
 /**
- * A note's actions, in menu order: Pin / Unpin, Make reminder, Archive, Delete. An archived note can be
+ * A note's actions, in the actions sheet's order: Pin / Unpin, Make reminder, Archive, Delete. An archived note can be
  * neither pinned nor given a reminder: Unarchive, Delete.
  */
 export const noteMenuActions = (note: Note, t: TFunction, handlers: NoteActionHandlers): NoteMenuAction[] => {

@@ -1,7 +1,7 @@
-import type { IconSpec } from '@/components/icons';
+import type { IconName, IconSpec } from '@/components/icons';
 import type { ChecklistItem } from '@/domain/notes';
 import { ACTION_WIDTH } from '@/features/home/components/constants';
-import type { NoteMenuActionKey, NoteMenuIcon } from './note-menu';
+import type { NoteMenuActionKey } from './note-menu';
 import { space } from '@/theme';
 
 /** Icons a category can use, keyed by the string stored on the category. */
@@ -101,19 +101,15 @@ export const NOTE_SWIPE_ACTIONS_WIDTH = ACTION_WIDTH * 2;
 /** A note row's Move up / down accessibility actions (VoiceOver / TalkBack rotor), by action name. */
 export const ROW_ACTIONS = { up: 'moveUp', down: 'moveDown' } as const;
 
-/** The note context menu's icons: an SF Symbol on iOS, a Material Symbols Rounded vector drawable on Android. */
+/** The note actions sheet's icons: the same as the row's swipe actions. */
 export const NOTE_MENU_ICONS = {
-  pin: { ios: 'pin', android: require('../../../assets/icons/push_pin.xml') },
-  unpin: { ios: 'pin.slash', android: require('../../../assets/icons/keep_off.xml') },
-  makeReminder: { ios: 'alarm', android: require('../../../assets/icons/alarm.xml') },
-  archive: { ios: 'archivebox', android: require('../../../assets/icons/archive.xml') },
-  unarchive: { ios: 'tray.and.arrow.up', android: require('../../../assets/icons/unarchive.xml') },
-  delete: { ios: 'trash', android: require('../../../assets/icons/delete.xml') },
-} as const satisfies Record<NoteMenuActionKey, NoteMenuIcon>;
-/** The Android menu's icons, in dp. */
-export const NOTE_MENU_ICON_SIZE = 24;
-/** The Android menu's popup: unclipped, so with edge-to-edge a menu near the bottom stays attached to its row. */
-export const MENU_POPUP = { clippingEnabled: false } as const;
+  pin: 'pin',
+  unpin: 'pin-slash',
+  makeReminder: 'alarm',
+  archive: 'archive',
+  unarchive: 'unarchive',
+  delete: 'trash',
+} as const satisfies Record<NoteMenuActionKey, IconName>;
 
 /** The editor saves this long after the last keystroke, in ms. */
 export const AUTOSAVE_DELAY_MS = 500;

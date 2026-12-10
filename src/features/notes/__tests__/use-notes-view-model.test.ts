@@ -314,7 +314,7 @@ describe('useNotesViewModel', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'w1' } });
   });
 
-  describe('note actions (swipe, context menu, accessibility)', () => {
+  describe('note actions (swipe, actions sheet, accessibility)', () => {
     it('pins and unpins, logging only a pin', async () => {
       const { result } = await loaded();
       await act(async () => result.current.noteActions.onTogglePin(NOTES[1]));

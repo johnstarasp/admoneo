@@ -36,12 +36,12 @@ name: Note to reminder - Make reminder (prefilled), the note's Reminders section
 - tapOn:
     text: "Got it"
     optional: true
-# Make reminder from the long-press menu: the Add sheet opens with the note's title (and text) filled in.
+# Make reminder from the long-press actions sheet: the Add sheet opens with the note's title (and text) filled in.
 - longPressOn: "Call the plumber.*"
 - runFlow:
     file: sub/note-menu-action.yaml
     env:
-      ACTION: "Make reminder"
+      ACTION: makeReminder
 - extendedWaitUntil:
     visible: "New reminder"
     timeout: 5000

@@ -13,11 +13,13 @@ import { openCategories } from './notes-navigation';
 import type { NoteActionHandlers } from './note-menu';
 import { NotesScreen } from './NotesScreen';
 import { useHandleDragPan } from './use-handle-drag-pan';
+import { useNoteActionsSheet } from './use-note-actions-sheet';
 import { useNotesViewModel } from './use-notes-view-model';
 import { useSwipeGroup } from './use-swipe-group';
 
 /**
- * The Notes tab's behaviour: the view model, haptics and the delete confirm around the note actions, the sort sheet,
+ * The Notes tab's behaviour: the view model, haptics and the delete confirm around the note actions, the note actions
+ * sheet, the sort sheet,
  * search blur and the empty-state texts.
  */
 export const NotesScreenContainer = () => {
@@ -64,6 +66,8 @@ export const NotesScreenContainer = () => {
     }),
     [actions, t],
   );
+  // One actions sheet for the whole list: a long press on a row opens it for that note.
+  const noteSheet = useNoteActionsSheet(vm.categories, noteActions);
   const empty = vm.isEmpty ? emptyTexts(vm.hasNotes, vm.filter, vm.query.trim() !== '', t) : null;
 
   return (
@@ -96,6 +100,8 @@ export const NotesScreenContainer = () => {
       onEditCategories={onEditCategories}
       onDismissTip={vm.dismissTip}
       onOpenNote={vm.openNote}
+      onShowNoteActions={noteSheet.open}
+      noteActionsSheet={noteSheet.sheet}
       noteActions={noteActions}
       swipeGroup={swipeGroup}
       onMove={vm.onMove}

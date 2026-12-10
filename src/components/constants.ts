@@ -39,3 +39,6 @@ export const SIGN_IN_BUTTON_HEIGHT = 44;
 
 /** They grow with the text up to this factor; the label then shrinks to fit. */
 export const SIGN_IN_BUTTON_SCALE_CAP = 1.6;
+
+/** An action sheet row's icon (and its check), in points at the default text size. */
+export const SHEET_ACTION_ICON_SIZE = 22;

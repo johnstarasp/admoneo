@@ -23,9 +23,19 @@ type BottomSheetProps = {
   visible: boolean;
   testID: string;
   title: string;
-  /** The header's button (Done, Cancel); it closes the sheet. */
-  actionLabel: string;
+  /** The title wraps to this many lines; leave out for no limit. */
+  titleLines?: number;
+  /** A line (or more) under the title, such as what the sheet is about. */
+  subtitle?: ReactElement | null;
+  /** The header's button (Done, Cancel); it closes the sheet. Leave out for none (a footer Cancel instead). */
+  actionLabel?: string;
+  /** A hairline under the header. */
+  divided?: boolean;
+  /** Under the list, outside it: a Cancel button. */
+  footer?: ReactElement | null;
   onClose: () => void;
+  /** iOS: the sheet has finished sliding away. */
+  onDismiss?: () => void;
   /** Slide, or fade with Reduce Motion. */
   animationType: 'slide' | 'fade';
   /** Drags the sheet down from its handle and header. */
@@ -41,14 +51,20 @@ type BottomSheetProps = {
 
 /**
  * A sheet from the bottom over a dimmed screen (iOS and Android): as tall as its rows, at most 75% of the screen, with
- * a grab handle on top. The header and its button stay put; tapping the dimmed area, Back, or dragging it down closes it.
+ * a grab handle on top. The header (title, an optional subtitle and button) and an optional footer stay put; tapping
+ * the dimmed area, Back, or dragging it down closes it.
  */
 export const BottomSheet = ({
   visible,
   testID,
   title,
+  titleLines,
+  subtitle,
   actionLabel,
+  divided = false,
+  footer,
   onClose,
+  onDismiss,
   animationType,
   headerGesture,
   listGesture,
@@ -65,7 +81,8 @@ export const BottomSheet = ({
       animationType={animationType}
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}>
+      onRequestClose={onClose}
+      onDismiss={onDismiss}>
       {/* A modal is its own root: gestures inside it need their own gesture root. */}
       <GestureHandlerRootView style={styles.root}>
         <RNPressable
@@ -92,18 +109,32 @@ export const BottomSheet = ({
                   style={[styles.handle, { backgroundColor: colors.separator }]}
                 />
                 <View style={styles.header}>
-                  <Text variant="headline" accessibilityRole="header" style={styles.title}>
-                    {title}
-                  </Text>
-                  <Pressable onPress={onClose} accessibilityLabel={actionLabel} style={styles.action}>
-                    <Text variant="body" color="tint">
-                      {actionLabel}
+                  <View style={styles.heading}>
+                    <Text variant="headline" accessibilityRole="header" numberOfLines={titleLines}>
+                      {title}
                     </Text>
-                  </Pressable>
+                    {subtitle}
+                  </View>
+                  {actionLabel ? (
+                    <Pressable onPress={onClose} accessibilityLabel={actionLabel} style={styles.action}>
+                      <Text variant="body" color="tint">
+                        {actionLabel}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
+                {divided ? (
+                  <View
+                    testID="sheet-divider"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={[styles.divider, { backgroundColor: colors.separator }]}
+                  />
+                ) : null}
               </View>
             </GestureDetector>
             <GestureDetector gesture={listGesture}>{children}</GestureDetector>
+            {footer}
           </SafeAreaView>
         </Animated.View>
       </GestureHandlerRootView>

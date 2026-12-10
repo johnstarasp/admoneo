@@ -4,7 +4,6 @@ import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { makeNote } from '@test/support/fixtures';
 
-import { NOTE_MENU_ICONS } from '../constants';
 import { noteMenuActions, type NoteActionHandlers } from '../note-menu';
 
 const handlers = (): jest.Mocked<NoteActionHandlers> => ({
@@ -17,17 +16,13 @@ const handlers = (): jest.Mocked<NoteActionHandlers> => ({
 describe('noteMenuActions', () => {
   beforeAll(() => initI18n('en'));
 
-  it('a live note: Pin, Make reminder, Archive, Delete (destructive), each with its icon', () => {
+  it('a live note: Pin, Make reminder, Archive, Delete (destructive), each with its swipe icon', () => {
     const note = makeNote({ id: 'n1' });
     const actions = noteMenuActions(note, t, handlers());
     expect(actions.map((a) => a.key)).toEqual(['pin', 'makeReminder', 'archive', 'delete']);
     expect(actions.map((a) => a.destructive)).toEqual([false, false, false, true]);
-    expect(actions.map((a) => a.icon)).toEqual([
-      NOTE_MENU_ICONS.pin,
-      NOTE_MENU_ICONS.makeReminder,
-      NOTE_MENU_ICONS.archive,
-      NOTE_MENU_ICONS.delete,
-    ]);
+    // The same icons as the swipe actions.
+    expect(actions.map((a) => a.icon)).toEqual(['pin', 'alarm', 'archive', 'trash']);
   });
 
   it('labels come from the translations', () => {
@@ -42,13 +37,13 @@ describe('noteMenuActions', () => {
 
   it('a pinned note offers Unpin', () => {
     const [first] = noteMenuActions(makeNote({ id: 'p', pinned: true, pinnedPosition: 1 }), t, handlers());
-    expect(first).toMatchObject({ key: 'unpin', label: en.notes.unpin, icon: NOTE_MENU_ICONS.unpin });
+    expect(first).toMatchObject({ key: 'unpin', label: en.notes.unpin, icon: 'pin-slash' });
   });
 
   it('an archived note offers only Unarchive and Delete', () => {
     const actions = noteMenuActions(makeNote({ id: 'a', archived: true }), t, handlers());
     expect(actions.map((a) => a.key)).toEqual(['unarchive', 'delete']);
-    expect(actions[0]).toMatchObject({ label: en.notes.unarchive, icon: NOTE_MENU_ICONS.unarchive });
+    expect(actions[0]).toMatchObject({ label: en.notes.unarchive, icon: 'unarchive' });
   });
 
   it('each action runs its handler with the note', () => {

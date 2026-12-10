@@ -33,6 +33,8 @@ type ManualNotesListProps = {
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onOpenNote: (id: string) => void;
+  /** A long press on a row: the screen's actions sheet for that note. */
+  onShowNoteActions: (note: Note) => void;
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
 };
@@ -41,7 +43,7 @@ const keyOf = (note: Note) => note.id;
 
 /**
  * My order: Pinned and the rest are each reorderable within themselves, inside one scroll view. Their drag pans
- * only start on the handles, so a swipe on a row scrolls the page or swipes the row, and a long press opens its menu.
+ * only start on the handles, so a swipe on a row scrolls the page or swipes the row, and a long press opens its actions sheet.
  */
 export const ManualNotesList = ({
   pinned,
@@ -56,6 +58,7 @@ export const ManualNotesList = ({
   onMove,
   onMoveStep,
   onOpenNote,
+  onShowNoteActions,
   noteActions,
   swipeGroup,
 }: ManualNotesListProps) => {
@@ -72,6 +75,7 @@ export const ManualNotesList = ({
       isFirst={index === 0}
       isLast={index === count - 1}
       onOpen={onOpenNote}
+      onShowActions={onShowNoteActions}
       noteActions={noteActions}
       swipeGroup={swipeGroup}
       onMoveStep={onMoveStep}

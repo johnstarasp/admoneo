@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert, Platform, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -43,6 +43,7 @@ const rowOrder = () => screen.getAllByTestId(/^note-row-/).map((r) => r.props.te
 
 describe('NotesScreenContainer', () => {
   beforeAll(() => initI18n('en'));
+  afterEach(() => jest.restoreAllMocks());
   beforeEach(() => {
     updateSettings({ notesSort: 'manual', notesTipDismissed: true });
     mockNotes.listNotes.mockResolvedValue([
@@ -84,5 +85,33 @@ describe('NotesScreenContainer', () => {
     await act(async () => button('destructive')?.onPress?.());
     expect(light).toHaveBeenCalledTimes(1);
     expect(mockNotes.remove).toHaveBeenCalledWith('b');
+  });
+
+  it("a long press opens the one actions sheet with a light tap; Delete closes it, then asks first", async () => {
+    const light = jest.spyOn(haptics, 'light').mockImplementation(() => undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await renderNotes();
+    await waitFor(() => expect(rowOrder()).toHaveLength(3));
+    await fireEvent(screen.getByLabelText(/^Bravo/), 'longPress');
+    expect(light).toHaveBeenCalledTimes(1);
+    expect(within(screen.getByTestId('note-actions-sheet')).getByText('Bravo')).toBeTruthy();
+    expect(screen.getAllByTestId('note-actions-sheet')).toHaveLength(1);
+
+    await fireEvent.press(screen.getByTestId('note-actions-sheet-delete'));
+    // The sheet closes; the confirm waits for it to be gone (on iOS, until the modal reports it: use-sheet-choice).
+    expect(screen.queryByTestId('note-actions-sheet')).toBeNull();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('Android: a pick in the actions sheet runs right after it closes', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await renderNotes();
+    await waitFor(() => expect(rowOrder()).toHaveLength(3));
+    await fireEvent(screen.getByLabelText(/^Bravo/), 'longPress');
+    await fireEvent.press(screen.getByTestId('note-actions-sheet-delete'));
+    expect(screen.queryByTestId('note-actions-sheet')).toBeNull();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.lastCall?.[1]).toContain('Bravo');
   });
 });

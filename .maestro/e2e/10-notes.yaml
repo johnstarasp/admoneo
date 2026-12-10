@@ -198,7 +198,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - tapOn: "Sort notes"
 - tapOn: "My order"
 - waitForAnimationToEnd
-# Archive with a swipe left; the note shows under Archived; unarchive it from the long-press menu.
+# Archive with a swipe left; the note shows under Archived; unarchive it from the long-press actions sheet.
 - swipe:
     from:
       text: "Καφές με φίλους"
@@ -224,7 +224,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - runFlow:
     file: sub/note-menu-action.yaml
     env:
-      ACTION: "Unarchive"
+      ACTION: unarchive
 - extendedWaitUntil:
     visible: "No archived notes"
     timeout: 5000
