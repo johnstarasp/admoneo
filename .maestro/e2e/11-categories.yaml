@@ -185,7 +185,8 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
       ITEM: "No category"
 - assertVisible: "Flight times"
 - assertVisible: "Loose thought"
-- assertNotVisible: "Weekly shopping.*"
+# The pinned Weekly shopping (Groceries, pinned in flow 10) stays on top under any category filter.
+- assertVisible: "Weekly shopping, Groceries, pinned"
 - takeScreenshot: 11g-moved-to-no-category
 - runFlow:
     file: sub/notes-filter.yaml

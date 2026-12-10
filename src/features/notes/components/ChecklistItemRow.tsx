@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { TextInput, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
@@ -8,9 +9,10 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { TEXT_SCALE_CAPS } from '@/theme/useTextScale';
 
-import { CHECKBOX_ICON_SIZE, DRAG_DELAY_MS, DRAG_ICON_SIZE } from '../constants';
+import { CHECKBOX_ICON_SIZE } from '../constants';
 import type { TextInputHandle } from './checklist-item-handlers';
 import { styles } from './ChecklistItemRow.styles';
+import { DragHandle } from './DragHandle';
 
 type ChecklistItemRowProps = {
   testID?: string;
@@ -30,8 +32,8 @@ type ChecklistItemRowProps = {
   onSubmit: () => void;
   onKeyPress: (key: string) => void;
   onFocus: () => void;
-  /** Starts a drag from the handle; no handle for a done item. */
-  onDragStart?: () => void;
+  /** The hold on the handle that lifts the item (useHandleDragHold); no handle for a done item. */
+  dragHold?: GestureType;
 };
 
 /** One checklist item: its box, its text (wrapping, struck through when done) and, when open, a drag handle. */
@@ -49,7 +51,7 @@ export const ChecklistItemRow = ({
   onSubmit,
   onKeyPress,
   onFocus,
-  onDragStart,
+  dragHold,
 }: ChecklistItemRowProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
@@ -87,15 +89,7 @@ export const ChecklistItemRow = ({
         onSubmitEditing={onSubmit}
         style={[typography.body, styles.input, { color: done ? colors.textMuted : colors.text }, done && styles.done]}
       />
-      {onDragStart ? (
-        <Pressable
-          onLongPress={onDragStart}
-          delayLongPress={DRAG_DELAY_MS}
-          accessibilityLabel={t('notes.reorder')}
-          style={styles.handle}>
-          <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
-        </Pressable>
-      ) : null}
+      {dragHold ? <DragHandle hold={dragHold} /> : null}
     </View>
   );
 };

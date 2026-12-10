@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
-import { Gesture, type PanGesture } from 'react-native-gesture-handler';
+import { Gesture, type PanGesture, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { ChecklistItem } from '@/domain/notes';
@@ -51,11 +51,13 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
 
 const renderEditor = (props: Props) =>
   render(
+    <GestureHandlerRootView>
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
         <ChecklistEditor {...props} />
       </ThemeProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
 
 const actionsOf = (text: string) =>
@@ -80,9 +82,9 @@ describe('ChecklistEditor', () => {
 
   it('only open items have a drag handle', async () => {
     await renderEditor(baseProps());
-    expect(screen.getAllByRole('button', { name: en.notes.reorder })).toHaveLength(3);
-    expect(within(screen.getByTestId('checklist-item-d')).queryByRole('button', { name: en.notes.reorder })).toBeNull();
-    expect(within(screen.getByTestId('checklist-item-a')).getByRole('button', { name: en.notes.reorder })).toBeTruthy();
+    expect(screen.getAllByLabelText(en.notes.reorder)).toHaveLength(3);
+    expect(within(screen.getByTestId('checklist-item-d')).queryByLabelText(en.notes.reorder)).toBeNull();
+    expect(within(screen.getByTestId('checklist-item-a')).getByLabelText(en.notes.reorder)).toBeTruthy();
   });
 
   it('reorders open items by drag', async () => {

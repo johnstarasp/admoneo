@@ -63,9 +63,10 @@ export const ChecklistEditor = ({
         inputRef={inputRefFor(item.id)}
         handlers={handlers}
         editable={editable}
+        dragPan={dragPan}
       />
     ),
-    [openCount, inputRefFor, handlers, editable],
+    [openCount, inputRefFor, handlers, editable, dragPan],
   );
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => handlers.onMove(from, to);
   return (

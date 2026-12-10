@@ -208,7 +208,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
     file: sub/note-swipe-action.yaml
     env:
       ACTION: "Archive"
-      ROW: 1
+      ROW: 0
 - extendedWaitUntil:
     notVisible: "Καφές με φίλους"
     timeout: 5000

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { Gesture, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
@@ -29,6 +30,7 @@ const metrics = { frame: { x: 0, y: 0, width: 375, height: 667 }, insets: { top:
 
 const renderRow = () =>
   render(
+    <GestureHandlerRootView>
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
         <CategoryListRow
@@ -39,10 +41,11 @@ const renderRow = () =>
           accessibilityActions={[]}
           onAccessibilityAction={jest.fn()}
           onPress={jest.fn()}
-          onDragStart={jest.fn()}
+          dragHold={Gesture.LongPress()}
         />
       </ThemeProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
 
 const layoutOf = () => StyleSheet.flatten(screen.getByTestId('category-row-main').props.style);

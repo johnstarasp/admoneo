@@ -106,6 +106,38 @@ describe('arrangeNotes', () => {
     expect(ids(run(ns, { filter: { ...ALL_NOTES, categoryIds: ['c1'] } }).rest)).toEqual(['a']);
   });
 
+  it('a category filter still shows every pinned note, from other categories and from none', () => {
+    const ns = [
+      note('p1', { pinned: true, pinnedPosition: 1, categoryId: 'c2' }),
+      note('p2', { pinned: true, pinnedPosition: 2 }),
+      note('p3', { pinned: true, pinnedPosition: 3, categoryId: 'gone' }),
+      note('a', { categoryId: 'c1' }),
+      note('b', { categoryId: 'c2' }),
+    ];
+    const byCategory = run(ns, { filter: { ...ALL_NOTES, categoryIds: ['c1'] } });
+    expect(ids(byCategory.pinned)).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(byCategory.rest)).toEqual(['a']);
+    const byNone = run(ns, { filter: { ...ALL_NOTES, noCategory: true } });
+    expect(ids(byNone.pinned)).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(byNone.rest)).toEqual([]);
+  });
+
+  it('search still narrows the pinned notes', () => {
+    const ns = [
+      note('p1', { title: 'Wifi password', pinned: true, pinnedPosition: 1, categoryId: 'c2' }),
+      note('p2', { title: 'Gate code', pinned: true, pinnedPosition: 2 }),
+    ];
+    const r = run(ns, { filter: { ...ALL_NOTES, categoryIds: ['c1'] }, query: 'wifi' });
+    expect(ids(r.pinned)).toEqual(['p1']);
+  });
+
+  it('the Archived filter shows no Pinned section', () => {
+    const ns = [note('p1', { pinned: true, pinnedPosition: 1 }), note('a', { archived: true })];
+    const r = run(ns, { filter: { ...ALL_NOTES, archived: true } });
+    expect(r.pinned).toEqual([]);
+    expect(ids(r.rest)).toEqual(['a']);
+  });
+
   it('sorts pinned by pinnedPosition and rest by the sort with id tie-break', () => {
     const ns = [
       note('p2', { pinned: true, pinnedPosition: 2 }),

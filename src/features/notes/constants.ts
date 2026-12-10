@@ -84,9 +84,12 @@ export const DRAG_HANDLE_STRIP_WIDTH = 64;
 /** The header sort button's glyph, in points. */
 export const SORT_ICON_SIZE = 20;
 
-/** A note row's swipe: how stiff it feels, and how far it must go to pin (right) or stay open on Archive / Delete (left). */
+/**
+ * A note row's swipe: how stiff it feels, and how far it must go to stay open on Pin (right) or on Archive / Delete
+ * (left). A swipe only reveals its actions; a tap on one does it.
+ */
 export const NOTE_SWIPE_FRICTION = 1.6;
-export const NOTE_PIN_SWIPE_THRESHOLD = ACTION_WIDTH * 0.8;
+export const NOTE_PIN_SWIPE_THRESHOLD = ACTION_WIDTH * 0.6;
 export const NOTE_ACTIONS_SWIPE_THRESHOLD = ACTION_WIDTH * 0.6;
 /**
  * The room the swipe actions take behind a row: Pin on the left, Archive + Delete on the right. Until a row's first

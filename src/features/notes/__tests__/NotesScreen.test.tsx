@@ -12,6 +12,7 @@ import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory, makeNote } from '@test/support/fixtures';
 import { listHolding } from '@test/support/reorderable-list-mock';
+import { swipeMethods } from '@test/support/swipeable-mock';
 
 import { NotesScreen } from '../NotesScreen';
 
@@ -166,17 +167,32 @@ describe('NotesScreen', () => {
   describe('swipe actions', () => {
     const rowOf = (id: string) => within(screen.getByTestId(`note-row-${id}`));
 
-    it.each(SORTS)('(%s) a full swipe right pins the note; a pinned note unpins', async (sort) => {
+    it.each(SORTS)('(%s) a swipe right only reveals Pin; a tap on it pins (Unpin on a pinned note)', async (sort) => {
       const props = baseProps({ sort, pinned: [pinnedNote] });
       await renderScreen(props);
       expect(rowOf('g1').getByTestId('swipe-left-actions')).toBeTruthy();
       await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
+      // The swipe itself never pins: it opens the row on its Pin, like Archive / Delete on the other side.
+      expect(props.noteActions.onTogglePin).not.toHaveBeenCalled();
+      expect(props.swipeGroup.willOpen).toHaveBeenCalledTimes(1);
+      swipeMethods.close.mockClear();
+      await fireEvent.press(rowOf('g1').getByRole('button', { name: en.notes.pin }));
       expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
+      expect(swipeMethods.close).toHaveBeenCalled();
       await fireEvent.press(rowOf('p1').getByTestId('swipe-right'));
-      // The Pin / Unpin behind the swipe is only a visual: VoiceOver / TalkBack reach Pin through the row's actions.
-      expect(rowOf('g1').getByText(en.notes.pin, { includeHiddenElements: true })).toBeTruthy();
-      expect(rowOf('p1').getByText(en.notes.unpin, { includeHiddenElements: true })).toBeTruthy();
-      expect(rowOf('g1').queryByText(en.notes.pin)).toBeNull();
+      await fireEvent.press(rowOf('p1').getByRole('button', { name: en.notes.unpin }));
+      expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(pinnedNote);
+      expect(props.noteActions.onTogglePin).toHaveBeenCalledTimes(2);
+    });
+
+    it('no swipe pins, archives or deletes by itself: only a tap on a revealed action does', async () => {
+      const props = baseProps();
+      await renderScreen(props);
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-left'));
+      expect(props.noteActions.onTogglePin).not.toHaveBeenCalled();
+      expect(props.noteActions.onToggleArchive).not.toHaveBeenCalled();
+      expect(props.noteActions.onDelete).not.toHaveBeenCalled();
     });
 
     it.each(SORTS)('(%s) a swipe left reveals Archive and Delete, and keeps only this row open', async (sort) => {
@@ -207,11 +223,16 @@ describe('NotesScreen', () => {
       expect(props.swipeGroup.closeOpen).toHaveBeenCalled();
     });
 
-    it('hides the swipe-left actions from VoiceOver / TalkBack until the row is open', async () => {
+    it('hides the swipe actions from VoiceOver / TalkBack until their side is open', async () => {
       await renderScreen(baseProps());
       expect(screen.queryByRole('button', { name: en.notes.archive })).toBeNull();
+      expect(screen.queryByRole('button', { name: en.notes.pin })).toBeNull();
       await fireEvent.press(rowOf('g1').getByTestId('swipe-left'));
       expect(screen.getByRole('button', { name: en.notes.archive })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: en.notes.pin })).toBeNull();
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
+      expect(screen.getByRole('button', { name: en.notes.pin })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: en.notes.archive })).toBeNull();
     });
 
     it('with large text, the actions show only their icons and keep their labels for assistive tech', async () => {

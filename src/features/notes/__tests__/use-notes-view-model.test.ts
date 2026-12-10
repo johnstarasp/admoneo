@@ -193,6 +193,33 @@ describe('useNotesViewModel', () => {
     expect(mockNotes.move).toHaveBeenCalledWith('p3', 'pinned', null, 'p1');
   });
 
+  it('keeps every pinned note on top under a category filter, and reorders them there', async () => {
+    mockNotes.listNotes.mockResolvedValue([
+      makeNote({ id: 'p1', pinned: true, pinnedPosition: 1, categoryId: 'home' }),
+      makeNote({ id: 'p2', pinned: true, pinnedPosition: 2 }),
+      makeNote({ id: 'w1', categoryId: 'work', position: 1 }),
+      makeNote({ id: 'h1', categoryId: 'home', position: 2 }),
+    ]);
+    const { result } = await loaded();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    expect(ids(result.current.pinned)).toEqual(['p1', 'p2']);
+    expect(ids(result.current.rest)).toEqual(['w1']);
+    expect(result.current.canDrag).toBe(true);
+    await act(async () => result.current.onMove('pinned', 1, 0));
+    expect(mockNotes.move).toHaveBeenCalledWith('p2', 'pinned', null, 'p1');
+  });
+
+  it('is not empty while pinned notes show, even when the filter leaves no other note', async () => {
+    mockNotes.listNotes.mockResolvedValue([
+      makeNote({ id: 'p1', pinned: true, pinnedPosition: 1, categoryId: 'home' }),
+      makeNote({ id: 'h1', categoryId: 'home', position: 1 }),
+    ]);
+    const { result } = await loaded();
+    await act(async () => result.current.toggleFilterCategory('work'));
+    expect(ids(result.current.rest)).toEqual([]);
+    expect(result.current.isEmpty).toBe(false);
+  });
+
   describe('optimistic order', () => {
     const never = () => new Promise<void>(() => undefined);
 

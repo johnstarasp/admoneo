@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, type Ref } from 'react';
 import type { AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 
 import type { ChecklistItem } from '@/domain/notes';
 import { useT } from '@/i18n';
@@ -18,7 +19,8 @@ type ChecklistItemRowContainerProps = {
   /** One stable object for the whole list, so typing in one item re-renders only that item. */
   handlers: ChecklistItemHandlers;
   editable: boolean;
-  onDragStart?: () => void;
+  /** The hold on the handle that lifts the item; only for an open item. */
+  dragHold?: GestureType;
 };
 
 /** Binds one item to the editor's handlers and gives it its accessibility actions. */
@@ -30,7 +32,7 @@ const ChecklistItemRowBinding = ({
   inputRef,
   handlers,
   editable,
-  onDragStart,
+  dragHold,
 }: ChecklistItemRowContainerProps) => {
   const t = useT();
   const { id } = item;
@@ -78,7 +80,7 @@ const ChecklistItemRowBinding = ({
       onSubmit={onSubmit}
       onKeyPress={onKeyPress}
       onFocus={onFocus}
-      onDragStart={onDragStart}
+      dragHold={dragHold}
     />
   );
 };

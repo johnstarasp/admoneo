@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 import ReanimatedSwipeable, {
   type SwipeDirection,
   type SwipeableMethods,
@@ -17,9 +18,7 @@ import { categoryColor } from '@/theme/category-colors';
 import { useTextScale } from '@/theme/useTextScale';
 
 import {
-  DRAG_DELAY_MS,
   DRAG_HANDLE_STRIP_WIDTH,
-  DRAG_ICON_SIZE,
   NOTE_ACTIONS_SWIPE_THRESHOLD,
   NOTE_PIN_SWIPE_THRESHOLD,
   NOTE_SWIPE_FRICTION,
@@ -28,6 +27,7 @@ import {
   ROW_ICON_SIZE,
 } from '../constants';
 import type { NoteMenuAction } from '../note-menu';
+import { DragHandle } from './DragHandle';
 import { NoteContextMenu } from './NoteContextMenu';
 import { styles } from './NoteRow.styles';
 
@@ -56,8 +56,8 @@ type NoteRowProps = {
   onPressIn: () => void;
   /** Android: opens the context menu. iOS: none (the native menu opens itself). */
   onLongPress?: () => void;
-  /** Starts a drag from the handle; no handle when dragging is off. */
-  onDragStart?: () => void;
+  /** The hold on the handle that lifts the row (useHandleDragHold); no handle when dragging is off. */
+  dragHold?: GestureType;
   /** The long-press menu: Pin / Unpin, Make reminder, Archive / Unarchive, Delete. */
   menuActions: NoteMenuAction[];
   /** Android: the menu is showing. */
@@ -65,9 +65,13 @@ type NoteRowProps = {
   onMenuDismiss: () => void;
   /** The swipe-left actions are open (only then are they visible to assistive tech). */
   actionsOpen: boolean;
+  /** The swipe-right Pin / Unpin is open (only then is it visible to assistive tech). */
+  pinOpen: boolean;
   /** A swipe has started on this row: its actions are drawn. Before that, only empty room of their width. */
   swipeActionsShown: boolean;
   swipeRef: RefObject<SwipeableMethods | null>;
+  /** A tap on the revealed Pin / Unpin. */
+  onPin: () => void;
   onArchive: () => void;
   onDelete: () => void;
   /** A swipe starts on a closed row. */
@@ -79,7 +83,8 @@ type NoteRowProps = {
 
 /**
  * One note card: category colour bar, icon and title, a preview line, and a drag handle in My order. Swipe right
- * pins it, swipe left reveals Archive and Delete; a long press opens the native context menu.
+ * reveals Pin (Unpin), swipe left reveals Archive and Delete, each done by a tap; a long press opens the native
+ * context menu.
  */
 export const NoteRow = ({
   testID,
@@ -97,13 +102,15 @@ export const NoteRow = ({
   onPress,
   onPressIn,
   onLongPress,
-  onDragStart,
+  dragHold,
   menuActions,
   menuOpen,
   onMenuDismiss,
   actionsOpen,
+  pinOpen,
   swipeActionsShown,
   swipeRef,
+  onPin,
   onArchive,
   onDelete,
   onSwipeStart,
@@ -127,19 +134,25 @@ export const NoteRow = ({
         overshootLeft={false}
         overshootRight={false}
         // In My order the handle's strip belongs to the drag: a swipe never starts there.
-        hitSlop={onDragStart ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
+        hitSlop={dragHold ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
         containerStyle={[styles.swipe, { backgroundColor: colors.card }]}
         renderLeftActions={
           archived
             ? undefined
             : () =>
                 swipeActionsShown ? (
-                  <SwipeAction
-                    icon={pinned ? 'pin-slash' : 'pin'}
-                    label={t(pinned ? 'notes.unpin' : 'notes.pin')}
-                    bg="tint"
-                    showLabel={showLabel}
-                  />
+                  <View
+                    style={styles.actions}
+                    accessibilityElementsHidden={!pinOpen}
+                    importantForAccessibility={pinOpen ? 'auto' : 'no-hide-descendants'}>
+                    <SwipeAction
+                      icon={pinned ? 'pin-slash' : 'pin'}
+                      label={t(pinned ? 'notes.unpin' : 'notes.pin')}
+                      bg="tint"
+                      onPress={onPin}
+                      showLabel={showLabel}
+                    />
+                  </View>
                 ) : (
                   <View testID="note-swipe-pin-room" style={styles.pinRoom} />
                 )
@@ -210,15 +223,7 @@ export const NoteRow = ({
               </Pressable>
             </View>
           </NoteContextMenu>
-          {onDragStart ? (
-            <Pressable
-              onLongPress={onDragStart}
-              delayLongPress={DRAG_DELAY_MS}
-              accessibilityLabel={t('notes.reorder')}
-              style={styles.handle}>
-              <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
-            </Pressable>
-          ) : null}
+          {dragHold ? <DragHandle hold={dragHold} /> : null}
         </View>
       </ReanimatedSwipeable>
     </View>

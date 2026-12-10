@@ -1,7 +1,7 @@
 /**
  * Jest stand-in for ReanimatedSwipeable (its gesture needs native code): renders the row, both action sides, and
- * stand-ins for a full swipe to the right (`swipe-right`) and for opening the left-swipe actions (`swipe-left`); both
- * start the drag first (`onSwipeableOpenStartDrag`).
+ * stand-ins for a swipe to the right that opens the left actions (`swipe-right`) and one to the left that opens the
+ * right actions (`swipe-left`); both start the drag first (`onSwipeableOpenStartDrag`).
  * Use: jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock')).
  */
 import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
@@ -36,6 +36,7 @@ const Swipeable = forwardRef<unknown, SwipeableProps>(
           onPress={() => {
             onSwipeableOpenStartDrag?.('right');
             onSwipeableWillOpen?.('right');
+            onSwipeableOpen?.('right');
           }}
         />
         <Pressable

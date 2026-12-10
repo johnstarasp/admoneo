@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef, type ComponentProps, type ComponentRef } from 'react';
 import { StyleSheet, type TextInput } from 'react-native';
 import * as RN from 'react-native';
+import { Gesture, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
@@ -37,11 +38,13 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
 
 const renderRow = (props: Props) =>
   render(
+    <GestureHandlerRootView>
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
         <ChecklistItemRow {...props} />
       </ThemeProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
 
 describe('ChecklistItemRow', () => {
@@ -92,22 +95,20 @@ describe('ChecklistItemRow', () => {
 
   it('shows the drag handle only when the row can be dragged', async () => {
     await renderRow(baseProps());
-    expect(screen.queryByRole('button', { name: en.notes.reorder })).toBeNull();
-    const onDragStart = jest.fn();
-    await renderRow(baseProps({ onDragStart }));
-    await fireEvent(screen.getByRole('button', { name: en.notes.reorder }), 'longPress');
-    expect(onDragStart).toHaveBeenCalled();
+    expect(screen.queryByLabelText(en.notes.reorder)).toBeNull();
+    await renderRow(baseProps({ dragHold: Gesture.LongPress() }));
+    expect(screen.getByLabelText(en.notes.reorder)).toBeTruthy();
   });
 
   it('wraps long text at large text sizes instead of cutting it to one line', async () => {
     jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 2 });
     const long = 'A very long checklist item that wraps onto several lines at the largest text size';
-    await renderRow(baseProps({ text: long, onDragStart: jest.fn() }));
+    await renderRow(baseProps({ text: long, dragHold: Gesture.LongPress() }));
     const input = screen.getByDisplayValue(long);
     expect(input.props.multiline).toBe(true);
     expect(input.props.numberOfLines).toBeUndefined();
     expect(input.props.scrollEnabled).toBe(false);
     expect(screen.getByRole('checkbox')).toBeTruthy();
-    expect(screen.getByRole('button', { name: en.notes.reorder })).toBeTruthy();
+    expect(screen.getByLabelText(en.notes.reorder)).toBeTruthy();
   });
 });
