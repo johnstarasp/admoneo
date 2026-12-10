@@ -14,7 +14,7 @@ import { makeNote, makeReminder } from '@test/support/fixtures';
 import { shownPrompt } from '@test/support/prompts';
 
 import { EditReminderScreenContainer as EditReminderScreen } from '../EditReminderScreenContainer';
-import { keyboardBottomOffset, revealOffset } from '../scroll-offsets';
+import { aboveKeyboardOffset, keyboardBottomOffset, revealOffset } from '../scroll-offsets';
 
 const NOW = new Date(2026, 11, 3, 12, 0).getTime();
 
@@ -532,5 +532,25 @@ describe('EditReminderScreen quick add', () => {
     expect(screen.queryByTestId('quick-parse-chip')).toBeNull();
     expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom tomorrow at 6');
     expect(screen.getByText(en.actions.add)).toBeTruthy();
+  });
+});
+
+describe('aboveKeyboardOffset', () => {
+  it('scrolls a card under the keyboard up by its overflow', () => {
+    // screen 667, keyboard 300, 8 pt kept above it: the limit is 359; a card ending at 450 overflows by 91.
+    expect(aboveKeyboardOffset({ top: 300, bottom: 450 }, 100, 667, 300, 8, 20)).toBe(111);
+  });
+
+  it('aligns a card taller than the room by its top, under the top of the scroll view', () => {
+    // Overflow 241, but the card's top may only rise 192 (to 8 pt under the view top at 100).
+    expect(aboveKeyboardOffset({ top: 300, bottom: 600 }, 100, 667, 300, 8, 20)).toBe(212);
+  });
+
+  it('leaves a card that already clears the keyboard', () => {
+    expect(aboveKeyboardOffset({ top: 250, bottom: 350 }, 100, 667, 300, 8, 20)).toBeNull();
+  });
+
+  it('does nothing while the keyboard is down', () => {
+    expect(aboveKeyboardOffset({ top: 800, bottom: 900 }, 100, 667, 0, 8, 20)).toBeNull();
   });
 });

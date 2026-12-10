@@ -9,7 +9,7 @@ import {
   type NativeSyntheticEvent,
   type TextInput,
 } from 'react-native';
-import type { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useKeyboardState, type KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { QuickParseResult } from '@/domain/quick-parse';
@@ -30,7 +30,7 @@ import { closeEdit, openSystemSettings } from './edit-navigation';
 import type { Expanded, HeaderSave, SavedHint } from './edit-types';
 import { EditReminderScreen } from './EditReminderScreen';
 import { styles } from './EditReminderScreen.styles';
-import { keyboardBottomOffset, revealOffset } from './scroll-offsets';
+import { aboveKeyboardOffset, keyboardBottomOffset, revealOffset } from './scroll-offsets';
 import { useEditReminderViewModel } from './use-edit-reminder-view-model';
 import { useFocusAfterTransition } from './use-focus-after-transition';
 import { useQuickParse } from './use-quick-parse';
@@ -148,6 +148,8 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
     },
     [setTitle, pickDateTime, setRepeat],
   );
+  const quickParseRef = useRef<ComponentRef<typeof View>>(null);
+  const keyboardHeight = useKeyboardState((k) => (k.isVisible ? k.height : 0));
   const quickParse = useQuickParse({ text: vm.title, now: vm.now, ready: vm.status === 'ready', onUse: onQuickParse });
 
   const onAlertMode = useCallback(
@@ -221,6 +223,22 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
   const footerHint = blockHint && !savedHint ? blockHint : undefined;
   const footerEmpty = headerSave !== undefined && !footerHint && !vm.saveFailed;
 
+  const bottomOffset = keyboardBottomOffset(footerHeight, footerBottomPadding, !footerEmpty);
+  // The chip sits under the title being typed; with large text on a small phone it would land under the keyboard.
+  // Measured against the scroll view in the same (sheet) coordinates: the sheet's bottom is the scroll view's bottom
+  // plus the footer under it, and the keyboard rises from there.
+  const onQuickParseLayout = () =>
+    requestAnimationFrame(() =>
+      scrollRef.current?.measureInWindow((_sx, scrollTop, _sw, scrollHeight) =>
+        quickParseRef.current?.measureInWindow((_x, y, _w, h) => {
+          const sheetBottom = scrollTop + scrollHeight + footerHeight;
+          const card = { top: y, bottom: y + h };
+          const target = aboveKeyboardOffset(card, scrollTop, sheetBottom, keyboardHeight, bottomOffset, scrollY.current);
+          if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
+        }),
+      ),
+    );
+
   const hint = savedHint
     ? {
         message: t(savedHint),
@@ -247,9 +265,11 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
       footerHint={footerHint}
       footerEmpty={footerEmpty}
       footerBottomPadding={footerBottomPadding}
-      bottomOffset={keyboardBottomOffset(footerHeight, footerBottomPadding, !footerEmpty)}
+      bottomOffset={bottomOffset}
       showDone={savedHint !== null}
       quickParse={quickParse.chip}
+      quickParseRef={quickParseRef}
+      onQuickParseLayout={onQuickParseLayout}
       onQuickParseUse={quickParse.use}
       onQuickParseDismiss={quickParse.dismiss}
       titleRef={titleRef}

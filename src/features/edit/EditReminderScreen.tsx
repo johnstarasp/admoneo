@@ -53,6 +53,9 @@ type EditReminderScreenProps = {
   showDone: boolean;
   /** What quick add understood in the title, or null. */
   quickParse: QuickParseChipModel | null;
+  quickParseRef: RefObject<ComponentRef<typeof View> | null>;
+  /** The chip appeared or changed size: keep it clear of the keyboard. */
+  onQuickParseLayout: () => void;
   onQuickParseUse: () => void;
   onQuickParseDismiss: () => void;
   titleRef: RefObject<ComponentRef<typeof TextInput> | null>;
@@ -86,6 +89,8 @@ export const EditReminderScreen = ({
   bottomOffset,
   showDone,
   quickParse,
+  quickParseRef,
+  onQuickParseLayout,
   onQuickParseUse,
   onQuickParseDismiss,
   titleRef,
@@ -163,15 +168,17 @@ export const EditReminderScreen = ({
         </Card>
 
         {quickParse ? (
-          <QuickParseChip
-            summary={quickParse.summary}
-            a11yLabel={quickParse.a11yLabel}
-            segments={quickParse.segments}
-            useLabel={t('edit.quickParse.use')}
-            dismissLabel={t('edit.quickParse.dismiss')}
-            onUse={onQuickParseUse}
-            onDismiss={onQuickParseDismiss}
-          />
+          <View ref={quickParseRef} onLayout={onQuickParseLayout}>
+            <QuickParseChip
+              summary={quickParse.summary}
+              a11yLabel={quickParse.a11yLabel}
+              segments={quickParse.segments}
+              useLabel={t('edit.quickParse.use')}
+              dismissLabel={t('edit.quickParse.dismiss')}
+              onUse={onQuickParseUse}
+              onDismiss={onQuickParseDismiss}
+            />
+          </View>
         ) : null}
 
         <SectionLabel>{t('edit.when')}</SectionLabel>

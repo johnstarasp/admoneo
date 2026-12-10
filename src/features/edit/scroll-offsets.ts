@@ -21,3 +21,24 @@ export const revealOffset = (top: number, height: number, scrollY: number, viewp
   const target = Math.min(top + height + gap - viewport, top - gap);
   return target > scrollY ? target : null;
 };
+
+/**
+ * Where to scroll so a card that appeared under a focused input (the quick add chip) clears the keyboard, or null
+ * when it already does. All positions are in the same coordinates (a sheet's own): the card's `top` and `bottom`,
+ * the scroll view's `viewTop`, and `screenBottom`, the edge the keyboard rises from. `bottomOffset` is the room kept
+ * above the keyboard (keyboardBottomOffset). A card taller than the room left is aligned by its top instead, so its
+ * start never scrolls out of sight.
+ */
+export const aboveKeyboardOffset = (
+  card: { top: number; bottom: number },
+  viewTop: number,
+  screenBottom: number,
+  keyboardHeight: number,
+  bottomOffset: number,
+  scrollY: number,
+): number | null => {
+  if (keyboardHeight <= 0) return null;
+  const overflow = card.bottom - (screenBottom - keyboardHeight - bottomOffset);
+  const shift = Math.min(overflow, card.top - viewTop - space.sm);
+  return shift > 0 ? scrollY + shift : null;
+};

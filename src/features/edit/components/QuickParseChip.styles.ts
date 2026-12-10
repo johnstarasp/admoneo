@@ -21,7 +21,8 @@ export const styles = StyleSheet.create({
     paddingVertical: space.sm,
     minHeight: MIN_TARGET,
   },
-  texts: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: 2 },
+  // Never squeezed by the Use pill: when both do not fit on one line, the pill wraps under the words.
+  texts: { flexGrow: 1, flexShrink: 0, flexBasis: 180, maxWidth: '100%', gap: 2 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   summary: { flexShrink: 1 },
   matched: { textDecorationLine: 'underline' },
