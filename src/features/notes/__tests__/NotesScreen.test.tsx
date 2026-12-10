@@ -11,7 +11,7 @@ import en from '@/i18n/locales/en.json';
 import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 import { makeCategory, makeNote } from '@test/support/fixtures';
-import { listHolding } from '@test/support/reorderable-list-mock';
+import { flatIndexOf, listHolding } from '@test/support/reorderable-list-mock';
 import { swipeMethods } from '@test/support/swipeable-mock';
 
 import { NotesScreen } from '../NotesScreen';
@@ -50,12 +50,12 @@ const milk = makeNote({ id: 'g1', title: 'Milk', categoryId: 'groc' });
 const pinnedNote = makeNote({ id: 'p1', title: 'Wifi password', pinned: true, pinnedPosition: 1 });
 
 type Props = ComponentProps<typeof NotesScreen>;
-const dragPans = { pinned: { tag: 'pinned-pan' }, rest: { tag: 'rest-pan' } } as unknown as Props['dragPans'];
+const dragPan = { tag: 'drag-pan' } as unknown as Props['dragPan'];
 
 const baseProps = (over: Partial<Props> = {}): Props => ({
   sort: 'newest',
   canDrag: false,
-  dragPans,
+  dragPan,
   pinned: [],
   rest: [report, milk],
   upcomingNoteIds: new Set<string>(),
@@ -349,10 +349,16 @@ describe('NotesScreen', () => {
     expect(props.onAdd).toHaveBeenCalled();
   });
 
-  it('in My order, gives each list its own drag pan (the handle-only one from the container)', async () => {
+  it('in My order, draws Pinned and the rest in one list with the handle-only drag pan from the container', async () => {
     await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] }));
-    expect(listHolding('p1').panGesture).toBe(dragPans.pinned);
-    expect(listHolding('g1').panGesture).toBe(dragPans.rest);
+    expect(listHolding('p1')).toBe(listHolding('g1'));
+    expect(listHolding('g1').panGesture).toBe(dragPan);
+    expect(listHolding('g1').dragEnabled).toBe(true);
+  });
+
+  it('in My order, turns dragging off with the handles', async () => {
+    await renderScreen(baseProps({ sort: 'manual', canDrag: false }));
+    expect(listHolding('g1').dragEnabled).toBe(false);
   });
 
   it('in My order, keeps the page under the header while a row is lifted (insets do not follow scrollEnabled)', async () => {
@@ -388,10 +394,17 @@ describe('NotesScreen', () => {
   it('reports a drop in My order with its section and indexes', async () => {
     const props = baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote] });
     await renderScreen(props);
-    await act(async () => listHolding('g1').onReorder({ from: 1, to: 0 }));
+    // One flat list: Pinned header, Wifi password, Notes header, Quarterly report, Milk.
+    expect(flatIndexOf('g1')).toBe(4);
+    await act(async () => listHolding('g1').onReorder({ from: 4, to: 3 }));
     expect(props.onMove).toHaveBeenCalledWith('rest', 1, 0);
-    await act(async () => listHolding('p1').onReorder({ from: 0, to: 0 }));
-    expect(props.onMove).toHaveBeenLastCalledWith('pinned', 0, 0);
+    // Dropped above its section: it lands first in its own section, never among the pinned notes.
+    await act(async () => listHolding('g1').onReorder({ from: 4, to: 1 }));
+    expect(props.onMove).toHaveBeenLastCalledWith('rest', 1, 0);
+    expect(props.onMove).toHaveBeenCalledTimes(2);
+    // Dropped back on its own place: nothing moves.
+    await act(async () => listHolding('p1').onReorder({ from: 1, to: 4 }));
+    expect(props.onMove).toHaveBeenCalledTimes(2);
   });
 
   describe('accessibility actions', () => {

@@ -32,9 +32,7 @@ export const NotesScreenContainer = () => {
   const searchBarRef = useRef<SearchBarCommands | null>(null);
   const onSearchButtonPress = useCallback(() => searchBarRef.current?.blur(), []);
   const onClearSearch = useCallback(() => setQuery(''), [setQuery]);
-  const pinnedPan = useHandleDragPan();
-  const restPan = useHandleDragPan();
-  const dragPans = useMemo(() => ({ pinned: pinnedPan, rest: restPan }), [pinnedPan, restPan]);
+  const dragPan = useHandleDragPan();
   const { isEnlarged } = useTextScale();
   const searchPlaceholder = t(isEnlarged ? 'notes.searchPlaceholderShort' : 'notes.searchPlaceholder');
   const { categories, filter, closeFilterSheet } = vm;
@@ -78,7 +76,7 @@ export const NotesScreenContainer = () => {
     <NotesScreen
       sort={vm.sort}
       canDrag={vm.canDrag}
-      dragPans={dragPans}
+      dragPan={dragPan}
       pinned={vm.pinned}
       rest={vm.rest}
       categories={vm.categories}
