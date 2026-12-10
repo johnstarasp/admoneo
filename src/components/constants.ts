@@ -9,6 +9,16 @@ export const SHEET_MAX_HEIGHT = '75%';
 /** A bottom sheet pads only the bottom edge (home indicator / gesture bar). */
 export const SHEET_EDGES: Edge[] = ['bottom'];
 
+/** Dragged down past this share of its height, a bottom sheet closes on release; less, and it snaps back. */
+export const SHEET_CLOSE_FRACTION = 0.3;
+/** A downward fling faster than this (points per second) closes a bottom sheet however short the drag. */
+export const SHEET_FLING_VELOCITY = 1000;
+/** A drag on a bottom sheet starts after this many points down, so taps and short wobbles stay taps. */
+export const SHEET_DRAG_START = 10;
+/** The grab handle at the top of a bottom sheet, in points. */
+export const SHEET_HANDLE_WIDTH = 36;
+export const SHEET_HANDLE_HEIGHT = 5;
+
 /* eslint-disable no-restricted-syntax -- Google's "G" mark keeps Google's own colours (Google sign-in branding). */
 export const G_BLUE = '#4285F4';
 

@@ -1,6 +1,7 @@
-import { FlatList, View } from 'react-native';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheetContainer } from '@/components/BottomSheetContainer';
 import { categoryDisplayName, isAllNotes, type NoteCategory, type NotesFilter } from '@/domain/notes';
 import { useT } from '@/i18n';
 import { useTheme, NO_SCROLL_BARS } from '@/theme';
@@ -62,14 +63,16 @@ export const FilterSheet = ({
     <FilterOption key="edit" label={t('notes.editCategories')} icon="edit" onPress={onEditCategories} />,
   ];
   return (
-    <BottomSheet visible={visible} testID="filter-sheet" title={t('notes.filter.title')} actionLabel={t('actions.done')} onClose={onClose}>
-      <FlatList {...NO_SCROLL_BARS}
-        testID="filter-sheet-list"
-        data={rows}
-        keyExtractor={(row) => String(row.key)}
-        style={styles.list}
-        renderItem={({ item }) => item}
-      />
-    </BottomSheet>
+    <BottomSheetContainer visible={visible} testID="filter-sheet" title={t('notes.filter.title')} actionLabel={t('actions.done')} onClose={onClose}>
+      {(list) => (
+        <Animated.FlatList {...NO_SCROLL_BARS} {...list}
+          testID="filter-sheet-list"
+          data={rows}
+          keyExtractor={(row) => String(row.key)}
+          style={styles.list}
+          renderItem={({ item }) => item}
+        />
+      )}
+    </BottomSheetContainer>
   );
 };

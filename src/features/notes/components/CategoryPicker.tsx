@@ -1,6 +1,6 @@
-import { FlatList } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheetContainer } from '@/components/BottomSheetContainer';
 import { useT } from '@/i18n';
 import { NO_SCROLL_BARS } from '@/theme';
 
@@ -20,15 +20,17 @@ const keyOf = (c: CategoryChoice) => c.id ?? 'none';
 export const CategoryPicker = ({ visible, choices, onSelect, onClose }: CategoryPickerProps) => {
   const t = useT();
   return (
-    <BottomSheet visible={visible} testID="category-picker" title={t('notes.chooseCategory')} actionLabel={t('actions.cancel')} onClose={onClose}>
-      <FlatList {...NO_SCROLL_BARS}
-        testID="category-picker-list"
-        data={choices}
-        keyExtractor={keyOf}
-        accessibilityRole="radiogroup"
-        style={styles.list}
-        renderItem={({ item }) => <CategoryOption choice={item} onPress={() => onSelect(item.id)} />}
-      />
-    </BottomSheet>
+    <BottomSheetContainer visible={visible} testID="category-picker" title={t('notes.chooseCategory')} actionLabel={t('actions.cancel')} onClose={onClose}>
+      {(list) => (
+        <Animated.FlatList {...NO_SCROLL_BARS} {...list}
+          testID="category-picker-list"
+          data={choices}
+          keyExtractor={keyOf}
+          accessibilityRole="radiogroup"
+          style={styles.list}
+          renderItem={({ item }) => <CategoryOption choice={item} onPress={() => onSelect(item.id)} />}
+        />
+      )}
+    </BottomSheetContainer>
   );
 };

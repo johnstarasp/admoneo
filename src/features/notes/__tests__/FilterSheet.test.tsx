@@ -145,7 +145,7 @@ describe('FilterSheet', () => {
           </ThemeProvider>
         </SafeAreaProvider>,
       );
-      const sheet = screen.getByTestId('filter-sheet');
+      const sheet = screen.getByTestId('filter-sheet-body');
       expect(sheet.props.edges).toMatchObject({ bottom: 'additive', top: 'off' });
       expect(StyleSheet.flatten(sheet.props.style).paddingBottom).toBeUndefined();
     });
