@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { useNativeGesture, usePanGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import {
@@ -12,7 +12,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { motion } from '@/theme';
 
-import { SHEET_DRAG_START } from './constants';
+import { SHEET_DRAG_START, SHEET_SCROLL_EVENT_THROTTLE } from './constants';
 import { shouldCloseSheet } from './sheet-drag';
 
 /**
@@ -29,10 +29,14 @@ export const useSheetDrag = (visible: boolean, onClose: () => void) => {
   /** The list pan's translation at its previous update: the list moves the sheet only by what it adds at the top. */
   const lastY = useSharedValue(0);
 
-  // Each opening starts with the sheet in place.
-  useEffect(() => {
-    if (visible) offset.set(0);
-  }, [visible, offset]);
+  // Each opening starts with the sheet in place and its list at the top (a new list mounts), before the first frame:
+  // a sheet closed by a drag must not flash shifted, and an old scroll position must not block the pull-down.
+  useLayoutEffect(() => {
+    if (!visible) return;
+    offset.set(0);
+    scrollY.set(0);
+    lastY.set(0);
+  }, [visible, offset, scrollY, lastY]);
 
   const release = (velocityY: number) => {
     'worklet';
@@ -87,7 +91,7 @@ export const useSheetDrag = (visible: boolean, onClose: () => void) => {
     sheetStyle,
     onSheetLayout,
     /** What the sheet's list spreads: scroll position for the pull-down, and no bounce at the top (it would fight it). */
-    list: { onScroll, scrollEventThrottle: 16, bounces: false },
+    list: { onScroll, scrollEventThrottle: SHEET_SCROLL_EVENT_THROTTLE, bounces: false },
     animationType: reduceMotion ? ('fade' as const) : ('slide' as const),
   };
 };

@@ -15,6 +15,8 @@ export const SHEET_CLOSE_FRACTION = 0.3;
 export const SHEET_FLING_VELOCITY = 1000;
 /** A drag on a bottom sheet starts after this many points down, so taps and short wobbles stay taps. */
 export const SHEET_DRAG_START = 10;
+/** A bottom sheet's list reports its scroll position at most this often, in ms (once a frame). */
+export const SHEET_SCROLL_EVENT_THROTTLE = 16;
 /** The grab handle at the top of a bottom sheet, in points. */
 export const SHEET_HANDLE_WIDTH = 36;
 export const SHEET_HANDLE_HEIGHT = 5;
