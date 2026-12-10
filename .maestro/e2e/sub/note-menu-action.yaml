@@ -1,8 +1,14 @@
 appId: com.johnstarasp.reminderapp
-# After a long press on a note: tap ACTION in its context menu (Pin, Unpin, Make reminder, Archive, Unarchive, Delete).
-# iOS: the native SwiftUI context menu. Android: a Material menu anchored to the row.
+# After a long press on a note: tap ACTION in its actions sheet, by key (pin, unpin, makeReminder, archive, unarchive,
+# delete). The sheet closes first, then the action runs.
 ---
 - extendedWaitUntil:
-    visible: ${ACTION}
+    visible:
+      id: note-actions-sheet-${ACTION}
     timeout: 5000
-- tapOn: ${ACTION}
+- tapOn:
+    id: note-actions-sheet-${ACTION}
+- extendedWaitUntil:
+    notVisible:
+      id: note-actions-sheet
+    timeout: 5000

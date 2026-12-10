@@ -7,6 +7,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { LaunchAnimationContainer } from '@/components/LaunchAnimationContainer';
 import { ThemedStatusBar } from '@/components/ThemedStatusBar';
 import { getSettings, useSettings, type DiagnosticsConsent } from '@/data/settings';
+import { PromptHost } from '@/features/shared/PromptHost';
 import { initI18n, setLanguage } from '@/i18n';
 import { AppStack } from '@/navigation/AppStack';
 import { styles } from '@/navigation/root-layout.styles';
@@ -71,6 +72,8 @@ const RootLayout = () => {
           <AppServicesProvider onReady={hideSplash}>
             <AppStack />
           </AppServicesProvider>
+          {/* Every in-app confirm, notice and choice (showAlert), drawn in the app's look over everything. */}
+          <PromptHost />
           {/* Covers the already-mounted app until the brand animation ends; never gates loading. */}
           {!launchDone && (
             // A cold start from a notification or alarm opens on the reminder, not Home: no glide then.

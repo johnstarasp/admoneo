@@ -30,9 +30,7 @@ const props = (over: Partial<ComponentProps<typeof NoteRow>> = {}): ComponentPro
   onAccessibilityAction: jest.fn(),
   onPress: jest.fn(),
   onPressIn: jest.fn(),
-  menuActions: [],
-  menuOpen: false,
-  onMenuDismiss: jest.fn(),
+  onLongPress: jest.fn(),
   actionsOpen: false,
   pinOpen: false,
   swipeActionsShown: false,
@@ -56,6 +54,17 @@ const renderRow = (over: Partial<ComponentProps<typeof NoteRow>> = {}) =>
 
 describe('NoteRow', () => {
   beforeAll(() => initI18n('en'));
+
+  it('a long press on the row body asks for its actions; a tap opens it', async () => {
+    const onLongPress = jest.fn();
+    const onPress = jest.fn();
+    await renderRow({ onLongPress, onPress });
+    await fireEvent(screen.getByLabelText('Milk'), 'longPress');
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Milk'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
 
   it('before any swipe draws no swipe actions: only empty room of their width behind the row', async () => {
     await renderRow();

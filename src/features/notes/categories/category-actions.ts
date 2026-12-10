@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 
-import { showAlert } from '@/features/shared/native-alert';
+import { showAlert } from '@/features/shared/prompts';
 
-/** Native confirm before deleting a category: its notes move to No category. */
+/** Confirm before deleting a category: its notes move to No category. */
 export const confirmDeleteCategory = (t: TFunction, onDelete: () => void): void => {
   showAlert(t('categories.deleteTitle'), t('categories.deleteMessage'), [
     { text: t('actions.cancel'), style: 'cancel' },

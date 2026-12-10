@@ -81,12 +81,28 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onEditCategories: jest.fn(),
   onDismissTip: jest.fn(),
   onOpenNote: jest.fn(),
+  onShowNoteActions: jest.fn(),
+  noteActionsSheet: {
+    visible: false,
+    title: '',
+    categoryName: '',
+    categoryIcon: null,
+    categoryColor: null,
+    progress: null,
+    actions: [],
+    onSelect: jest.fn(),
+    onClose: jest.fn(),
+    onDismiss: jest.fn(),
+  },
   noteActions: { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() },
   swipeGroup: { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() },
   onMove: jest.fn(),
   onMoveStep: jest.fn(),
   onAdd: jest.fn(),
   onSortPress: jest.fn(),
+  sortSheetOpen: false,
+  onChooseSort: jest.fn(),
+  onCloseSort: jest.fn(),
   ...over,
 });
 
@@ -162,6 +178,41 @@ describe('NotesScreen', () => {
     await renderScreen(props);
     await fireEvent.press(screen.getByText('Milk'));
     expect(props.onOpenNote).toHaveBeenCalledWith('g1');
+  });
+
+  it.each(SORTS)("(%s) a long press on a row asks for that note's actions sheet", async (sort) => {
+    const props = baseProps({ sort });
+    await renderScreen(props);
+    await fireEvent(screen.getByLabelText(/^Milk/), 'longPress');
+    expect(props.onShowNoteActions).toHaveBeenCalledWith(milk);
+  });
+
+  it('shows the sort sheet when open, with the current sort checked, and hands back the pick', async () => {
+    const props = baseProps({ sortSheetOpen: true, sort: 'newest' });
+    await renderScreen(props);
+    expect(screen.getByRole('button', { name: en.notes.sortNewest })).toBeSelected();
+    await fireEvent.press(screen.getByTestId('sort-sheet-manual'));
+    expect(props.onChooseSort).toHaveBeenCalledWith('manual');
+    await fireEvent.press(screen.getByTestId('sort-sheet-cancel'));
+    expect(props.onCloseSort).toHaveBeenCalled();
+  });
+
+  it('shows the note actions sheet when open and hands back the pick', async () => {
+    const props = baseProps();
+    await renderScreen(
+      baseProps({
+        noteActionsSheet: {
+          ...props.noteActionsSheet,
+          visible: true,
+          title: 'Milk',
+          categoryName: 'Shop',
+          actions: [{ key: 'pin', label: en.notes.pin, icon: 'pin' }],
+        },
+      }),
+    );
+    expect(screen.getByTestId('note-actions-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('note-actions-sheet-pin'));
+    expect(props.noteActionsSheet.onSelect).toHaveBeenCalledWith('pin');
   });
 
   describe('swipe actions', () => {

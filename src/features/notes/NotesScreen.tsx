@@ -14,12 +14,15 @@ import { searchBarColors, space, useTheme } from '@/theme';
 
 import { ManualNotesList } from './components/ManualNotesList';
 import { FilterSheet } from './components/FilterSheet';
+import { NoteActionsSheet } from './components/NoteActionsSheet';
 import { NotesEmptyState } from './components/NotesEmptyState';
 import { NotesListHeader } from './components/NotesListHeader';
 import { SortedNotesList } from './components/SortedNotesList';
 import { SortMenuButton } from './components/SortMenuButton';
+import { SortSheet } from './components/SortSheet';
 import { FAB_CLEARANCE } from './constants';
 import type { NoteActionHandlers } from './note-menu';
+import type { NoteActionsSheetState } from './use-note-actions-sheet';
 import type { SwipeGroup } from './use-swipe-group';
 import type { FilterLabel } from './filter-label';
 import { styles } from './NotesScreen.styles';
@@ -55,17 +58,28 @@ type NotesScreenProps = {
   onEditCategories: () => void;
   onDismissTip: () => void;
   onOpenNote: (id: string) => void;
-  /** A row's swipe, menu and accessibility actions. */
+  /** A long press on a row: opens the actions sheet for that note. */
+  onShowNoteActions: (note: Note) => void;
+  /** The one note actions sheet (its props). */
+  noteActionsSheet: NoteActionsSheetState;
+  /** A row's swipe, sheet and accessibility actions. */
   noteActions: NoteActionHandlers;
   /** Keeps one row swiped open at a time. */
   swipeGroup: SwipeGroup;
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onAdd: () => void;
+  /** The header's sort button: opens the sort sheet. */
   onSortPress: () => void;
+  sortSheetOpen: boolean;
+  onChooseSort: (sort: NotesSort) => void;
+  onCloseSort: () => void;
 };
 
-/** The Notes tab: tip, search, the filter button and sheet, Pinned then the rest (draggable in My order), and the + button. */
+/**
+ * The Notes tab: tip, search, the sort sheet, the filter button and sheet, Pinned then the rest (draggable in My order), a note's
+ * long-press actions sheet, and the + button.
+ */
 export const NotesScreen = ({
   sort,
   canDrag,
@@ -95,12 +109,17 @@ export const NotesScreen = ({
   onEditCategories,
   onDismissTip,
   onOpenNote,
+  onShowNoteActions,
+  noteActionsSheet,
   noteActions,
   swipeGroup,
   onMove,
   onMoveStep,
   onAdd,
   onSortPress,
+  sortSheetOpen,
+  onChooseSort,
+  onCloseSort,
 }: NotesScreenProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -124,7 +143,7 @@ export const NotesScreen = ({
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,
     paddingHorizontal: space.lg,
   };
-  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, noteActions, swipeGroup };
+  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, onShowNoteActions, noteActions, swipeGroup };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -158,6 +177,8 @@ export const NotesScreen = ({
         onEditCategories={onEditCategories}
         onClose={onCloseFilter}
       />
+      <SortSheet visible={sortSheetOpen} sort={sort} onSelect={onChooseSort} onClose={onCloseSort} />
+      <NoteActionsSheet {...noteActionsSheet} />
       <AddButtonContainer
         onPress={onAdd}
         accessibilityLabel={t('notes.addNote')}

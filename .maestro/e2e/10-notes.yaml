@@ -43,7 +43,8 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
     visible: "Discard this note\\?"
     timeout: 5000
 - takeScreenshot: 10a3-discard-prompt
-- tapOn: "Keep editing"
+- tapOn:
+    id: "prompt-dialog-cancel"
 - extendedWaitUntil:
     visible: "Category: No category"
     timeout: 5000
@@ -52,7 +53,8 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - extendedWaitUntil:
     visible: "Discard this note\\?"
     timeout: 5000
-- tapOn: "Discard"
+- tapOn:
+    id: "prompt-dialog-destructive"
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
@@ -188,17 +190,34 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
-# Sort: Newest first, then back to My order.
+# Sort (an app sheet): Newest first, then back to My order.
 - tapOn: "Sort notes"
-- tapOn: "Newest first"
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: sort-sheet-newest
+    timeout: 5000
+- tapOn:
+    id: sort-sheet-newest
+- extendedWaitUntil:
+    notVisible:
+      id: sort-sheet
+    timeout: 5000
 - assertVisible: "Καφές με φίλους"
 - assertVisible: "Weekly shopping.*"
 - takeScreenshot: 10i-sort-newest
 - tapOn: "Sort notes"
-- tapOn: "My order"
-- waitForAnimationToEnd
-# Archive with a swipe left; the note shows under Archived; unarchive it from the long-press menu.
+- extendedWaitUntil:
+    visible:
+      id: sort-sheet-manual
+    timeout: 5000
+- takeScreenshot: 10i2-sort-sheet
+- tapOn:
+    id: sort-sheet-manual
+- extendedWaitUntil:
+    notVisible:
+      id: sort-sheet
+    timeout: 5000
+# Archive with a swipe left; the note shows under Archived; unarchive it from the long-press actions sheet.
 - swipe:
     from:
       text: "Καφές με φίλους"
@@ -224,7 +243,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - runFlow:
     file: sub/note-menu-action.yaml
     env:
-      ACTION: "Unarchive"
+      ACTION: unarchive
 - extendedWaitUntil:
     visible: "No archived notes"
     timeout: 5000
@@ -245,11 +264,7 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
     visible: "Delete note?"
     timeout: 5000
 - takeScreenshot: 10k-delete-confirm
-# The alert's Delete: the editor's own Delete (bottom row, next to Archive) is in the tree too on iOS.
-- runFlow:
-    file: sub/confirm-alert-delete.yaml
-    env:
-      ABOVE: "Archive"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Καφές με φίλους"
     timeout: 5000

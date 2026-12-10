@@ -1,6 +1,5 @@
 import { act, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Platform } from 'react-native';
 
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
@@ -10,10 +9,8 @@ import { NoteRowContainer, type NoteRowContainerProps } from '../components/Note
 
 type RowProps = {
   title: string;
-  menuOpen: boolean;
-  menuActions: { key: string; onPress: () => void }[];
-  onLongPress?: () => void;
-  onMenuDismiss: () => void;
+  onLongPress: () => void;
+  onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => void;
   swipeActionsShown: boolean;
   onSwipeStart: () => void;
 };
@@ -32,12 +29,14 @@ const onOpen = jest.fn();
 const noteActions = { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() };
 const swipeGroup = { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() };
 const onMoveStep = jest.fn();
+const onShowActions = jest.fn();
 
 const props = (over: Partial<NoteRowContainerProps> = {}): NoteRowContainerProps => ({
   // New but equal objects each time, as every live-query reload hands over.
   note: makeNote({ id: 'n1', title: 'Milk', categoryId: 'c1', updatedAt: 5 }),
   category: makeCategory({ id: 'c1', name: 'Shop', color: 'green', icon: 'cart' }),
   onOpen,
+  onShowActions,
   noteActions,
   swipeGroup,
   hasUpcomingReminder: false,
@@ -74,30 +73,19 @@ describe('NoteRowContainer memo', () => {
   });
 });
 
-describe('NoteRowContainer context menu', () => {
+describe('NoteRowContainer actions sheet', () => {
   beforeAll(() => initI18n('en'));
 
-  it('iOS: the native menu opens itself on a long press, so the row has no long press of its own', async () => {
+  it("a long press on the row asks the screen for this note's actions sheet, on iOS and Android alike", async () => {
     await render(wrap(<NoteRowContainer {...props()} />));
-    expect(mockLastRow?.onLongPress).toBeUndefined();
-    expect(mockLastRow?.menuOpen).toBe(false);
+    await act(async () => mockLastRow?.onLongPress());
+    expect(onShowActions).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }));
   });
 
-  it('Android: a long press opens the menu, and a dismiss closes it', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    try {
-      await render(wrap(<NoteRowContainer {...props()} />));
-      await act(async () => mockLastRow?.onLongPress?.());
-      expect(mockLastRow?.menuOpen).toBe(true);
-      await act(async () => mockLastRow?.onMenuDismiss());
-      expect(mockLastRow?.menuOpen).toBe(false);
-      await act(async () => mockLastRow?.onLongPress?.());
-      await act(async () => mockLastRow?.menuActions.find((a) => a.key === 'archive')?.onPress());
-      expect(noteActions.onToggleArchive).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }));
-      expect(mockLastRow?.menuOpen).toBe(false);
-    } finally {
-      jest.restoreAllMocks();
-    }
+  it('keeps the note actions as accessibility actions, run at once', async () => {
+    await render(wrap(<NoteRowContainer {...props()} />));
+    await act(async () => mockLastRow?.onAccessibilityAction({ nativeEvent: { actionName: 'archive' } }));
+    expect(noteActions.onToggleArchive).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }));
   });
 });
 

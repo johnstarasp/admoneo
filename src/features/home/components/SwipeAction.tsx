@@ -14,13 +14,15 @@ type SwipeActionProps = {
   onPress?: () => void;
   /** False: the icon only (large text), the label stays for assistive tech. */
   showLabel?: boolean;
+  /** Only for one with `onPress`. */
+  testID?: string;
 };
 
 /**
  * One coloured action revealed behind a swiped row. Without `onPress` it is only a visual (a full swipe does the
  * action): hidden from VoiceOver / TalkBack, which reach the action through the row's accessibility actions.
  */
-export const SwipeAction = ({ icon, label, bg, onPress, showLabel = true }: SwipeActionProps) => {
+export const SwipeAction = ({ icon, label, bg, onPress, showLabel = true, testID }: SwipeActionProps) => {
   const { colors } = useTheme();
   const content = (
     <>
@@ -44,7 +46,11 @@ export const SwipeAction = ({ icon, label, bg, onPress, showLabel = true }: Swip
     );
   }
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} style={[styles.action, { backgroundColor: colors[bg] }]}>
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityLabel={label}
+      style={[styles.action, { backgroundColor: colors[bg] }]}>
       {content}
     </Pressable>
   );

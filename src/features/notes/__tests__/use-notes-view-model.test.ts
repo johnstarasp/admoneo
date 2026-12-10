@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { ActionSheetIOS, Alert } from 'react-native';
 
 import { notifyChanged } from '@/data/changes';
 import { getSettings, updateSettings } from '@/data/settings';
@@ -8,6 +7,7 @@ import { ALL_NOTES, type Note, type NoteCategory } from '@/domain/notes';
 import { initI18n } from '@/i18n';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory, makeNote } from '@test/support/fixtures';
+import { shownPrompt } from '@test/support/prompts';
 
 import { useNotesViewModel } from '../use-notes-view-model';
 
@@ -79,6 +79,20 @@ describe('useNotesViewModel', () => {
     expect(result.current.canDrag).toBe(false);
     await act(async () => result.current.clearFilter());
     expect(result.current.canDrag).toBe(true);
+  });
+
+  it('the sort sheet opens, and a pick sets the sort and closes it', async () => {
+    const { result } = await loaded();
+    expect(result.current.sortSheetOpen).toBe(false);
+    await act(async () => result.current.openSortSheet());
+    expect(result.current.sortSheetOpen).toBe(true);
+    await act(async () => result.current.chooseSort('oldest'));
+    expect(result.current.sortSheetOpen).toBe(false);
+    expect(getSettings().notesSort).toBe('oldest');
+    await act(async () => result.current.openSortSheet());
+    await act(async () => result.current.closeSortSheet());
+    expect(result.current.sortSheetOpen).toBe(false);
+    expect(getSettings().notesSort).toBe('oldest');
   });
 
   it('sorts newest first by createdAt and persists the choice (drag off)', async () => {
@@ -283,12 +297,9 @@ describe('useNotesViewModel', () => {
 
   describe('add note', () => {
     it('opens a new, unsaved text note at once: no chooser, nothing created, nothing logged yet', async () => {
-      const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const { result } = await loaded();
       await act(async () => result.current.addNote());
-      expect(sheet).not.toHaveBeenCalled();
-      expect(alert).not.toHaveBeenCalled();
+      expect(shownPrompt()).toBeNull();
       expect(mockNotes.createWith).not.toHaveBeenCalled();
       expect(router.push).toHaveBeenCalledWith({ pathname: '/note/new', params: {} });
       expect(loggedEvents()).toEqual([]);
@@ -314,7 +325,7 @@ describe('useNotesViewModel', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'w1' } });
   });
 
-  describe('note actions (swipe, context menu, accessibility)', () => {
+  describe('note actions (swipe, actions sheet, accessibility)', () => {
     it('pins and unpins, logging only a pin', async () => {
       const { result } = await loaded();
       await act(async () => result.current.noteActions.onTogglePin(NOTES[1]));

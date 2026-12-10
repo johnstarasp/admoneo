@@ -23,7 +23,11 @@ name: Add 2nd and 3rd reminders (+ a far-future one); sign-in card after the 3rd
       CHIP: "In 1 h"
       MODE: "Alarm \\+ notification"
       REPEAT: "Never"
-- extendedWaitUntil:
-    visible: "Back up your reminders"
-    timeout: 5000
+# The card joins the top of the list header. Android: the list may keep its rows in place as the header grows (or
+# still be laying it out), leaving the card above the screen: scroll up to it (a no-op when it is already shown).
+- scrollUntilVisible:
+    element: "Back up your reminders"
+    direction: UP
+    timeout: 10000
+- waitForAnimationToEnd
 - takeScreenshot: 03a-home-signin-card

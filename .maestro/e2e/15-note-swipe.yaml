@@ -43,7 +43,7 @@ name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe
 - runFlow:
     file: sub/note-swipe-action.yaml
     env:
-      ACTION: "Pin"
+      ACTION: pin
       ROW: 0
 - extendedWaitUntil:
     visible: "Swipe one, pinned"
@@ -119,12 +119,12 @@ name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe
 - extendedWaitUntil:
     visible: "Swipe one"
     timeout: 5000
-# Long press: the native menu; Pin from it.
+# Long press: the actions sheet; Pin from it.
 - longPressOn: "Swipe two"
 - runFlow:
     file: sub/note-menu-action.yaml
     env:
-      ACTION: "Pin"
+      ACTION: pin
 - extendedWaitUntil:
     visible: "Swipe two, pinned"
     timeout: 5000
@@ -147,10 +147,7 @@ name: Note swipes and menu - swipe right reveals Pin / Unpin (a tap pins), swipe
     visible: "Delete note?"
     timeout: 5000
 - takeScreenshot: 15d-delete-confirm
-- runFlow:
-    file: sub/confirm-alert-delete.yaml
-    env:
-      ABOVE: "Home"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Swipe two.*"
     timeout: 5000

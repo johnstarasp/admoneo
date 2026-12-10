@@ -34,6 +34,7 @@ const props = (over: Partial<ComponentProps<typeof DraggableNoteRowContainer>> =
   isFirst: true,
   isLast: false,
   onOpen: jest.fn(),
+  onShowActions: jest.fn(),
   noteActions: { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() },
   swipeGroup: { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() },
   onMoveStep: jest.fn(),

@@ -122,6 +122,7 @@ export const SettingsScreen = ({
             </Text>
           </View>
           <Switch
+            testID="diagnostics-switch"
             value={vm.diagnosticsEnabled}
             onValueChange={vm.setDiagnosticsEnabled}
             accessibilityLabel={t('settings.shareDiagnostics')}

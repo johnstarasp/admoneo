@@ -54,6 +54,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   canSave: false,
   showActions: true,
   onMore: jest.fn(),
+  moreSheet: { visible: false, kind: 'text', onConvert: jest.fn(), onClose: jest.fn(), onDismiss: jest.fn() },
   checklist: null,
   bodyEditable: true,
   categories: [work, groceries],
@@ -124,6 +125,21 @@ describe('NoteScreen', () => {
     expect(screen.queryByText(en.actions.done)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
     expect(props.onMore).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['text', en.notes.convertToChecklist],
+    ['checklist', en.notes.convertToText],
+  ] as const)('the More sheet of a %s note offers %s, and Cancel', async (kind, label) => {
+    const props = baseProps();
+    const moreSheet = { ...props.moreSheet, visible: true, kind };
+    await renderScreen({ ...props, moreSheet });
+    expect(screen.getByTestId('note-more-sheet')).toBeTruthy();
+    expect(screen.getByText(en.notes.moreActions)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(moreSheet.onConvert).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-more-sheet-cancel'));
+    expect(moreSheet.onClose).toHaveBeenCalled();
   });
 
   it('keeps the focused field a little above the keyboard, not flush against it', async () => {

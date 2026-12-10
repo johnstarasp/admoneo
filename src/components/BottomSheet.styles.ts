@@ -29,6 +29,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
-  title: { flexShrink: 1 },
+  heading: { flex: 1, gap: space.xs },
+  divider: { height: StyleSheet.hairlineWidth },
   action: { justifyContent: 'center', alignItems: 'flex-end' },
 });

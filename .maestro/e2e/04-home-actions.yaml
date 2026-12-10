@@ -41,7 +41,10 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
     duration: 700
 - waitForAnimationToEnd
 - takeScreenshot: 04b-swipe-left-actions
-- tapOn: "Snooze"
+- runFlow:
+    file: sub/reminder-swipe-action.yaml
+    env:
+      ACTION: snooze
 - waitForAnimationToEnd
 - takeScreenshot: 04c-after-snooze
 # Delete a one-time reminder: confirm prompt, Cancel first, then Delete
@@ -55,10 +58,18 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
     direction: LEFT
     duration: 700
 - waitForAnimationToEnd
-- tapOn: "Delete"
+- runFlow:
+    file: sub/reminder-swipe-action.yaml
+    env:
+      ACTION: delete
 - assertVisible: "Delete reminder?"
 - takeScreenshot: 04d-delete-confirm
-- tapOn: "Cancel"
+- tapOn:
+    id: "prompt-dialog-cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "prompt-dialog"
+    timeout: 5000
 - assertVisible: "Check the oven.*"
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -69,12 +80,12 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
     from: "Check the oven.*"
     direction: LEFT
     duration: 700
-- tapOn: "Delete"
-# The alert's Delete (the closed swipe actions are also in the tree)
-# The alert's Delete is the last "Delete" in the tree (iOS 27 alerts don't nest buttons under the title)
-- tapOn:
-    text: "Delete"
-    index: -1
+- runFlow:
+    file: sub/reminder-swipe-action.yaml
+    env:
+      ACTION: delete
+# The app's confirm dialog
+- runFlow: sub/confirm-alert-delete.yaml
 - waitForAnimationToEnd
 - assertNotVisible: "Check the oven.*"
 - takeScreenshot: 04e-after-delete
@@ -89,13 +100,20 @@ name: Home - swipe snooze/delete, delete prompts (one-time + repeating), swipe D
     direction: LEFT
     duration: 700
 - waitForAnimationToEnd
-- tapOn: "Delete"
+- runFlow:
+    file: sub/reminder-swipe-action.yaml
+    env:
+      ACTION: delete
 - extendedWaitUntil:
-    visible: "Skip this one"
+    visible:
+      id: "prompt-sheet-skip"
     timeout: 3000
-- assertVisible: "Delete reminder"
+- assertVisible:
+    id: "prompt-sheet-delete"
+- waitForAnimationToEnd
 - takeScreenshot: 04f-repeat-delete-sheet
-- tapOn: "Skip this one"
+- tapOn:
+    id: "prompt-sheet-skip"
 - waitForAnimationToEnd
 - takeScreenshot: 04g-after-skip
 # Swipe right = Done

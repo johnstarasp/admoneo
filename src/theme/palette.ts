@@ -34,8 +34,11 @@ export const neutrals = {
   white: '#FFFFFF',
   black: '#000000',
 
-  /** Dims the screen behind a bottom sheet (black at 40%). */
-  scrim: '#00000066',
+  /**
+   * Dims the screen behind a sheet or a dialog. Light: black at 40%. Dark: black at 72%, since the dark screens are
+   * already near black and a 40% dim barely shows on them.
+   */
+  scrim: { light: '#00000066', dark: '#000000B8' },
 
   /** Switch off-state track; >=3:1 against the white thumb (WCAG 1.4.11). */
   switchTrackOff: { light: '#8E8E93', dark: '#636366' },
@@ -63,9 +66,6 @@ export const neutrals = {
     darkHighContrast: '#636366',
   },
 } as const;
-
-/** Dims the screen behind a bottom sheet. */
-export const scrim = neutrals.scrim;
 
 const ink = '#1C1C1E';
 const inkSoft = '#3A3A3C';

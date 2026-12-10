@@ -1,5 +1,5 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import { type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import type { GestureType } from 'react-native-gesture-handler';
 import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -19,6 +19,8 @@ export type NoteRowContainerProps = {
   /** The note has an upcoming reminder. */
   hasUpcomingReminder: boolean;
   onOpen: (id: string) => void;
+  /** A long press on the row: the screen opens its one actions sheet for this note. Stable. */
+  onShowActions: (note: Note) => void;
   /** Pin, Make reminder, Archive, Delete: stable, from the view model. */
   noteActions: NoteActionHandlers;
   /** The list's rows: only one is open at a time. */
@@ -32,12 +34,13 @@ export type NoteRowContainerProps = {
   onMoveStep?: (section: NoteSection, id: string, step: -1 | 1) => void;
 };
 
-/** Turns a note into its row's texts, category look, swipe, menu and accessibility actions. Draws NoteRow. */
+/** Turns a note into its row's texts, category look, swipe, long press and accessibility actions. Draws NoteRow. */
 const NoteRowContainerView = ({
   note,
   category,
   hasUpcomingReminder,
   onOpen,
+  onShowActions,
   noteActions,
   swipeGroup,
   dragHold,
@@ -48,8 +51,6 @@ const NoteRowContainerView = ({
 }: NoteRowContainerProps) => {
   const t = useT();
   const swipeRef = useRef<SwipeableMethods>(null);
-  // Android's menu is controlled: a long press opens it. iOS's native menu opens and closes itself.
-  const [menuOpen, setMenuOpen] = useState(false);
   /**
    * The swipe actions stay in the view tree behind a closed row: hidden from VoiceOver / TalkBack (and UI tests) until
    * the swipe opens their side. Keyed by note, so a recycled row never shows another note's actions as open.
@@ -86,19 +87,8 @@ const NoteRowContainerView = ({
     .join(', ');
   const open = useCallback(() => onOpen(note.id), [onOpen, note.id]);
 
-  const menuActions = useMemo(
-    () =>
-      noteMenuActions(note, t, noteActions).map((a) => ({
-        ...a,
-        onPress: () => {
-          setMenuOpen(false);
-          a.onPress();
-        },
-      })),
-    [note, t, noteActions],
-  );
-  const openMenu = useCallback(() => setMenuOpen(true), []);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const menuActions = useMemo(() => noteMenuActions(note, t, noteActions), [note, t, noteActions]);
+  const showActions = useCallback(() => onShowActions(note), [onShowActions, note]);
 
   const canMove = section !== undefined && onMoveStep !== undefined;
   const accessibilityActions = useMemo(() => {
@@ -159,11 +149,8 @@ const NoteRowContainerView = ({
       onAccessibilityAction={onAccessibilityAction}
       onPress={open}
       onPressIn={swipeGroup.closeOpen}
-      onLongPress={Platform.OS === 'android' ? openMenu : undefined}
+      onLongPress={showActions}
       dragHold={dragHold}
-      menuActions={menuActions}
-      menuOpen={menuOpen}
-      onMenuDismiss={closeMenu}
       actionsOpen={openSide?.id === note.id && openSide.side === SwipeDirection.LEFT}
       pinOpen={openSide?.id === note.id && openSide.side === SwipeDirection.RIGHT}
       swipeActionsShown={swipedFor === note.id}
@@ -191,6 +178,7 @@ const sameRow = (a: NoteRowContainerProps, b: NoteRowContainerProps): boolean =>
   sameCategory(a.category, b.category) &&
   a.hasUpcomingReminder === b.hasUpcomingReminder &&
   a.onOpen === b.onOpen &&
+  a.onShowActions === b.onShowActions &&
   a.noteActions === b.noteActions &&
   a.swipeGroup === b.swipeGroup &&
   a.dragHold === b.dragHold &&

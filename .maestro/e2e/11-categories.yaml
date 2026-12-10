@@ -157,20 +157,7 @@ name: Categories - add, duplicate name, rename a default, recolour, delete one t
     visible: "Delete category\\?"
     timeout: 5000
 - takeScreenshot: 11f-delete-confirm
-# The alert's Delete. iOS: the sheet's own Delete (under its Cancel) is in the tree too. Android: positive button.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          text: "Delete"
-          rightOf: "Cancel"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn:
-          id: "android:id/button1"
+- runFlow: sub/confirm-alert-delete.yaml
 - extendedWaitUntil:
     notVisible: "Travel"
     timeout: 5000

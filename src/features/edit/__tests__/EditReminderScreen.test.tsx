@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, Keyboard, Linking, Platform, StyleSheet, TextInput, type AlertButton } from 'react-native';
+import { Keyboard, Linking, Platform, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -11,6 +11,7 @@ import en from '@/i18n/locales/en.json';
 import type { ReminderDraft } from '@/services/reminder-service';
 import { ThemeProvider } from '@/theme';
 import { makeNote, makeReminder } from '@test/support/fixtures';
+import { shownPrompt } from '@test/support/prompts';
 
 import { EditReminderScreenContainer as EditReminderScreen } from '../EditReminderScreenContainer';
 import { keyboardBottomOffset, revealOffset } from '../scroll-offsets';
@@ -408,17 +409,14 @@ describe('EditReminderScreen', () => {
     });
 
     it('asks "Discard changes?" once something was typed; Keep editing stays, Discard closes', async () => {
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       await renderSheet();
       await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
       expect(preventRemove().prevent).toBe(true);
 
       const repeat = jest.fn();
       await act(async () => preventRemove().callback({ data: { action: { type: 'GO_BACK' } }, repeat }));
-      expect(alert).toHaveBeenCalledTimes(1);
-      const [title, message, buttons] = alert.mock.calls[0] as [string, string | undefined, AlertButton[]];
+      const { title, message, buttons } = shownPrompt()!;
       expect(title).toBe(en.edit.discard.title);
-      // A message, so Android does not show an empty body under the title.
       expect(message).toBe("Your changes won't be saved.");
       expect(buttons.map((b) => b.text)).toEqual([en.edit.discard.keepEditing, en.edit.discard.discard]);
       expect(buttons[0].style).toBe('cancel');
@@ -434,7 +432,6 @@ describe('EditReminderScreen', () => {
     });
 
     it('a successful save closes without asking', async () => {
-      const alert = jest.spyOn(Alert, 'alert');
       await renderSheet();
       await fireEvent.changeText(screen.getByLabelText(en.edit.what), 'Pick up package');
       await fireEvent.press(screen.getByText('In 1 h'));
@@ -442,7 +439,7 @@ describe('EditReminderScreen', () => {
       await waitFor(() => expect(router.back).toHaveBeenCalled());
       // The guard is lifted before closing (the re-render with the saved state may not have happened yet).
       expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(router.back.mock.invocationCallOrder[0]);
-      expect(alert).not.toHaveBeenCalled();
+      expect(shownPrompt()).toBeNull();
       jest.restoreAllMocks();
     });
   });

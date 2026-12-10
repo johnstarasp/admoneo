@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { changeLanguage } from 'i18next';
-import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { router } from 'expo-router';
@@ -10,6 +10,7 @@ import type { Occurrence, Reminder } from '@/domain/types';
 import { initI18n } from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
+import { shownPrompt } from '@test/support/prompts';
 
 import { ReminderDetailScreenContainer as ReminderDetailScreen } from '../ReminderDetailScreenContainer';
 
@@ -120,12 +121,10 @@ describe('ReminderDetailScreen', () => {
   });
 
   it('Stop repeating asks first, naming the next one that stays; Cancel changes nothing', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderDetail();
     await fireEvent.press(await screen.findByText('Stop repeating'));
     expect(mockService.stopRepeating).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledTimes(1);
-    const [title, message, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+    const { title, message, buttons } = shownPrompt()!;
     expect(title).toBe('Stop repeating?');
     expect(message).toBe('The next one (Thu, Dec 3, 09:00) stays. No more after that.');
     expect(buttons.map((b) => [b.text, b.style])).toEqual([
@@ -136,23 +135,20 @@ describe('ReminderDetailScreen', () => {
     expect(mockService.stopRepeating).not.toHaveBeenCalled();
     buttons[1].onPress?.();
     expect(mockService.stopRepeating).toHaveBeenCalledWith('r1');
-    alert.mockRestore();
   });
 
   it('Stop repeating prompt in Greek', async () => {
     await act(async () => {
       await changeLanguage('el');
     });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     try {
       await renderDetail();
       await fireEvent.press(await screen.findByText('Διακοπή επανάληψης'));
-      const [title, message, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+      const { title, message, buttons } = shownPrompt()!;
       expect(title).toBe('Διακοπή επανάληψης;');
       expect(message).toMatch(/^Η επόμενη \(.+, 09:00\) μένει\. Καμία άλλη μετά από αυτή\.$/);
       expect(buttons.map((b) => b.text)).toEqual(['Ακύρωση', 'Διακοπή επανάληψης']);
     } finally {
-      alert.mockRestore();
       await act(async () => {
         await changeLanguage('en');
       });

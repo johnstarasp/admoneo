@@ -23,6 +23,7 @@ type DraggableNoteRowContainerProps = {
   isFirst: boolean;
   isLast: boolean;
   onOpen: (id: string) => void;
+  onShowActions: (note: Note) => void;
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
@@ -55,6 +56,7 @@ const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainer
   a.isFirst === b.isFirst &&
   a.isLast === b.isLast &&
   a.onOpen === b.onOpen &&
+  a.onShowActions === b.onShowActions &&
   a.noteActions === b.noteActions &&
   a.swipeGroup === b.swipeGroup &&
   a.onMoveStep === b.onMoveStep;

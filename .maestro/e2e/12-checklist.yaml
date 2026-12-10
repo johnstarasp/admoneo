@@ -20,7 +20,7 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
 - extendedWaitUntil:
     visible: "No notes yet"
     timeout: 5000
-# Create: + opens a text note; More actions > Convert to checklist makes it a checklist. Save closes it.
+# Create: + opens a text note; More actions (an app sheet) > Convert to checklist makes it a checklist. Save closes it.
 - tapOn: "Add note"
 - extendedWaitUntil:
     visible: "Category: No category"
@@ -28,11 +28,14 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
 - inputText: "Packing list"
 - tapOn: "More actions"
 - extendedWaitUntil:
-    visible: "Convert to checklist"
+    visible:
+      id: note-more-sheet-convert
     timeout: 5000
+- assertVisible: "Convert to checklist"
 - assertNotVisible: "Convert to text"
 - takeScreenshot: 12a-new-note-more
-- tapOn: "Convert to checklist"
+- tapOn:
+    id: note-more-sheet-convert
 - extendedWaitUntil:
     visible: "Add item"
     timeout: 5000
@@ -105,7 +108,11 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
 - takeScreenshot: 12d-unticked
 # Convert to text (no ticks, so no confirm): one line per item, in the list's order.
 - tapOn: "More actions"
-- tapOn: "Convert to text"
+- extendedWaitUntil:
+    visible: "Convert to text"
+    timeout: 5000
+- tapOn:
+    id: note-more-sheet-convert
 - extendedWaitUntil:
     notVisible: "Add item"
     timeout: 5000
@@ -113,7 +120,11 @@ name: Checklist - create, add items with Return, tick, untick all, convert to te
 - takeScreenshot: 12e-as-text
 # And back to a checklist: one item per line.
 - tapOn: "More actions"
-- tapOn: "Convert to checklist"
+- extendedWaitUntil:
+    visible: "Convert to checklist"
+    timeout: 5000
+- tapOn:
+    id: note-more-sheet-convert
 - extendedWaitUntil:
     visible: "Add item"
     timeout: 5000

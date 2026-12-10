@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initI18n } from '@/i18n';
@@ -8,6 +7,7 @@ import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeCategory } from '@test/support/fixtures';
+import { shownPrompt } from '@test/support/prompts';
 
 import { CATEGORY_ICONS } from '../../constants';
 import { CategoryEditorContainer } from '../CategoryEditorContainer';
@@ -121,20 +121,18 @@ describe('CategoryEditor', () => {
   });
 
   it('shows Delete only when editing and confirms before deleting', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { unmount } = await renderEditor();
     expect(screen.queryByRole('button', { name: en.actions.delete })).toBeNull();
     await unmount();
     await renderEditor(makeCategory({ id: 'x', name: 'Trips' }));
     await fireEvent.press(screen.getByRole('button', { name: en.actions.delete }));
     expect(mockNotes.deleteCategory).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith(en.categories.deleteTitle, en.categories.deleteMessage, expect.any(Array));
-    const buttons = alert.mock.calls[0][2] ?? [];
+    expect(shownPrompt()).toMatchObject({ title: en.categories.deleteTitle, message: en.categories.deleteMessage });
+    const { buttons } = shownPrompt()!;
     expect(buttons.map((x) => x.style)).toEqual(['cancel', 'destructive']);
     await act(async () => buttons[1].onPress?.());
     await waitFor(() => expect(mockNotes.deleteCategory).toHaveBeenCalledWith('x'));
     expect(onClose).toHaveBeenCalled();
-    alert.mockRestore();
   });
 
   it('Cancel closes without saving', async () => {

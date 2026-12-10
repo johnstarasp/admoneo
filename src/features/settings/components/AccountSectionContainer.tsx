@@ -1,4 +1,4 @@
-import { showAlert } from '@/features/shared/native-alert';
+import { showAlert } from '@/features/shared/prompts';
 import { useT } from '@/i18n';
 
 import type { AccountViewModel } from '../use-settings-view-model';

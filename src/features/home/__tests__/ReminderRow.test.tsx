@@ -115,6 +115,15 @@ describe('ReminderRow', () => {
     expect(screen.getByLabelText('Delete')).toBeTruthy();
   });
 
+  it('gives only the open row\'s Snooze / Delete an id (UI tests on Android also see the closed rows\' ones)', async () => {
+    await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));
+    expect(screen.queryByTestId('reminder-row-snooze-open', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByTestId('reminder-row-delete-open', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(screen.getByTestId('swipe-left'));
+    expect(screen.getByTestId('reminder-row-snooze-open')).toBe(screen.getByLabelText('Snooze'));
+    expect(screen.getByTestId('reminder-row-delete-open')).toBe(screen.getByLabelText('Delete'));
+  });
+
   it('does not reset a freshly mounted row: it starts closed', async () => {
     mockSwipeReset.mockClear();
     await render(wrap(<ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast {...handlers()} />));

@@ -136,8 +136,23 @@ export const ReminderRow = ({
             testID="reminder-row-actions"
             accessibilityElementsHidden={!actionsOpen}
             importantForAccessibility={actionsOpen ? 'auto' : 'no-hide-descendants'}>
-            {canSnooze ? <SwipeAction icon="snooze" label={t('actions.snooze')} bg="tint" onPress={onSnooze} /> : null}
-            <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={onDelete} />
+            {/* Android UI tests see the closed rows' actions too (TalkBack does not): only the open ones get an id. */}
+            {canSnooze ? (
+              <SwipeAction
+                icon="snooze"
+                label={t('actions.snooze')}
+                bg="tint"
+                onPress={onSnooze}
+                testID={actionsOpen ? 'reminder-row-snooze-open' : undefined}
+              />
+            ) : null}
+            <SwipeAction
+              icon="trash"
+              label={t('actions.delete')}
+              bg="alarm"
+              onPress={onDelete}
+              testID={actionsOpen ? 'reminder-row-delete-open' : undefined}
+            />
           </View>
         )}
         onSwipeableOpen={onSwipeOpen}

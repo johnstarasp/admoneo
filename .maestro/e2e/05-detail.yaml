@@ -44,10 +44,13 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
     direction: DOWN
 - tapOn: "Delete"
 - extendedWaitUntil:
-    visible: "Skip this one"
+    visible:
+      id: "prompt-sheet-skip"
     timeout: 3000
+- waitForAnimationToEnd
 - takeScreenshot: 05e-repeat-delete-sheet
-- tapOn: "Skip this one"
+- tapOn:
+    id: "prompt-sheet-skip"
 - waitForAnimationToEnd
 - assertVisible: ".*Skipped.*"
 - takeScreenshot: 05f-after-skip
@@ -60,9 +63,9 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
     visible: "Stop repeating\\?"
     timeout: 3000
 - takeScreenshot: 05g-stop-prompt
-# The alert's destructive button (right of Cancel); index -1 hits the screen's own button on iOS 26
+# The app's confirm dialog: its destructive button
 - tapOn:
-    point: "70%,58%"
+    id: "prompt-dialog-destructive"
 - waitForAnimationToEnd
 # The next one stays as a one-time reminder: Up next remains, Stop repeating goes
 - assertVisible: "Up next"
@@ -74,10 +77,8 @@ name: Reminder detail - history, edit (sheet), skip, stop repeating, delete
     visible: "Delete reminder\\?"
     timeout: 3000
 - takeScreenshot: 05h-delete-confirm
-# The alert's Delete sits beside its Cancel (the tree order differs between iOS 26 and 27)
 - tapOn:
-    text: "Delete"
-    rightOf: "Cancel"
+    id: "prompt-dialog-destructive"
 - extendedWaitUntil:
     notVisible: "Delete reminder\\?"
     timeout: 5000

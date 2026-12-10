@@ -28,6 +28,7 @@ const row = (id: string): ReactElement => {
     category: undefined,
     hasUpcomingReminder: false,
     onOpen: jest.fn(),
+    onShowActions: jest.fn(),
     noteActions,
     swipeGroup,
   };
