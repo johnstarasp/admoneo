@@ -1,4 +1,5 @@
 import { View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 
 import type { IconSpec } from '@/components/icons';
 import { Icon } from '@/components/Icon';
@@ -9,7 +10,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
 
-import { DRAG_DELAY_MS, DRAG_ICON_SIZE } from '../constants';
+import { DragHandle } from '../components/DragHandle';
 import { styles } from './CategoryListRow.styles';
 import { LIST_ICON_SIZE, NAME_MAX_FONT_SCALE } from './constants';
 
@@ -21,8 +22,8 @@ type CategoryListRowProps = {
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (e: AccessibilityActionEvent) => void;
   onPress: () => void;
-  /** Starts a drag from the handle. */
-  onDragStart: () => void;
+  /** The hold on the handle that lifts the row (useHandleDragHold). */
+  dragHold?: GestureType;
 };
 
 /**
@@ -36,7 +37,7 @@ export const CategoryListRow = ({
   accessibilityActions,
   onAccessibilityAction,
   onPress,
-  onDragStart,
+  dragHold,
 }: CategoryListRowProps) => {
   const t = useT();
   const { colors, scheme, shadows } = useTheme();
@@ -56,9 +57,7 @@ export const CategoryListRow = ({
           {name}
         </Text>
       </Pressable>
-      <Pressable onLongPress={onDragStart} delayLongPress={DRAG_DELAY_MS} accessibilityLabel={t('notes.reorder')} style={styles.handle}>
-        <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
-      </Pressable>
+      {dragHold ? <DragHandle hold={dragHold} /> : null}
     </View>
   );
 };

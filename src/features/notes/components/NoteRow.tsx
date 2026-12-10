@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 import ReanimatedSwipeable, {
   type SwipeDirection,
   type SwipeableMethods,
@@ -17,9 +18,7 @@ import { categoryColor } from '@/theme/category-colors';
 import { useTextScale } from '@/theme/useTextScale';
 
 import {
-  DRAG_DELAY_MS,
   DRAG_HANDLE_STRIP_WIDTH,
-  DRAG_ICON_SIZE,
   NOTE_ACTIONS_SWIPE_THRESHOLD,
   NOTE_PIN_SWIPE_THRESHOLD,
   NOTE_SWIPE_FRICTION,
@@ -28,6 +27,7 @@ import {
   ROW_ICON_SIZE,
 } from '../constants';
 import type { NoteMenuAction } from '../note-menu';
+import { DragHandle } from './DragHandle';
 import { NoteContextMenu } from './NoteContextMenu';
 import { styles } from './NoteRow.styles';
 
@@ -56,8 +56,8 @@ type NoteRowProps = {
   onPressIn: () => void;
   /** Android: opens the context menu. iOS: none (the native menu opens itself). */
   onLongPress?: () => void;
-  /** Starts a drag from the handle; no handle when dragging is off. */
-  onDragStart?: () => void;
+  /** The hold on the handle that lifts the row (useHandleDragHold); no handle when dragging is off. */
+  dragHold?: GestureType;
   /** The long-press menu: Pin / Unpin, Make reminder, Archive / Unarchive, Delete. */
   menuActions: NoteMenuAction[];
   /** Android: the menu is showing. */
@@ -97,7 +97,7 @@ export const NoteRow = ({
   onPress,
   onPressIn,
   onLongPress,
-  onDragStart,
+  dragHold,
   menuActions,
   menuOpen,
   onMenuDismiss,
@@ -127,7 +127,7 @@ export const NoteRow = ({
         overshootLeft={false}
         overshootRight={false}
         // In My order the handle's strip belongs to the drag: a swipe never starts there.
-        hitSlop={onDragStart ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
+        hitSlop={dragHold ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
         containerStyle={[styles.swipe, { backgroundColor: colors.card }]}
         renderLeftActions={
           archived
@@ -210,15 +210,7 @@ export const NoteRow = ({
               </Pressable>
             </View>
           </NoteContextMenu>
-          {onDragStart ? (
-            <Pressable
-              onLongPress={onDragStart}
-              delayLongPress={DRAG_DELAY_MS}
-              accessibilityLabel={t('notes.reorder')}
-              style={styles.handle}>
-              <Icon name="drag" size={DRAG_ICON_SIZE} color="textMuted" />
-            </Pressable>
-          ) : null}
+          {dragHold ? <DragHandle hold={dragHold} /> : null}
         </View>
       </ReanimatedSwipeable>
     </View>

@@ -8,5 +8,4 @@ export const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', paddingRight: space.xs },
   input: { flex: 1, paddingVertical: space.sm },
   done: { textDecorationLine: 'line-through' },
-  handle: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
 });

@@ -1,10 +1,12 @@
 import { memo } from 'react';
+import type { PanGesture } from 'react-native-gesture-handler';
 import { useReorderableDrag } from 'react-native-reorderable-list';
 
 import type { Note, NoteCategory } from '@/domain/notes';
 import type { NoteSection } from '@/services/note-service';
 
 import type { NoteActionHandlers } from '../note-menu';
+import { useHandleDragHold } from '../use-handle-drag-hold';
 import type { SwipeGroup } from '../use-swipe-group';
 
 import { sameCategory } from './note-row-props';
@@ -14,6 +16,8 @@ type DraggableNoteRowContainerProps = {
   note: Note;
   category: NoteCategory | undefined;
   canDrag: boolean;
+  /** The list's drag pan: the handle's hold runs alongside it. */
+  dragPan: PanGesture;
   hasUpcomingReminder: boolean;
   section: NoteSection;
   isFirst: boolean;
@@ -25,12 +29,13 @@ type DraggableNoteRowContainerProps = {
 };
 
 /** A note row inside a reorderable list: its handle starts the drag (only when dragging is on). */
-const DraggableNoteRow = ({ canDrag, onMoveStep, ...row }: DraggableNoteRowContainerProps) => {
+const DraggableNoteRow = ({ canDrag, dragPan, onMoveStep, ...row }: DraggableNoteRowContainerProps) => {
   const drag = useReorderableDrag();
+  const dragHold = useHandleDragHold(canDrag ? drag : undefined, dragPan);
   return (
     <NoteRowContainer
       {...row}
-      onDragStart={canDrag ? drag : undefined}
+      dragHold={dragHold}
       onMoveStep={canDrag ? onMoveStep : undefined}
     />
   );
@@ -44,6 +49,7 @@ const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainer
   a.note.archived === b.note.archived &&
   sameCategory(a.category, b.category) &&
   a.canDrag === b.canDrag &&
+  a.dragPan === b.dragPan &&
   a.hasUpcomingReminder === b.hasUpcomingReminder &&
   a.section === b.section &&
   a.isFirst === b.isFirst &&

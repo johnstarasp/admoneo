@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Keyboard } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Note, NoteCategory } from '@/domain/notes';
@@ -63,11 +64,13 @@ const metrics = { frame: { x: 0, y: 0, width: 400, height: 900 }, insets: { top:
 const renderContainer = (noteId: string) => renderSource({ mode: 'existing', id: noteId });
 const renderSource = (source: NoteSource) =>
   render(
+    <GestureHandlerRootView>
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider preference="light">
         <NoteScreenContainer source={source} />
       </ThemeProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
 
 const fire = async (type: string) => act(async () => mockListeners.get(type)?.());

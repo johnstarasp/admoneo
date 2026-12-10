@@ -62,6 +62,7 @@ export const CategoriesScreen = ({ categories, isLoaded, dragPan, editor, onMove
               isLast={index === count - 1}
               onOpen={onOpen}
               onMoveStep={onMoveStep}
+              dragPan={dragPan}
             />
           )}
         />

@@ -15,7 +15,6 @@ export const styles = StyleSheet.create({
   icon: { paddingTop: 2 },
   title: { flex: 1 },
   progress: { paddingTop: 2 },
-  handle: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
   actions: { flexDirection: 'row' },
   pinRoom: { width: NOTE_PIN_ACTION_WIDTH },
   actionsRoom: { width: NOTE_SWIPE_ACTIONS_WIDTH },

@@ -66,6 +66,7 @@ export const ManualNotesList = ({
       note={item}
       category={item.categoryId ? byId.get(item.categoryId) : undefined}
       canDrag={canDrag}
+      dragPan={dragPans[section]}
       hasUpcomingReminder={upcomingNoteIds.has(item.id)}
       section={section}
       isFirst={index === 0}

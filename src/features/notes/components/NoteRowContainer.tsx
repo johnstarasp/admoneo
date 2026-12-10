@@ -1,5 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import type { GestureType } from 'react-native-gesture-handler';
 import { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { categoryDisplayName, checklistProgress, displayTitle, previewLine, type Note, type NoteCategory } from '@/domain/notes';
@@ -22,7 +23,8 @@ export type NoteRowContainerProps = {
   noteActions: NoteActionHandlers;
   /** The list's rows: only one is open at a time. */
   swipeGroup: SwipeGroup;
-  onDragStart?: () => void;
+  /** The hold on the handle that lifts the row; given only while dragging is on. */
+  dragHold?: GestureType;
   /** Move up / down actions: given only while dragging is on. */
   section?: NoteSection;
   isFirst?: boolean;
@@ -38,7 +40,7 @@ const NoteRowContainerView = ({
   onOpen,
   noteActions,
   swipeGroup,
-  onDragStart,
+  dragHold,
   section,
   isFirst,
   isLast,
@@ -159,7 +161,7 @@ const NoteRowContainerView = ({
       onPress={open}
       onPressIn={swipeGroup.closeOpen}
       onLongPress={Platform.OS === 'android' ? openMenu : undefined}
-      onDragStart={onDragStart}
+      dragHold={dragHold}
       menuActions={menuActions}
       menuOpen={menuOpen}
       onMenuDismiss={closeMenu}
@@ -190,7 +192,7 @@ const sameRow = (a: NoteRowContainerProps, b: NoteRowContainerProps): boolean =>
   a.onOpen === b.onOpen &&
   a.noteActions === b.noteActions &&
   a.swipeGroup === b.swipeGroup &&
-  a.onDragStart === b.onDragStart &&
+  a.dragHold === b.dragHold &&
   a.section === b.section &&
   a.isFirst === b.isFirst &&
   a.isLast === b.isLast &&
