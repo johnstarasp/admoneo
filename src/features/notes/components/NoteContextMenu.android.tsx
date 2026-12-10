@@ -2,7 +2,7 @@ import { DropdownMenu, DropdownMenuItem, Host, Icon, RNHostView, Text } from '@e
 
 import { useTheme } from '@/theme';
 
-import { NOTE_MENU_ICON_SIZE } from '../constants';
+import { MENU_POPUP, NOTE_MENU_ICON_SIZE } from '../constants';
 import type { NoteContextMenuProps } from './note-context-menu-props';
 import { styles } from './NoteContextMenu.styles';
 
@@ -11,7 +11,7 @@ export const NoteContextMenu = ({ actions, open, onDismiss, children }: NoteCont
   const { colors, scheme } = useTheme();
   return (
     <Host matchContents={{ vertical: true }} colorScheme={scheme} seedColor={colors.tint} style={styles.host}>
-      <DropdownMenu expanded={open} onDismissRequest={onDismiss}>
+      <DropdownMenu expanded={open} onDismissRequest={onDismiss} properties={MENU_POPUP}>
         <DropdownMenu.Trigger>
           <RNHostView matchContents={{ vertical: true }}>{children}</RNHostView>
         </DropdownMenu.Trigger>

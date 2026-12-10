@@ -147,6 +147,7 @@ const NoteRowContainerView = ({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       onPress={open}
+      onPressIn={swipeGroup.closeOpen}
       onLongPress={Platform.OS === 'android' ? openMenu : undefined}
       onDragStart={onDragStart}
       menuActions={menuActions}

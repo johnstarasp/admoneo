@@ -197,6 +197,13 @@ describe('NotesScreen', () => {
       expect(props.noteActions.onToggleArchive).toHaveBeenCalledWith(old);
     });
 
+    it('touching another row closes the open one (before a tap or a press-and-hold menu)', async () => {
+      const props = baseProps();
+      await renderScreen(props);
+      await fireEvent(screen.getByText('Milk'), 'pressIn');
+      expect(props.swipeGroup.closeOpen).toHaveBeenCalled();
+    });
+
     it('hides the swipe-left actions from VoiceOver / TalkBack until the row is open', async () => {
       await renderScreen(baseProps());
       expect(screen.queryByRole('button', { name: en.notes.archive })).toBeNull();

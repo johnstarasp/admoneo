@@ -97,6 +97,8 @@ export const NOTE_MENU_ICONS = {
 } as const satisfies Record<NoteMenuActionKey, NoteMenuIcon>;
 /** The Android menu's icons, in dp. */
 export const NOTE_MENU_ICON_SIZE = 24;
+/** The Android menu's popup: unclipped, so with edge-to-edge a menu near the bottom stays attached to its row. */
+export const MENU_POPUP = { clippingEnabled: false } as const;
 
 /** The editor saves this long after the last keystroke, in ms. */
 export const AUTOSAVE_DELAY_MS = 500;

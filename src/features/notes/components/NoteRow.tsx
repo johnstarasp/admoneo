@@ -50,6 +50,8 @@ type NoteRowProps = {
   accessibilityActions: AccessibilityActionInfo[];
   onAccessibilityAction: (e: AccessibilityActionEvent) => void;
   onPress: () => void;
+  /** A touch on the row starts: closes any row left swiped open. */
+  onPressIn: () => void;
   /** Android: opens the context menu. iOS: none (the native menu opens itself). */
   onLongPress?: () => void;
   /** Starts a drag from the handle; no handle when dragging is off. */
@@ -87,6 +89,7 @@ export const NoteRow = ({
   accessibilityActions,
   onAccessibilityAction,
   onPress,
+  onPressIn,
   onLongPress,
   onDragStart,
   menuActions,
@@ -154,6 +157,7 @@ export const NoteRow = ({
               <View testID="note-category-bar" style={[styles.bar, { backgroundColor: tint ?? 'transparent' }]} />
               <Pressable
                 onPress={onPress}
+                onPressIn={onPressIn}
                 onLongPress={onLongPress}
                 accessibilityLabel={a11yLabel}
                 accessibilityActions={accessibilityActions}
