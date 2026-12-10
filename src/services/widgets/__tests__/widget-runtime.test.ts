@@ -105,7 +105,7 @@ describe('startWidgetRuntime', () => {
     jest.advanceTimersByTime(WIDGET_WRITE_DEBOUNCE_MS);
     await flush();
     const last = fake.timelines.at(-1)!;
-    expect(last[0].props.nextUpLabel).toBe('Επόμενο');
+    expect(last[0].props.nextUpLabel).toBe('ΕΠΟΜΕΝΟ');
     await changeLanguage('en');
     runtime.dispose();
   });

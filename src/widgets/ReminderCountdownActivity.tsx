@@ -8,7 +8,6 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   padding,
-  textCase,
 } from '@expo/ui/swift-ui/modifiers';
 import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 
@@ -60,7 +59,7 @@ export const ReminderCountdownActivity = (
         <VStack alignment="leading" spacing={4} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
           <HStack spacing={5}>
             {bell(c.tint, 12)}
-            <Text modifiers={[type(12, 'bold'), textCase('uppercase'), foregroundStyle(c.tint), lineLimit(1)]}>
+            <Text modifiers={[type(12, 'bold'), foregroundStyle(c.tint), lineLimit(1)]}>
               {props.overline}
             </Text>
           </HStack>
@@ -78,7 +77,7 @@ export const ReminderCountdownActivity = (
     expandedLeading: (
       <HStack spacing={6} modifiers={[padding({ leading: 6, top: 4 })]}>
         {bell(island.tint, 16)}
-        <Text modifiers={[type(13, 'bold'), textCase('uppercase'), foregroundStyle(island.tint), lineLimit(1)]}>
+        <Text modifiers={[type(13, 'bold'), foregroundStyle(island.tint), lineLimit(1)]}>
           {props.overline}
         </Text>
       </HStack>

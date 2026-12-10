@@ -4,6 +4,7 @@ import { addDays, startOfDay } from '@/domain/home';
 import type { CountdownTarget } from '@/domain/live-activity';
 import type { WidgetState, WidgetTimelineEntry } from '@/domain/widget-timeline';
 import type { Language } from '@/i18n';
+import { uppercase } from '@/components/text-case';
 import { formatRelativeDay, formatTime } from '@/i18n/format';
 
 import {
@@ -37,7 +38,7 @@ const row = (r: { reminderId: string; title: string; fireAt: number }, at: numbe
 
 /** The widget's props for one timeline entry: the state at `at`, in the app's language and clock. */
 export const nextRemindersProps = (state: WidgetState, at: number, locale: WidgetLocale): NextRemindersProps => {
-  const { t, uses24h } = locale;
+  const { t, lang, uses24h } = locale;
   const next = state.next ? row(state.next, at, locale) : undefined;
   const nextToday = state.next !== null && state.upcomingToday.length > 0;
   const countLabel = t('widget.leftToday', { count: state.openToday });
@@ -59,8 +60,9 @@ export const nextRemindersProps = (state: WidgetState, at: number, locale: Widge
     countLabel,
     countCaption: t('widget.leftTodayCaption'),
     todayShort: t('widget.todayShort'),
-    todayTitle: t('home.today'),
-    nextUpLabel: t('home.nextUp'),
+    // Headings arrive in capitals: SwiftUI's uppercase keeps Greek accents, which capitals drop.
+    todayTitle: uppercase(t('home.today'), lang),
+    nextUpLabel: uppercase(t('home.nextUp'), lang),
     inline: next ? t('widget.inline', { time: next.time, title: next.title }) : t('home.emptyTitle'),
     emptyTitle: onlyOverdue ? countLabel : t('home.emptyTitle'),
     emptyBody,
@@ -88,6 +90,6 @@ export const countdownProps = (
   startedAt: Math.min(startedAt, target.fireAt),
   fireAt: target.fireAt,
   at: t('lockCountdown.at', { time: formatTime(target.fireAt, lang, uses24h) }),
-  overline: t('lockCountdown.overline'),
+  overline: uppercase(t('lockCountdown.overline'), lang),
   due: t('lockCountdown.due'),
 });

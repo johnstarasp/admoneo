@@ -35,10 +35,14 @@ name: Lock Screen countdown - start from the reminder, the Settings switch, then
     centerElement: true
 - assertVisible: "Lock Screen countdown"
 - takeScreenshot: 17b-settings-switch
-- tapOn: "Reminders|Home"
+- tapOn: "Home"
 - waitForAnimationToEnd
 # Start it from the reminder's detail
-- tapOn: "Call mom about the weekend.*"
+- scrollUntilVisible:
+    element: "Pick up the parcel.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Pick up the parcel.*"
 - extendedWaitUntil:
     visible: "Up next"
     timeout: 5000

@@ -79,10 +79,10 @@ describe('NextRemindersWidget layout', () => {
 
   it('shows Next up on Small, today’s rows on Medium and the line on the Lock Screen', () => {
     expect(texts(layout(widgetProps, { widgetFamily: 'systemSmall' }))).toEqual(
-      expect.arrayContaining(['Next up', 'Call mom', '13:00', '3 left today']),
+      expect.arrayContaining(['NEXT UP', 'Call mom', '13:00', '3 left today']),
     );
     expect(texts(layout(widgetProps, { widgetFamily: 'systemMedium' }))).toEqual(
-      expect.arrayContaining(['Today', '3', 'left today', 'Call mom', 'Pick up the parcel', '15:30', '+1 more']),
+      expect.arrayContaining(['TODAY', '3', 'left today', 'Call mom', 'Pick up the parcel', '15:30', '+1 more']),
     );
     expect(texts(layout(widgetProps, { widgetFamily: 'accessoryInline' }))).toEqual(['13:00 · Call mom']);
     expect(texts(layout(INITIAL_WIDGET_PROPS, { widgetFamily: 'systemSmall' }))).toEqual(

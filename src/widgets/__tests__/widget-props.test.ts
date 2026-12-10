@@ -42,8 +42,8 @@ describe('nextRemindersProps', () => {
       countLabel: '5 left today',
       countCaption: 'left today',
       todayShort: 'today',
-      todayTitle: 'Today',
-      nextUpLabel: 'Next up',
+      todayTitle: 'TODAY',
+      nextUpLabel: 'NEXT UP',
       inline: '13:00 · Title a',
       timeWidth: TIME_WIDTH_24H,
       light: WIDGET_LIGHT,
@@ -99,8 +99,8 @@ describe('nextRemindersProps', () => {
     const props = nextRemindersProps(state({ next: a, upcomingToday: [a], moreToday: 1, openToday: 2 }), now, el());
     expect(props).toMatchObject({
       countLabel: '2 ακόμη σήμερα',
-      todayTitle: 'Σήμερα',
-      nextUpLabel: 'Επόμενο',
+      todayTitle: 'ΣΗΜΕΡΑ',
+      nextUpLabel: 'ΕΠΟΜΕΝΟ', // capitals without accents
       more: '+1 ακόμη',
     });
     expect(nextRemindersProps(state(), now, el()).emptyTitle).toBe('Όλα εντάξει');
@@ -149,12 +149,12 @@ describe('countdownProps', () => {
       startedAt: now,
       fireAt: t(2026, 12, 10, 12, 30),
       at: 'at 12:30',
-      overline: 'Reminder',
+      overline: 'REMINDER',
       due: 'It’s time',
     });
     expect(countdownProps({ title: 'x', fireAt: t(2026, 12, 10, 12, 30) }, now, el(false))).toMatchObject({
       at: 'στις 12:30 μ.μ.',
-      overline: 'Υπενθύμιση',
+      overline: 'ΥΠΕΝΘΥΜΙΣΗ',
       due: 'Ήρθε η ώρα',
     });
   });

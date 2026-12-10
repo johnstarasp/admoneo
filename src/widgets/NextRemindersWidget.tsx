@@ -16,7 +16,6 @@ import {
   lineLimit,
   monospacedDigit,
   padding,
-  textCase,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import type { WidgetEnvironment } from 'expo-widgets';
@@ -94,6 +93,14 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
   );
 
   if (family === 'systemMedium') {
+    if (props.rows.length === 0 && props.count === 0) {
+      // All clear: a big "0 left today" would only repeat it.
+      return (
+        <VStack alignment="leading" spacing={0} modifiers={[fill, background, widgetURL(props.url)]}>
+          {empty}
+        </VStack>
+      );
+    }
     const rows = props.rows.map((row) => (
       <Link key={row.url} destination={row.url}>
         <HStack spacing={8}>
@@ -115,7 +122,7 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
     return (
       <HStack alignment="top" spacing={14} modifiers={[fill, background, widgetURL(props.url)]}>
         <VStack alignment="leading" spacing={0} modifiers={[frame({ minWidth: 78, maxWidth: 78, maxHeight: Infinity, alignment: 'topLeading' })]}>
-          <Text modifiers={[type(12, 'bold'), textCase('uppercase'), foregroundStyle(c.tint), lineLimit(1)]}>
+          <Text modifiers={[type(12, 'bold'), foregroundStyle(c.tint), lineLimit(1)]}>
             {props.todayTitle}
           </Text>
           <Spacer />
@@ -143,7 +150,7 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
       <VStack alignment="leading" spacing={0} modifiers={[fill, background, widgetURL(props.url)]}>
         <HStack spacing={4}>
           <Image systemName="bell.fill" size={11} color={c.tint} />
-          <Text modifiers={[type(12, 'bold'), textCase('uppercase'), foregroundStyle(c.tint), lineLimit(1)]}>
+          <Text modifiers={[type(12, 'bold'), foregroundStyle(c.tint), lineLimit(1)]}>
             {props.nextUpLabel}
           </Text>
         </HStack>

@@ -1,0 +1,12 @@
+appId: com.johnstarasp.reminderapp
+name: Widgets - switch the app to Greek, then leave it so the widget and countdown refresh
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 30000
+- runFlow:
+    file: ../e2e/sub/set-theme-lang.yaml
+    env: { THEME: "System default|Προεπιλογή συστήματος", LANG: "Ελληνικά" }
+- waitForAnimationToEnd
+- pressKey: Home
