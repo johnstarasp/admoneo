@@ -8,7 +8,7 @@ import { useTextScale } from '@/theme/useTextScale';
 
 import { emptyTexts } from './empty-texts';
 import { filterLabel } from './filter-label';
-import { confirmDeleteNote, showSortSheet } from './note-actions';
+import { confirmDeleteNote } from './note-actions';
 import { openCategories } from './notes-navigation';
 import type { NoteActionHandlers } from './note-menu';
 import { NotesScreen } from './NotesScreen';
@@ -25,12 +25,11 @@ import { useSwipeGroup } from './use-swipe-group';
 export const NotesScreenContainer = () => {
   const vm = useNotesViewModel();
   const t = useT();
-  const { sort, setSort, setQuery } = vm;
+  const { setQuery } = vm;
   // The native iOS search bar owns its keyboard: blur it through its ref on Search.
   const searchBarRef = useRef<SearchBarCommands | null>(null);
   const onSearchButtonPress = useCallback(() => searchBarRef.current?.blur(), []);
   const onClearSearch = useCallback(() => setQuery(''), [setQuery]);
-  const onSortPress = useCallback(() => showSortSheet(sort, t, setSort), [sort, t, setSort]);
   const pinnedPan = useHandleDragPan();
   const restPan = useHandleDragPan();
   const dragPans = useMemo(() => ({ pinned: pinnedPan, rest: restPan }), [pinnedPan, restPan]);
@@ -72,7 +71,7 @@ export const NotesScreenContainer = () => {
 
   return (
     <NotesScreen
-      sort={sort}
+      sort={vm.sort}
       canDrag={vm.canDrag}
       dragPans={dragPans}
       pinned={vm.pinned}
@@ -107,7 +106,10 @@ export const NotesScreenContainer = () => {
       onMove={vm.onMove}
       onMoveStep={vm.onMoveStep}
       onAdd={vm.addNote}
-      onSortPress={onSortPress}
+      onSortPress={vm.openSortSheet}
+      sortSheetOpen={vm.sortSheetOpen}
+      onChooseSort={vm.chooseSort}
+      onCloseSort={vm.closeSortSheet}
     />
   );
 };

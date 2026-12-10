@@ -19,6 +19,7 @@ import { NotesEmptyState } from './components/NotesEmptyState';
 import { NotesListHeader } from './components/NotesListHeader';
 import { SortedNotesList } from './components/SortedNotesList';
 import { SortMenuButton } from './components/SortMenuButton';
+import { SortSheet } from './components/SortSheet';
 import { FAB_CLEARANCE } from './constants';
 import type { NoteActionHandlers } from './note-menu';
 import type { NoteActionsSheetState } from './use-note-actions-sheet';
@@ -68,11 +69,15 @@ type NotesScreenProps = {
   onMove: (section: NoteSection, fromIndex: number, toIndex: number) => void;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
   onAdd: () => void;
+  /** The header's sort button: opens the sort sheet. */
   onSortPress: () => void;
+  sortSheetOpen: boolean;
+  onChooseSort: (sort: NotesSort) => void;
+  onCloseSort: () => void;
 };
 
 /**
- * The Notes tab: tip, search, the filter button and sheet, Pinned then the rest (draggable in My order), a note's
+ * The Notes tab: tip, search, the sort sheet, the filter button and sheet, Pinned then the rest (draggable in My order), a note's
  * long-press actions sheet, and the + button.
  */
 export const NotesScreen = ({
@@ -112,6 +117,9 @@ export const NotesScreen = ({
   onMoveStep,
   onAdd,
   onSortPress,
+  sortSheetOpen,
+  onChooseSort,
+  onCloseSort,
 }: NotesScreenProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -169,6 +177,7 @@ export const NotesScreen = ({
         onEditCategories={onEditCategories}
         onClose={onCloseFilter}
       />
+      <SortSheet visible={sortSheetOpen} sort={sort} onSelect={onChooseSort} onClose={onCloseSort} />
       <NoteActionsSheet {...noteActionsSheet} />
       <AddButtonContainer
         onPress={onAdd}

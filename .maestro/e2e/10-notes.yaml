@@ -188,16 +188,33 @@ name: Notes - create with Save, cancel and discard, autosave and relaunch, categ
 - extendedWaitUntil:
     visible: "Καφές με φίλους"
     timeout: 5000
-# Sort: Newest first, then back to My order.
+# Sort (an app sheet): Newest first, then back to My order.
 - tapOn: "Sort notes"
-- tapOn: "Newest first"
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: sort-sheet-newest
+    timeout: 5000
+- tapOn:
+    id: sort-sheet-newest
+- extendedWaitUntil:
+    notVisible:
+      id: sort-sheet
+    timeout: 5000
 - assertVisible: "Καφές με φίλους"
 - assertVisible: "Weekly shopping.*"
 - takeScreenshot: 10i-sort-newest
 - tapOn: "Sort notes"
-- tapOn: "My order"
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: sort-sheet-manual
+    timeout: 5000
+- takeScreenshot: 10i2-sort-sheet
+- tapOn:
+    id: sort-sheet-manual
+- extendedWaitUntil:
+    notVisible:
+      id: sort-sheet
+    timeout: 5000
 # Archive with a swipe left; the note shows under Archived; unarchive it from the long-press actions sheet.
 - swipe:
     from:

@@ -81,6 +81,20 @@ describe('useNotesViewModel', () => {
     expect(result.current.canDrag).toBe(true);
   });
 
+  it('the sort sheet opens, and a pick sets the sort and closes it', async () => {
+    const { result } = await loaded();
+    expect(result.current.sortSheetOpen).toBe(false);
+    await act(async () => result.current.openSortSheet());
+    expect(result.current.sortSheetOpen).toBe(true);
+    await act(async () => result.current.chooseSort('oldest'));
+    expect(result.current.sortSheetOpen).toBe(false);
+    expect(getSettings().notesSort).toBe('oldest');
+    await act(async () => result.current.openSortSheet());
+    await act(async () => result.current.closeSortSheet());
+    expect(result.current.sortSheetOpen).toBe(false);
+    expect(getSettings().notesSort).toBe('oldest');
+  });
+
   it('sorts newest first by createdAt and persists the choice (drag off)', async () => {
     const { result } = await loaded();
     await act(async () => result.current.setSort('newest'));

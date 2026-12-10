@@ -31,6 +31,11 @@ export type NotesViewModel = {
   categories: NoteCategory[];
   sort: NotesSort;
   setSort: (sort: NotesSort) => void;
+  sortSheetOpen: boolean;
+  openSortSheet: () => void;
+  closeSortSheet: () => void;
+  /** A pick in the sort sheet: sets the sort and closes the sheet. */
+  chooseSort: (sort: NotesSort) => void;
   filter: NotesFilter;
   filterSheetOpen: boolean;
   openFilterSheet: () => void;
@@ -114,6 +119,7 @@ export const useNotesViewModel = (): NotesViewModel => {
   const { notesSort: sort, notesTipDismissed } = useSettings();
   const [chosenFilter, setChosenFilter] = useState<NotesFilter>(ALL_NOTES);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -158,6 +164,15 @@ export const useNotesViewModel = (): NotesViewModel => {
   const clearFilter = useCallback(() => setChosenFilter(ALL_NOTES), []);
 
   const setSort = useCallback((next: NotesSort) => updateSettings({ notesSort: next }), []);
+  const openSortSheet = useCallback(() => setSortSheetOpen(true), []);
+  const closeSortSheet = useCallback(() => setSortSheetOpen(false), []);
+  const chooseSort = useCallback(
+    (next: NotesSort) => {
+      setSortSheetOpen(false);
+      setSort(next);
+    },
+    [setSort],
+  );
   const dismissTip = useCallback(() => updateSettings({ notesTipDismissed: true }), []);
 
   const move = (section: NoteSection, fromIndex: number, toIndex: number) => {
@@ -229,6 +244,10 @@ export const useNotesViewModel = (): NotesViewModel => {
     categories,
     sort,
     setSort,
+    sortSheetOpen,
+    openSortSheet,
+    closeSortSheet,
+    chooseSort,
     filter,
     filterSheetOpen,
     openFilterSheet,

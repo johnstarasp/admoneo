@@ -1,10 +1,8 @@
 import type { TFunction } from 'i18next';
 import { ActionSheetIOS, Platform } from 'react-native';
 
-import type { NoteKind, NotesSort } from '@/domain/notes';
+import type { NoteKind } from '@/domain/notes';
 import { showAlert } from '@/features/shared/native-alert';
-
-import { SORT_OPTIONS } from './constants';
 
 /** Native confirm before deleting a note. */
 export const confirmDeleteNote = (heading: string, t: TFunction, onDelete: () => void): void => {
@@ -12,32 +10,6 @@ export const confirmDeleteNote = (heading: string, t: TFunction, onDelete: () =>
     { text: t('actions.cancel'), style: 'cancel' },
     { text: t('actions.delete'), style: 'destructive', onPress: onDelete },
   ]);
-};
-
-/** The sort choices: My order / Newest first / Oldest first (the current one is greyed out on iOS). */
-export const showSortSheet = (current: NotesSort, t: TFunction, onChoose: (sort: NotesSort) => void): void => {
-  const labels = SORT_OPTIONS.map((o) => t(o.labelKey));
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: t('notes.sort'),
-        options: [...labels, t('actions.cancel')],
-        cancelButtonIndex: labels.length,
-        disabledButtonIndices: [SORT_OPTIONS.findIndex((o) => o.value === current)],
-      },
-      (index) => {
-        const choice = SORT_OPTIONS[index];
-        if (choice) onChoose(choice.value);
-      },
-    );
-    return;
-  }
-  showAlert(
-    t('notes.sort'),
-    undefined,
-    SORT_OPTIONS.map((o, i) => ({ text: labels[i], onPress: () => onChoose(o.value) })),
-    { cancelable: true },
-  );
 };
 
 /**

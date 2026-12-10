@@ -100,6 +100,9 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   onMoveStep: jest.fn(),
   onAdd: jest.fn(),
   onSortPress: jest.fn(),
+  sortSheetOpen: false,
+  onChooseSort: jest.fn(),
+  onCloseSort: jest.fn(),
   ...over,
 });
 
@@ -182,6 +185,16 @@ describe('NotesScreen', () => {
     await renderScreen(props);
     await fireEvent(screen.getByLabelText(/^Milk/), 'longPress');
     expect(props.onShowNoteActions).toHaveBeenCalledWith(milk);
+  });
+
+  it('shows the sort sheet when open, with the current sort checked, and hands back the pick', async () => {
+    const props = baseProps({ sortSheetOpen: true, sort: 'newest' });
+    await renderScreen(props);
+    expect(screen.getByRole('button', { name: en.notes.sortNewest })).toBeSelected();
+    await fireEvent.press(screen.getByTestId('sort-sheet-manual'));
+    expect(props.onChooseSort).toHaveBeenCalledWith('manual');
+    await fireEvent.press(screen.getByTestId('sort-sheet-cancel'));
+    expect(props.onCloseSort).toHaveBeenCalled();
   });
 
   it('shows the note actions sheet when open and hands back the pick', async () => {
