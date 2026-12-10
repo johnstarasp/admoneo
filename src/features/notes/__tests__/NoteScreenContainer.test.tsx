@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActionSheetIOS, Alert, Keyboard } from 'react-native';
+import { Alert, Keyboard, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -132,16 +132,30 @@ describe('NoteScreenContainer', () => {
     expect(mockNotes.save).toHaveBeenCalledWith('c1', { title: 'Shop', items: [expect.objectContaining({ text: 'Milk', done: false })] });
   });
 
-  it('More offers Convert to checklist for a text note, and converting calls setKind', async () => {
-    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+  it('More opens the sheet with Convert to checklist; a pick closes it and converts once it has gone', async () => {
     mockStored = [makeNote({ id: 'n2', title: 'Shop', body: 'Milk' })];
     await renderContainer('n2');
     await screen.findByDisplayValue('Shop');
     await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
-    const [options, choose] = sheet.mock.calls[0];
-    expect(options.options).toEqual([en.notes.convertToChecklist, en.actions.cancel]);
-    await act(async () => choose(0));
-    expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+    expect(screen.getByTestId('note-more-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: en.notes.convertToChecklist }));
+    // iOS: the convert waits for the modal to report it has gone (use-sheet-choice).
+    expect(screen.queryByTestId('note-more-sheet')).toBeNull();
+    expect(mockNotes.setKind).not.toHaveBeenCalled();
+  });
+
+  it('Android: a pick in the More sheet converts right after it closes', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      mockStored = [makeNote({ id: 'n2', title: 'Shop', body: 'Milk' })];
+      await renderContainer('n2');
+      await screen.findByDisplayValue('Shop');
+      await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+      await fireEvent.press(screen.getByTestId('note-more-sheet-convert'));
+      expect(mockNotes.setKind).toHaveBeenCalledWith('n2', 'checklist');
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it("lists the note's reminders and Make reminder opens the Add sheet for this note", async () => {
@@ -194,15 +208,20 @@ describe('NoteScreenContainer', () => {
     });
 
     it('More offers only Convert, and converts on screen without the store', async () => {
-      const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-      await renderNew();
-      await fireEvent.changeText(screen.getByLabelText(en.notes.bodyPlaceholder), 'Milk');
-      await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
-      const [options, choose] = sheet.mock.calls[0];
-      expect(options.options).toEqual([en.notes.convertToChecklist, en.actions.cancel]);
-      await act(async () => choose(0));
-      expect(screen.getAllByRole('checkbox')).toHaveLength(1);
-      expect(mockNotes.setKind).not.toHaveBeenCalled();
+      jest.replaceProperty(Platform, 'OS', 'android');
+      try {
+        await renderNew();
+        await fireEvent.changeText(screen.getByLabelText(en.notes.bodyPlaceholder), 'Milk');
+        await fireEvent.press(screen.getByRole('button', { name: en.notes.moreActions }));
+        expect(screen.getAllByRole('button', { name: /^Convert/ }).map((e) => e.props.accessibilityLabel)).toEqual([
+          en.notes.convertToChecklist,
+        ]);
+        await fireEvent.press(screen.getByTestId('note-more-sheet-convert'));
+        expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+        expect(mockNotes.setKind).not.toHaveBeenCalled();
+      } finally {
+        jest.restoreAllMocks();
+      }
     });
 
     it('Save turns the guard off and closes at once; the note is written once, after the screen is removed', async () => {

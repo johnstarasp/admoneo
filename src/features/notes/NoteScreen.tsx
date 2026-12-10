@@ -11,6 +11,7 @@ import { ChecklistScrollView } from './checklist-scroll-view';
 import { CategoryPickerContainer } from './components/CategoryPickerContainer';
 import { NoteActions } from './components/NoteActions';
 import { NoteHeader } from './components/NoteHeader';
+import { NoteMoreSheet, type NoteMoreSheetProps } from './components/NoteMoreSheet';
 import { NOTE_BODY_MAX_LENGTH, NOTE_KEYBOARD_OFFSET, NOTE_TITLE_MAX_LENGTH } from './constants';
 import { styles } from './NoteScreen.styles';
 
@@ -37,8 +38,9 @@ type NoteScreenProps = {
   canSave: boolean;
   /** Pin / Make reminder / Archive / Delete along the bottom; a new note has none until saved. */
   showActions: boolean;
-  /** More: the note's menu (convert text ↔ checklist). */
+  /** More: opens the note's More sheet (convert text ↔ checklist). */
   onMore: () => void;
+  moreSheet: NoteMoreSheetProps;
   /** A checklist note's items editor, shown instead of the body; null for a text note. */
   checklist: ReactElement | null;
   /** False while a convert runs: the body is read-only. */
@@ -75,6 +77,7 @@ export const NoteScreen = ({
   canSave,
   showActions,
   onMore,
+  moreSheet,
   checklist,
   bodyEditable,
   categories,
@@ -156,6 +159,7 @@ export const NoteScreen = ({
           onMakeReminder={onMakeReminder}
         />
       ) : null}
+      <NoteMoreSheet {...moreSheet} />
     </View>
   );
 };

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { Keyboard, View, type TextInput } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 
+import { useSheetChoice } from '@/components/use-sheet-choice';
+import type { NoteKind } from '@/domain/notes';
 import { useFocusAfterTransition } from '@/features/edit/use-focus-after-transition';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
@@ -10,7 +12,7 @@ import { useTheme } from '@/theme';
 import { ChecklistEditorContainer } from './components/ChecklistEditorContainer';
 import { NoteNotFound } from './components/NoteNotFound';
 import { NoteRemindersSectionContainer } from './components/NoteRemindersSectionContainer';
-import { confirmDiscardNewNote, showNoteMoreActions } from './note-actions';
+import { confirmDiscardNewNote } from './note-actions';
 import { closeNote } from './notes-navigation';
 import { NoteScreen } from './NoteScreen';
 import { styles } from './NoteScreen.styles';
@@ -80,7 +82,11 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
   }, [kind, focusFirstItem]);
   const onDone = useCallback(() => Keyboard.dismiss(), []);
   const onFocusTitle = useCallback(() => titleRef.current?.focus(), []);
-  const onMore = useCallback(() => showNoteMoreActions(kind, t, switchKind), [kind, t, switchKind]);
+  // More opens the More sheet; Convert closes it and converts once it has gone (a confirm may follow).
+  const more = useSheetChoice<NoteKind>();
+  const { open: openMore, choose: chooseMore } = more;
+  const onMore = useCallback(() => openMore(kind), [openMore, kind]);
+  const onConvert = useCallback(() => chooseMore(switchKind), [chooseMore, switchKind]);
   const { makeReminder } = vm;
   const onMakeReminder = useCallback(() => void makeReminder(), [makeReminder]);
 
@@ -103,6 +109,13 @@ export const NoteScreenContainer = ({ source }: NoteScreenContainerProps) => {
       canSave={vm.canSave}
       showActions={!vm.isNewNote}
       onMore={onMore}
+      moreSheet={{
+        visible: more.visible,
+        kind: more.target ?? kind,
+        onConvert,
+        onClose: more.close,
+        onDismiss: more.onDismiss,
+      }}
       bodyEditable={!vm.converting}
       checklist={
         kind === 'checklist' ? (

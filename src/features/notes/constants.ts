@@ -1,5 +1,5 @@
 import type { IconName, IconSpec } from '@/components/icons';
-import type { ChecklistItem } from '@/domain/notes';
+import type { ChecklistItem, NoteKind } from '@/domain/notes';
 import { ACTION_WIDTH } from '@/features/home/components/constants';
 import type { NoteMenuActionKey } from './note-menu';
 import { space } from '@/theme';
@@ -171,3 +171,6 @@ export const FILTER_LABEL_NAMES_MAX = 2;
 export const HEADER_BUTTON_DISABLED_OPACITY = 0.45;
 /** Cancel and Save in a new note's header stop growing here: at the biggest text size in Greek, Save did not fit beside Cancel and More and vanished. */
 export const HEADER_TEXT_MAX_FONT_SCALE = 1.3;
+
+/** The editor's More sheet: Convert's icon, by the note's current kind (what it converts to). */
+export const NOTE_CONVERT_ICONS = { text: 'checkbox-checked', checklist: 'note' } as const satisfies Record<NoteKind, IconName>;

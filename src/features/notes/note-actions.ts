@@ -1,7 +1,5 @@
 import type { TFunction } from 'i18next';
-import { ActionSheetIOS, Platform } from 'react-native';
 
-import type { NoteKind } from '@/domain/notes';
 import { showAlert } from '@/features/shared/native-alert';
 
 /** Native confirm before deleting a note. */
@@ -10,24 +8,6 @@ export const confirmDeleteNote = (heading: string, t: TFunction, onDelete: () =>
     { text: t('actions.cancel'), style: 'cancel' },
     { text: t('actions.delete'), style: 'destructive', onPress: onDelete },
   ]);
-};
-
-/**
- * The editor's More (⋯) menu: Convert to checklist / Convert to text. iOS: action sheet. Android: a native
- * alert (Cancel is a tap outside or Back).
- */
-export const showNoteMoreActions = (kind: NoteKind, t: TFunction, onConvert: () => void): void => {
-  const label = t(kind === 'checklist' ? 'notes.convertToText' : 'notes.convertToChecklist');
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: [label, t('actions.cancel')], cancelButtonIndex: 1 },
-      (index) => {
-        if (index === 0) onConvert();
-      },
-    );
-    return;
-  }
-  showAlert(t('notes.moreActions'), undefined, [{ text: label, onPress: onConvert }], { cancelable: true });
 };
 
 /** Native notice that the note's text needs more items than a checklist holds, so it stays text. */
