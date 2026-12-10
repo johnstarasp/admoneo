@@ -65,9 +65,13 @@ type NoteRowProps = {
   onMenuDismiss: () => void;
   /** The swipe-left actions are open (only then are they visible to assistive tech). */
   actionsOpen: boolean;
+  /** A swipe has started on this row: its actions are drawn. Before that, only empty room of their width. */
+  swipeActionsShown: boolean;
   swipeRef: RefObject<SwipeableMethods | null>;
   onArchive: () => void;
   onDelete: () => void;
+  /** A swipe starts on a closed row. */
+  onSwipeStart: () => void;
   onSwipeOpen: (direction: SwipeDirection) => void;
   onSwipeClose: () => void;
   onSwipeWillOpen: (direction: SwipeDirection) => void;
@@ -98,9 +102,11 @@ export const NoteRow = ({
   menuOpen,
   onMenuDismiss,
   actionsOpen,
+  swipeActionsShown,
   swipeRef,
   onArchive,
   onDelete,
+  onSwipeStart,
   onSwipeOpen,
   onSwipeClose,
   onSwipeWillOpen,
@@ -126,16 +132,20 @@ export const NoteRow = ({
         renderLeftActions={
           archived
             ? undefined
-            : () => (
-                <SwipeAction
-                  icon={pinned ? 'pin-slash' : 'pin'}
-                  label={t(pinned ? 'notes.unpin' : 'notes.pin')}
-                  bg="tint"
-                  showLabel={showLabel}
-                />
-              )
+            : () =>
+                swipeActionsShown ? (
+                  <SwipeAction
+                    icon={pinned ? 'pin-slash' : 'pin'}
+                    label={t(pinned ? 'notes.unpin' : 'notes.pin')}
+                    bg="tint"
+                    showLabel={showLabel}
+                  />
+                ) : (
+                  <View testID="note-swipe-pin-room" style={styles.pinRoom} />
+                )
         }
-        renderRightActions={() => (
+        renderRightActions={() =>
+          swipeActionsShown ? (
           <View
             style={styles.actions}
             accessibilityElementsHidden={!actionsOpen}
@@ -149,7 +159,11 @@ export const NoteRow = ({
             />
             <SwipeAction icon="trash" label={t('actions.delete')} bg="alarm" onPress={onDelete} showLabel={showLabel} />
           </View>
-        )}
+          ) : (
+            <View testID="note-swipe-actions-room" style={styles.actionsRoom} />
+          )
+        }
+        onSwipeableOpenStartDrag={onSwipeStart}
         onSwipeableOpen={onSwipeOpen}
         onSwipeableClose={onSwipeClose}
         onSwipeableWillOpen={onSwipeWillOpen}>

@@ -88,6 +88,12 @@ export const SORT_ICON_SIZE = 20;
 export const NOTE_SWIPE_FRICTION = 1.6;
 export const NOTE_PIN_SWIPE_THRESHOLD = ACTION_WIDTH * 0.8;
 export const NOTE_ACTIONS_SWIPE_THRESHOLD = ACTION_WIDTH * 0.6;
+/**
+ * The room the swipe actions take behind a row: Pin on the left, Archive + Delete on the right. Until a row's first
+ * swipe only this empty room is drawn (the swipe measures it as the pan starts), so a long list mounts fast.
+ */
+export const NOTE_PIN_ACTION_WIDTH = ACTION_WIDTH;
+export const NOTE_SWIPE_ACTIONS_WIDTH = ACTION_WIDTH * 2;
 
 /** A note row's Move up / down accessibility actions (VoiceOver / TalkBack rotor), by action name. */
 export const ROW_ACTIONS = { up: 'moveUp', down: 'moveDown' } as const;

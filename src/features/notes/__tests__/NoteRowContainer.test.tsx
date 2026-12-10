@@ -14,6 +14,8 @@ type RowProps = {
   menuActions: { key: string; onPress: () => void }[];
   onLongPress?: () => void;
   onMenuDismiss: () => void;
+  swipeActionsShown: boolean;
+  onSwipeStart: () => void;
 };
 const mockRowRenders = jest.fn();
 let mockLastRow: RowProps | undefined;
@@ -96,5 +98,18 @@ describe('NoteRowContainer context menu', () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+});
+
+describe('NoteRowContainer swipe actions', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('draws the swipe actions only once a swipe starts, and not for the next note a recycled row shows', async () => {
+    const r = await render(wrap(<NoteRowContainer {...props()} />));
+    expect(mockLastRow?.swipeActionsShown).toBe(false);
+    await act(async () => mockLastRow?.onSwipeStart());
+    expect(mockLastRow?.swipeActionsShown).toBe(true);
+    await r.rerender(wrap(<NoteRowContainer {...props({ note: makeNote({ id: 'n2', title: 'Eggs' }) })} />));
+    expect(mockLastRow?.swipeActionsShown).toBe(false);
   });
 });

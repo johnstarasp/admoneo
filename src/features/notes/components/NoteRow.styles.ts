@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { radii, space } from '@/theme';
 
-import { CATEGORY_BAR_WIDTH } from '../constants';
+import { CATEGORY_BAR_WIDTH, NOTE_PIN_ACTION_WIDTH, NOTE_SWIPE_ACTIONS_WIDTH } from '../constants';
 
 export const styles = StyleSheet.create({
   card: { borderRadius: radii.md, overflow: 'hidden', marginBottom: space.sm },
@@ -17,4 +17,6 @@ export const styles = StyleSheet.create({
   progress: { paddingTop: 2 },
   handle: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
   actions: { flexDirection: 'row' },
+  pinRoom: { width: NOTE_PIN_ACTION_WIDTH },
+  actionsRoom: { width: NOTE_SWIPE_ACTIONS_WIDTH },
 });

@@ -170,12 +170,13 @@ describe('NotesScreen', () => {
       const props = baseProps({ sort, pinned: [pinnedNote] });
       await renderScreen(props);
       expect(rowOf('g1').getByTestId('swipe-left-actions')).toBeTruthy();
+      await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
+      expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
+      await fireEvent.press(rowOf('p1').getByTestId('swipe-right'));
       // The Pin / Unpin behind the swipe is only a visual: VoiceOver / TalkBack reach Pin through the row's actions.
       expect(rowOf('g1').getByText(en.notes.pin, { includeHiddenElements: true })).toBeTruthy();
       expect(rowOf('p1').getByText(en.notes.unpin, { includeHiddenElements: true })).toBeTruthy();
       expect(rowOf('g1').queryByText(en.notes.pin)).toBeNull();
-      await fireEvent.press(rowOf('g1').getByTestId('swipe-right'));
-      expect(props.noteActions.onTogglePin).toHaveBeenCalledWith(milk);
     });
 
     it.each(SORTS)('(%s) a swipe left reveals Archive and Delete, and keeps only this row open', async (sort) => {

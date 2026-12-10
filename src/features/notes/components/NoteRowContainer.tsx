@@ -53,6 +53,12 @@ const NoteRowContainerView = ({
    * until the swipe opens them. Keyed by note, so a recycled row never shows another note's actions as open.
    */
   const [openFor, setOpenFor] = useState<string | null>(null);
+  /**
+   * The swipe actions are drawn only from a row's first swipe: a long list mounts hundreds of rows, most never
+   * swiped. Keyed by note like `openFor`.
+   */
+  const [swipedFor, setSwipedFor] = useState<string | null>(null);
+  const onSwipeStart = useCallback(() => setSwipedFor(note.id), [note.id]);
 
   // FlashList recycles row components: never let an open swipe carry over to another note, not even for a frame.
   useLayoutEffect(() => {
@@ -154,6 +160,8 @@ const NoteRowContainerView = ({
       menuOpen={menuOpen}
       onMenuDismiss={closeMenu}
       actionsOpen={openFor === note.id}
+      swipeActionsShown={swipedFor === note.id}
+      onSwipeStart={onSwipeStart}
       swipeRef={swipeRef}
       onArchive={archive}
       onDelete={remove}
