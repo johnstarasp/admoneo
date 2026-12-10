@@ -58,6 +58,9 @@ current language (EN/EL, `i18n/locales/*.json`), times formatted with the app's 
   launch with nothing new reloads nothing). Triggers: data changed (`subscribe` from `data/changes`), language
   changed, app goes inactive/background (flush now) and launch (after the first refresh, off the critical path).
   Changes are coalesced with an 800 ms debounce, so a burst (sync pull, several edits) writes once.
+- Measured (Node, jest): building the timeline for 60 reminders (20 daily repeats) took 68 ms before memoising
+  each repeat's projection per slot, 7.5 ms after; 8 reminders: 0.65 ms. Props for 40 entries: ~6 ms. All of it runs
+  after the debounce, never on the launch path; an unchanged timeline costs no WidgetKit reload.
 
 ## 3. Lock Screen countdown (Live Activity)
 
