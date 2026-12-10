@@ -20,6 +20,8 @@ jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanima
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
 
 // React Native Firebase needs native modules; tests talk to these stand-ins (modular API only).
+// Tests run as on a physical phone; diagnostics tests switch this off to check simulators never collect.
+jest.mock('@/services/real-device', () => ({ isRealDevice: jest.fn(() => true) }));
 jest.mock('@react-native-firebase/app', () => ({ getApp: jest.fn(() => ({ name: '[DEFAULT]' })) }));
 jest.mock('@react-native-firebase/crashlytics', () => {
   const instance = { isCrashlyticsCollectionEnabled: false };
