@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import { getSettings, updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
-import { addDays, buildHome, type HomeItem } from '@/domain/home';
+import { addDays, buildHome, openTodayCount, type HomeItem } from '@/domain/home';
 import { shouldShowSignInNudge } from '@/domain/sign-in-nudge';
 import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
@@ -28,6 +28,8 @@ export type HomeViewModel = {
   /** False until the first load resolves, so the empty state never flashes. */
   isLoaded: boolean;
   isEmpty: boolean;
+  /** Today's reminders still to do (overdue, later today, Next up today); done ones never count. */
+  openToday: number;
   subtitle: string;
   onDone: (occId: string, source: HomeActionSource) => void;
   onSnooze: (occId: string, source: HomeActionSource) => void;
@@ -131,6 +133,7 @@ export function useHomeViewModel(): HomeViewModel {
     sections,
     isLoaded,
     isEmpty,
+    openToday: openTodayCount(home, now),
     subtitle,
     onDone,
     onSnooze,

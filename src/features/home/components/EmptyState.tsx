@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
@@ -9,15 +10,21 @@ import { useTheme } from '@/theme';
 
 import { styles } from './EmptyState.styles';
 
-/** Friendly, illustration-free empty Home with a prominent Add. */
-export const EmptyState = memo(({ onAdd }: { onAdd: () => void }) => {
+type EmptyStateProps = {
+  onAdd: () => void;
+  /** The badge's slow idle float, from useIdleFloat. */
+  illustrationStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
+};
+
+/** Friendly empty Home: a floating check badge and a prominent Add. */
+export const EmptyState = memo(({ onAdd, illustrationStyle }: EmptyStateProps) => {
   const t = useT();
   const { colors } = useTheme();
   return (
     <View style={styles.container}>
-      <View style={[styles.badge, { backgroundColor: colors.heroAction }]}>
+      <Animated.View testID="empty-illustration" style={[styles.badge, { backgroundColor: colors.heroAction }, illustrationStyle]}>
         <Icon name="check" size={34} color="onHero" />
-      </View>
+      </Animated.View>
       <Text variant="title" accessibilityRole="header" style={styles.center}>
         {t('home.emptyTitle')}
       </Text>

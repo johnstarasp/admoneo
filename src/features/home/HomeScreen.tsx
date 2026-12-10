@@ -1,5 +1,6 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import type { AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
@@ -7,6 +8,7 @@ import { useT } from '@/i18n';
 import { space, useTheme, NO_SCROLL_BARS } from '@/theme';
 
 import { AddButtonContainer } from './components/AddButtonContainer';
+import { AllClearCelebrationContainer } from './components/AllClearCelebrationContainer';
 import { DiagnosticsConsentCard } from './components/DiagnosticsConsentCard';
 import { EmptyState } from './components/EmptyState';
 import { HomeHeaderContainer } from './components/HomeHeaderContainer';
@@ -36,6 +38,10 @@ type HomeScreenProps = {
   onHeroDone: (occId: string) => void;
   onHeroSnooze: (occId: string) => void;
   onDelete: (item: HomeItem) => void;
+  /** Goes up by one each time completing today's last open reminder should celebrate (0 = never yet). */
+  celebrationKey: number;
+  /** The empty state's illustration float (still when Home is not focused). */
+  emptyIllustrationStyle: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
 };
 
 /** Home: header, optional cards, pinned notes, the Next up hero, then Today / Tomorrow / Later, and the add button. */
@@ -54,6 +60,8 @@ export const HomeScreen = ({
   onHeroDone,
   onHeroSnooze,
   onDelete,
+  celebrationKey,
+  emptyIllustrationStyle,
 }: HomeScreenProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -104,7 +112,7 @@ export const HomeScreen = ({
         getItemType={homeTypeOf}
         extraData={now}
         ListHeaderComponent={header}
-        ListEmptyComponent={isEmpty ? <EmptyState onAdd={addReminder} /> : null}
+        ListEmptyComponent={isEmpty ? <EmptyState onAdd={addReminder} illustrationStyle={emptyIllustrationStyle} /> : null}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingTop: insets.top + space.sm,
@@ -123,6 +131,8 @@ export const HomeScreen = ({
       {isEmpty ? null : (
         <AddButtonContainer onPress={addReminder} style={[styles.fab, { bottom: insets.bottom + space.lg }]} />
       )}
+      {/* Above everything, never taking a touch. */}
+      <AllClearCelebrationContainer runKey={celebrationKey} />
     </View>
   );
 };

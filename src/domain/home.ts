@@ -54,3 +54,10 @@ export function buildHome(items: HomeItem[], now: number): HomeSections {
 
   return { nextUp, today: [...overdue, ...upcomingToday, ...doneToday], tomorrow, later };
 }
+
+/** Today's reminders still to do: overdue, later today, and Next up when it is due today. Done ones never count. */
+export function openTodayCount(home: HomeSections, now: number): number {
+  const open = home.today.filter((i) => i.occurrence.status !== 'done').length;
+  const nextUpToday = home.nextUp !== null && home.nextUp.occurrence.fireAt < addDays(now, 1) ? 1 : 0;
+  return open + nextUpToday;
+}
