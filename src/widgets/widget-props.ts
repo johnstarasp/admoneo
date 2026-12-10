@@ -38,22 +38,22 @@ const row = (r: { reminderId: string; title: string; fireAt: number }, at: numbe
 /** The widget's props for one timeline entry: the state at `at`, in the app's language and clock. */
 export const nextRemindersProps = (state: WidgetState, at: number, locale: WidgetLocale): NextRemindersProps => {
   const { t, uses24h } = locale;
-  const next = state.next ? row(state.next, at, locale) : null;
+  const next = state.next ? row(state.next, at, locale) : undefined;
   const nextToday = state.next !== null && state.upcomingToday.length > 0;
   const countLabel = t('widget.leftToday', { count: state.openToday });
   const onlyOverdue = !nextToday && state.openToday > 0;
   const emptyBody =
-    next !== null
+    next !== undefined
       ? t('widget.nextLater', { when: next.time })
       : t(onlyOverdue ? 'widget.nothingElseToday' : 'widget.nothingLeftToday');
   return {
     light: WIDGET_LIGHT,
     dark: WIDGET_DARK,
     url: next ? next.url : APP_URL,
-    next,
+    ...(next ? { next } : {}),
     nextToday,
     rows: state.upcomingToday.map((r) => row(r, at, locale)),
-    more: state.moreToday > 0 ? t('widget.more', { count: state.moreToday }) : null,
+    ...(state.moreToday > 0 ? { more: t('widget.more', { count: state.moreToday }) } : {}),
     timeWidth: uses24h ? TIME_WIDTH_24H : TIME_WIDTH_12H,
     count: state.openToday,
     countLabel,

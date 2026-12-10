@@ -1,6 +1,8 @@
 import type { LiveActivityFactory, Widget } from 'expo-widgets';
 import { Platform } from 'react-native';
 
+import { registerReminderCountdown } from '@/widgets/reminder-countdown';
+import { registerNextRemindersWidget } from '@/widgets/next-reminders';
 import type { CountdownProps, NextRemindersProps } from '@/widgets/types';
 
 import type { NativeBridge } from './native-bridge';
@@ -10,14 +12,12 @@ export type { NativeBridge, TimelineEntry } from './native-bridge';
 /** ActivityKit needs iOS 16.2 for the start/update API expo-widgets uses. */
 const MIN_LIVE_ACTIVITY_IOS = 16.2;
 
-// Loaded on first use, not at launch: registering hands the layouts (a few KB of text) to the extension.
+// Registered on first use, not at launch: registering hands the layouts (a few KB of text) to the extension.
+// A failure throws to the caller (every caller catches), and the next use tries again.
 let widget: Widget<NextRemindersProps> | null = null;
 let countdown: LiveActivityFactory<CountdownProps> | null = null;
-/* eslint-disable @typescript-eslint/no-require-imports */
-const getWidget = () => (widget ??= require('@/widgets/next-reminders').default as Widget<NextRemindersProps>);
-const getCountdown = () =>
-  (countdown ??= require('@/widgets/reminder-countdown').default as LiveActivityFactory<CountdownProps>);
-/* eslint-enable @typescript-eslint/no-require-imports */
+const getWidget = () => (widget ??= registerNextRemindersWidget());
+const getCountdown = () => (countdown ??= registerReminderCountdown());
 
 const instance = (id: string) => getCountdown().getInstances().find((a) => a.getId() === id) ?? null;
 

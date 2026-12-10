@@ -62,7 +62,6 @@ describe('nextRemindersProps', () => {
     const props = nextRemindersProps(state(), now, en());
     expect(props).toMatchObject({
       url: APP_URL,
-      next: null,
       nextToday: false,
       inline: 'All clear',
       emptyTitle: 'All clear',
@@ -70,8 +69,9 @@ describe('nextRemindersProps', () => {
       emptyIcon: 'checkmark.circle.fill',
       emptyTone: 'tint',
       countLabel: '0 left today',
-      more: null,
     });
+    expect(props).not.toHaveProperty('next');
+    expect(props).not.toHaveProperty('more');
   });
 
   it('names tomorrow’s reminder when nothing is left today', () => {
@@ -107,6 +107,16 @@ describe('nextRemindersProps', () => {
     expect(nextRemindersProps(state({ next: r('x', t(2026, 12, 11, 9)) }), now, el()).emptyBody).toBe(
       'Επόμενο: Αύριο 09:00',
     );
+  });
+
+  it('never holds a null (expo-widgets cannot pass one to native)', () => {
+    const hasNull = (v: unknown): boolean =>
+      v === null || (typeof v === 'object' && Object.values(v as object).some(hasNull));
+    const a = r('a', t(2026, 12, 10, 13));
+    for (const s of [state(), state({ openToday: 2 }), state({ next: a, upcomingToday: [a], moreToday: 3, openToday: 4 })]) {
+      expect(hasNull(nextRemindersProps(s, now, en()))).toBe(false);
+    }
+    expect(hasNull(countdownProps({ title: 'x', fireAt: now + 1 }, now, en()))).toBe(false);
   });
 
   it('escapes ids in links', () => {
