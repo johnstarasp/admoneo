@@ -91,6 +91,31 @@ describe('NextRemindersWidget layout', () => {
   });
 });
 
+describe('fonts', () => {
+  // The PostScript name of each Manrope face and the file that holds it.
+  const FILES: Record<string, string> = {
+    'Manrope-Regular': 'Manrope_400Regular.ttf',
+    'Manrope-Medium': 'Manrope_500Medium.ttf',
+    'Manrope-SemiBold': 'Manrope_600SemiBold.ttf',
+    'Manrope-Bold': 'Manrope_700Bold.ttf',
+    'Manrope-ExtraBold': 'Manrope_800ExtraBold.ttf',
+  };
+  const installed = (
+    (jest.requireActual('../../../app.json') as { expo: { plugins: unknown[] } }).expo.plugins.find(
+      (p) => Array.isArray(p) && p[0] === './plugins/with-widget-fonts.js',
+    ) as [string, { fonts: string[] }]
+  )[1].fonts.map((f) => f.split('/').pop());
+
+  it.each([
+    ['NextRemindersWidget', NextRemindersWidget],
+    ['ReminderCountdownActivity', ReminderCountdownActivity],
+  ])('%s uses only Manrope faces the widget extension has', (_name, layout) => {
+    const faces = String(layout).match(/Manrope-[A-Za-z]+/g) ?? [];
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) expect(installed).toContain(FILES[face]);
+  });
+});
+
 describe('ReminderCountdownActivity layout', () => {
   const layout = evaluate(ReminderCountdownActivity);
   const props: CountdownProps = {

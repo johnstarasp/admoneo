@@ -18,7 +18,7 @@ export const ANDROID_SNAPSHOT_VERSION = 1;
 
 /** Time column width of the Medium widget's rows, for 24-hour ("09:00") and 12-hour ("9:00 AM") times. */
 export const TIME_WIDTH_24H = 42;
-export const TIME_WIDTH_12H = 62;
+export const TIME_WIDTH_12H = 68;
 
 export const WIDGET_LIGHT: WidgetPalette = {
   background: palette.background.light,

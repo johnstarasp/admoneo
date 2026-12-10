@@ -14,6 +14,7 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
   monospacedDigit,
   padding,
   widgetURL,
@@ -35,8 +36,13 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
   const family = environment.widgetFamily ?? 'systemSmall';
   const clear = containerBackground(c.clear, 'widget');
   const fill = frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' });
+  // Words in the app's Manrope (installed in the extension by plugins/with-widget-fonts.js, by PostScript name); times
+  // and counts in SF Rounded with monospaced digits, which keep their width as they change. Literals: this function
+  // runs on its own in the widget extension.
   const type = (size: number, weight: 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy', rounded?: boolean) =>
-    font({ size, weight, design: rounded ? 'rounded' : 'default' });
+    rounded
+      ? font({ size, weight, design: 'rounded' })
+      : font({ family: { regular: 'Manrope-Regular', medium: 'Manrope-Medium', semibold: 'Manrope-SemiBold', bold: 'Manrope-Bold', heavy: 'Manrope-ExtraBold' }[weight], size });
   const tone = props.emptyTone === 'overdue' ? c.overdue : c.tint;
   // Build-time initial props only: their All clear strings are looked up in the widget's Localizable.strings (SwiftUI
   // reads a markdown-enabled Text as a localized key), so the gallery follows the iPhone's language.
@@ -113,6 +119,7 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
               monospacedDigit(),
               foregroundStyle(c.tint),
               lineLimit(1),
+              minimumScaleFactor(0.8),
               frame({ width: props.timeWidth, alignment: 'leading' }),
             ]}>
             {row.time}
@@ -157,10 +164,10 @@ export const NextRemindersWidget = (props: NextRemindersProps, environment: Widg
             {props.nextUpLabel}
           </Text>
         </HStack>
-        <Text modifiers={[type(16, 'bold'), foregroundStyle(c.text), lineLimit(3), padding({ top: 6 })]}>
+        <Text modifiers={[type(15, 'bold'), foregroundStyle(c.text), lineLimit(3), padding({ top: 5 })]}>
           {props.next.title}
         </Text>
-        <Text modifiers={[type(22, 'bold', true), foregroundStyle(c.tint), lineLimit(1), padding({ top: 2 })]}>
+        <Text modifiers={[type(21, 'bold', true), foregroundStyle(c.tint), lineLimit(1), padding({ top: 2 })]}>
           {props.next.time}
         </Text>
         <Spacer minLength={4} />

@@ -41,8 +41,13 @@ export const ReminderCountdownActivity = (
   // size and more room, and may shrink further rather than be cut ("21:57:…"). Literals, not module constants:
   // this function runs on its own in the widget extension.
   const hours = props.fireAt - Date.now() >= 3_600_000;
+  // Words in the app's Manrope (installed in the extension by plugins/with-widget-fonts.js, by PostScript name); times
+  // and counts in SF Rounded with monospaced digits, which keep their width as they change. Literals: this function
+  // runs on its own in the widget extension.
   const type = (size: number, weight: 'medium' | 'semibold' | 'bold', rounded?: boolean) =>
-    font({ size, weight, design: rounded ? 'rounded' : 'default' });
+    rounded
+      ? font({ size, weight, design: 'rounded' })
+      : font({ family: { regular: 'Manrope-Regular', medium: 'Manrope-Medium', semibold: 'Manrope-SemiBold', bold: 'Manrope-Bold', heavy: 'Manrope-ExtraBold' }[weight], size });
   // The running timer is one Text with a small "in" before it ("in 14:17"), so it cannot be read as a clock time.
   // One Text (SwiftUI concatenation), not two views: the timer's view reserves room for its widest value, which would
   // leave a gap between the word and the digits.
