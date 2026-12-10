@@ -1,6 +1,6 @@
 import { occurrenceId } from '../ids';
 import type { HomeItem } from '../home';
-import { buildHistory, HISTORY_RETENTION_DAYS, isPrunable, normalizeForSearch } from '../history';
+import { buildHistory, HISTORY_RETENTION_DAYS, isMissed, isPrunable, normalizeForSearch } from '../history';
 import type { Occurrence } from '../types';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -45,16 +45,38 @@ describe('buildHistory', () => {
     item('e', 'Pending', t(2026, 12, 3, 10), { status: 'pending', completedAt: null }),
   ];
 
-  it('all: non-pending, grouped by day, newest first', () => {
+  it('all: settled and overdue-open, grouped by day, newest first', () => {
     const groups = buildHistory(items, 'all', '', now);
     expect(groups.map((g) => g.dayStart)).toEqual([t(2026, 12, 3), t(2026, 12, 2), t(2026, 12, 1)]);
-    expect(groups.map((g) => g.items.map((i) => i.reminder.id))).toEqual([['d'], ['c', 'b'], ['a']]);
+    expect(groups.map((g) => g.items.map((i) => i.reminder.id))).toEqual([['e', 'd'], ['c', 'b'], ['a']]);
   });
 
-  it('missed filter only returns missed', () => {
+  it('missed filter returns missed repeats and overdue reminders still open', () => {
     const groups = buildHistory(items, 'missed', '', now);
     const all = groups.flatMap((g) => g.items);
-    expect(all.map((i) => i.reminder.id)).toEqual(['b']);
+    expect(all.map((i) => i.reminder.id)).toEqual(['e', 'b']);
+  });
+
+  it('a pending reminder whose time has not come is not in history', () => {
+    const later = item('f', 'Later', t(2026, 12, 3, 15), { status: 'pending', completedAt: null });
+    expect(buildHistory([later], 'all', '', now)).toEqual([]);
+    expect(buildHistory([later], 'missed', '', now)).toEqual([]);
+  });
+
+  it('a snoozed reminder counts as missed only once its snoozed time has passed', () => {
+    const snoozed = item('g', 'Snoozed', t(2026, 12, 3, 11, 50), {
+      status: 'pending', completedAt: null, fireAt: t(2026, 12, 3, 12, 10), snoozeCount: 1,
+    });
+    expect(buildHistory([snoozed], 'missed', '', now)).toEqual([]);
+    expect(buildHistory([snoozed], 'missed', '', t(2026, 12, 3, 12, 20)).flatMap((g) => g.items)).toHaveLength(1);
+  });
+
+  it('isMissed: missed rows and open rows past their time', () => {
+    expect(isMissed(items[1].occurrence, now)).toBe(true);
+    expect(isMissed(items[4].occurrence, now)).toBe(true);
+    expect(isMissed(items[0].occurrence, now)).toBe(false);
+    expect(isMissed(items[2].occurrence, now)).toBe(false);
+    expect(isMissed(items[4].occurrence, t(2026, 12, 3, 9))).toBe(false);
   });
 
   it('done filter only returns done', () => {
