@@ -23,6 +23,7 @@ import { AlertModePickerContainer } from './components/AlertModePickerContainer'
 import { InlineDateTimePicker } from './components/DateTimePicker';
 import { Hint } from './components/Hint';
 import { PrimaryButton } from './components/PrimaryButton';
+import { QuickParseChip } from './components/QuickParseChip';
 import { RepeatPickerContainer } from './components/RepeatPickerContainer';
 import { SectionLabel } from './components/SectionLabel';
 import { SnoozePicker } from './components/SnoozePicker';
@@ -32,6 +33,7 @@ import { topInset } from './edit-navigation';
 import type { Expanded, HeaderSave } from './edit-types';
 import { styles } from './EditReminderScreen.styles';
 import type { EditReminderViewModel } from './use-edit-reminder-view-model';
+import type { QuickParseChipModel } from './use-quick-parse';
 
 type EditReminderScreenProps = {
   vm: EditReminderViewModel;
@@ -49,6 +51,10 @@ type EditReminderScreenProps = {
   bottomOffset: number;
   /** Saved with a permission off: the footer shows Done. */
   showDone: boolean;
+  /** What quick add understood in the title, or null. */
+  quickParse: QuickParseChipModel | null;
+  onQuickParseUse: () => void;
+  onQuickParseDismiss: () => void;
   titleRef: RefObject<ComponentRef<typeof TextInput> | null>;
   noteRef: RefObject<ComponentRef<typeof TextInput> | null>;
   scrollRef: RefObject<ComponentRef<typeof KeyboardAwareScrollView> | null>;
@@ -79,6 +85,9 @@ export const EditReminderScreen = ({
   footerBottomPadding,
   bottomOffset,
   showDone,
+  quickParse,
+  onQuickParseUse,
+  onQuickParseDismiss,
   titleRef,
   noteRef,
   scrollRef,
@@ -152,6 +161,18 @@ export const EditReminderScreen = ({
             style={[typography.body, styles.input, { color: colors.text }, placeholderRoom('body', vm.note)]}
           />
         </Card>
+
+        {quickParse ? (
+          <QuickParseChip
+            summary={quickParse.summary}
+            a11yLabel={quickParse.a11yLabel}
+            segments={quickParse.segments}
+            useLabel={t('edit.quickParse.use')}
+            dismissLabel={t('edit.quickParse.dismiss')}
+            onUse={onQuickParseUse}
+            onDismiss={onQuickParseDismiss}
+          />
+        ) : null}
 
         <SectionLabel>{t('edit.when')}</SectionLabel>
         <TimeChips

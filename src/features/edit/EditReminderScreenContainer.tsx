@@ -12,6 +12,7 @@ import {
 import type { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { QuickParseResult } from '@/domain/quick-parse';
 import type { QuickTimeKey } from '@/domain/quick-times';
 import type { AlertMode } from '@/domain/types';
 import { haptics } from '@/features/shared/haptics';
@@ -32,6 +33,7 @@ import { styles } from './EditReminderScreen.styles';
 import { keyboardBottomOffset, revealOffset } from './scroll-offsets';
 import { useEditReminderViewModel } from './use-edit-reminder-view-model';
 import { useFocusAfterTransition } from './use-focus-after-transition';
+import { useQuickParse } from './use-quick-parse';
 
 /**
  * The add / edit sheet's behaviour: the view model, the discard guard, the date picker (inline on iOS,
@@ -133,7 +135,20 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
     [reveal, sheetNavigation],
   );
 
-  const { selectQuickTime, pickDateTime, onDatePickerOpened, save, setAlertMode } = vm;
+  const { selectQuickTime, pickDateTime, onDatePickerOpened, save, setAlertMode, setTitle, setRepeat } = vm;
+
+  // Quick add: "Call mom tomorrow at 6" → Use fills the time and repeat and keeps "Call mom".
+  const onQuickParse = useCallback(
+    (result: QuickParseResult) => {
+      haptics.light();
+      setShowInlinePicker(false);
+      setTitle(result.title);
+      pickDateTime(result.at);
+      if (result.repeat) setRepeat(result.repeat);
+    },
+    [setTitle, pickDateTime, setRepeat],
+  );
+  const quickParse = useQuickParse({ text: vm.title, now: vm.now, ready: vm.status === 'ready', onUse: onQuickParse });
 
   const onAlertMode = useCallback(
     (mode: AlertMode) => {
@@ -234,6 +249,9 @@ export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminder
       footerBottomPadding={footerBottomPadding}
       bottomOffset={keyboardBottomOffset(footerHeight, footerBottomPadding, !footerEmpty)}
       showDone={savedHint !== null}
+      quickParse={quickParse.chip}
+      onQuickParseUse={quickParse.use}
+      onQuickParseDismiss={quickParse.dismiss}
       titleRef={titleRef}
       noteRef={noteRef}
       scrollRef={scrollRef}

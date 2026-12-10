@@ -473,3 +473,64 @@ describe('EditReminderScreen', () => {
     });
   });
 });
+
+describe('EditReminderScreen quick add', () => {
+  beforeAll(() => initI18n('en'));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
+    jest.clearAllMocks();
+    mockNavigation.listeners = [];
+    Storage.clear();
+    updateSettings({});
+    mockService.create.mockImplementation(async (d) => ({ ok: true, value: makeReminder({ title: d.title }) }));
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  const typeTitle = async (text: string) => {
+    await fireEvent.changeText(screen.getByLabelText(en.edit.what), text);
+    await act(async () => {
+      jest.advanceTimersByTime(150);
+    });
+  };
+
+  it('Use fills the time and strips the understood words from the title', async () => {
+    await renderSheet();
+    await typeTitle('Call mom tomorrow at 6');
+    // Typing alone changes nothing.
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom tomorrow at 6');
+    await fireEvent.press(screen.getByLabelText('Understood: Tomorrow at 18:00. Double-tap to use.'));
+
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom');
+    expect(screen.getByText('Add · 18:00 tomorrow')).toBeTruthy();
+    expect(screen.queryByTestId('quick-parse-chip')).toBeNull();
+    await fireEvent.press(screen.getByText('Add · 18:00 tomorrow'));
+    await waitFor(() =>
+      expect(mockService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Call mom',
+          schedule: { type: 'once', dueAt: new Date(2026, 11, 4, 18, 0).getTime() },
+        }),
+      ),
+    );
+  });
+
+  it('Use fills a repeat', async () => {
+    await renderSheet();
+    await typeTitle('Vitamins every day 9am');
+    await fireEvent.press(screen.getByText(en.edit.quickParse.use));
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Vitamins');
+    expect(screen.getByText('Every day')).toBeTruthy();
+    expect(screen.getByText('Add · 09:00, every day')).toBeTruthy();
+  });
+
+  it('× hides the suggestion and leaves the form alone', async () => {
+    await renderSheet();
+    await typeTitle('Call mom tomorrow at 6');
+    await fireEvent.press(screen.getByLabelText(en.edit.quickParse.dismiss));
+    expect(screen.queryByTestId('quick-parse-chip')).toBeNull();
+    expect(screen.getByLabelText(en.edit.what).props.value).toBe('Call mom tomorrow at 6');
+    expect(screen.getByText(en.actions.add)).toBeTruthy();
+  });
+});
