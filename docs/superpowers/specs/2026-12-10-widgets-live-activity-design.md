@@ -18,7 +18,7 @@ hand-written native code: everything native comes from the `expo-widgets` config
 | Live Activity | Yes: `createLiveActivity(name, layout)` with `banner`, `compactLeading/Trailing`, `minimal`, `expanded*`; `start(props, url, staleDate)`, `getInstances()`, `update`, `end(dismissalPolicy)`; `environment.isStale` | Built as specified |
 | Live Activity without push | Plugin sets `NSSupportsLiveActivities = true`; `enablePushNotifications` defaults to false | No push entitlement, no server |
 | Live countdown without updates | `@expo/ui` `Text` `timerInterval` (SwiftUI `Text(timerInterval:countsDown:)`) | Counts down on its own, stops at 0:00 |
-| Ending without the app | Not possible without push. The system ends an activity after 8 h at most | At its time the activity turns "It's time" (via `staleDate` = reminder time → `isStale`); the app ends it the next time it runs (any launch, resume, Done/Snooze from the notification) |
+| Ending without the app | Not possible without push (APNs `end` event) or native code. `end(after(date))` would keep it on the Lock Screen but removes it from the Dynamic Island at once. The system ends an activity after 8 h at most | Ended at 0:00 whenever the app runs then: a timer while the app is open, any notification shown in the app, and at once on launch / resume / Done or Snooze from the notification if past its time. In the background the activity stays until the app runs; `staleDate` = reminder time asks iOS to redraw it as "It's time" |
 | Starting from the background | ActivityKit refuses `Activity.request` once the app is in the background (no push-to-start without push) | The automatic start runs when the app turns **inactive** (the moment you swipe home, lock the phone or open the app switcher), and again on `background` in case `inactive` was skipped; a refused start is ignored |
 | Props with `null` | Native takes props as `[String: Any]`; a `null` value throws ("Exception in HostFunction"). Found on the simulator: a module-level `createWidget` with a null prop crashed the app at launch (module-load errors are fatal in release) | Props never hold `null` (absent = missing key; unit-tested); registration is a function called lazily from caught paths, never at module load |
 | Live Activity colour scheme | `environment.colorScheme` is read from the widget configuration, not the view, so it is always `light` (verified: a dark-mode Lock Screen still got the light colours) | The banner keeps the **system** background (adapts by itself), system primary/secondary text and one accent (brand violet `#9572CC`) readable on both; the Dynamic Island always uses the dark palette |
@@ -84,11 +84,15 @@ current language (EN/EL, `i18n/locales/*.json`), times formatted with the app's 
   is on (default on), and Home's Next up is due within 60 minutes.
 - One at a time: starting replaces the current one. A running manual countdown is never replaced by an automatic
   one; a running automatic one is replaced when a sooner reminder becomes the automatic target.
-- Ends (`immediate`) when its occurrence is done, skipped or deleted, the reminder is deleted/stopped, or it is
-  more than 5 minutes past its time when the app runs. Snoozed: ends, and restarts for the new time when the
+- Ends (`immediate`) when its occurrence is done, skipped or deleted, the reminder is deleted/stopped, or its time
+  has come (0:00) when the app runs. Snoozed: ends, and restarts for the new time when the
   automatic rule applies. Title edited: updated in place. Switching the setting off ends an automatic one.
 - The current activity (id, reminder, occurrence, time, origin, title) is kept in the kv store and checked against
   `getInstances()` at launch, so a swipe-away by the user or the system's 8 h limit is noticed; strays are ended.
+- **Stop countdown** and a swipe-away are dismissals of that moment (`occurrenceId@fireAt`), kept in the kv store:
+  it never starts again by itself (leaving the app, resume, launch, sync). A snooze or the next occurrence of a
+  repeat is a new moment and starts normally; "Countdown on Lock Screen" starts it again by hand. Past moments are
+  dropped, at most 20 kept.
 
 Headings ("NEXT UP", "TODAY", "REMINDER") are uppercased in the app with its own `uppercase` helper: SwiftUI's
 `textCase` keeps Greek accents ("ΕΠΌΜΕΝΟ"), which Greek capitals drop ("ΕΠΟΜΕΝΟ").
@@ -97,9 +101,9 @@ Headings ("NEXT UP", "TODAY", "REMINDER") are uppercased in the app with its own
 
 1. Done on the widget: notification reminders only, applied to the database at the next app launch/foreground (§7.5). 2. Manrope for words, SF Rounded for times and numbers. 3. iOS only.
 4. Manual start lives on the detail screen as an action button (no actions sheet exists for reminders).
-5. Auto window 60 min, end grace 5 min, timeline horizon 48 h / 40 entries, debounce 800 ms.
+5. Auto window 60 min, ended at 0:00, timeline horizon 48 h / 40 entries, debounce 800 ms.
 6. Count "left today" = Home's rule (includes overdue). 7. Widget background = the app's lavender/dark surface.
-8. A countdown the user swipes away is not restarted automatically for the same occurrence.
+8. A countdown the user swipes away or stops is not restarted automatically for the same occurrence and time.
 
 ## 5. Privacy and analytics
 

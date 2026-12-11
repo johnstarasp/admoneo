@@ -69,7 +69,7 @@ describe('ReminderDetailScreen', () => {
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
     jest.clearAllMocks();
-    setCountdownState({ current: null, dismissedKey: null });
+    setCountdownState({ current: null, dismissed: [] });
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
     mockService.get.mockResolvedValue(repeat);
     mockNotes.getNote.mockResolvedValue(null);

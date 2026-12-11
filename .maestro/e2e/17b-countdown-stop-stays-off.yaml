@@ -1,0 +1,75 @@
+appId: com.johnstarasp.reminderapp
+name: Lock Screen countdown - a stopped countdown stays off through background, foreground and leaving again
+# iOS only. Precondition: 17-lock-screen-countdown (the "Pick up the parcel" countdown runs; "Call mom about the
+# weekend" is Next up within the hour, so leaving the app starts its countdown by itself). Stops both, then leaves
+# and comes back twice. Leaves the phone locked: the caller screenshots the Lock Screen, which must show no countdown.
+---
+# iOS asks under the first countdown on the Lock Screen (a system prompt).
+- tapOn:
+    text: "Allow"
+    optional: true
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+# Stop the manual one.
+- scrollUntilVisible:
+    element: "Pick up the parcel.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Pick up the parcel.*"
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+# (Already stopped when this flow is run again.)
+- runFlow:
+    when:
+      visible: "Stop countdown"
+    commands:
+      - tapOn:
+          id: "detail-countdown"
+- extendedWaitUntil:
+    visible: "Countdown on Lock Screen"
+    timeout: 5000
+- runFlow: sub/go-back.yaml
+# Leaving the app starts Next up's countdown by itself; come back and stop it too.
+- pressKey: Home
+- launchApp:
+    stopApp: false # back to the foreground, not a relaunch
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Call mom about the weekend.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ".*Call mom about the weekend.*"
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Stop countdown"
+- takeScreenshot: 17b-auto-started-on-leave
+- tapOn:
+    id: "detail-countdown"
+- extendedWaitUntil:
+    visible: "Countdown on Lock Screen"
+    timeout: 5000
+# The bug: leaving and coming back brought it back. Now it stays off.
+- pressKey: Home
+- launchApp:
+    stopApp: false # back to the foreground, not a relaunch
+- extendedWaitUntil:
+    visible: "Countdown on Lock Screen"
+    timeout: 10000
+- takeScreenshot: 17b-still-off-after-background
+# A relaunch reads the dismissals back from storage.
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- pressKey: Home
+- pressKey: Lock

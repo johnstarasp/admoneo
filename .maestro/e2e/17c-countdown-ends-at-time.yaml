@@ -1,0 +1,62 @@
+appId: com.johnstarasp.reminderapp
+name: Lock Screen countdown - ends when its reminder's time comes (app open)
+# iOS only. Any state with the app launched once. Adds "Stretch break" two minutes ahead, starts its countdown and
+# keeps the reminder open past its time: the countdown ends at 0:00 (the action reads "Countdown on Lock Screen"
+# again, or disappears with nothing ahead). Leaves the phone locked: the caller screenshots the Lock Screen, which
+# must show no countdown for it. Takes about three minutes.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- inputText: "Stretch break in 2 minutes"
+- extendedWaitUntil:
+    visible: "Understood: .*"
+    timeout: 3000
+- runFlow: sub/dismiss-keyboard.yaml
+- waitForAnimationToEnd
+- tapOn: "Understood: .*"
+- extendedWaitUntil:
+    visible: "Add · .*"
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Notification"
+- tapOn: "Add · .*"
+- runFlow: sub/allow-prompts.yaml
+- runFlow: sub/dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    notVisible: "New reminder"
+    timeout: 5000
+- scrollUntilVisible:
+    element: ".*Stretch break.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ".*Stretch break.*"
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "detail-countdown"
+- extendedWaitUntil:
+    visible: "Stop countdown"
+    timeout: 5000
+- takeScreenshot: 17c-running
+# Its time passes with the app open: the countdown ends by itself.
+- extendedWaitUntil:
+    notVisible: "Stop countdown"
+    timeout: 200000
+- takeScreenshot: 17c-ended
+- pressKey: Home
+- pressKey: Lock

@@ -113,14 +113,61 @@ describe('LockScreenCountdown', () => {
     expect(getCountdownState().current).toBeNull();
   });
 
-  it('stops on request without counting it as a dismissal', async () => {
+  it('does not bring back a countdown stopped in the app: not on leaving, coming back, a change or a restart', async () => {
+    const countdown = make();
+    const items = [item('a', NOW + 30 * MIN)];
+    await countdown.evaluate('leave', items);
+    await countdown.stop();
+    expect(fake.running.size).toBe(0);
+    for (const trigger of ['leave', 'resume', 'change', 'leave'] as const) await countdown.evaluate(trigger, items);
+    expect(fake.running.size).toBe(0);
+    // A relaunch reads the dismissal back from storage.
+    resetCountdownStateCache();
+    await make().evaluate('leave', items);
+    expect(fake.running.size).toBe(0);
+  });
+
+  it('stops a manual one for good too, yet starts it again when asked by hand', async () => {
     const countdown = make();
     const items = [item('a', NOW + 30 * MIN)];
     await countdown.startFor('a', items);
     await countdown.stop();
-    expect(fake.running.size).toBe(0);
     await countdown.evaluate('leave', items);
-    expect(fake.running.size).toBe(1);
+    expect(fake.running.size).toBe(0);
+    expect(await countdown.startFor('a', items)).toBe(true);
+    expect(getCountdownState().dismissed).toEqual([]);
+    await countdown.stop();
+    await countdown.evaluate('leave', items);
+    expect(fake.running.size).toBe(0);
+  });
+
+  it('starts by itself again for a stopped reminder once it is snoozed, or for its next occurrence', async () => {
+    const countdown = make();
+    await countdown.evaluate('leave', [item('a', NOW + 30 * MIN)]);
+    await countdown.stop();
+    await countdown.evaluate('leave', [item('a', NOW + 30 * MIN, { fireAt: NOW + 40 * MIN, snoozeCount: 1 })]);
+    expect([...fake.running.values()].map((a) => a.props.fireAt)).toEqual([NOW + 40 * MIN]);
+  });
+
+  it('forgets stopped moments once they are past', async () => {
+    const countdown = make();
+    await countdown.evaluate('leave', [item('a', NOW + 30 * MIN)]);
+    await countdown.stop();
+    expect(getCountdownState().dismissed).toHaveLength(1);
+    now = NOW + 31 * MIN;
+    await countdown.evaluate('resume', []);
+    expect(getCountdownState().dismissed).toEqual([]);
+  });
+
+  it('ends a countdown at 0:00 when the app runs then', async () => {
+    const countdown = make();
+    const items = [item('a', NOW + 30 * MIN)];
+    await countdown.evaluate('leave', items);
+    expect(countdown.endsAt()).toBe(NOW + 30 * MIN);
+    now = NOW + 30 * MIN;
+    await countdown.evaluate('change', items);
+    expect(fake.running.size).toBe(0);
+    expect(countdown.endsAt()).toBeNull();
   });
 
   it('retitles a renamed reminder in place', async () => {
