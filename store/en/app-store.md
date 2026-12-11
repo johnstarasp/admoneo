@@ -7,8 +7,8 @@ Contact: see the support URL.
 ---
 name: Admoneo
 subtitle: Reminders, alarms and notes
-promotional_text: Reminders that ring like a real alarm, plus notes and checklists in one calm app. Works offline, with no account and no ads.
-keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo
+promotional_text: New: widgets for your Home Screen and Lock Screen, and a live countdown to your next reminder. Plus alarms that really ring, notes and checklists.
+keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo,widget
 support_url: https://johnstarasp.github.io/admoneo/
 privacy_url: https://johnstarasp.github.io/admoneo/privacy/
 description: |
@@ -25,6 +25,9 @@ description: |
 
   SEE WHAT'S NEXT
   Home shows what's next, then Today, Tomorrow and Later, with your pinned notes on top. Mark a reminder done with one tap or a swipe. Admoneo also counts how often you snoozed it.
+
+  WIDGETS AND LOCK SCREEN
+  See your next reminders on the Home Screen and the Lock Screen, and tick one off right from the widget. Follow a live countdown to your next reminder on the Lock Screen and in the Dynamic Island.
 
   HISTORY
   Look back over the last 90 days: what you did, what you missed, and what you skipped. Search and filter to find a reminder fast.
