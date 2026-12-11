@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { radii, space } from '@/theme';
 
 export const styles = StyleSheet.create({
-  container: { alignItems: 'center', paddingTop: space.xxl * 2, paddingHorizontal: space.xl, gap: space.md },
+  container: { alignItems: 'center', paddingTop: space.xl, paddingHorizontal: space.xl, gap: space.md },
   /** Large text: less room above, so the title and Add still fit a small phone's first screen. */
   largeText: { paddingTop: space.lg },
   compact: { paddingTop: space.sm },

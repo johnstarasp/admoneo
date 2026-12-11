@@ -3,7 +3,7 @@ import Svg, { Circle, Defs, G, Path, Rect } from 'react-native-svg';
 
 import { GRADIENT_FILL, GRADIENT_ID, ILLUSTRATION_VIEWBOX } from './constants';
 import { HeroGradient } from './HeroGradient';
-import { IllustrationBackdrop } from './IllustrationBackdrop';
+import { GroundShadow } from './GroundShadow';
 import { PENCIL_POINT, PENCIL_WOOD } from './paths';
 import { Sparkle } from './Sparkle';
 import type { IllustrationProps } from './types';
@@ -14,7 +14,7 @@ export const NoNotesIllustration = memo(({ colors, size }: IllustrationProps) =>
     <Defs>
       <HeroGradient id={GRADIENT_ID.noNotes} colors={colors} />
     </Defs>
-    <IllustrationBackdrop colors={colors} />
+    <GroundShadow colors={colors} />
     <Rect
       x={38}
       y={40}

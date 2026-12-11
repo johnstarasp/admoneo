@@ -14,7 +14,7 @@ import {
   ILLUSTRATION_VIEWBOX,
 } from './constants';
 import { HeroGradient } from './HeroGradient';
-import { IllustrationBackdrop } from './IllustrationBackdrop';
+import { GroundShadow } from './GroundShadow';
 import { crescentPath } from './paths';
 import { Sparkle } from './Sparkle';
 import type { IllustrationProps } from './types';
@@ -25,18 +25,18 @@ export const AllClearIllustration = memo(({ colors, size }: IllustrationProps) =
     <Defs>
       <HeroGradient id={GRADIENT_ID.allClear} colors={colors} span={BELL_GRADIENT} />
     </Defs>
-    <IllustrationBackdrop colors={colors} />
+    <GroundShadow colors={colors} />
     <G transform={BELL_PLACE}>
       {EARS.map((d) => (
         <Path key={d} d={d} fill={colors.ear} />
       ))}
       {/* The dome and knob cut a gap into the ears, as in the logo. */}
-      <Path d={BELL} fill={colors.disc} stroke={colors.disc} strokeWidth={BELL_GAP_STROKE} strokeLinejoin="round" />
-      <Path d={KNOB} fill={colors.disc} stroke={colors.disc} strokeWidth={BELL_GAP_STROKE} strokeLinejoin="round" />
+      <Path d={BELL} fill={colors.cutout} stroke={colors.cutout} strokeWidth={BELL_GAP_STROKE} strokeLinejoin="round" />
+      <Path d={KNOB} fill={colors.cutout} stroke={colors.cutout} strokeWidth={BELL_GAP_STROKE} strokeLinejoin="round" />
       <Path d={BELL} fill={GRADIENT_FILL.allClear} />
       <Path d={KNOB} fill={GRADIENT_FILL.allClear} />
       <Path d={CLAPPER} fill={GRADIENT_FILL.allClear} />
-      <Circle cx={BADGE.cx} cy={BADGE.cy} r={BELL_BADGE_GAP_R} fill={colors.disc} />
+      <Circle cx={BADGE.cx} cy={BADGE.cy} r={BELL_BADGE_GAP_R} fill={colors.cutout} />
       <Circle cx={BADGE.cx} cy={BADGE.cy} r={BADGE.r} fill={colors.mark} />
       <Path
         d={CHECK}

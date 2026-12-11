@@ -121,13 +121,13 @@ export const brand = {
 } as const;
 
 /**
- * Empty-state illustrations: flat shapes on a soft lavender disc, the brand gradient on the hero shape. Each pair
- * keeps the shapes apart from the disc and from each other in its scheme (white paper on lavender in light, lifted
- * violet paper on a deep disc in dark).
+ * Empty-state illustrations: flat shapes straight on the screen background (no backdrop), the brand gradient on the
+ * hero shape. Each pair keeps the shapes apart from the screen and from each other in its scheme (white paper with a
+ * lavender edge in light, lifted violet paper in dark).
  */
 export const illustration = {
-  /** The round disc behind each illustration. */
-  disc: { light: '#E9E8FF', dark: '#211E3A' },
+  /** The screen background (palette.background), for the gaps one shape cuts into another (as in the logo). */
+  cutout: { light: palette.background.light, dark: palette.background.iosDark },
   /** The hero shape's gradient (the bell, the lens ring, the pencil, a lid, a tag). */
   gradientStart: { light: '#9AA8FC', dark: '#8C9BFA' },
   gradientEnd: { light: '#C67EE1', dark: '#B474DB' },

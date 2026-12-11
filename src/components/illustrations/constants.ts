@@ -1,17 +1,20 @@
 /** Every illustration is drawn in this box; the Svg scales it to the size it is given. */
 export const ILLUSTRATION_VIEWBOX = '0 0 160 160';
 
-/** Illustration size in points at default text sizes. */
-export const ILLUSTRATION_SIZE = 152;
+/**
+ * Illustration width as a share of the window, and its cap, in points: big at default text (about 250 pt on a
+ * 6.3-inch phone, 230 on an iPhone SE).
+ */
+export const ILLUSTRATION_SHARE = 0.62;
+export const ILLUSTRATION_MAX = 260;
 /** At large text (iOS accessibility sizes / Android 1.5× and up) the text needs the room: a smaller drawing. */
-export const ILLUSTRATION_SIZE_LARGE_TEXT = 112;
-/** Large text on a short screen (iPhone SE class): smaller still, so the title and action stay on the first screen. */
-export const ILLUSTRATION_SIZE_TIGHT = 84;
+export const ILLUSTRATION_SHARE_LARGE_TEXT = 0.45;
+export const ILLUSTRATION_MAX_LARGE_TEXT = 190;
+/** Large text on a short screen (iPhone SE class): smaller still, so the title stays on the first screen. */
+export const ILLUSTRATION_SIZE_TIGHT = 120;
 /** A window shorter than this, in points, counts as a short screen (iPhone SE: 667). */
 export const SHORT_SCREEN_HEIGHT = 700;
 
-/** The disc behind every illustration, in the 160 box. */
-export const DISC = { cx: 80, cy: 82, r: 60 } as const;
 /** The soft ground shadow under the shapes. */
 export const GROUND = { cx: 80, cy: 134, rx: 34, ry: 4 } as const;
 
@@ -35,7 +38,7 @@ export const GRADIENT_FILL = {
   noCategories: `url(#${GRADIENT_ID.noCategories})`,
 } as const;
 
-/** The brand bell (assets/brand) placed in the 160 box: centred on the disc, about 90 points wide. */
+/** The brand bell (assets/brand) placed in the 160 box: centred, about 90 units wide. */
 export const BELL_PLACE = 'translate(80 86) scale(0.205) translate(-405 -389)';
 /** The gap the dome cuts into the ears, and the badge into the dome, in bell units (as the logo's masks). */
 export const BELL_GAP_STROKE = 52;

@@ -3,7 +3,7 @@ import Svg, { Circle, Defs, Path, Rect } from 'react-native-svg';
 
 import { CALENDAR_CELL_XS, CALENDAR_CELL_YS, GRADIENT_FILL, GRADIENT_ID, ILLUSTRATION_VIEWBOX } from './constants';
 import { HeroGradient } from './HeroGradient';
-import { IllustrationBackdrop } from './IllustrationBackdrop';
+import { GroundShadow } from './GroundShadow';
 import { CALENDAR_HEADER, CLOCK_HANDS } from './paths';
 import { Sparkle } from './Sparkle';
 import type { IllustrationProps } from './types';
@@ -14,7 +14,7 @@ export const NoHistoryIllustration = memo(({ colors, size }: IllustrationProps) 
     <Defs>
       <HeroGradient id={GRADIENT_ID.noHistory} colors={colors} />
     </Defs>
-    <IllustrationBackdrop colors={colors} />
+    <GroundShadow colors={colors} />
     <Rect x={34} y={40} width={74} height={82} rx={12} fill={colors.paper} stroke={colors.paperEdge} strokeWidth={2} />
     <Path d={CALENDAR_HEADER} fill={GRADIENT_FILL.noHistory} />
     <Rect x={50} y={32} width={7} height={16} rx={3.5} fill={colors.accent} />
@@ -32,7 +32,7 @@ export const NoHistoryIllustration = memo(({ colors, size }: IllustrationProps) 
         />
       )),
     )}
-    <Circle cx={108} cy={104} r={28} fill={colors.disc} />
+    <Circle cx={108} cy={104} r={28} fill={colors.cutout} />
     <Circle cx={108} cy={104} r={22} fill={colors.paper} stroke={GRADIENT_FILL.noHistory} strokeWidth={6} />
     <Path d={CLOCK_HANDS} fill="none" stroke={colors.accent} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
     <Circle cx={108} cy={104} r={3} fill={colors.accent} />

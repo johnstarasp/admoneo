@@ -1,15 +1,10 @@
 import { render, screen } from '@testing-library/react-native';
 import type { ReactTestRendererJSON } from 'react-test-renderer';
 
-import { illustrationColors, ThemeProvider } from '@/theme';
+import { getColors, illustrationColors, ThemeProvider } from '@/theme';
 import { illustration } from '@/theme/palette';
 
-import {
-  ILLUSTRATION_SIZE,
-  ILLUSTRATION_SIZE_LARGE_TEXT,
-  ILLUSTRATION_SIZE_TIGHT,
-  SHORT_SCREEN_HEIGHT,
-} from '../constants';
+import { ILLUSTRATION_MAX, ILLUSTRATION_SIZE_TIGHT, SHORT_SCREEN_HEIGHT } from '../constants';
 import { EmptyIllustration } from '../EmptyIllustration';
 import { illustrationSize } from '../illustration-size';
 import { ILLUSTRATIONS } from '../registry';
@@ -75,25 +70,26 @@ describe('illustrationColors', () => {
     expect(illustrationColors('light')).toBe(light);
   });
 
-  it('keeps the paper apart from the disc it sits on in both schemes', () => {
+  it('has no backdrop: the cut-out gaps are the screen background, and the paper stands apart from it', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const c = illustrationColors(scheme);
-      expect(c.paper).not.toBe(c.disc);
+      expect(c.cutout).toBe(getColors(scheme, { platform: 'ios', highContrast: false }).background);
+      expect(c.paper).not.toBe(c.cutout);
       expect(c.paperEdge).not.toBe(c.paper);
     }
   });
 });
 
 describe('illustrationSize', () => {
-  it('is full size at default and enlarged text', () => {
-    expect(illustrationSize(1, 667)).toBe(ILLUSTRATION_SIZE);
-    expect(illustrationSize(1.3, 667)).toBe(ILLUSTRATION_SIZE);
+  it('is big at default and enlarged text: about 60% of the width, capped', () => {
+    expect(illustrationSize(1, 402, 874)).toBe(249);
+    expect(illustrationSize(1.3, 375, 667)).toBe(233);
+    expect(illustrationSize(1, 1024, 1366)).toBe(ILLUSTRATION_MAX);
   });
 
   it('shrinks at large text, and more on a short screen', () => {
-    expect(illustrationSize(1.5, 844)).toBe(ILLUSTRATION_SIZE_LARGE_TEXT);
-    expect(illustrationSize(2, SHORT_SCREEN_HEIGHT - 33)).toBe(ILLUSTRATION_SIZE_TIGHT);
-    expect(ILLUSTRATION_SIZE_TIGHT).toBeLessThan(ILLUSTRATION_SIZE_LARGE_TEXT);
+    expect(illustrationSize(1.5, 402, 874)).toBe(181);
+    expect(illustrationSize(2, 375, SHORT_SCREEN_HEIGHT - 33)).toBe(ILLUSTRATION_SIZE_TIGHT);
   });
 });
 
@@ -105,7 +101,7 @@ describe('EmptyIllustration', () => {
     const frame = screen.getByTestId('empty-illustration', { includeHiddenElements: true });
     expect(frame.props.accessibilityElementsHidden).toBe(true);
     expect(frame.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(svgWidth()).toBe(ILLUSTRATION_SIZE);
+    expect(svgWidth()).toBe(242);
   });
 
   it('draws smaller at large text on a small phone', async () => {

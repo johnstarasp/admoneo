@@ -61,13 +61,15 @@ jest.mock('../components/ReminderRowContainer', () => {
 
 // The default test window has fontScale 2 (large text); a test may set the default text size instead.
 let mockFontScale: number | null = null;
+let mockWindowHeight: number | null = null;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
   const actual = jest.requireActual('react-native/Libraries/Utilities/useWindowDimensions').default;
   return {
     __esModule: true,
     default: () => {
       const dims = actual();
-      return mockFontScale === null ? dims : { ...dims, fontScale: mockFontScale };
+      const scaled = mockFontScale === null ? dims : { ...dims, fontScale: mockFontScale };
+      return mockWindowHeight === null ? scaled : { ...scaled, height: mockWindowHeight };
     },
   };
 });
@@ -239,12 +241,26 @@ describe('HomeScreen', () => {
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.lg);
     });
 
+    it('large text on a short screen (iPhone SE): no illustration even without the card, so Add fits', async () => {
+      mockWindowHeight = 667;
+      try {
+        await renderHome();
+        await fireEvent.press(await screen.findByRole('button', { name: en.consent.no }));
+        expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
+        expect(screen.getByLabelText(en.a11y.addReminder)).toBeTruthy();
+        expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
+        expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
+      } finally {
+        mockWindowHeight = null;
+      }
+    });
+
     it('default text: the empty state under the card keeps its illustration and room', async () => {
       mockFontScale = 1;
       await renderHome();
       await screen.findByText(en.consent.title);
       expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
-      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xl);
     });
 
     it.each(['granted', 'denied'] as const)('is not shown once the answer is %s', async (consent) => {
