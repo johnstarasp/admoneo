@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ILLUSTRATION_SIZE_TIGHT } from '@/components/illustrations/constants';
 import { getHeaderMarkRect, NO_RECT, setHeaderMarkRect } from '@/components/launch/launch-store';
 import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
@@ -14,7 +15,6 @@ import { loggedEvents } from '@test/support/analytics-guard';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HomeScreenContainer as HomeScreen } from '../HomeScreenContainer';
-import { ILLUSTRATION_SIZE_HOME_TIGHT } from '@/components/illustrations/constants';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
@@ -242,7 +242,7 @@ describe('HomeScreen', () => {
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.lg);
     });
 
-    it('large text on a short screen (iPhone SE): a small illustration without the card, tighter so Add fits', async () => {
+    it('large text on a short screen (iPhone SE): the illustration bigger than the tight size and no description, so Add fits', async () => {
       mockWindowHeight = 667;
       try {
         await renderHome();
@@ -250,8 +250,9 @@ describe('HomeScreen', () => {
         expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
         expect(screen.getByLabelText(en.a11y.addReminder)).toBeTruthy();
         const illustration = screen.getByTestId('empty-illustration', { includeHiddenElements: true });
-        expect(StyleSheet.flatten(illustration.props.style).width).toBe(ILLUSTRATION_SIZE_HOME_TIGHT);
+        expect(StyleSheet.flatten(illustration.props.style).width).toBeGreaterThan(ILLUSTRATION_SIZE_TIGHT);
         expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xs);
+        expect(screen.queryByText(en.home.emptyBody)).toBeNull();
       } finally {
         mockWindowHeight = null;
       }

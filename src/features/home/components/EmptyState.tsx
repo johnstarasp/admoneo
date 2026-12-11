@@ -4,8 +4,7 @@ import type { AnimatedStyle } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
 import { EmptyIllustration } from '@/components/illustrations/EmptyIllustration';
-import { ILLUSTRATION_SIZE_HOME_TIGHT } from '@/components/illustrations/constants';
-import { isShortScreen } from '@/components/illustrations/illustration-size';
+import { isShortScreen, largeTextIllustrationSize } from '@/components/illustrations/illustration-size';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
@@ -22,7 +21,8 @@ type EmptyStateProps = {
    * A card shows above (the consent ask, the sign-in nudge). At large text the state then starts right under it and
    * leaves out the illustration, so "All clear" is still on a small phone's first screen. Default text sizes keep the layout.
    * Without a card, large text starts the state higher (and the illustration draws smaller), so Add stays on screen
-   * too; on a short screen (iPhone SE) large text draws it small and tightens the spacing, so the title and Add fit.
+   * too; on a short screen (iPhone SE) large text keeps the drawing at its large-text size and leaves out the
+   * description (the title and Add say enough), so the title and Add fit.
    */
   compact?: boolean;
 };
@@ -32,7 +32,7 @@ export const EmptyState = memo(({ onAdd, illustrationStyle, compact = false }: E
   const t = useT();
   const { colors } = useTheme();
   const { isLarge } = useTextScale();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const hidden = isLarge && compact;
   const small = isLarge && !compact && isShortScreen(height);
   return (
@@ -40,18 +40,16 @@ export const EmptyState = memo(({ onAdd, illustrationStyle, compact = false }: E
       testID="home-empty-state"
       style={[styles.container, isLarge && styles.largeText, hidden && styles.compact, small && styles.small]}>
       {hidden ? null : (
-        <EmptyIllustration
-          kind="allClear"
-          floatStyle={illustrationStyle}
-          size={small ? ILLUSTRATION_SIZE_HOME_TIGHT : undefined}
-        />
+        <EmptyIllustration kind="allClear" floatStyle={illustrationStyle} size={small ? largeTextIllustrationSize(width) : undefined} />
       )}
       <Text variant="title" accessibilityRole="header" style={styles.center}>
         {t('home.emptyTitle')}
       </Text>
-      <Text color="textMuted" style={[styles.center, styles.body]}>
-        {t('home.emptyBody')}
-      </Text>
+      {small ? null : (
+        <Text color="textMuted" style={[styles.center, styles.body]}>
+          {t('home.emptyBody')}
+        </Text>
+      )}
       <Pressable
         onPress={onAdd}
         accessibilityLabel={t('a11y.addReminder')}
