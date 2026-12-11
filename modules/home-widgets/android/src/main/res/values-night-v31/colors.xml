@@ -5,5 +5,5 @@
   <color name="hw_on_surface">@android:color/system_neutral1_50</color>
   <color name="hw_on_surface_variant">@android:color/system_neutral2_200</color>
   <color name="hw_accent">@android:color/system_accent1_200</color>
-  <color name="hw_overdue">#FF453A</color>
+  <color name="hw_overdue">#F7859B</color>
 </resources>

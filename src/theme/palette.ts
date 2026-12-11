@@ -80,16 +80,19 @@ export const palette: PaletteValues = {
   onHero: { light: ink, dark: '#E6E6FF' },
   onHeroMuted: { light: inkSoft, dark: '#C9C6F2' },
   heroAction: { light: '#E6E6FF', dark: '#48438A' },
-  /** White onTint sits on alarm-filled swipe actions: systemRed (3.6:1) fails, so the text-safe red. */
-  alarm: { light: '#D70015', dark: '#FF453A' },
-  overdue: { light: '#D70015', dark: '#FF453A' },
+  /**
+   * White onTint sits on alarm-filled swipe actions: systemRed (3.6:1) fails, so the text-safe red. Dark uses a soft
+   * rose instead of systemRed's orange-red, so it sits with the periwinkle palette (ink on it 7.1:1, on cards 7.1:1).
+   */
+  alarm: { light: '#D70015', dark: '#F7859B' },
+  overdue: { light: '#D70015', dark: '#F7859B' },
   notification: { light: '#5B4E9E', dark: '#A9A4F0' },
   repeat: { light: '#8E5BB8', dark: '#D2B0E6' },
   done: { light: '#6A5ACD', dark: '#9D97F0' },
   background: { light: '#F5F5FF', iosDark: '#0F0E17', androidDark: '#0F0E17' },
   card: { light: '#FFFFFF', iosDark: '#1D1B29', androidDark: '#1D1B29' },
   cardPressed: { light: '#E6E6FF', iosDark: '#2A2740', androidDark: '#2A2740' },
-  chipAlarmBg: { light: '#FFE5E3', dark: '#3D1B19' },
+  chipAlarmBg: { light: '#FFE5E3', dark: '#3A1D2C' },
   chipNotificationBg: { light: '#E6E6FF', dark: '#2A2750' },
   chipRepeatBg: { light: '#EFE3F7', dark: '#36264A' },
   searchField: { ios: { light: '#FFFFFF', dark: '#2A2740' }, android: { light: '#E6E6FF', dark: '#2A2740' } },
