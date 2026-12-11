@@ -1,0 +1,25 @@
+appId: com.johnstarasp.reminderapp
+name: "Store screenshots - start the Lock Screen countdown on a reminder"
+# iOS only. env: COUNTDOWN (title regex of the reminder to count down to). Run after run-shots' seed.
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders|Υπενθυμίσεις"
+    timeout: 60000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: ${COUNTDOWN}
+    direction: DOWN
+    centerElement: true
+- tapOn: ${COUNTDOWN}
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "detail-countdown"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "detail-countdown"
+- waitForAnimationToEnd
+- runFlow: ../e2e/sub/go-back.yaml
+- waitForAnimationToEnd
