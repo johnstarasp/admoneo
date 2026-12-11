@@ -1,6 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 import { changeLanguage } from 'i18next';
-import type { AppStateStatus } from 'react-native';
+import { Platform, type AppStateStatus } from 'react-native';
 
 import { notifyChanged } from '@/data/changes';
 import { updateSettings } from '@/data/settings';
@@ -16,7 +16,7 @@ import { startWidgetRuntime } from '../widget-runtime';
 const NOW = new Date(2026, 11, 10, 12).getTime();
 const MIN = 60_000;
 const item = (id: string, at: number, title = id): HomeItem => ({
-  reminder: makeReminder({ id, title, schedule: { type: 'once', dueAt: at } }),
+  reminder: makeReminder({ id, title, alertMode: 'notification', schedule: { type: 'once', dueAt: at } }),
   occurrence: makeOccurrence({ id: `${id}@${at}`, reminderId: id, scheduledAt: at, fireAt: at }),
 });
 
@@ -86,6 +86,19 @@ describe('startWidgetRuntime', () => {
     await flush();
     expect(fake.running.size).toBe(1);
     runtime.dispose();
+  });
+
+  it('takes Done off the widget for the reminder the countdown starts for (one more write, only then)', async () => {
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
+    const runtime = start();
+    appStateListener('inactive');
+    for (let i = 0; i < 4; i++) await flush();
+    expect(fake.timelines.map((t) => t[0].props.today[0].doneable)).toEqual([true, false]);
+    appStateListener('active');
+    for (let i = 0; i < 4; i++) await flush();
+    expect(fake.bridge.writeTimeline).toHaveBeenCalledTimes(2);
+    runtime.dispose();
+    version.mockRestore();
   });
 
   it('does not start a countdown when the setting is off', async () => {

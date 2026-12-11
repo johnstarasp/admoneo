@@ -40,6 +40,7 @@ import { createFirestoreRemoteStore } from './sync/firestore-remote-store';
 import { SyncEngine } from './sync/sync-engine';
 import { deleteAccountSafely, startSyncLifecycle } from './sync/sync-lifecycle';
 import { telemetry } from './telemetry';
+import { applyWidgetDone } from './widget-done';
 import { nativeBridge } from './widgets/native-bridge';
 import { startWidgetRuntime, type WidgetRuntime } from './widgets/widget-runtime';
 
@@ -151,7 +152,9 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     // Then, on a cold start or a resume from the background, if the app was opened from a ringing /
     // just-stopped alarm, land on that occurrence with Done ready (spec §7.1). openFromAlarm never
     // throws and navigates once per ring.
-    const drain = () => drainAlarmActions(service);
+    // Done taps on the widget first: like the alarm actions, they must reach the database before anything is
+    // scheduled again. applyWidgetDone never throws.
+    const drain = () => applyWidgetDone(service).then(() => drainAlarmActions(service));
     const navigate = (target: AlarmOpenTarget) => openAlarmReminder(pathnameRef.current, target);
     const isPending = (target: AlarmOpenTarget) => occurrenceStillPending(service, target);
     const drainThenOpen = (open: boolean) => drain().then(() => (open ? openFromAlarm(navigate, isPending) : null));

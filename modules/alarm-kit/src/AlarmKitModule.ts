@@ -21,6 +21,10 @@ declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
    * falling back to its settings page; false when neither opened. Missing in binaries built before it.
    */
   openAppNotificationSettings?(): Promise<boolean>;
+  /** iOS only: Done taps on the widget not applied yet (raw; validated by `src/index.ts`). Missing in older binaries. */
+  pendingWidgetDone?(): unknown[];
+  /** iOS only: forgets these applied Done taps. Missing in older binaries. */
+  clearWidgetDone?(occurrenceIds: string[]): void;
 }
 
 export type { AlarmKitModule };

@@ -117,10 +117,54 @@ describe('app.json widgets config', () => {
     );
   });
 
+  it('adds its extension code after expo-widgets creates the target (plugins listed earlier run later)', () => {
+    const names = plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    for (const plugin of ['./plugins/with-widget-done.js', './plugins/with-widget-fonts.js']) {
+      expect(names.indexOf(plugin)).toBeGreaterThanOrEqual(0);
+      expect(names.indexOf(plugin)).toBeLessThan(names.indexOf('expo-widgets'));
+    }
+  });
+
   it('uses no push (Live Activities run locally) and the App Group group.<bundle id>, iOS only', () => {
     expect(opts.enablePushNotifications).toBeUndefined();
     expect(opts.groupIdentifier).toBe(`group.${appJson.expo.ios.bundleIdentifier}`);
     expect(opts.bundleIdentifier).toBe(`${appJson.expo.ios.bundleIdentifier}.ExpoWidgetsTarget`);
     expect(opts.widgets[0].android).toBeNull();
+  });
+});
+
+describe('app.json native locales (widget gallery name and description)', () => {
+  const opts = pluginOptions('expo-widgets') as { widgets: { displayName: string; description: string }[] };
+  // Inline objects, not JSON file paths: the alarm-kit plugin merges its Greek usage string into `locales.el`, which it
+  // cannot do for a file path. English needs no table: the keys are app.json's English text.
+  const locales = (appJson.expo as { locales?: Record<string, { ios: Record<string, Record<string, string>> }> })
+    .locales;
+
+  it('translates the initial (gallery) All clear strings into the app’s own Greek', () => {
+    const { INITIAL_WIDGET_PROPS } = jest.requireActual<typeof import('@/widgets/constants')>('@/widgets/constants');
+    const el = jest.requireActual<typeof import('@/i18n/locales/el.json')>('@/i18n/locales/el.json');
+    const table = locales?.el.ios['Localizable.strings'] ?? {};
+    expect(INITIAL_WIDGET_PROPS.localize).toBe(true);
+    expect(table[INITIAL_WIDGET_PROPS.allClear]).toBe(el.home.emptyTitle);
+    expect(table[INITIAL_WIDGET_PROPS.nothingLeftToday]).toBe(el.widget.nothingLeftToday);
+    expect(table[INITIAL_WIDGET_PROPS.todayShort]).toBe(el.widget.todayShort);
+  });
+
+  it('builds the widget’s initial layout from a file that registers it (expo-widgets patched to bundle it)', () => {
+    const widget = (pluginOptions('expo-widgets') as { widgets: { ios: { initialLayout: string } }[] }).widgets[0];
+    expect(readFileSync(join(root, widget.ios.initialLayout), 'utf8')).toMatch(/registerNextRemindersWidget\(\);/);
+    // patches/expo-widgets+*.patch, applied by `postinstall`: without it the Xcode build fails ("__d is not defined").
+    const registryConfig = readFileSync(join(root, 'node_modules/expo-widgets/layout-registry.metro.config.js'), 'utf8');
+    expect(registryConfig).toContain("moduleName.startsWith('metro:')");
+  });
+
+  it('translates every widget gallery string into Greek', () => {
+    const table = locales?.el.ios['Localizable.strings'] ?? {};
+    for (const widget of opts.widgets) {
+      for (const key of [widget.displayName, widget.description]) {
+        expect(table[key]).toEqual(expect.any(String));
+        expect(table[key]).not.toBe(key);
+      }
+    }
   });
 });

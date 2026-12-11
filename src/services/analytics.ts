@@ -16,7 +16,7 @@ export type ScreenName =
   | 'categories';
 
 /** Where a Done / Snooze came from. */
-export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm';
+export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm' | 'widget';
 export type Flag = 0 | 1;
 export type SheetKind = 'new' | 'edit';
 export type QuickChip = 'in30' | 'in1h' | 'tonight' | 'tomorrow_evening' | 'tomorrow_morning';

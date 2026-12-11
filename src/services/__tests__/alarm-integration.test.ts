@@ -29,6 +29,7 @@ jest.mock('@modules/alarm-kit', () => ({
   sync: jest.fn(() => Promise.resolve()),
   stop: jest.fn(() => Promise.resolve()),
   drainActions: jest.fn(() => Promise.resolve([])),
+  pendingWidgetDone: jest.fn(() => []),
 }));
 
 const K = jest.mocked(AlarmKit);

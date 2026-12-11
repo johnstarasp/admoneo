@@ -1,11 +1,14 @@
 import { getFixedT } from 'i18next';
 
-import type { WidgetState } from '@/domain/widget-timeline';
+import type { WidgetReminder, WidgetState } from '@/domain/widget-timeline';
 import { initI18n } from '@/i18n';
 
+import { evaluateLayout, texts } from '@test/support/widget-runtime';
+
 import { androidWidgetSnapshot } from '../android-widget-props';
+import { NextRemindersWidget } from '../NextRemindersWidget';
 import { ANDROID_SNAPSHOT_VERSION } from '../constants';
-import type { WidgetLocale } from '../widget-props';
+import { nextRemindersProps, type WidgetLocale } from '../widget-props';
 
 const t = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const now = t(2026, 12, 10, 12);
@@ -13,12 +16,21 @@ const now = t(2026, 12, 10, 12);
 const en = (uses24h = true): WidgetLocale => ({ t: getFixedT('en'), lang: 'en', uses24h });
 const el = (): WidgetLocale => ({ t: getFixedT('el'), lang: 'el', uses24h: true });
 
-const r = (id: string, at: number, title = `Title ${id}`) => ({ reminderId: id, title, fireAt: at, repeat: false });
+const r = (id: string, at: number, title = `Title ${id}`): WidgetReminder => ({
+  reminderId: id,
+  occurrenceId: `${id}@${at}`,
+  title,
+  fireAt: at,
+  repeat: false,
+  alarm: false,
+});
 const state = (patch: Partial<WidgetState> = {}): WidgetState => ({
   next: null,
   upcomingToday: [],
   moreToday: 0,
   openToday: 0,
+  openIds: [],
+  later: null,
   ...patch,
 });
 
@@ -84,5 +96,34 @@ describe('androidWidgetSnapshot', () => {
     const greek = androidWidgetSnapshot(plan, el());
     expect(greek).toMatchObject({ nextUpLabel: 'Επόμενο', todayTitle: 'Σήμερα' });
     expect(greek.entries[0].countLabel).toBe('1 ακόμη σήμερα');
+  });
+
+  it('shows three rows and counts the spare ones the iOS widget keeps for its Done in "+N more"', () => {
+    const today = [13, 14, 15, 16, 17, 18].map((h) => r(`r${h}`, t(2026, 12, 10, h)));
+    const s = state({ next: today[0], upcomingToday: today, moreToday: 1, openToday: 7 });
+    const entry = androidWidgetSnapshot({ entries: [{ at: now, state: s }], validUntil: now + 1 }, en()).entries[0];
+    expect(entry.rows.map((row) => row.title)).toEqual(['Title r13', 'Title r14', 'Title r15']);
+    expect(entry.more).toBe('+4 more');
+  });
+
+  it('says what the iOS widget shows for the same state (nothing marked done)', () => {
+    const layout = evaluateLayout(NextRemindersWidget);
+    const a = r('a', t(2026, 12, 10, 13));
+    const tmr = r('tmr', t(2026, 12, 11, 9));
+    const cases = [
+      state({ next: a, upcomingToday: [a], openToday: 2, openIds: ['x@1', a.occurrenceId] }),
+      state({ next: tmr, later: tmr }),
+      state({ openToday: 2, openIds: ['x@1', 'y@1'] }),
+      state(),
+    ];
+    for (const s of cases) {
+      const entry = androidWidgetSnapshot({ entries: [{ at: now, state: s }], validUntil: now + 1 }, en()).entries[0];
+      const props = nextRemindersProps(s, now, en(), { done: [], interactive: false });
+      const shown = texts(layout(props, { widgetFamily: 'systemSmall' }));
+      const expected = entry.nextToday
+        ? [entry.next?.title, entry.next?.time, entry.countLabel]
+        : [entry.emptyTitle, entry.emptyBody];
+      expect(shown).toEqual(expect.arrayContaining(expected));
+    }
   });
 });

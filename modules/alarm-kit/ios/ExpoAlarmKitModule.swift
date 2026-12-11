@@ -131,6 +131,16 @@ public class ExpoAlarmKitModule: Module {
       return AlarmStore.shared.drain().map(AlarmActionRecord.init)
     }
 
+    // Done taps on the widget not applied yet, as [{ occurrenceId, at }] (see WidgetDone/). Not cleared: JS clears
+    // each one once its database change has committed (`clearWidgetDone`).
+    Function("pendingWidgetDone") { () -> [[String: Any]] in
+      return WidgetDoneQueue.pending().map { ["occurrenceId": $0.occurrenceId, "at": $0.at] }
+    }
+
+    Function("clearWidgetDone") { (occurrenceIds: [String]) in
+      WidgetDoneQueue.remove(occurrenceIds)
+    }
+
     // Opens this app's page under Settings → Notifications (iOS 16+), falling back to the app's
     // settings page. `openSettingsURLString` alone (RN's Linking.openSettings) lands on the Settings
     // root on iOS 26. Resolves whether either URL was opened.

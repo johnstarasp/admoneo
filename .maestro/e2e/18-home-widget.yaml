@@ -1,0 +1,43 @@
+appId: com.apple.springboard
+name: Next reminders widget - add the Small and Medium widgets from the gallery to the Home Screen
+# iOS only. Run after the app has reminders today (e.g. after 17-lock-screen-countdown.yaml). Adds both sizes to the
+# Home Screen page that is showing, then leaves edit mode; the caller screenshots the page.
+---
+- pressKey: Home
+- longPressOn:
+    point: "50%, 75%"
+- waitForAnimationToEnd
+- tapOn: "Edit|Επεξεργασία"
+- tapOn: "Add Widget|Προσθήκη γραφικού στοιχείου"
+- waitForAnimationToEnd
+- tapOn: "Search Widgets|Αναζήτηση.*"
+- inputText: "Admoneo"
+- waitForAnimationToEnd
+- tapOn:
+    point: "45%, 29%"
+- waitForAnimationToEnd
+- takeScreenshot: 18a-gallery-small
+# The sheet's "Add Widget" button (its label is not exposed as text)
+- tapOn:
+    point: "50%, 93%"
+- waitForAnimationToEnd
+# Still in edit mode: its Edit button opens the same menu
+- tapOn: "Edit|Επεξεργασία"
+- tapOn: "Add Widget|Προσθήκη γραφικού στοιχείου"
+- waitForAnimationToEnd
+- tapOn: "Search Widgets|Αναζήτηση.*"
+- inputText: "Admoneo"
+- waitForAnimationToEnd
+- tapOn:
+    point: "45%, 29%"
+- waitForAnimationToEnd
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- takeScreenshot: 18b-gallery-medium
+- tapOn:
+    point: "50%, 93%"
+- waitForAnimationToEnd
+- tapOn: "Done|Τέλος"
+- waitForAnimationToEnd
+- takeScreenshot: 18c-home-widgets

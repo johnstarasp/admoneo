@@ -4,7 +4,7 @@ import type { HomeItem } from '@/domain/home';
 import { planWidgetTimeline } from '@/domain/widget-timeline';
 import { androidWidgetSnapshot } from '@/widgets/android-widget-props';
 import type { AndroidWidgetSnapshot } from '@/widgets/types';
-import { widgetTimelineProps, type WidgetLocale } from '@/widgets/widget-props';
+import { widgetTimelineProps, type WidgetExtras, type WidgetLocale } from '@/widgets/widget-props';
 
 import { telemetry } from '../telemetry';
 import type { NativeBridge, TimelineEntry } from './native-bridge';
@@ -14,6 +14,8 @@ const SIGNATURE_KEY = 'widgets.timelineSignature.v1';
 export type WidgetSyncDeps = {
   bridge: NativeBridge;
   locale: () => WidgetLocale;
+  /** iOS, read at each write: what the widget's Done buttons depend on (see WidgetExtras). */
+  extras: () => WidgetExtras;
   clock: () => number;
   /** Changes with each app build, so a new build always hands WidgetKit its new layout once. */
   buildId: string;
@@ -55,7 +57,7 @@ export class WidgetSync {
 
   /** Returns whether a timeline was written. */
   write(items: readonly HomeItem[]): boolean {
-    const { bridge, clock, locale, buildId } = this.deps;
+    const { bridge, clock, locale, extras, buildId } = this.deps;
     if (bridge.widgets === 'none') return false;
     try {
       const plan = planWidgetTimeline(items, clock());
@@ -66,7 +68,7 @@ export class WidgetSync {
         signature = snapshotSignature(snapshot, buildId);
         commit = () => bridge.writeSnapshot(snapshot);
       } else {
-        const entries = widgetTimelineProps(plan.entries, locale());
+        const entries = widgetTimelineProps(plan.entries, locale(), extras());
         signature = timelineSignature(entries, buildId);
         commit = () => bridge.writeTimeline(entries);
       }

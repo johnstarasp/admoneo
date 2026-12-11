@@ -13,6 +13,8 @@ import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 
 import type { CountdownProps } from './types';
 
+type ShapeStyle = Parameters<typeof foregroundStyle>[0];
+
 /**
  * The Lock Screen countdown (a Live Activity): the Lock Screen / banner view every iPhone shows (on iPhone SE the
  * only one), plus the Dynamic Island's compact, minimal and expanded views.
@@ -39,9 +41,37 @@ export const ReminderCountdownActivity = (
   // size and more room, and may shrink further rather than be cut ("21:57:…"). Literals, not module constants:
   // this function runs on its own in the widget extension.
   const hours = props.fireAt - Date.now() >= 3_600_000;
+  // Words in the app's Manrope (installed in the extension by plugins/with-widget-fonts.js, by PostScript name); times
+  // and counts in SF Rounded with monospaced digits, which keep their width as they change. Literals: this function
+  // runs on its own in the widget extension.
   const type = (size: number, weight: 'medium' | 'semibold' | 'bold', rounded?: boolean) =>
-    font({ size, weight, design: rounded ? 'rounded' : 'default' });
-  const timer = (size: number, color: string, maxWidth: number) =>
+    rounded
+      ? font({ size, weight, design: 'rounded' })
+      : font({ family: { regular: 'Manrope-Regular', medium: 'Manrope-Medium', semibold: 'Manrope-SemiBold', bold: 'Manrope-Bold', heavy: 'Manrope-ExtraBold' }[weight], size });
+  // The running timer is one Text with a small "in" before it ("in 14:17"), so it cannot be read as a clock time.
+  // One Text (SwiftUI concatenation), not two views: the timer's view reserves room for its widest value, which would
+  // leave a gap between the word and the digits.
+  const timer = (size: number, color: string, inColor: ShapeStyle, inSize: number, maxWidth: number) =>
+    due ? (
+      <Text modifiers={[type(size, 'bold', true), foregroundStyle(color), lineLimit(1)]}>{props.due}</Text>
+    ) : (
+      <Text
+        modifiers={[
+          multilineTextAlignment('trailing'),
+          lineLimit(1),
+          minimumScaleFactor(0.6),
+          frame({ maxWidth, alignment: 'trailing' }),
+        ]}>
+        <Text modifiers={[type(inSize, 'semibold', true), foregroundStyle(inColor)]}>{`${props.inLabel} `}</Text>
+        <Text
+          timerInterval={range}
+          countsDown
+          modifiers={[type(size, 'bold', true), monospacedDigit(), foregroundStyle(color)]}
+        />
+      </Text>
+    );
+  // The compact island has no room for the word: the bare timer.
+  const compactTimer = (size: number, color: string, maxWidth: number) =>
     due ? (
       <Text modifiers={[type(size, 'bold', true), foregroundStyle(color), lineLimit(1)]}>{props.due}</Text>
     ) : (
@@ -74,13 +104,13 @@ export const ReminderCountdownActivity = (
           <Text modifiers={[type(17, 'semibold'), foregroundStyle(primary), lineLimit(2)]}>{props.title}</Text>
         </VStack>
         <VStack alignment="trailing" spacing={2}>
-          {hours ? timer(26, props.accent, 150) : timer(30, props.accent, 130)}
+          {hours ? timer(26, props.accent, secondary, 15, 170) : timer(30, props.accent, secondary, 17, 150)}
           <Text modifiers={[type(13, 'medium'), foregroundStyle(secondary), lineLimit(1)]}>{props.at}</Text>
         </VStack>
       </HStack>
     ),
     compactLeading: bell(island.tint, 14),
-    compactTrailing: hours ? timer(14, island.tint, 72) : timer(15, island.tint, 56),
+    compactTrailing: hours ? compactTimer(14, island.tint, 72) : compactTimer(15, island.tint, 56),
     minimal: bell(island.tint, 13),
     expandedLeading: (
       <HStack spacing={6} modifiers={[padding({ leading: 6, top: 4 })]}>
@@ -92,7 +122,7 @@ export const ReminderCountdownActivity = (
     ),
     expandedTrailing: (
       <VStack alignment="trailing" spacing={0} modifiers={[padding({ trailing: 6, top: 2 })]}>
-        {hours ? timer(22, island.tint, 140) : timer(24, island.tint, 120)}
+        {hours ? timer(22, island.tint, island.muted, 14, 160) : timer(24, island.tint, island.muted, 15, 140)}
       </VStack>
     ),
     expandedBottom: (

@@ -68,3 +68,9 @@ export type AlertingAlarm = {
 export type AlarmKitModuleEvents = {
   onAlarmAction: (action: AlarmAction) => void;
 };
+
+/** A Done tapped on the Next reminders widget (iOS) that the app has not applied yet. `at`: epoch ms of the tap. */
+export type WidgetDoneTap = {
+  occurrenceId: string;
+  at: number;
+};

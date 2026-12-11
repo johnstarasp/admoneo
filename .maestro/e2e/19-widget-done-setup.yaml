@@ -1,0 +1,64 @@
+appId: com.johnstarasp.reminderapp
+name: Widget Done - two reminders a few minutes away, then the Home Screen
+# iOS 17+. Adds "Water the plants" in 8 minutes and "Call the bank" in 9 minutes (env MODE for the first: Notification by
+# default, or Alarm), then leaves the app so the widget refreshes and the Lock Screen countdown starts for "Water the
+# plants". Then run 18-home-widget.yaml (a reinstall can drop the widgets), 19-widget-done-tap.yaml, and check after
+# both times that only "Call the bank" alerted; 19-widget-done-applied.yaml checks the app applied it.
+---
+# Not a fresh install: on iOS clearing the app's state reinstalls it, which removes its widgets from the Home Screen.
+- launchApp:
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn:
+    text: "No thanks"
+    optional: true
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- inputText: "Water the plants in 8 minutes"
+- tapOn: "Understood: .*"
+- runFlow: sub/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ${MODE || "Notification"}
+- tapOn: "Add · .*"
+- runFlow: sub/allow-prompts.yaml
+# After the AlarmKit prompt the sheet can stay up with its button reading "Done": the reminder is saved, close it.
+# Only while the sheet shows: Home's Next up has a "Done" too.
+- runFlow:
+    when:
+      visible: "New reminder"
+    commands:
+      - tapOn: "Done"
+- runFlow: sub/dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    notVisible: "New reminder"
+    timeout: 5000
+- tapOn: "Add reminder|Add a reminder"
+- extendedWaitUntil:
+    visible: "New reminder"
+    timeout: 5000
+- inputText: "Call the bank in 9 minutes"
+- tapOn: "Understood: .*"
+- runFlow: sub/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Notification"
+- tapOn: "Add · .*"
+- runFlow: sub/dismiss-saved-hint.yaml
+- extendedWaitUntil:
+    notVisible: "New reminder"
+    timeout: 5000
+- takeScreenshot: 19a-home
+- pressKey: Home
+- waitForAnimationToEnd

@@ -26,7 +26,11 @@ export function createCompositeScheduler(
   return {
     isAlarmSupported: () => AlarmKit.isSupported() && AlarmKit.getAuthorization() !== 'denied',
     presentedOccurrenceIds: () => notifications.presentedOccurrenceIds(),
-    async apply(plan, dismissIds) {
+    async apply(fullPlan, dismissIds) {
+      // Marked done on the widget but not applied to the database yet (its native side already cancelled them):
+      // whatever path schedules first, it must not bring their notification or alarm back.
+      const doneOnWidget = new Set(AlarmKit.pendingWidgetDone().map((d) => d.occurrenceId));
+      const plan = doneOnWidget.size === 0 ? fullPlan : fullPlan.filter((a) => !doneOnWidget.has(a.id));
       const supported = AlarmKit.isSupported();
       const usable = supported && AlarmKit.getAuthorization() === 'authorized';
       const wantedAsAlarm = (a: PlannedAlert) => usable && a.mode !== 'notification';

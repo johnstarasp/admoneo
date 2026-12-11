@@ -49,3 +49,11 @@ export async function openAlarmSettings(): Promise<boolean> {
 export async function openAppNotificationSettings(): Promise<boolean> {
   return true;
 }
+
+/** iOS only: Done taps on the widget not applied yet. */
+export function pendingWidgetDone(): unknown[] {
+  return [];
+}
+
+/** iOS only. */
+export function clearWidgetDone(_occurrenceIds: string[]): void {}

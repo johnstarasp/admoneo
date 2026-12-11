@@ -8,6 +8,19 @@
     "icon": "./assets/images/icon.png",
     "scheme": "reminderapp",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "el": {
+        "ios": {
+          "Localizable.strings": {
+            "Next reminders": "Επόμενες υπενθυμίσεις",
+            "Your next reminders and how many are left today.": "Οι επόμενες υπενθυμίσεις σου και πόσες απομένουν σήμερα.",
+            "All clear": "Όλα εντάξει",
+            "Nothing left today": "Τίποτα άλλο για σήμερα",
+            "today": "σήμερα"
+          }
+        }
+      }
+    },
     "ios": {
       "bundleIdentifier": "com.johnstarasp.reminderapp",
       "googleServicesFile": "./GoogleService-Info.plist",
@@ -56,6 +69,18 @@
         }
       ],
       [
+        "./plugins/with-widget-fonts.js",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf"
+          ]
+        }
+      ],
+      [
         "expo-font",
         {
           "fonts": [
@@ -100,6 +125,7 @@
         }
       ],
       "./modules/alarm-kit/app.plugin.js",
+      "./plugins/with-widget-done.js",
       "./plugins/with-font-scale-config-changes.js",
       [
         "./plugins/with-android-accent-color.js",
@@ -127,6 +153,7 @@
               "displayName": "Next reminders",
               "description": "Your next reminders and how many are left today.",
               "ios": {
+                "initialLayout": "./src/widgets/initial-layout.ts",
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
