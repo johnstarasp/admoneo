@@ -3,7 +3,7 @@
     "name": "Admoneo",
     "slug": "admoneo",
     "owner": "johnstarasp",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "reminderapp",
@@ -30,7 +30,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "appleTeamId": "D22778AS8L",
-      "buildNumber": "3"
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
