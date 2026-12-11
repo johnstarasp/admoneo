@@ -30,7 +30,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "appleTeamId": "D22778AS8L",
-      "buildNumber": "1"
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
