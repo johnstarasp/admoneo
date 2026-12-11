@@ -127,22 +127,22 @@ export const brand = {
  */
 export const illustration = {
   /** The round disc behind each illustration. */
-  disc: { light: '#E9E8FF', dark: '#221F38' },
+  disc: { light: '#E9E8FF', dark: '#211E3A' },
   /** The hero shape's gradient (the bell, the lens ring, the pencil, a lid, a tag). */
   gradientStart: { light: '#9AA8FC', dark: '#8C9BFA' },
   gradientEnd: { light: '#C67EE1', dark: '#B474DB' },
   /** Paper: cards, notes, the calendar page, the clock face. */
-  paper: { light: '#FFFFFF', dark: '#2F2B4B' },
+  paper: { light: '#FFFFFF', dark: '#383360' },
   /** A sheet behind the front one. */
-  paperBack: { light: '#F3F1FF', dark: '#27243F' },
+  paperBack: { light: '#F3F1FF', dark: '#2C2850' },
   /** Paper outlines. */
-  paperEdge: { light: '#D6D3F5', dark: '#46416F' },
+  paperEdge: { light: '#D6D3F5', dark: '#565089' },
   /** Placeholder text lines and grid cells. */
-  line: { light: '#DCDDFF', dark: '#4A4678' },
+  line: { light: '#DCDDFF', dark: '#5B5594' },
   /** Strong marks: the check, the clock hands, the pencil point. */
   accent: { light: '#9572CC', dark: '#C9B5F7' },
   /** Soft fills: title bars, a highlighted cell, the folder's back. */
-  accentSoft: { light: '#D2D4FF', dark: '#544C94' },
+  accentSoft: { light: '#D2D4FF', dark: '#6A60B8' },
   /** The check badge and the bell's light parts. */
   mark: { light: '#FFFFFF', dark: '#F1EFFF' },
   /** The alarm-clock bells (ears) behind the dome. */

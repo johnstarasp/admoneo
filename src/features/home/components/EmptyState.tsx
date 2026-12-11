@@ -19,6 +19,7 @@ type EmptyStateProps = {
   /**
    * A card shows above (the consent ask, the sign-in nudge). At large text the state then starts right under it and
    * leaves out the illustration, so "All clear" is still on a small phone's first screen. Default text sizes keep the layout.
+   * Without a card, large text starts the state higher (and the illustration draws smaller), so Add stays on screen too.
    */
   compact?: boolean;
 };
@@ -30,7 +31,7 @@ export const EmptyState = memo(({ onAdd, illustrationStyle, compact = false }: E
   const { isLarge } = useTextScale();
   const tight = compact && isLarge;
   return (
-    <View testID="home-empty-state" style={[styles.container, tight && styles.compact]}>
+    <View testID="home-empty-state" style={[styles.container, isLarge && styles.largeText, tight && styles.compact]}>
       {tight ? null : <EmptyIllustration kind="allClear" floatStyle={illustrationStyle} />}
       <Text variant="title" accessibilityRole="header" style={styles.center}>
         {t('home.emptyTitle')}

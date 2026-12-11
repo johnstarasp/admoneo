@@ -232,10 +232,11 @@ describe('HomeScreen', () => {
       expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
       expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
-      // Answered: the card goes and the empty state has its illustration and room again.
+      // Answered: the card goes and the empty state has its illustration again, starting a little higher than at
+      // default text so Add still fits a small phone's first screen.
       await fireEvent.press(screen.getByRole('button', { name: en.consent.no }));
       expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
-      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.lg);
     });
 
     it('default text: the empty state under the card keeps its illustration and room', async () => {
