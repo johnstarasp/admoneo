@@ -36,9 +36,9 @@ describe('delight views', () => {
   it('the Home, Notes and History empty states show their illustration', async () => {
     await render(themed(<EmptyState onAdd={jest.fn()} />));
     expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
-    await render(themed(<NotesEmptyState title="No notes yet" body={null} />));
+    await render(themed(<NotesEmptyState title="No notes yet" body={null} illustration="noNotes" />));
     expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
-    await render(themed(<HistoryEmpty title="Nothing here yet" body={null} />));
+    await render(themed(<HistoryEmpty title="Nothing here yet" body={null} illustration="noHistory" />));
     expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
   });
 });

@@ -122,3 +122,39 @@ export const brand = {
   /** Native splash background (app.json expo-splash-screen); the launch overlay starts on it. */
   splashBackground: { light: '#F5F5FF', dark: '#0F0E17' },
 } as const;
+
+/**
+ * Empty-state illustrations: flat shapes straight on the screen background (no backdrop), the brand gradient on the
+ * hero shape. Each pair keeps the shapes apart from the screen and from each other in its scheme (white paper with a
+ * lavender edge in light, lifted violet paper in dark).
+ */
+export const illustration = {
+  /** The screen background (palette.background), for the gaps one shape cuts into another (as in the logo). */
+  cutout: { light: palette.background.light, dark: palette.background.iosDark },
+  /** The hero shape's gradient (the bell, the lens ring, the pencil, a lid, a tag). */
+  gradientStart: { light: '#9AA8FC', dark: '#8C9BFA' },
+  gradientEnd: { light: '#C67EE1', dark: '#B474DB' },
+  /** Paper: cards, notes, the calendar page, the clock face. */
+  paper: { light: '#FFFFFF', dark: '#383360' },
+  /** A sheet behind the front one. */
+  paperBack: { light: '#F3F1FF', dark: '#2C2850' },
+  /** Paper outlines. */
+  paperEdge: { light: '#D6D3F5', dark: '#565089' },
+  /** Placeholder text lines and grid cells. */
+  line: { light: '#DCDDFF', dark: '#5B5594' },
+  /** Strong marks: the check, the clock hands, the pencil point. */
+  accent: { light: '#9572CC', dark: '#C9B5F7' },
+  /** Soft fills: title bars, a highlighted cell, the folder's back. */
+  accentSoft: { light: '#D2D4FF', dark: '#6A60B8' },
+  /** The check badge and the bell's light parts. */
+  mark: { light: '#FFFFFF', dark: '#F1EFFF' },
+  /** The alarm-clock bells (ears) behind the dome. */
+  ear: { light: '#CDD1FF', dark: '#A9A3EE' },
+  /** Sparkles and dots around the shapes. */
+  sparkle: { light: '#C67EE1', dark: '#DDA9F0' },
+  sparkleAlt: { light: '#9AA8FC', dark: '#A9B4FF' },
+  /** The calm moon beside All clear. */
+  moon: { light: '#B9A8F2', dark: '#E4DBFF' },
+  /** Soft ground shadow under the shapes (carries its own alpha). */
+  shadow: { light: '#4A2F8A1F', dark: '#00000066' },
+} as const;

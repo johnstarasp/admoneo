@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ILLUSTRATION_SIZE_TIGHT } from '@/components/illustrations/constants';
 import { getHeaderMarkRect, NO_RECT, setHeaderMarkRect } from '@/components/launch/launch-store';
 import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
@@ -61,13 +62,15 @@ jest.mock('../components/ReminderRowContainer', () => {
 
 // The default test window has fontScale 2 (large text); a test may set the default text size instead.
 let mockFontScale: number | null = null;
+let mockWindowHeight: number | null = null;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
   const actual = jest.requireActual('react-native/Libraries/Utilities/useWindowDimensions').default;
   return {
     __esModule: true,
     default: () => {
       const dims = actual();
-      return mockFontScale === null ? dims : { ...dims, fontScale: mockFontScale };
+      const scaled = mockFontScale === null ? dims : { ...dims, fontScale: mockFontScale };
+      return mockWindowHeight === null ? scaled : { ...scaled, height: mockWindowHeight };
     },
   };
 });
@@ -226,24 +229,41 @@ describe('HomeScreen', () => {
       expect(screen.queryByText(en.consent.title)).toBeNull();
     });
 
-    it('large text: All clear starts right under the card, without the badge, so it is on the first screen', async () => {
+    it('large text: All clear starts right under the card, without the illustration, so it is on the first screen', async () => {
       await renderHome();
       await screen.findByText(en.consent.title);
       expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
-      expect(screen.queryByTestId('empty-illustration')).toBeNull();
+      expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
-      // Answered: the card goes and the empty state has its badge and room again.
+      // Answered: the card goes and the empty state has its illustration again, starting a little higher than at
+      // default text so Add still fits a small phone's first screen.
       await fireEvent.press(screen.getByRole('button', { name: en.consent.no }));
-      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
-      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
+      expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.lg);
     });
 
-    it('default text: the empty state under the card keeps its badge and room', async () => {
+    it('large text on a short screen (iPhone SE): the illustration bigger than the tight size and no description, so Add fits', async () => {
+      mockWindowHeight = 667;
+      try {
+        await renderHome();
+        await fireEvent.press(await screen.findByRole('button', { name: en.consent.no }));
+        expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
+        expect(screen.getByLabelText(en.a11y.addReminder)).toBeTruthy();
+        const illustration = screen.getByTestId('empty-illustration', { includeHiddenElements: true });
+        expect(StyleSheet.flatten(illustration.props.style).width).toBeGreaterThan(ILLUSTRATION_SIZE_TIGHT);
+        expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xs);
+        expect(screen.queryByText(en.home.emptyBody)).toBeNull();
+      } finally {
+        mockWindowHeight = null;
+      }
+    });
+
+    it('default text: the empty state under the card keeps its illustration and room', async () => {
       mockFontScale = 1;
       await renderHome();
       await screen.findByText(en.consent.title);
-      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
-      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
+      expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xl);
     });
 
     it.each(['granted', 'denied'] as const)('is not shown once the answer is %s', async (consent) => {

@@ -2,6 +2,7 @@ export { getColors, type ColorRole, type Scheme, type ColorOptions } from './col
 export { contrastRatio } from './contrast';
 export { brand } from './palette';
 export { fontFamily } from './fonts';
+export { illustrationColors, type IllustrationColors, type IllustrationColorRole } from './illustration-colors';
 export { motion } from './motion';
 export { radii } from './radii';
 export { shadows } from './shadows';

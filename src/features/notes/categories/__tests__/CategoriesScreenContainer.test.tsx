@@ -13,6 +13,7 @@ import { DRAG_HANDLE_STRIP_WIDTH } from '../../constants';
 import { CategoriesScreenContainer } from '../CategoriesScreenContainer';
 
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
+jest.mock('expo-router', () => ({ ...jest.requireActual('expo-router'), useIsFocused: () => true }));
 
 const mockNotes = {
   listCategories: jest.fn<Promise<NoteCategory[]>, []>(),
@@ -49,12 +50,14 @@ describe('CategoriesScreenContainer', () => {
     expect(await screen.findByText('General')).toBeTruthy();
     expect(screen.getByText('Pets')).toBeTruthy();
     expect(screen.queryByText(en.categories.emptyTitle)).toBeNull();
+    expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
   });
 
   it('shows the empty state when every category was deleted', async () => {
     mockNotes.listCategories.mockResolvedValue([]);
     await renderScreen();
     expect(await screen.findByText(en.categories.emptyTitle)).toBeTruthy();
+    expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('drags only from the handles: the list pan starts in the handle strip, so swipes on a row scroll', async () => {

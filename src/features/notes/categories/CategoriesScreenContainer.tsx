@@ -1,13 +1,21 @@
+import { useIsFocused } from 'expo-router';
+
+import { useIdleFloat } from '@/components/delight/use-idle-float';
+
 import { useHandleDragPan } from '../use-handle-drag-pan';
 import { CategoriesScreen } from './CategoriesScreen';
 import { CategoryEditorContainer } from './CategoryEditorContainer';
 import { useCategoriesViewModel } from './use-categories-view-model';
 
-/** The Categories screen's behaviour: the list view model and the editor sheet it opens. */
+/** The Categories screen's behaviour: the list view model, the editor sheet it opens and the empty state's float. */
 export const CategoriesScreenContainer = () => {
   const vm = useCategoriesViewModel();
   const { editor } = vm;
   const dragPan = useHandleDragPan();
+  const isEmpty = vm.isLoaded && vm.categories.length === 0;
+  // The empty state's illustration floats only while Categories is the screen in front.
+  const isFocused = useIsFocused();
+  const emptyIllustrationStyle = useIdleFloat(isFocused && isEmpty);
   const sheet = editor ? (
     <CategoryEditorContainer
       key={editor.kind === 'edit' ? editor.category.id : 'new'}
@@ -18,7 +26,8 @@ export const CategoriesScreenContainer = () => {
   return (
     <CategoriesScreen
       categories={vm.categories}
-      isLoaded={vm.isLoaded}
+      isEmpty={isEmpty}
+      emptyIllustrationStyle={emptyIllustrationStyle}
       dragPan={dragPan}
       editor={sheet}
       onMove={vm.onMove}

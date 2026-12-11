@@ -1,8 +1,14 @@
-import type { HistoryFilter } from '@/domain/history';
 import type { TFunction } from 'i18next';
 
-/** The empty state's title and body for the current filter and search. */
-export const emptyTexts = (filter: HistoryFilter, isSearching: boolean, t: TFunction) => {
+import type { IllustrationKind } from '@/components/illustrations/types';
+import type { HistoryFilter } from '@/domain/history';
+
+/** The empty state's title, body and illustration for the current filter and search. */
+export const emptyTexts = (
+  filter: HistoryFilter,
+  isSearching: boolean,
+  t: TFunction,
+): { title: string; body: string | null; illustration: IllustrationKind } => {
   const title = isSearching
     ? t('history.emptySearch')
     : filter === 'done'
@@ -11,5 +17,6 @@ export const emptyTexts = (filter: HistoryFilter, isSearching: boolean, t: TFunc
         ? t('history.emptyMissed')
         : t('history.emptyAll');
   const body = isSearching ? t('history.emptySearchBody') : filter === 'all' ? t('history.emptyAllBody') : null;
-  return { title, body };
+  const illustration: IllustrationKind = isSearching ? 'noResults' : 'noHistory';
+  return { title, body, illustration };
 };

@@ -52,7 +52,3 @@ export const FLOAT_EASING = Easing.inOut(Easing.sin);
 /** A success pulse grows this much and settles back. */
 export const PULSE_SCALE = 1.06;
 export const PULSE_MS = 160;
-
-/** The round illustration on the Notes and History empty states, and its icon, in points. */
-export const EMPTY_ILLUSTRATION_SIZE = 64;
-export const EMPTY_ILLUSTRATION_ICON = 28;

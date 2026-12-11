@@ -6,6 +6,7 @@ import type { AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import type { IllustrationKind } from '@/components/illustrations/types';
 import { listBottomPadding } from '@/components/list-bottom-padding';
 import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
@@ -26,7 +27,7 @@ type HistoryScreenProps = {
   /** The empty state's illustration float (still while the screen is not focused). */
   emptyIllustrationStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** The empty state's texts, or null while there are results. */
-  empty: { title: string; body: string | null } | null;
+  empty: { title: string; body: string | null; illustration: IllustrationKind } | null;
   searchPlaceholder: string;
   searchBarRef: RefObject<SearchBarCommands | null>;
   onChangeQuery: (q: string) => void;
@@ -106,7 +107,16 @@ export const HistoryScreen = ({
         keyExtractor={historyKeyOf}
         getItemType={historyTypeOf}
         ListHeaderComponent={header}
-        ListEmptyComponent={empty ? <HistoryEmpty title={empty.title} body={empty.body} illustrationStyle={emptyIllustrationStyle} /> : null}
+        ListEmptyComponent={
+          empty ? (
+            <HistoryEmpty
+              title={empty.title}
+              body={empty.body}
+              illustration={empty.illustration}
+              illustrationStyle={emptyIllustrationStyle}
+            />
+          ) : null
+        }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
