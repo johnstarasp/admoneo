@@ -1,5 +1,5 @@
 import { buildHome, type HomeItem } from './home';
-import { COUNTDOWN_AUTO_WINDOW_MS, COUNTDOWN_END_GRACE_MS } from './widget-constants';
+import { COUNTDOWN_AUTO_WINDOW_MS, COUNTDOWN_MAX_DISMISSED } from './widget-constants';
 
 /** Who started the Lock Screen countdown: the reminder's own action, or the automatic rule. */
 export type CountdownOrigin = 'manual' | 'auto';
@@ -22,6 +22,30 @@ export type CountdownDecision = { end: boolean; retitle: string | null; start: C
 /** `occurrenceId@fireAt`: one countdown moment. A snooze moves fireAt, so it is a new moment. */
 export const countdownKey = (t: Pick<CountdownTarget, 'occurrenceId' | 'fireAt'>): string =>
   `${t.occurrenceId}@${t.fireAt}`;
+
+/** The time in a countdown key (after its last `@`; occurrence ids contain `@` too). NaN when malformed. */
+const keyTime = (key: string): number => Number(key.slice(key.lastIndexOf('@') + 1));
+
+/**
+ * The dismissed moments still worth remembering: those not yet past (a past one can never start again), the newest
+ * COUNTDOWN_MAX_DISMISSED, each once.
+ */
+export const pruneDismissed = (keys: readonly string[], now: number): string[] => {
+  const ahead = keys.filter((k, i) => keyTime(k) > now && keys.indexOf(k) === i);
+  return ahead.slice(-COUNTDOWN_MAX_DISMISSED);
+};
+
+/** `keys` with `key` remembered as dismissed (stopped in the app or swiped away). */
+export const withDismissed = (keys: readonly string[], key: string, now: number): string[] =>
+  pruneDismissed([...keys.filter((k) => k !== key), key], now);
+
+/** `keys` without `key`: started again by hand, so its dismissal no longer holds. */
+export const withoutDismissed = (keys: readonly string[], key: string, now: number): string[] =>
+  pruneDismissed(keys.filter((k) => k !== key), now);
+
+/** Whether a running countdown's time has come: it is ended then (0:00 is never left showing while the app runs). */
+export const countdownOver = (current: Pick<CountdownTarget, 'fireAt'>, now: number): boolean =>
+  now >= current.fireAt;
 
 const toTarget = ({ reminder, occurrence }: HomeItem): CountdownTarget => ({
   reminderId: reminder.id,
@@ -51,17 +75,18 @@ export const manualCountdownTarget = (
 
 /**
  * Home's Next up when it is due within the automatic window, unless that very moment's countdown was dismissed by
- * the user (`dismissedKey`): a swiped-away countdown is not brought back.
+ * the user (`dismissed`: stopped in the app or swiped away): a dismissed countdown is not brought back. A snooze or
+ * the next occurrence of a repeat is a new moment, so it still starts.
  */
 export const autoCountdownTarget = (
   items: readonly HomeItem[],
   now: number,
-  dismissedKey: string | null,
+  dismissed: readonly string[],
 ): CountdownTarget | null => {
   const { nextUp } = buildHome([...items], now);
   if (!nextUp || nextUp.occurrence.fireAt - now > COUNTDOWN_AUTO_WINDOW_MS) return null;
   const target = toTarget(nextUp);
-  return countdownKey(target) === dismissedKey ? null : target;
+  return dismissed.includes(countdownKey(target)) ? null : target;
 };
 
 export type CountdownInput = {
@@ -70,7 +95,8 @@ export type CountdownInput = {
   now: number;
   autoEnabled: boolean;
   trigger: CountdownTrigger;
-  dismissedKey: string | null;
+  /** Countdown keys the user dismissed (see autoCountdownTarget). */
+  dismissed: readonly string[];
 };
 
 const KEEP: CountdownDecision = { end: false, retitle: null, start: null };
@@ -78,7 +104,7 @@ const KEEP: CountdownDecision = { end: false, retitle: null, start: null };
 /**
  * The Lock Screen countdown rules (spec §3):
  * - the running one ends when its occurrence is no longer pending (done, skipped, deleted, stopped), its time moved
- *   (snoozed), it is past its time by more than the grace, or it is automatic and the setting went off;
+ *   (snoozed), its time has come (0:00), or it is automatic and the setting went off;
  * - a snoozed one restarts for its new time when the automatic rule applies;
  * - on `leave` with the setting on, Next up within the window starts automatically; it replaces a running automatic
  *   countdown for another occurrence, never a manual one;
@@ -90,15 +116,15 @@ export const decideCountdown = ({
   now,
   autoEnabled,
   trigger,
-  dismissedKey,
+  dismissed,
 }: CountdownInput): CountdownDecision => {
-  const auto = autoEnabled ? autoCountdownTarget(items, now, dismissedKey) : null;
+  const auto = autoEnabled ? autoCountdownTarget(items, now, dismissed) : null;
   if (current) {
     const found = items.find((i) => i.occurrence.id === current.occurrenceId && isOpen(i));
     const over =
       !found ||
       found.occurrence.fireAt !== current.fireAt ||
-      now >= current.fireAt + COUNTDOWN_END_GRACE_MS ||
+      countdownOver(current, now) ||
       (current.origin === 'auto' && !autoEnabled);
     if (over) {
       // A snooze moves the same occurrence: follow it when the automatic rule picks it.

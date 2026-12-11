@@ -16,5 +16,8 @@ export const WIDGET_SPARE_ROWS = 3;
 /** The Lock Screen countdown starts by itself when Next up is due within this window. */
 export const COUNTDOWN_AUTO_WINDOW_MS = 60 * 60_000;
 
-/** A countdown still showing this long after its time is ended the next time the app runs. */
-export const COUNTDOWN_END_GRACE_MS = 5 * 60_000;
+/**
+ * Most countdown moments remembered as dismissed (stopped in the app or swiped away). Past ones are dropped anyway;
+ * this only bounds the list if many future ones are dismissed.
+ */
+export const COUNTDOWN_MAX_DISMISSED = 20;

@@ -9,7 +9,7 @@ import { initI18n } from '@/i18n';
 import { fakeBridge } from '@test/support/fake-widget-bridge';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
-import { WIDGET_LAUNCH_DELAY_MS, WIDGET_WRITE_DEBOUNCE_MS } from '../constants';
+import { COUNTDOWN_END_MARGIN_MS, WIDGET_LAUNCH_DELAY_MS, WIDGET_WRITE_DEBOUNCE_MS } from '../constants';
 import { resetCountdownStateCache } from '../countdown-store';
 import { startWidgetRuntime } from '../widget-runtime';
 
@@ -35,7 +35,21 @@ describe('startWidgetRuntime', () => {
       return { remove: jest.fn() };
     }),
   };
-  const start = () => startWidgetRuntime({ service, bridge: fake.bridge, clock: () => Date.now(), appState: appState as never });
+  let notificationListener: () => void = () => undefined;
+  const notifications = {
+    addNotificationReceivedListener: jest.fn((l: () => void) => {
+      notificationListener = l;
+      return { remove: jest.fn() };
+    }),
+  };
+  const start = () =>
+    startWidgetRuntime({
+      service,
+      bridge: fake.bridge,
+      clock: () => Date.now(),
+      appState: appState as never,
+      notifications: notifications as never,
+    });
 
   beforeAll(() => initI18n('en'));
   beforeEach(() => {
@@ -129,6 +143,56 @@ describe('startWidgetRuntime', () => {
     expect(service.loadWidgetItems).toHaveBeenCalledTimes(1);
     expect(fake.running.size).toBe(1);
     await runtime.stopCountdown();
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('keeps a stopped countdown off when the app goes to the background and comes back', async () => {
+    const runtime = start();
+    expect(await runtime.startCountdown('a')).toBe(true);
+    await runtime.stopCountdown();
+    for (const state of ['inactive', 'background', 'active', 'inactive', 'background'] as const) {
+      appStateListener(state);
+      await flush();
+    }
+    expect(fake.bridge.startCountdown).toHaveBeenCalledTimes(1);
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('ends the countdown at 0:00 while the app is open', async () => {
+    items = [item('a', NOW + 2 * MIN, 'Call mom')];
+    const runtime = start();
+    await runtime.startCountdown('a');
+    jest.advanceTimersByTime(2 * MIN + COUNTDOWN_END_MARGIN_MS - 1);
+    await flush();
+    expect(fake.running.size).toBe(1);
+    jest.advanceTimersByTime(1);
+    await flush();
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('ends a countdown past its time when the app comes back', async () => {
+    items = [item('a', NOW + 2 * MIN, 'Call mom')];
+    const runtime = start();
+    appStateListener('background');
+    await flush();
+    expect(fake.running.size).toBe(1);
+    jest.setSystemTime(NOW + 10 * MIN); // the app was suspended: no timer ran
+    appStateListener('active');
+    await flush();
+    expect(fake.running.size).toBe(0);
+    runtime.dispose();
+  });
+
+  it('re-checks the countdown when a notification is shown in the app', async () => {
+    items = [item('a', NOW + 2 * MIN, 'Call mom')];
+    const runtime = start();
+    await runtime.startCountdown('a');
+    jest.setSystemTime(NOW + 2 * MIN);
+    notificationListener();
+    await flush();
     expect(fake.running.size).toBe(0);
     runtime.dispose();
   });

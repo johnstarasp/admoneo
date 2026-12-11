@@ -2,6 +2,9 @@ import {
   countdownKey,
   decideCountdown,
   manualCountdownTarget,
+  pruneDismissed,
+  withDismissed,
+  withoutDismissed,
   type CountdownTarget,
   type CountdownTrigger,
   type RunningCountdown,
@@ -45,22 +48,41 @@ export class LockScreenCountdown {
       await this.endCurrent();
       const started = this.start(target, 'manual');
       // Asked for again by hand: a dismissal of this moment no longer holds.
-      if (started) setCountdownState({ dismissedKey: null });
+      if (started) {
+        const { dismissed } = getCountdownState();
+        setCountdownState({ dismissed: withoutDismissed(dismissed, countdownKey(target), this.deps.clock()) });
+      }
       return started;
     });
   }
 
-  /** "Stop countdown". Not a dismissal: the automatic rule may show it again next time. */
+  /**
+   * "Stop countdown": ends it and remembers this moment as dismissed, so it does not come back by itself (leaving the
+   * app, launch, sync) — only a snooze, the next occurrence of a repeat, or "Countdown on Lock Screen" starts again.
+   */
   stop(): Promise<void> {
-    return this.serial(() => this.endCurrent());
+    return this.serial(async () => {
+      const { current } = getCountdownState();
+      if (current) this.dismiss(current);
+      await this.endCurrent();
+    });
+  }
+
+  /** The time the running countdown reaches 0:00, if one runs: the app ends it then if it is still running. */
+  endsAt(): number | null {
+    return getCountdownState().current?.fireAt ?? null;
   }
 
   private async apply(trigger: CountdownTrigger, items: readonly HomeItem[]): Promise<void> {
     const { bridge, clock, autoEnabled } = this.deps;
     if (!bridge.countdowns) return;
     this.syncWithSystem();
-    const { current, dismissedKey } = getCountdownState();
-    const decision = decideCountdown({ current, items, now: clock(), autoEnabled: autoEnabled(), trigger, dismissedKey });
+    const now = clock();
+    const state = getCountdownState();
+    const dismissed = pruneDismissed(state.dismissed, now);
+    if (dismissed.length !== state.dismissed.length) setCountdownState({ dismissed });
+    const { current } = state;
+    const decision = decideCountdown({ current, items, now, autoEnabled: autoEnabled(), trigger, dismissed });
     if (decision.end) await this.endCurrent();
     if (decision.retitle !== null && current) await this.retitle(current, decision.retitle);
     if (decision.start) this.start(decision.start, 'auto');
@@ -81,11 +103,17 @@ export class LockScreenCountdown {
       return;
     }
     if (current && !ids.includes(current.activityId)) {
-      setCountdownState({ current: null, dismissedKey: countdownKey(current) });
+      this.dismiss(current);
+      setCountdownState({ current: null });
     }
     for (const id of ids) {
       if (id !== getCountdownState().current?.activityId) this.endQuietly(id);
     }
+  }
+
+  private dismiss(target: CountdownTarget): void {
+    const { dismissed } = getCountdownState();
+    setCountdownState({ dismissed: withDismissed(dismissed, countdownKey(target), this.deps.clock()) });
   }
 
   private start(target: CountdownTarget, origin: RunningCountdown['origin']): boolean {
