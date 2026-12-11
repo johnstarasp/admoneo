@@ -6,6 +6,7 @@ import type { PanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import type { IllustrationKind } from '@/components/illustrations/types';
 import { listBottomPadding } from '@/components/list-bottom-padding';
 import type { Note, NoteCategory, NotesFilter, NotesSort } from '@/domain/notes';
 import { AddButtonContainer } from '@/features/home/components/AddButtonContainer';
@@ -46,7 +47,7 @@ type NotesScreenProps = {
   /** The empty state's illustration float (still while the screen is not focused). */
   emptyIllustrationStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
   /** The empty state's texts, or null while there are notes to show. */
-  empty: { title: string; body: string | null } | null;
+  empty: { title: string; body: string | null; illustration: IllustrationKind } | null;
   query: string;
   searchPlaceholder: string;
   searchBarRef: RefObject<SearchBarCommands | null>;
@@ -142,7 +143,14 @@ export const NotesScreen = ({
       onOpenFilter={onOpenFilter}
     />
   );
-  const emptyState = empty ? <NotesEmptyState title={empty.title} body={empty.body} illustrationStyle={emptyIllustrationStyle} /> : null;
+  const emptyState = empty ? (
+    <NotesEmptyState
+      title={empty.title}
+      body={empty.body}
+      illustration={empty.illustration}
+      illustrationStyle={emptyIllustrationStyle}
+    />
+  ) : null;
   const contentContainerStyle = {
     paddingTop: space.md,
     paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,

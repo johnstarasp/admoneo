@@ -119,3 +119,39 @@ export const brand = {
   /** Native splash background (app.json expo-splash-screen); the launch overlay starts on it. */
   splashBackground: { light: '#F5F5FF', dark: '#0F0E17' },
 } as const;
+
+/**
+ * Empty-state illustrations: flat shapes on a soft lavender disc, the brand gradient on the hero shape. Each pair
+ * keeps the shapes apart from the disc and from each other in its scheme (white paper on lavender in light, lifted
+ * violet paper on a deep disc in dark).
+ */
+export const illustration = {
+  /** The round disc behind each illustration. */
+  disc: { light: '#E9E8FF', dark: '#221F38' },
+  /** The hero shape's gradient (the bell, the lens ring, the pencil, a lid, a tag). */
+  gradientStart: { light: '#9AA8FC', dark: '#8C9BFA' },
+  gradientEnd: { light: '#C67EE1', dark: '#B474DB' },
+  /** Paper: cards, notes, the calendar page, the clock face. */
+  paper: { light: '#FFFFFF', dark: '#2F2B4B' },
+  /** A sheet behind the front one. */
+  paperBack: { light: '#F3F1FF', dark: '#27243F' },
+  /** Paper outlines. */
+  paperEdge: { light: '#D6D3F5', dark: '#46416F' },
+  /** Placeholder text lines and grid cells. */
+  line: { light: '#DCDDFF', dark: '#4A4678' },
+  /** Strong marks: the check, the clock hands, the pencil point. */
+  accent: { light: '#9572CC', dark: '#C9B5F7' },
+  /** Soft fills: title bars, a highlighted cell, the folder's back. */
+  accentSoft: { light: '#D2D4FF', dark: '#544C94' },
+  /** The check badge and the bell's light parts. */
+  mark: { light: '#FFFFFF', dark: '#F1EFFF' },
+  /** The alarm-clock bells (ears) behind the dome. */
+  ear: { light: '#CDD1FF', dark: '#A9A3EE' },
+  /** Sparkles and dots around the shapes. */
+  sparkle: { light: '#C67EE1', dark: '#DDA9F0' },
+  sparkleAlt: { light: '#9AA8FC', dark: '#A9B4FF' },
+  /** The calm moon beside All clear. */
+  moon: { light: '#B9A8F2', dark: '#E4DBFF' },
+  /** Soft ground shadow under the shapes (carries its own alpha). */
+  shadow: { light: '#4A2F8A1F', dark: '#00000066' },
+} as const;

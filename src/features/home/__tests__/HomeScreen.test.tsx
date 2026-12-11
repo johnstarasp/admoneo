@@ -226,23 +226,23 @@ describe('HomeScreen', () => {
       expect(screen.queryByText(en.consent.title)).toBeNull();
     });
 
-    it('large text: All clear starts right under the card, without the badge, so it is on the first screen', async () => {
+    it('large text: All clear starts right under the card, without the illustration, so it is on the first screen', async () => {
       await renderHome();
       await screen.findByText(en.consent.title);
       expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
-      expect(screen.queryByTestId('empty-illustration')).toBeNull();
+      expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
-      // Answered: the card goes and the empty state has its badge and room again.
+      // Answered: the card goes and the empty state has its illustration and room again.
       await fireEvent.press(screen.getByRole('button', { name: en.consent.no }));
-      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
+      expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
     });
 
-    it('default text: the empty state under the card keeps its badge and room', async () => {
+    it('default text: the empty state under the card keeps its illustration and room', async () => {
       mockFontScale = 1;
       await renderHome();
       await screen.findByText(en.consent.title);
-      expect(screen.getByTestId('empty-illustration')).toBeTruthy();
+      expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xxl * 2);
     });
 

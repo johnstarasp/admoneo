@@ -151,8 +151,9 @@ describe('NotesScreen', () => {
   });
 
   it('shows the empty state when told to', async () => {
-    await renderScreen(baseProps({ rest: [], empty: { title: en.notes.emptyTitle, body: en.notes.emptyBody } }));
+    await renderScreen(baseProps({ rest: [], empty: { title: en.notes.emptyTitle, body: en.notes.emptyBody, illustration: 'noNotes' } }));
     expect(screen.getByText(en.notes.emptyTitle)).toBeTruthy();
+    expect(screen.getByTestId('empty-illustration', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText(en.notes.emptyBody)).toBeTruthy();
   });
 
