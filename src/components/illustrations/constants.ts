@@ -12,6 +12,11 @@ export const ILLUSTRATION_SHARE_LARGE_TEXT = 0.45;
 export const ILLUSTRATION_MAX_LARGE_TEXT = 190;
 /** Large text on a short screen (iPhone SE class): smaller still, so the title stays on the first screen. */
 export const ILLUSTRATION_SIZE_TIGHT = 120;
+/**
+ * Home at large text on a short screen: Add a reminder has to stay above the tab bar under a long body, so the
+ * drawing is smaller than the other screens' tight size (with Home's spacing tightened too).
+ */
+export const ILLUSTRATION_SIZE_HOME_TIGHT = 76;
 /** A window shorter than this, in points, counts as a short screen (iPhone SE: 667). */
 export const SHORT_SCREEN_HEIGHT = 700;
 

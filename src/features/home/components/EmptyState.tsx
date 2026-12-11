@@ -4,6 +4,7 @@ import type { AnimatedStyle } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
 import { EmptyIllustration } from '@/components/illustrations/EmptyIllustration';
+import { ILLUSTRATION_SIZE_HOME_TIGHT } from '@/components/illustrations/constants';
 import { isShortScreen } from '@/components/illustrations/illustration-size';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
@@ -21,7 +22,7 @@ type EmptyStateProps = {
    * A card shows above (the consent ask, the sign-in nudge). At large text the state then starts right under it and
    * leaves out the illustration, so "All clear" is still on a small phone's first screen. Default text sizes keep the layout.
    * Without a card, large text starts the state higher (and the illustration draws smaller), so Add stays on screen
-   * too; on a short screen (iPhone SE) large text leaves the illustration out as well, so the title and Add both fit.
+   * too; on a short screen (iPhone SE) large text draws it small and tightens the spacing, so the title and Add fit.
    */
   compact?: boolean;
 };
@@ -32,10 +33,19 @@ export const EmptyState = memo(({ onAdd, illustrationStyle, compact = false }: E
   const { colors } = useTheme();
   const { isLarge } = useTextScale();
   const { height } = useWindowDimensions();
-  const tight = isLarge && (compact || isShortScreen(height));
+  const hidden = isLarge && compact;
+  const small = isLarge && !compact && isShortScreen(height);
   return (
-    <View testID="home-empty-state" style={[styles.container, isLarge && styles.largeText, tight && styles.compact]}>
-      {tight ? null : <EmptyIllustration kind="allClear" floatStyle={illustrationStyle} />}
+    <View
+      testID="home-empty-state"
+      style={[styles.container, isLarge && styles.largeText, hidden && styles.compact, small && styles.small]}>
+      {hidden ? null : (
+        <EmptyIllustration
+          kind="allClear"
+          floatStyle={illustrationStyle}
+          size={small ? ILLUSTRATION_SIZE_HOME_TIGHT : undefined}
+        />
+      )}
       <Text variant="title" accessibilityRole="header" style={styles.center}>
         {t('home.emptyTitle')}
       </Text>
@@ -45,7 +55,7 @@ export const EmptyState = memo(({ onAdd, illustrationStyle, compact = false }: E
       <Pressable
         onPress={onAdd}
         accessibilityLabel={t('a11y.addReminder')}
-        style={[styles.add, { backgroundColor: colors.tint }]}>
+        style={[styles.add, small && styles.addSmall, { backgroundColor: colors.tint }]}>
         <Icon name="plus" size={20} color="onTint" />
         <Text variant="headline" color="onTint">
           {t('home.emptyAction')}

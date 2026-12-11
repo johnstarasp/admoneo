@@ -14,6 +14,7 @@ import { loggedEvents } from '@test/support/analytics-guard';
 import { makeNote, makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HomeScreenContainer as HomeScreen } from '../HomeScreenContainer';
+import { ILLUSTRATION_SIZE_HOME_TIGHT } from '@/components/illustrations/constants';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
@@ -241,15 +242,16 @@ describe('HomeScreen', () => {
       expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.lg);
     });
 
-    it('large text on a short screen (iPhone SE): no illustration even without the card, so Add fits', async () => {
+    it('large text on a short screen (iPhone SE): a small illustration without the card, tighter so Add fits', async () => {
       mockWindowHeight = 667;
       try {
         await renderHome();
         await fireEvent.press(await screen.findByRole('button', { name: en.consent.no }));
         expect(screen.getByText(en.home.emptyTitle)).toBeTruthy();
         expect(screen.getByLabelText(en.a11y.addReminder)).toBeTruthy();
-        expect(screen.queryByTestId('empty-illustration', { includeHiddenElements: true })).toBeNull();
-        expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.sm);
+        const illustration = screen.getByTestId('empty-illustration', { includeHiddenElements: true });
+        expect(StyleSheet.flatten(illustration.props.style).width).toBe(ILLUSTRATION_SIZE_HOME_TIGHT);
+        expect(StyleSheet.flatten(screen.getByTestId('home-empty-state').props.style).paddingTop).toBe(space.xs);
       } finally {
         mockWindowHeight = null;
       }

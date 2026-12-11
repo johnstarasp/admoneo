@@ -13,15 +13,18 @@ type EmptyIllustrationProps = {
   kind: IllustrationKind;
   /** Its slow idle float, from useIdleFloat. */
   floatStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
+  /** A fixed size in points, for a screen with less room; default: sized for the text scale and window. */
+  size?: number;
 };
 
 /**
  * An empty state's illustration, in the scheme's colours and sized for the text scale. Decorative: hidden from
  * assistive tech (the title says it all).
  */
-export const EmptyIllustration = memo(({ kind, floatStyle }: EmptyIllustrationProps) => {
+export const EmptyIllustration = memo(({ kind, floatStyle, size: fixedSize }: EmptyIllustrationProps) => {
   const { scheme } = useTheme();
-  const size = useIllustrationSize();
+  const fitted = useIllustrationSize();
+  const size = fixedSize ?? fitted;
   const Illustration = ILLUSTRATIONS[kind];
   return (
     <Animated.View
