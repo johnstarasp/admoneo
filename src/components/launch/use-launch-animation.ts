@@ -14,7 +14,7 @@ import {
 import { brand } from '@/theme';
 
 import { chooseLaunchExit } from './choose-launch-exit';
-import { BG_FADE_RANGE, DECEL, GENTLE_SPRING, LAUNCH_TIMING, STANDARD } from './constants';
+import { BG_FADE_RANGE, BLINK_CLOSED, DECEL, GENTLE_SPRING, LAUNCH_TIMING, RISE_SPRING, STANDARD } from './constants';
 import { LAUNCH_TILE_SIZE } from './geometry';
 import { getHeaderMarkRect, remeasureHeaderMark, revealHeaderMark, subscribeHeaderMarkRect } from './launch-store';
 
@@ -31,23 +31,26 @@ export type LaunchAnimationOptions = {
  * window (SplashScreen.storyboard centres it on the container) on the splash background, so the hand-off is
  * invisible. Home is already mounted beneath it, so it never delays loading.
  *
- * Timeline (ms): hold 0-150; the bell rings (two damped swings, pivot at the knob) 150-550 while the check
- * badge pops in; 550-1150 the tile shrinks and glides onto the brand mark in the Home header, and the
- * background fades out over the second half of the flight; at 1150 the header mark takes over.
+ * Timeline (ms): hold 0-100; the cat's head rises from its peek (spring from 100), the tick pops into the checked
+ * box (260) and the cat blinks (340-490); 600-1200 the tile shrinks and glides onto the brand mark in the Home header, and the
+ * background fades out over the second half of the flight; at 1200 the header mark takes over.
  * When the app does not open on Home (a notification or alarm opens the reminder), the logo instead fades
- * out lifting 12 pt with the background (550-850), since there is no header mark to land on.
+ * out lifting 12 pt with the background (600-900), since there is no header mark to land on.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnimationOptions) => {
   const reduceMotion = useReducedMotion();
   // The native splash follows the system appearance, not the in-app theme setting.
-  const splashBg = brand.splashBackground[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const dark = useColorScheme() === 'dark';
+  const splashBg = brand.splashBackground[dark ? 'dark' : 'light'];
   const { width, height } = useWindowDimensions();
   const [leaving, setLeaving] = useState(false);
 
   const overlay = useSharedValue(1);
-  const ring = useSharedValue(0);
-  const badge = useSharedValue(0); // the splash has no badge
+  // The splash: the head peeks low, the box is empty, the eyes are open.
+  const rise = useSharedValue(0);
+  const blink = useSharedValue(1);
+  const check = useSharedValue(0);
   const flight = useSharedValue(0);
   const fade = useSharedValue(0); // 0 -> 1 progress of the quiet fade (not on Home)
   const onHomeRef = useRef(onHome);
@@ -83,27 +86,27 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
     if (reduceMotion) {
+      rise.set(1);
+      check.set(1);
       revealHeaderMark();
       overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
       at(LAUNCH_TIMING.reducedFade, finish);
       return cleanup;
     }
 
-    const { hold, badgeAt, exitAt } = LAUNCH_TIMING;
+    const { hold, checkAt, blinkAt, blinkClose, blinkOpen, exitAt } = LAUNCH_TIMING;
     remeasureHeaderMark();
-    ring.set(
+    rise.set(withDelay(hold, withSpring(1, RISE_SPRING)));
+    check.set(withDelay(checkAt, withSpring(1, GENTLE_SPRING)));
+    blink.set(
       withDelay(
-        hold,
+        blinkAt,
         withSequence(
-          withTiming(12, { duration: 80, easing: STANDARD }),
-          withTiming(-10, { duration: 110, easing: STANDARD }),
-          withTiming(6, { duration: 90, easing: STANDARD }),
-          withTiming(-3, { duration: 70, easing: STANDARD }),
-          withTiming(0, { duration: 60, easing: DECEL }),
+          withTiming(BLINK_CLOSED, { duration: blinkClose, easing: STANDARD }),
+          withTiming(1, { duration: blinkOpen, easing: DECEL }),
         ),
       ),
     );
-    badge.set(withDelay(badgeAt, withSpring(1, GENTLE_SPRING)));
     // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
     at(exitAt - 120, remeasureHeaderMark);
     at(exitAt, () => {
@@ -163,12 +166,14 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
 
   return {
     splashBg,
+    dark,
     width,
     height,
     passThrough: leaving || (play && reduceMotion),
     skip,
-    ring,
-    badge,
+    rise,
+    blink,
+    check,
     overlayStyle,
     bgStyle,
     tileStyle,

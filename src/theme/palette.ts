@@ -99,26 +99,24 @@ export const palette: PaletteValues = {
 };
 
 /**
- * Brand mark colours, sampled from the Stitch concept A reference (logo, app icon, launch animation).
- * Mirrors assets/brand/*.svg and app.json.
+ * Brand mark colours (logo D: a cat peeking over a note). Mirrors assets/brand/*.svg, the app icons and app.json;
+ * scripts/brand/render-brand.mts renders every icon from these and src/components/launch/geometry.ts.
  */
 export const brand = {
-  /** Icon gradient, top-left (cornflower periwinkle). */
-  gradientStart: '#9AA8FC',
-  /** Icon gradient, bottom-right (pink-violet); also the ring around the check badge in the animation. */
-  gradientEnd: '#C67EE1',
-  /** Midpoint of the gradient: the Android adaptive icon background colour (app.json). */
-  gradientMid: '#B093EE',
-  /** The bell and ripples. */
-  mark: '#FFFFFF',
-  /** The alarm-clock bells (ears) behind the dome: pale lavender-white. */
-  ear: '#CDD1FF',
-  /** Check badge fill: pale lavender. */
-  badge: '#D2D4FF',
-  /** The check inside the badge; also the Android notification accent (app.json). */
+  /** Icon and mark background (light); also the Android adaptive icon background (app.json). */
+  cream: '#F4EEDF',
+  /** The cat. */
+  ink: '#1F1B2D',
+  /** The left eye and the note card. */
+  peri: '#9AA8FC',
+  /** The right eye, the nose and the checked box. */
+  amber: '#F2B33D',
+  /** Dark variant: tile background, cat (darker than the tile so it still reads) and card. */
+  darkTile: '#2B2647',
+  darkInk: '#0F0C19',
+  darkCard: '#8F9BF5',
+  /** The Android notification accent (app.json) and the widget countdown accent: the brand violet. */
   check: '#9572CC',
-  /** SVG mask "hide" value (luminance masks), not a visible colour. */
-  knockout: '#000000',
   /** Native splash background (app.json expo-splash-screen); the launch overlay starts on it. */
   splashBackground: { light: '#F5F5FF', dark: '#0F0E17' },
 } as const;
@@ -131,7 +129,7 @@ export const brand = {
 export const illustration = {
   /** The screen background (palette.background), for the gaps one shape cuts into another (as in the logo). */
   cutout: { light: palette.background.light, dark: palette.background.iosDark },
-  /** The hero shape's gradient (the bell, the lens ring, the pencil, a lid, a tag). */
+  /** The hero shape's gradient (the cat's note, the lens ring, the pencil, a lid, a tag). */
   gradientStart: { light: '#9AA8FC', dark: '#8C9BFA' },
   gradientEnd: { light: '#C67EE1', dark: '#B474DB' },
   /** Paper: cards, notes, the calendar page, the clock face. */
@@ -146,10 +144,14 @@ export const illustration = {
   accent: { light: '#9572CC', dark: '#C9B5F7' },
   /** Soft fills: title bars, a highlighted cell, the folder's back. */
   accentSoft: { light: '#D2D4FF', dark: '#6A60B8' },
-  /** The check badge and the bell's light parts. */
+  /** Light marks on the hero shape (the note's lines, a title bar).*/
   mark: { light: '#FFFFFF', dark: '#F1EFFF' },
-  /** The alarm-clock bells (ears) behind the dome. */
-  ear: { light: '#CDD1FF', dark: '#A9A3EE' },
+  /** The brand cat (All clear): ink on light; a deep purple on dark, so it stays visible on the near-black screen. */
+  cat: { light: '#1F1B2D', dark: '#2B2647' },
+  /** The cat's periwinkle eye. */
+  catEye: { light: '#9AA8FC', dark: '#A9B4FF' },
+  /** The cat's amber eye and nose, and the ticked boxes. */
+  amber: { light: '#F2B33D', dark: '#F5C25E' },
   /** Sparkles and dots around the shapes. */
   sparkle: { light: '#C67EE1', dark: '#DDA9F0' },
   sparkleAlt: { light: '#9AA8FC', dark: '#A9B4FF' },

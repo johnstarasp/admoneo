@@ -38,12 +38,14 @@ describe('app.json brand config', () => {
     expect(opts.dark.backgroundColor).toBe(brand.splashBackground.dark);
     expect(opts.imageWidth).toBe(LAUNCH_TILE_SIZE);
     expect(opts.image).toBe('./assets/images/splash-icon.png');
+    expect(opts.dark.image).toBe('./assets/images/splash-icon-dark.png');
     expect(existsSync(join(root, opts.image))).toBe(true);
+    expect(existsSync(join(root, opts.dark.image))).toBe(true);
   });
 
-  it('uses the brand gradient midpoint as the adaptive icon background and ships every icon file', () => {
+  it('uses the cream icon background on Android and ships every icon file', () => {
     const adaptive = appJson.expo.android.adaptiveIcon;
-    expect(adaptive.backgroundColor).toBe(brand.gradientMid);
+    expect(adaptive.backgroundColor).toBe(brand.cream);
     for (const file of [
       appJson.expo.icon,
       adaptive.foregroundImage,
@@ -52,6 +54,22 @@ describe('app.json brand config', () => {
       join(appJson.expo.ios.icon, 'icon.json'),
     ]) {
       expect(existsSync(join(root, file))).toBe(true);
+    }
+  });
+
+  it('gives the iOS icon a dark background and a layer for each appearance, and ships every layer image', () => {
+    const icon = JSON.parse(readFileSync(join(root, appJson.expo.ios.icon, 'icon.json'), 'utf8')) as {
+      'fill-specializations': { appearance?: string }[];
+      groups: { layers: { 'image-name': string; 'hidden-specializations': { appearance: string; value: boolean }[] }[] }[];
+    };
+    expect(icon['fill-specializations'].map((f) => f.appearance)).toContain('dark');
+    const layers = icon.groups[0].layers;
+    for (const appearance of ['dark', 'tinted']) {
+      const shown = layers.filter((l) => l['hidden-specializations'].some((h) => h.appearance === appearance && !h.value));
+      expect(shown).toHaveLength(1);
+    }
+    for (const l of layers) {
+      expect(existsSync(join(root, appJson.expo.ios.icon, 'Assets', l['image-name']))).toBe(true);
     }
   });
 });

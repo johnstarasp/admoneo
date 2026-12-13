@@ -132,7 +132,7 @@ describe('LaunchAnimation when not opening on Home', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('rings, then quietly fades and finishes early', async () => {
+  it('rises, then quietly fades and finishes early', async () => {
     const onFinish = jest.fn();
     const q = await render(wrap(<LaunchAnimation play onHome={false} onFinish={onFinish} />));
     await act(async () => jest.advanceTimersByTime(LAUNCH_TIMING.exitAt));
