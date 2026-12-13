@@ -47,7 +47,9 @@ export const MARK_LINE = { x: 392, y: 680, width: 330, height: 30, r: 15 } as co
 export const MARK_TICK = 'M300,694 L316,710 L342,679';
 export const MARK_TICK_WIDTH = 13;
 /** How far (artwork units) the head sits lower while peeking, in the splash and the launch's first frame. */
-export const RISE_DROP = 36;
+export const RISE_DROP = 60;
+/** Eye openness while asleep (the splash) and at the bottom of a blink. */
+export const EYES_CLOSED = 0.1;
 
 /** An artwork-space point of the compact mark as a percentage of the tile, for transformOrigin. */
 const markPct = (x: number, y: number) =>
@@ -58,7 +60,7 @@ export const TICK_PIVOT = markPct(MARK_BOX.x + MARK_BOX.size / 2, MARK_BOX.y + M
 export const RISE_SHARE = (RISE_DROP * MARK_SCALE) / TILE;
 
 /** Launch tile size in points: the native splash image width (app.json expo-splash-screen imageWidth). */
-export const LAUNCH_TILE_SIZE = 120;
+export const LAUNCH_TILE_SIZE = 160;
 /** The brand mark beside the Home title, where the launch tile lands. */
 export const HEADER_MARK_SIZE = 28;
 /** The header mark fades in over this long when the launch tile hands off to it (ms). */
