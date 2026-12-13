@@ -9,6 +9,7 @@ import {
   setHeaderMarkRect,
   useHeaderMarkRevealed,
 } from '@/components/launch/launch-store';
+import { useTheme } from '@/theme';
 
 import { HeaderMark } from './HeaderMark';
 
@@ -19,6 +20,7 @@ import { HeaderMark } from './HeaderMark';
 export const HeaderMarkContainer = ({ size }: { size: number }) => {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const revealed = useHeaderMarkRevealed();
+  const { scheme } = useTheme();
   const measure = useCallback(() => {
     ref.current?.measureInWindow((x, y, width, height) => setHeaderMarkRect({ x, y, width, height }));
   }, []);
@@ -34,5 +36,5 @@ export const HeaderMarkContainer = ({ size }: { size: number }) => {
     if (revealed) opacity.set(withTiming(1, { duration: HEADER_MARK_FADE }));
   }, [revealed, opacity]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <HeaderMark size={size} ref={ref} onLayout={measure} fadeStyle={fadeStyle} />;
+  return <HeaderMark size={size} dark={scheme === 'dark'} ref={ref} onLayout={measure} fadeStyle={fadeStyle} />;
 };

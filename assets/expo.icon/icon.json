@@ -1,42 +1,82 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "srgb:0.60392,0.65882,0.98824,1.00000",
-      "srgb:0.77647,0.49412,0.88235,1.00000"
-    ],
-    "orientation" : {
-      "start" : {
-        "x" : 0,
-        "y" : 0
-      },
-      "stop" : {
-        "x" : 1,
-        "y" : 1
-      }
-    }
+  "fill": {
+    "solid": "srgb:0.95686,0.93333,0.87451,1.00000"
   },
-  "groups" : [
+  "fill-specializations": [
     {
-      "layers" : [
-        {
-          "image-name" : "logo-mark.png",
-          "name" : "logo-mark"
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+      "value": {
+        "solid": "srgb:0.95686,0.93333,0.87451,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.16863,0.14902,0.27843,1.00000"
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "art-glyph.png",
+          "name": "art-glyph",
+          "hidden": true,
+          "hidden-specializations": [
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ]
+        },
+        {
+          "image-name": "art-dark.png",
+          "name": "art-dark",
+          "hidden": true,
+          "hidden-specializations": [
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "image-name": "art-light.png",
+          "name": "art-light",
+          "hidden-specializations": [
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }

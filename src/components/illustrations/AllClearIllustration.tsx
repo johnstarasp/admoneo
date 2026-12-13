@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import Svg, { Circle, Defs, G, Path } from 'react-native-svg';
 
-import { BADGE, BELL, CHECK, CLAPPER, EARS, KNOB } from '@/components/launch/geometry';
+import { BADGE, BELL, BELL_EARS, CHECK, CLAPPER, KNOB } from './bell-geometry';
 
 import {
   BELL_BADGE_GAP_R,
@@ -27,7 +27,7 @@ export const AllClearIllustration = memo(({ colors, size }: IllustrationProps) =
     </Defs>
     <GroundShadow colors={colors} />
     <G transform={BELL_PLACE}>
-      {EARS.map((d) => (
+      {BELL_EARS.map((d) => (
         <Path key={d} d={d} fill={colors.ear} />
       ))}
       {/* The dome and knob cut a gap into the ears, as in the logo. */}

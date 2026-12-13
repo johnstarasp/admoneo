@@ -1,96 +1,143 @@
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { brand } from '@/theme';
 
 import {
-  BADGE,
-  BADGE_PIVOT,
-  BELL,
-  BELL_PIVOT,
-  CHECK,
-  CLAPPER,
-  EAR_GAP,
+  EAR_ROUND,
   EARS,
-  KNOB,
-  PLACE,
+  EYE,
+  EYE_LINE_Y,
+  EYE_XS,
+  EYES_PIVOT,
+  HEAD,
+  MARK_BOX,
+  MARK_CARD,
+  MARK_LINE,
+  MARK_PLACE,
+  MARK_TICK,
+  MARK_TICK_WIDTH,
+  NOSE,
+  NOSE_ROUND,
+  PAW,
+  PAWS,
+  PUPIL,
+  RISE_SHARE,
+  TICK_PIVOT,
   TILE,
   TILE_RADIUS,
 } from './geometry';
 
 type Props = {
   size: number;
-  /** Bell rotation in degrees (pivot at the knob). Omit for a still bell. */
-  ring?: SharedValue<number>;
-  /** Check badge scale (0 = hidden, as in the splash). Omit for a fully shown badge. */
-  badge?: SharedValue<number>;
+  /** The dark tile (deep purple, darker cat). */
+  dark?: boolean;
+  /** 0 = the head peeks low (the splash), 1 = risen. Omit for a still, risen cat. */
+  rise?: SharedValue<number>;
+  /** Eye openness, 1 = open, near 0 = closed. Omit for open eyes. */
+  blink?: SharedValue<number>;
+  /** Tick scale in the checked box (0 = empty, as in the splash). Omit for a ticked box. */
+  check?: SharedValue<number>;
   /** Unique per mounted instance: SVG ids can collide across instances. */
   idPrefix: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** The app-icon tile (gradient, bell, ears, check badge) drawn from assets/brand/logo.svg geometry. */
-export const LogoTile = memo(({ size, ring, badge, idPrefix, style }: Props) => {
-  const bellStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${ring ? ring.value : 0}deg` }] }));
-  const badgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: badge ? badge.value : 1 }] }));
-  const bg = `${idPrefix}Bg`;
-  const gap = `${idPrefix}EarGap`;
-  const viewBox = `0 0 ${TILE} ${TILE}`;
+const VIEW_BOX = `0 0 ${TILE} ${TILE}`;
+
+/**
+ * The compact brand mark (logo D): a cat peeking over a note, on a rounded tile, drawn from geometry.ts like
+ * assets/brand/logo-mark.svg and the splash image. The head, the eyes and the tick are separate layers so the launch
+ * animation can raise the head, blink and pop the tick.
+ */
+export const LogoTile = memo(({ size, dark = false, rise, blink, check, idPrefix, style }: Props) => {
+  const ink = dark ? brand.darkInk : brand.ink;
+  const headStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - (rise ? rise.value : 1)) * RISE_SHARE * size }],
+  }));
+  const eyesStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - (rise ? rise.value : 1)) * RISE_SHARE * size }, { scaleY: blink ? blink.value : 1 }],
+  }));
+  const tickStyle = useAnimatedStyle(() => ({ transform: [{ scale: check ? check.value : 1 }] }));
+  const clip = `${idPrefix}Tile`;
   return (
     <View style={[{ width: size, height: size }, style]}>
-      <Svg width="100%" height="100%" viewBox={viewBox}>
-        <Defs>
-          <LinearGradient id={bg} x1="0" y1="0" x2={TILE} y2={TILE} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={brand.gradientStart} />
-            <Stop offset="1" stopColor={brand.gradientEnd} />
-          </LinearGradient>
-        </Defs>
-        <Rect width={TILE} height={TILE} rx={TILE_RADIUS} ry={TILE_RADIUS} fill={`url(#${bg})`} />
+      <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
+        <Rect width={TILE} height={TILE} rx={TILE_RADIUS} ry={TILE_RADIUS} fill={dark ? brand.darkTile : brand.cream} />
       </Svg>
-      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BELL_PIVOT }, bellStyle]}>
-        <Svg width="100%" height="100%" viewBox={viewBox}>
-          <Defs>
-            <Mask id={gap} maskUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="1400">
-              <Rect x="-200" y="-200" width="1400" height="1400" fill={brand.mark} />
-              <G fill={brand.knockout} stroke={brand.knockout} strokeWidth={EAR_GAP * 2} strokeLinejoin="round">
-                <Path d={BELL} />
-                <Path d={KNOB} />
-              </G>
-            </Mask>
-          </Defs>
-          <G transform={PLACE}>
-            <G fill={brand.ear} mask={`url(#${gap})`}>
+      <Animated.View style={[StyleSheet.absoluteFill, headStyle]}>
+        <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
+          <G transform={MARK_PLACE}>
+            <G fill={ink} stroke={ink} strokeWidth={EAR_ROUND} strokeLinejoin="round">
               {EARS.map((d) => (
                 <Path key={d} d={d} />
               ))}
             </G>
-            <G fill={brand.mark}>
-              <Path d={BELL} />
-              <Path d={KNOB} />
-              <Path d={CLAPPER} />
-            </G>
+            <Ellipse cx={HEAD.cx} cy={HEAD.cy} rx={HEAD.rx} ry={HEAD.ry} fill={ink} />
+            <Path d={NOSE} fill={brand.amber} stroke={brand.amber} strokeWidth={NOSE_ROUND} strokeLinejoin="round" />
           </G>
         </Svg>
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: BADGE_PIVOT }, badgeStyle]}>
-        <Svg width="100%" height="100%" viewBox={viewBox}>
-          <G transform={PLACE}>
-            {/* The ring stands in for the icon's cut-out, since the bell moves under the badge. */}
-            <Circle
-              cx={BADGE.cx}
-              cy={BADGE.cy}
-              r={BADGE.r + BADGE.gap / 2}
-              fill={brand.badge}
-              stroke={brand.gradientEnd}
-              strokeWidth={BADGE.gap}
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: EYES_PIVOT }, eyesStyle]}>
+        <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
+          <G transform={MARK_PLACE}>
+            {EYE_XS.map((cx, i) => (
+              <G key={cx}>
+                <Ellipse cx={cx} cy={EYE_LINE_Y} rx={EYE.rx} ry={EYE.ry} fill={i === 0 ? brand.peri : brand.amber} />
+                <Ellipse cx={cx} cy={EYE_LINE_Y} rx={PUPIL.rx} ry={PUPIL.ry} fill={ink} />
+              </G>
+            ))}
+          </G>
+        </Svg>
+      </Animated.View>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox={VIEW_BOX}>
+        <Defs>
+          <ClipPath id={clip}>
+            <Rect width={TILE} height={TILE} rx={TILE_RADIUS} ry={TILE_RADIUS} />
+          </ClipPath>
+        </Defs>
+        <G clipPath={`url(#${clip})`}>
+          <G transform={MARK_PLACE}>
+            <Rect
+              x={MARK_CARD.x}
+              y={MARK_CARD.y}
+              width={MARK_CARD.width}
+              height={MARK_CARD.height}
+              rx={MARK_CARD.r}
+              fill={dark ? brand.darkCard : brand.peri}
             />
+            {PAWS.map((p) => (
+              <Ellipse key={p.cx} cx={p.cx} cy={p.cy} rx={PAW.rx} ry={PAW.ry} fill={ink} />
+            ))}
+            <Rect
+              x={MARK_BOX.x}
+              y={MARK_BOX.y}
+              width={MARK_BOX.size}
+              height={MARK_BOX.size}
+              rx={MARK_BOX.r}
+              fill={brand.amber}
+            />
+            <Rect
+              x={MARK_LINE.x}
+              y={MARK_LINE.y}
+              width={MARK_LINE.width}
+              height={MARK_LINE.height}
+              rx={MARK_LINE.r}
+              fill={brand.cream}
+            />
+          </G>
+        </G>
+      </Svg>
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: TICK_PIVOT }, tickStyle]}>
+        <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
+          <G transform={MARK_PLACE}>
             <Path
-              d={CHECK}
+              d={MARK_TICK}
               fill="none"
-              stroke={brand.check}
-              strokeWidth={20}
+              stroke={ink}
+              strokeWidth={MARK_TICK_WIDTH}
               strokeLinecap="round"
               strokeLinejoin="round"
             />

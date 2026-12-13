@@ -2,7 +2,12 @@ import { Easing } from 'react-native-reanimated';
 
 export const LAUNCH_TIMING = {
   hold: 150,
-  badgeAt: 300,
+  /** The tick pops into the checked box. */
+  checkAt: 300,
+  /** The cat blinks once (close, then open). */
+  blinkAt: 380,
+  blinkClose: 60,
+  blinkOpen: 90,
   /** The flight starts here; touches pass through from then on. */
   exitAt: 550,
   flight: 600,
@@ -20,5 +25,9 @@ export const LAUNCH_TIMING = {
 export const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
 export const DECEL = Easing.bezier(0.2, 0, 0, 1);
 export const GENTLE_SPRING = { damping: 14, stiffness: 200 };
+/** The head rising from its peek: quick, with a little overshoot. */
+export const RISE_SPRING = { damping: 11, stiffness: 220 };
+/** Eye openness at the bottom of the blink. */
+export const BLINK_CLOSED = 0.1;
 /** Flight progress over which the background fades (Home stays hidden while the tile is still big). */
 export const BG_FADE_RANGE = [0.55, 0.95];
