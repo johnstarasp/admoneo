@@ -1,7 +1,4 @@
 {
-  "fill": {
-    "solid": "srgb:0.95686,0.93333,0.87451,1.00000"
-  },
   "fill-specializations": [
     {
       "value": {
@@ -21,8 +18,10 @@
         {
           "image-name": "art-glyph.png",
           "name": "art-glyph",
-          "hidden": true,
           "hidden-specializations": [
+            {
+              "value": true
+            },
             {
               "appearance": "dark",
               "value": true
@@ -36,8 +35,10 @@
         {
           "image-name": "art-dark.png",
           "name": "art-dark",
-          "hidden": true,
           "hidden-specializations": [
+            {
+              "value": true
+            },
             {
               "appearance": "dark",
               "value": false
@@ -52,6 +53,9 @@
           "image-name": "art-light.png",
           "name": "art-light",
           "hidden-specializations": [
+            {
+              "value": false
+            },
             {
               "appearance": "dark",
               "value": true

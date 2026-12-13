@@ -122,14 +122,16 @@ const PNGS: [string, string, number][] = [
 
 const srgb = (hex: string) =>
   `srgb:${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(5)).join(',')},1.00000`;
+// Icon Composer writes a layer's default as a specialisation without an appearance (a base "hidden" drops the layer).
 const layer = (name: string, shownIn: 'light' | 'dark' | 'tinted') => ({
   'image-name': `${name}.png`,
   name,
-  ...(shownIn === 'light' ? {} : { hidden: true }),
-  'hidden-specializations': (['dark', 'tinted'] as const).map((appearance) => ({ appearance, value: appearance !== shownIn })),
+  'hidden-specializations': [
+    { value: shownIn !== 'light' },
+    ...(['dark', 'tinted'] as const).map((appearance) => ({ appearance, value: appearance !== shownIn })),
+  ],
 });
 const ICON_JSON = {
-  fill: { solid: srgb(brand.cream) },
   'fill-specializations': [{ value: { solid: srgb(brand.cream) } }, { appearance: 'dark', value: { solid: srgb(brand.darkTile) } }],
   groups: [
     {

@@ -31,11 +31,11 @@ export type LaunchAnimationOptions = {
  * window (SplashScreen.storyboard centres it on the container) on the splash background, so the hand-off is
  * invisible. Home is already mounted beneath it, so it never delays loading.
  *
- * Timeline (ms): hold 0-150; the cat's head rises from its peek (spring from 150), the tick pops into the checked
- * box (300) and the cat blinks (380-530); 550-1150 the tile shrinks and glides onto the brand mark in the Home header, and the
- * background fades out over the second half of the flight; at 1150 the header mark takes over.
+ * Timeline (ms): hold 0-100; the cat's head rises from its peek (spring from 100), the tick pops into the checked
+ * box (260) and the cat blinks (340-490); 600-1200 the tile shrinks and glides onto the brand mark in the Home header, and the
+ * background fades out over the second half of the flight; at 1200 the header mark takes over.
  * When the app does not open on Home (a notification or alarm opens the reminder), the logo instead fades
- * out lifting 12 pt with the background (550-850), since there is no header mark to land on.
+ * out lifting 12 pt with the background (600-900), since there is no header mark to land on.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnimationOptions) => {

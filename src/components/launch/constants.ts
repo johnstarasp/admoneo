@@ -1,21 +1,21 @@
 import { Easing } from 'react-native-reanimated';
 
 export const LAUNCH_TIMING = {
-  hold: 150,
+  hold: 100,
   /** The tick pops into the checked box. */
-  checkAt: 300,
+  checkAt: 260,
   /** The cat blinks once (close, then open). */
-  blinkAt: 380,
+  blinkAt: 340,
   blinkClose: 60,
   blinkOpen: 90,
   /** The flight starts here; touches pass through from then on. */
-  exitAt: 550,
+  exitAt: 600,
   flight: 600,
   /** The quiet fade used when not opening on Home. */
   fade: 300,
   /** The header mark fades in under the landed tile (HEADER_MARK_FADE, 150 ms) before the overlay goes. */
-  landAt: 1150,
-  total: 1320,
+  landAt: 1200,
+  total: 1370,
   skipFade: 200,
   reducedFade: 200,
   /** If the splash never reports hidden, stop covering the app after this long. */

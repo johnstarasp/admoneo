@@ -34,9 +34,9 @@ The app name stays "Admoneo" for now (a rename may come later; nothing here depe
 
 ## Launch animation
 
-Same frame and timing envelope as today (first frame = native splash, 120 pt tile; exit at 550 ms; glide onto the
+Same frame and about the same timing as before (first frame = native splash, 120 pt tile; exit at 600 ms, total 1.37 s; glide onto the
 header mark; Reduce Motion crossfade; tap to skip; safety timeout). Inside the tile, instead of the bell ring:
-the head rises from peeking (hold 150, spring up), the checked box's tick pops in (300), the cat blinks (~380).
+the head rises from peeking (hold 100, spring up), the tick pops in (260), the cat blinks (340-490).
 
 ## Approaches considered
 
