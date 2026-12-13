@@ -38,14 +38,31 @@ export const GRADIENT_FILL = {
   noCategories: `url(#${GRADIENT_ID.noCategories})`,
 } as const;
 
-/** The brand bell (assets/brand) placed in the 160 box: centred, about 90 units wide. */
-export const BELL_PLACE = 'translate(80 86) scale(0.205) translate(-405 -389)';
-/** The gap the dome cuts into the ears, and the badge into the dome, in bell units (as the logo's masks). */
-export const BELL_GAP_STROKE = 52;
-export const BELL_BADGE_GAP_R = 105;
-export const BELL_CHECK_STROKE = 22;
-/** The gradient across the bell, in bell units (top-left of the dome to its bottom-right). */
-export const BELL_GRADIENT = { x1: 241, y1: 160, x2: 590, y2: 566 } as const;
+/** All clear: the brand cat peeking over its note, eyes closed and content, every row ticked (in the 160 box). */
+export const CAT_EARS = ['M53,68 L56,38 L73,51 Z', 'M107,68 L104,38 L87,51 Z'] as const;
+export const CAT_EAR_ROUND = 5;
+export const CAT_HEAD = { cx: 80, cy: 72, rx: 33, ry: 26 } as const;
+/** Closed, content eyes (the left one periwinkle, the right one amber). */
+export const CAT_EYES = ['M61,70 Q67,76 73,70', 'M87,70 Q93,76 99,70'] as const;
+export const CAT_EYE_STROKE = 3.5;
+export const CAT_NOSE = 'M77,79 L83,79 L80,82.5 Z';
+export const CAT_PAWS = [
+  { cx: 65, cy: 87 },
+  { cx: 95, cy: 87 },
+] as const;
+export const CAT_PAW = { rx: 9, ry: 5.5 } as const;
+export const CAT_CARD = { x: 34, y: 86, width: 92, height: 44, r: 10 } as const;
+export const CAT_ROWS = [
+  { y: 96, lineWidth: 46 },
+  { y: 112, lineWidth: 32 },
+] as const;
+export const CAT_BOX = { x: 45, size: 10, r: 3 } as const;
+export const CAT_LINE = { x: 62, height: 4, r: 2 } as const;
+/** The tick inside a box, relative to the box's top-left corner. */
+export const CAT_TICK = 'M2.5,5.2 L4.4,7.1 L7.6,3.2';
+export const CAT_TICK_STROKE = 1.8;
+/** The gradient across the note, in the 160 box. */
+export const CAT_CARD_GRADIENT = { x1: 34, y1: 86, x2: 126, y2: 130 } as const;
 
 /** The calendar page's day cells (No history): columns and rows, in the 160 box. */
 export const CALENDAR_CELL_XS = [44, 58, 72, 86] as const;
