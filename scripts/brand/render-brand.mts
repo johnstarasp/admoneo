@@ -67,7 +67,7 @@ const glyph = (fill: string) => {
   );
 };
 
-/** Compact mark on a rounded tile (in-app mark, splash, favicon). `peeking`: lowered head and an empty box. */
+/** Compact mark on a rounded tile (in-app mark, splash, favicon). `peeking`: the cat asleep (head low, eyes closed), the box empty. */
 const mark = (l: Look, peeking = false) => {
   const c = g.MARK_CARD;
   const b = g.MARK_BOX;
@@ -76,7 +76,8 @@ const mark = (l: Look, peeking = false) => {
   return (
     `<defs><clipPath id="tile"><rect width="1024" height="1024" rx="${g.TILE_RADIUS}"/></clipPath></defs>` +
     `<g clip-path="url(#tile)">${rect(0, 0, 1024, 1024, g.TILE_RADIUS, l.bg)}<g transform="${g.MARK_PLACE}">` +
-    `<g transform="translate(0 ${drop})">${ears(l.ink)}${head(l.ink)}${nose}${eyes(l.ink)}</g>` +
+    `<g transform="translate(0 ${drop})">${ears(l.ink)}${head(l.ink)}${nose}` +
+    `<g transform="translate(0 ${g.EYE_LINE_Y}) scale(1 ${peeking ? g.EYES_CLOSED : 1}) translate(0 -${g.EYE_LINE_Y})">${eyes(l.ink)}</g></g>` +
     rect(c.x, c.y, c.width, c.height, c.r, l.card) + paws(l.ink) +
     rect(b.x, b.y, b.size, b.size, b.r, brand.amber) +
     (peeking ? '' : tick(g.MARK_TICK, g.MARK_TICK_WIDTH, l.ink)) +

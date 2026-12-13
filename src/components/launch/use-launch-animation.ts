@@ -10,12 +10,13 @@ import {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { brand } from '@/theme';
 
 import { chooseLaunchExit } from './choose-launch-exit';
-import { BG_FADE_RANGE, BLINK_CLOSED, DECEL, GENTLE_SPRING, LAUNCH_TIMING, RISE_SPRING, STANDARD } from './constants';
-import { LAUNCH_TILE_SIZE } from './geometry';
+import { BG_FADE_RANGE, DECEL, GENTLE_SPRING, LAUNCH_TIMING, POP_SCALE, STANDARD } from './constants';
+import { EYES_CLOSED, LAUNCH_TILE_SIZE } from './geometry';
 import { getHeaderMarkRect, remeasureHeaderMark, revealHeaderMark, subscribeHeaderMarkRect } from './launch-store';
 
 export type LaunchAnimationOptions = {
@@ -27,15 +28,16 @@ export type LaunchAnimationOptions = {
 };
 
 /**
- * Timeline and animated styles of the brand launch animation. The first frame equals the native splash: the same 120 pt tile centred in the
+ * Timeline and animated styles of the brand launch animation. The first frame equals the native splash: the same 160 pt tile centred in the
  * window (SplashScreen.storyboard centres it on the container) on the splash background, so the hand-off is
  * invisible. Home is already mounted beneath it, so it never delays loading.
  *
- * Timeline (ms): hold 0-100; the cat's head rises from its peek (spring from 100), the tick pops into the checked
- * box (260) and the cat blinks (340-490); 600-1200 the tile shrinks and glides onto the brand mark in the Home header, and the
- * background fades out over the second half of the flight; at 1200 the header mark takes over.
+ * Timeline (ms): the splash shows the cat asleep over its note; it holds 200, then the cat wakes (eyes open, head
+ * rises, 320). From the moment it is awake: the tick pops in with a small bounce of the tile (120), the cat blinks
+ * (600-840), and at 900 the tile shrinks and glides onto the brand mark in the Home header (600), the background
+ * fading over the second half of the flight; at 1500 the header mark takes over. About 2.2 s in all.
  * When the app does not open on Home (a notification or alarm opens the reminder), the logo instead fades
- * out lifting 12 pt with the background (600-900), since there is no header mark to land on.
+ * out lifting 12 pt with the background (300), since there is no header mark to land on.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
  */
 export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnimationOptions) => {
@@ -47,10 +49,11 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
   const [leaving, setLeaving] = useState(false);
 
   const overlay = useSharedValue(1);
-  // The splash: the head peeks low, the box is empty, the eyes are open.
+  // The splash: the cat asleep over its note (head low, eyes closed), the box empty.
   const rise = useSharedValue(0);
-  const blink = useSharedValue(1);
+  const blink = useSharedValue(EYES_CLOSED);
   const check = useSharedValue(0);
+  const pop = useSharedValue(1);
   const flight = useSharedValue(0);
   const fade = useSharedValue(0); // 0 -> 1 progress of the quiet fade (not on Home)
   const onHomeRef = useRef(onHome);
@@ -87,6 +90,7 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
 
     if (reduceMotion) {
       rise.set(1);
+      blink.set(1);
       check.set(1);
       revealHeaderMark();
       overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
@@ -94,32 +98,52 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
       return cleanup;
     }
 
-    const { hold, checkAt, blinkAt, blinkClose, blinkOpen, exitAt } = LAUNCH_TIMING;
+    const { hold, wake, checkAt, popUp, blinkAt, blinkClose, blinkOpen, exitAt } = LAUNCH_TIMING;
     remeasureHeaderMark();
-    rise.set(withDelay(hold, withSpring(1, RISE_SPRING)));
-    check.set(withDelay(checkAt, withSpring(1, GENTLE_SPRING)));
-    blink.set(
-      withDelay(
-        blinkAt,
-        withSequence(
-          withTiming(BLINK_CLOSED, { duration: blinkClose, easing: STANDARD }),
-          withTiming(1, { duration: blinkOpen, easing: DECEL }),
+
+    // Everything after the wake-up counts from the moment the rise has really finished on the UI thread.
+    const awake = () => {
+      if (!started.current || finished.current) return;
+      check.set(withDelay(checkAt, withSpring(1, GENTLE_SPRING)));
+      pop.set(
+        withDelay(
+          checkAt,
+          withSequence(withTiming(POP_SCALE, { duration: popUp, easing: STANDARD }), withSpring(1, GENTLE_SPRING)),
         ),
+      );
+      blink.set(
+        withDelay(
+          blinkAt,
+          withSequence(
+            withTiming(EYES_CLOSED, { duration: blinkClose, easing: STANDARD }),
+            withTiming(1, { duration: blinkOpen, easing: DECEL }),
+          ),
+        ),
+      );
+      // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
+      at(exitAt - 120, remeasureHeaderMark);
+      at(exitAt, () => {
+        setLeaving(true);
+        if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
+          flight.set(withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD }));
+          at(LAUNCH_TIMING.landAt - exitAt, revealHeaderMark);
+          at(LAUNCH_TIMING.total - exitAt, finish);
+        } else {
+          fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
+          at(LAUNCH_TIMING.fade, finish);
+        }
+      });
+    };
+
+    blink.set(withDelay(hold, withTiming(1, { duration: wake, easing: DECEL })));
+    rise.set(
+      withDelay(
+        hold,
+        withTiming(1, { duration: wake, easing: DECEL }, (done) => {
+          if (done) scheduleOnRN(awake);
+        }),
       ),
     );
-    // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
-    at(exitAt - 120, remeasureHeaderMark);
-    at(exitAt, () => {
-      setLeaving(true);
-      if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
-        flight.set(withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD }));
-        at(LAUNCH_TIMING.landAt - exitAt, revealHeaderMark);
-        at(LAUNCH_TIMING.total - exitAt, finish);
-      } else {
-        fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
-        at(LAUNCH_TIMING.fade, finish);
-      }
-    });
     return cleanup;
     // Shared values are stable for the component's life; listing them would restart the timeline under
     // test mocks that recreate them on every render.
@@ -157,11 +181,11 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     }
     const p = flight.value;
     const t = target.value;
-    if (t.width <= 0) return { opacity: 1 - p }; // header not measured: just fade in place
+    if (t.width <= 0) return { opacity: 1 - p, transform: [{ scale: pop.value }] }; // not measured: fade in place
     const dx = t.x + t.width / 2 - width / 2;
     const dy = t.y + t.height / 2 - height / 2;
     const s = 1 + (t.width / LAUNCH_TILE_SIZE - 1) * p;
-    return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s }] };
+    return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s * pop.value }] };
   });
 
   return {

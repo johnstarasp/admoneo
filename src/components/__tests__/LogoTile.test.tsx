@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { brand, ThemeProvider } from '@/theme';
 
+import { EYES_CLOSED } from '../launch/geometry';
 import { LogoTile } from '../launch/LogoTile';
 import { useLaunchAnimation } from '../launch/use-launch-animation';
 
@@ -38,17 +39,18 @@ describe('useLaunchAnimation (the cat)', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('starts as the splash: the head peeking low, eyes open, the box empty', async () => {
+  it('starts as the splash: the cat asleep (head low, eyes closed), the box empty', async () => {
     const { result } = await renderHook(() => useLaunchAnimation({ play: false, onFinish: jest.fn() }), { wrapper });
     expect(result.current.rise.value).toBe(0);
-    expect(result.current.blink.value).toBe(1);
+    expect(result.current.blink.value).toBe(EYES_CLOSED);
     expect(result.current.check.value).toBe(0);
   });
 
-  it('with Reduce Motion, shows the risen cat and the ticked box at once', async () => {
+  it('with Reduce Motion, shows the cat awake with the ticked box at once', async () => {
     mockReduceMotion = true;
     const { result } = await renderHook(() => useLaunchAnimation({ play: true, onFinish: jest.fn() }), { wrapper });
     expect(result.current.rise.value).toBe(1);
+    expect(result.current.blink.value).toBe(1);
     expect(result.current.check.value).toBe(1);
   });
 });
