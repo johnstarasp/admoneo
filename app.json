@@ -18,6 +18,10 @@
             "Nothing left today": "Τίποτα άλλο για σήμερα",
             "today": "σήμερα"
           }
+        },
+        "android": {
+          "shortcut_new_reminder": "Νέα υπενθύμιση",
+          "shortcut_new_note": "Νέα σημείωση"
         }
       }
     },
@@ -126,8 +130,10 @@
       ],
       "./modules/alarm-kit/app.plugin.js",
       "./plugins/with-widget-done.js",
+      "./plugins/with-siri.js",
       "./plugins/with-font-scale-config-changes.js",
       "./plugins/with-prebuilt-dsyms.js",
+      "./plugins/with-app-shortcuts.js",
       [
         "./plugins/with-android-accent-color.js",
         {
