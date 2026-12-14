@@ -69,6 +69,32 @@ describe('alarm-kit on iOS (native mock)', () => {
     expect(native.clearWidgetDone).toHaveBeenCalledTimes(1);
   });
 
+  it('reads pending Siri requests oldest first, dropping malformed ones, and clears handled ones', () => {
+    jest.mocked(native.pendingSiriRequests!).mockReturnValueOnce([
+      { id: 'b', kind: 'newNote', at: 9 },
+      { id: 'a', kind: 'addReminder', text: 'Call mom tomorrow at 6', at: 5 },
+      { id: 'c', kind: 'addReminder', text: 7, at: 6 },
+      { kind: 'openNotes', at: 1 },
+      { id: 'd', kind: 'dance', at: 2 },
+      null,
+    ]);
+    expect(api.pendingSiriRequests()).toEqual([
+      { id: 'a', kind: 'addReminder', text: 'Call mom tomorrow at 6', at: 5 },
+      { id: 'c', kind: 'addReminder', at: 6 },
+      { id: 'b', kind: 'newNote', at: 9 },
+    ]);
+    api.clearSiriRequests(['a']);
+    expect(native.clearSiriRequests).toHaveBeenCalledWith(['a']);
+    api.clearSiriRequests([]);
+    expect(native.clearSiriRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Siri requests on Android', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    expect(api.pendingSiriRequests()).toEqual([]);
+    expect(native.pendingSiriRequests).not.toHaveBeenCalled();
+  });
+
   it('has no widget Done taps on Android', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     expect(api.pendingWidgetDone()).toEqual([]);

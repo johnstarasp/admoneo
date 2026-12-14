@@ -25,6 +25,10 @@ declare class AlarmKitModule extends NativeModule<AlarmKitModuleEvents> {
   pendingWidgetDone?(): unknown[];
   /** iOS only: forgets these applied Done taps. Missing in older binaries. */
   clearWidgetDone?(occurrenceIds: string[]): void;
+  /** iOS only: Siri / Shortcuts requests that opened the app, not handled yet (raw). Missing in older binaries. */
+  pendingSiriRequests?(): unknown[];
+  /** iOS only: forgets these handled Siri requests. Missing in older binaries. */
+  clearSiriRequests?(ids: string[]): void;
 }
 
 export type { AlarmKitModule };

@@ -141,6 +141,15 @@ public class ExpoAlarmKitModule: Module {
       WidgetDoneQueue.remove(occurrenceIds)
     }
 
+    // Siri / Shortcuts actions that opened the app (see Siri/). JS clears each one once handled.
+    Function("pendingSiriRequests") { () -> [[String: Any]] in
+      return SiriRequestQueue.pending()
+    }
+
+    Function("clearSiriRequests") { (ids: [String]) in
+      SiriRequestQueue.remove(ids)
+    }
+
     // Opens this app's page under Settings → Notifications (iOS 16+), falling back to the app's
     // settings page. `openSettingsURLString` alone (RN's Linking.openSettings) lands on the Settings
     // root on iOS 26. Resolves whether either URL was opened.

@@ -57,3 +57,9 @@ export function pendingWidgetDone(): unknown[] {
 
 /** iOS only. */
 export function clearWidgetDone(_occurrenceIds: string[]): void {}
+
+export function pendingSiriRequests(): unknown[] {
+  return [];
+}
+
+export function clearSiriRequests(_ids: string[]): void {}
