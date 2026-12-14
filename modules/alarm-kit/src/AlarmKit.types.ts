@@ -69,6 +69,20 @@ export type AlarmKitModuleEvents = {
   onAlarmAction: (action: AlarmAction) => void;
 };
 
+/** What a Siri / Shortcuts action that opens the app asked for. */
+export type SiriRequestKind = 'addReminder' | 'newNote' | 'openNotes';
+
+/**
+ * A Siri / Shortcuts action (iOS) that opened the app and left its request for JS. `text`: what the user said for
+ * Add reminder. `at`: epoch ms of the request.
+ */
+export type SiriRequest = {
+  id: string;
+  kind: SiriRequestKind;
+  text?: string;
+  at: number;
+};
+
 /** A Done tapped on the Next reminders widget (iOS) that the app has not applied yet. `at`: epoch ms of the tap. */
 export type WidgetDoneTap = {
   occurrenceId: string;

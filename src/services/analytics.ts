@@ -37,7 +37,7 @@ export type EventParams = {
   reminder_created: {
     alert_mode: 'alarm' | 'notification' | 'both';
     repeat_kind: RepeatKindParam;
-    time_source: QuickChip | 'custom';
+    time_source: QuickChip | 'custom' | 'siri';
     has_note: Flag;
   };
   reminder_updated: { schedule_changed: Flag; note_changed: Flag; title_changed: Flag };

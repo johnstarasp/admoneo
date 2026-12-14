@@ -19,15 +19,29 @@ export type WidgetPalette = {
 
 /**
  * A reminder line: the occurrence it stands for (what Done completes), its title, its time ("09:00", or
- * "Tomorrow 09:00" when not today), the link that opens it, and whether the widget may offer Done for it.
+ * "Tomorrow 09:00" when not today), the link that opens it, whether the widget may offer Done for it, and when it fires
+ * (epoch ms; Siri leaves out a line whose time has passed when the app has not written a newer timeline).
  */
-export type WidgetRow = { id: string; title: string; time: string; url: string; doneable: boolean };
+export type WidgetRow = { id: string; title: string; time: string; url: string; doneable: boolean; at: number };
 
 /**
  * The widget's data and words for one timeline entry. The layout works out what to show from them, leaving out the
  * reminders in `done`: a reminder marked done on the widget leaves every entry at once, before the app has run again
  * (the app then marks it done in its database and writes a new timeline).
  */
+/**
+ * Siri's answers, as templates the native side fills in: `{{title}}`, `{{time}}` (a row's time) and `{{left}}` (the
+ * "N left today" label).
+ */
+export type SiriWords = {
+  next: string;
+  nextLater: string;
+  allClear: string;
+  doneOk: string;
+  doneNeedsApp: string;
+  empty: string;
+};
+
 export type NextRemindersProps = {
   light: WidgetPalette;
   dark: WidgetPalette;
@@ -67,6 +81,8 @@ export type NextRemindersProps = {
   inline: string;
   /** "Done": the Done button's accessibility label. */
   doneLabel: string;
+  /** What Siri says for "What's next" and "Mark next done" (read natively, see modules/alarm-kit/ios/Siri). */
+  siri: SiriWords;
   /**
    * Only in the build-time initial props (English): the All clear strings are keys the widget looks up in its own
    * Localizable.strings, so the gallery preview and a widget added before the app ever ran follow the iPhone's

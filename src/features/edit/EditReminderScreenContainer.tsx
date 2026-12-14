@@ -43,10 +43,12 @@ type EditReminderScreenContainerProps = {
   reminderId?: string;
   /** A new reminder made from this note (prefilled, and linked to it). */
   noteId?: string;
+  /** A new reminder's starting title (from Siri). */
+  initialText?: string;
 };
 
-export const EditReminderScreenContainer = ({ reminderId, noteId }: EditReminderScreenContainerProps) => {
-  const vm = useEditReminderViewModel(reminderId, noteId);
+export const EditReminderScreenContainer = ({ reminderId, noteId, initialText }: EditReminderScreenContainerProps) => {
+  const vm = useEditReminderViewModel(reminderId, noteId, initialText);
   const t = useT();
   const { uses24h } = useLocale();
   const { colors } = useTheme();

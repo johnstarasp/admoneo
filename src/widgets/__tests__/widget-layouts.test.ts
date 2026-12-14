@@ -11,6 +11,7 @@ const row = (id: string, time: string, title = `Title ${id}`, doneable = true): 
   time,
   url: `reminderapp://reminder/${id}`,
   doneable,
+  at: 0,
 });
 
 const a = row('a', '13:00', 'Call mom');

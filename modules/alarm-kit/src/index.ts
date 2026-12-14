@@ -6,6 +6,7 @@ import type {
   AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,
+  SiriRequest,
   WidgetDoneTap,
 } from './AlarmKit.types';
 import { getAlarmKitModule, type AlarmKitModule } from './AlarmKitModule';
@@ -18,6 +19,8 @@ export type {
   AlarmSyncOptions,
   AlertingAlarm,
   NativeAlarm,
+  SiriRequest,
+  SiriRequestKind,
   WidgetDoneTap,
 } from './AlarmKit.types';
 
@@ -161,4 +164,36 @@ export function pendingWidgetDone(): WidgetDoneTap[] {
 export function clearWidgetDone(occurrenceIds: string[]): void {
   const mod = Platform.OS === 'ios' ? native() : null;
   if (occurrenceIds.length > 0 && typeof mod?.clearWidgetDone === 'function') mod.clearWidgetDone(occurrenceIds);
+}
+
+const SIRI_KINDS: readonly string[] = ['addReminder', 'newNote', 'openNotes'];
+
+/** Narrows one native Siri request; anything malformed is dropped (a non-string `text` is left out). */
+export function toSiriRequest(raw: unknown): SiriRequest | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, kind, text, at } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || id.length === 0) return null;
+  if (typeof kind !== 'string' || !SIRI_KINDS.includes(kind)) return null;
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  return { id, kind: kind as SiriRequest['kind'], ...(typeof text === 'string' ? { text } : {}), at };
+}
+
+/**
+ * iOS: the Siri / Shortcuts requests that opened the app and are not handled yet, oldest first. Not cleared by
+ * reading: call `clearSiriRequests` once each is handled.
+ */
+export function pendingSiriRequests(): SiriRequest[] {
+  const mod = Platform.OS === 'ios' ? native() : null;
+  if (typeof mod?.pendingSiriRequests !== 'function') return [];
+  return mod
+    .pendingSiriRequests()
+    .map(toSiriRequest)
+    .filter((r): r is SiriRequest => r !== null)
+    .sort((a, b) => a.at - b.at);
+}
+
+/** iOS: forgets handled Siri requests. */
+export function clearSiriRequests(ids: string[]): void {
+  const mod = Platform.OS === 'ios' ? native() : null;
+  if (ids.length > 0 && typeof mod?.clearSiriRequests === 'function') mod.clearSiriRequests(ids);
 }
