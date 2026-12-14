@@ -6,7 +6,7 @@ import type { Note } from '@/domain/notes';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
 import { nextTimes, startOfMinute } from '@/domain/recurrence';
 import { buildRule, type RepeatSetting } from '@/domain/repeat-rule';
-import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes, Weekday } from '@/domain/types';
+import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes } from '@/domain/types';
 import { repeatMeta } from '@/features/home/format';
 import { useNow } from '@/hooks/use-now';
 import { useT } from '@/i18n';
