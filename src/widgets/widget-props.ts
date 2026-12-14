@@ -93,6 +93,14 @@ export const nextRemindersProps = (
     more: t('widget.more', { count: '{{count}}' }),
     inline: t('widget.inline', { time: '{{time}}', title: '{{title}}' }),
     doneLabel: t('notification.done'),
+    siri: {
+      next: t('siri.next', { title: '{{title}}', time: '{{time}}', left: '{{left}}' }),
+      nextLater: t('siri.nextLater', { title: '{{title}}', time: '{{time}}' }),
+      allClear: t('siri.allClear'),
+      doneOk: t('siri.doneOk', { title: '{{title}}' }),
+      doneNeedsApp: t('siri.doneNeedsApp', { title: '{{title}}' }),
+      empty: t('siri.empty'),
+    },
   };
 };
 

@@ -86,6 +86,14 @@ describe('nextRemindersProps', () => {
       more: '+{{count}} more',
       inline: '{{time}} · {{title}}',
       doneLabel: 'Done',
+      siri: {
+        next: 'Next: {{title}}, {{time}}. {{left}}',
+        nextLater: 'Nothing left today. Next: {{title}}, {{time}}.',
+        allClear: 'All clear. Nothing left today.',
+        doneOk: 'Done: {{title}}.',
+        doneNeedsApp: 'Open Admoneo to mark “{{title}}” done.',
+        empty: 'Open Admoneo once to see your reminders here.',
+      },
     });
   });
 
@@ -167,6 +175,7 @@ describe('nextRemindersProps', () => {
       'Επόμενο: Αύριο 09:00',
     ]);
     expect(nextRemindersProps(state(), now, el(), extras).doneLabel).toBe('Έγινε');
+    expect(nextRemindersProps(state(), now, el(), extras).siri.next).toBe('Επόμενη: {{title}}, {{time}}. {{left}}');
   });
 
   it('never holds a null (expo-widgets cannot pass one to native)', () => {

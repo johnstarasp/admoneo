@@ -66,5 +66,13 @@ export const INITIAL_WIDGET_PROPS: NextRemindersProps = {
   more: en.widget.more,
   inline: en.widget.inline,
   doneLabel: en.notification.done,
+  siri: {
+    next: en.siri.next,
+    nextLater: en.siri.nextLater,
+    allClear: en.siri.allClear,
+    doneOk: en.siri.doneOk,
+    doneNeedsApp: en.siri.doneNeedsApp,
+    empty: en.siri.empty,
+  },
   localize: true,
 };

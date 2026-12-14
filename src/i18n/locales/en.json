@@ -492,6 +492,12 @@
     "ok": "OK"
   },
   "siri": {
-    "saved": "Saved: {{title}} · {{when}}"
+    "saved": "Saved: {{title}} · {{when}}",
+    "next": "Next: {{title}}, {{time}}. {{left}}",
+    "nextLater": "Nothing left today. Next: {{title}}, {{time}}.",
+    "allClear": "All clear. Nothing left today.",
+    "doneOk": "Done: {{title}}.",
+    "doneNeedsApp": "Open Admoneo to mark “{{title}}” done.",
+    "empty": "Open Admoneo once to see your reminders here."
   }
 }
