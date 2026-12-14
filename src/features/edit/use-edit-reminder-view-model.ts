@@ -5,6 +5,7 @@ import { reminderPrefillFrom } from '@/domain/checklist';
 import type { Note } from '@/domain/notes';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
 import { nextTimes, startOfMinute } from '@/domain/recurrence';
+import { parseQuickAdd } from '@/domain/quick-parse';
 import { buildRule, type RepeatSetting } from '@/domain/repeat-rule';
 import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes } from '@/domain/types';
 import { repeatMeta } from '@/features/home/format';
@@ -220,16 +221,24 @@ export function useEditReminderViewModel(
   );
 
   const [status, setStatus] = useState<EditStatus>(isEdit || fromNote ? 'loading' : 'ready');
-  const [title, setTitleRaw] = useState(() =>
-    reminderId === undefined && initialText !== undefined ? initialText.replace(/\r?\n/g, ' ') : '',
-  );
+  // What was said to Siri: the title, with the date, time and repeat it names already filled in (as Use would).
+  const [spoken] = useState(() => {
+    if (isEdit || initialText === undefined) return null;
+    const text = initialText.replace(/\r?\n/g, ' ');
+    const parsed = parseQuickAdd(text, { now, lang, uses24h });
+    const usable = parsed !== null && parsed.title.trim() !== '' && (parsed.repeat !== undefined || parsed.at > now);
+    return { text, parsed: usable ? parsed : null };
+  });
+  const [title, setTitleRaw] = useState(() => spoken?.parsed?.title ?? spoken?.text ?? '');
   // The title field wraps at large text sizes (multiline), so a paste could bring line breaks; titles stay one line.
   const setTitle = useCallback((v: string) => setTitleRaw(v.replace(/\r?\n/g, ' ')), []);
   const [note, setNote] = useState('');
-  const [when, setWhen] = useState<number | null>(null);
+  const [when, setWhen] = useState<number | null>(() =>
+    spoken?.parsed ? startOfMinute(spoken.parsed.at) : null,
+  );
   const [quickKey, setQuickKey] = useState<QuickTimeKey | null>(null);
   const [alertMode, setAlertMode] = useState<AlertMode>(() => initialAlertMode(alertModeOptions, alarmsDenied));
-  const [repeat, setRepeatState] = useState<RepeatSetting | null>(null);
+  const [repeat, setRepeatState] = useState<RepeatSetting | null>(() => spoken?.parsed?.repeat ?? null);
   const [snoozeMinutes, setSnoozeMinutes] = useState<SnoozeMinutes>(() => getSettings().defaultSnoozeMinutes);
   /** The form as it opened: a new reminder's defaults now, an edited reminder's values once loaded. */
   const [baseline, setBaseline] = useState<string | null>(() =>
