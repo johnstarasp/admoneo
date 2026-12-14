@@ -36,6 +36,7 @@ import { registerNotificationResponses } from './notification-responses';
 import { createNotificationScheduler } from './notification-scheduler';
 import { ReminderService } from './reminder-service';
 import { setAppService } from './service-registry';
+import { handleSiriRequests } from './siri-handler';
 import { createFirestoreRemoteStore } from './sync/firestore-remote-store';
 import { SyncEngine } from './sync/sync-engine';
 import { deleteAccountSafely, startSyncLifecycle } from './sync/sync-lifecycle';
@@ -157,7 +158,13 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     const drain = () => applyWidgetDone(service).then(() => drainAlarmActions(service));
     const navigate = (target: AlarmOpenTarget) => openAlarmReminder(pathnameRef.current, target);
     const isPending = (target: AlarmOpenTarget) => occurrenceStillPending(service, target);
-    const drainThenOpen = (open: boolean) => drain().then(() => (open ? openFromAlarm(navigate, isPending) : null));
+    // Then the Siri / Shortcuts requests that opened the app (iOS): a spoken reminder is saved, or the screen asked
+    // for opens. On every return to the foreground (Siri can open the app without it going to the background), after
+    // the drain. handleSiriRequests never throws.
+    const drainThenOpen = (open: boolean) =>
+      drain()
+        .then(() => (open ? openFromAlarm(navigate, isPending) : null))
+        .then(() => handleSiriRequests(service));
     // Every background -> active, after its drain: the sync lifecycle's resume signal.
     const resumeListeners = new Set<() => void>();
     const appState = {
