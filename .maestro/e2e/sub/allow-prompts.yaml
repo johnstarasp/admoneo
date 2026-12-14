@@ -1,15 +1,15 @@
 appId: com.johnstarasp.reminderapp
-# Accept the AlarmKit and/or notification system prompts if they show (first save only).
+# Accept the AlarmKit and/or notification system prompts if they show (first save only), in English or Greek.
 ---
 - repeat:
     times: 2
     commands:
       - runFlow:
           when:
-            visible: "Allow"
+            visible: "Allow|Να επιτρέπεται"
           commands:
             - takeScreenshot: system-permission-prompt
             - tapOn:
-                text: "Allow"
+                text: "Allow|Να επιτρέπεται"
                 optional: true
             - waitForAnimationToEnd

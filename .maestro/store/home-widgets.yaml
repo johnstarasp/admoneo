@@ -1,0 +1,37 @@
+appId: com.apple.springboard
+name: "Store screenshots - the Small and Medium widgets on a clean Home Screen page"
+# iOS only. Adds both sizes to the Home Screen page that is showing (as e2e/18-home-widget.yaml); the caller screenshots.
+---
+- pressKey: Home
+- longPressOn:
+    point: "50%, 75%"
+- waitForAnimationToEnd
+- tapOn: "Edit|Επεξεργασία"
+- tapOn: "Add Widget|Προσθήκη widget|Προσθήκη γραφικού στοιχείου"
+- waitForAnimationToEnd
+- tapOn: "Search Widgets|Αναζήτηση.*"
+- inputText: "Admoneo"
+- waitForAnimationToEnd
+- tapOn:
+    point: "45%, 29%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%, 93%"
+- waitForAnimationToEnd
+- tapOn: "Edit|Επεξεργασία"
+- tapOn: "Add Widget|Προσθήκη widget|Προσθήκη γραφικού στοιχείου"
+- waitForAnimationToEnd
+- tapOn: "Search Widgets|Αναζήτηση.*"
+- inputText: "Admoneo"
+- waitForAnimationToEnd
+- tapOn:
+    point: "45%, 29%"
+- waitForAnimationToEnd
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%, 93%"
+- waitForAnimationToEnd
+- tapOn: "Done|Τέλος"
+- waitForAnimationToEnd
