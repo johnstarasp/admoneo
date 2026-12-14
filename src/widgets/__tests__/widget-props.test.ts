@@ -67,8 +67,8 @@ describe('nextRemindersProps', () => {
       dark: WIDGET_DARK,
       homeUrl: APP_URL,
       today: [
-        { id: a.occurrenceId, title: 'Title a', time: '13:00', url: 'reminderapp://reminder/a', doneable: true },
-        { id: b.occurrenceId, title: 'Title b', time: '15:30', url: 'reminderapp://reminder/b', doneable: true },
+        { id: a.occurrenceId, title: 'Title a', time: '13:00', url: 'reminderapp://reminder/a', doneable: true, at: a.fireAt },
+        { id: b.occurrenceId, title: 'Title b', time: '15:30', url: 'reminderapp://reminder/b', doneable: true, at: b.fireAt },
       ],
       todayTotal: 4,
       open: ['late@1', a.occurrenceId, b.occurrenceId],
@@ -92,7 +92,7 @@ describe('nextRemindersProps', () => {
         allClear: 'All clear. Nothing left today.',
         doneOk: 'Done: {{title}}.',
         doneNeedsApp: 'Open Admoneo to mark “{{title}}” done.',
-        empty: 'Open Admoneo once to see your reminders here.',
+        empty: 'Open Admoneo to see your reminders.',
       },
     });
   });

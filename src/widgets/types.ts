@@ -19,9 +19,10 @@ export type WidgetPalette = {
 
 /**
  * A reminder line: the occurrence it stands for (what Done completes), its title, its time ("09:00", or
- * "Tomorrow 09:00" when not today), the link that opens it, and whether the widget may offer Done for it.
+ * "Tomorrow 09:00" when not today), the link that opens it, whether the widget may offer Done for it, and when it fires
+ * (epoch ms; Siri leaves out a line whose time has passed when the app has not written a newer timeline).
  */
-export type WidgetRow = { id: string; title: string; time: string; url: string; doneable: boolean };
+export type WidgetRow = { id: string; title: string; time: string; url: string; doneable: boolean; at: number };
 
 /**
  * The widget's data and words for one timeline entry. The layout works out what to show from them, leaving out the

@@ -164,7 +164,7 @@ function ServicesBoundary({ children, onReady }: { children: ReactNode; onReady?
     const drainThenOpen = (open: boolean) =>
       drain()
         .then(() => (open ? openFromAlarm(navigate, isPending) : null))
-        .then(() => handleSiriRequests(service));
+        .then(() => handleSiriRequests(service, () => pathnameRef.current));
     // Every background -> active, after its drain: the sync lifecycle's resume signal.
     const resumeListeners = new Set<() => void>();
     const appState = {

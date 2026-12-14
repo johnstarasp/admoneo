@@ -13,18 +13,23 @@ import { addReminderFromText } from './siri-add-reminder';
 import { applySiriRequests, type SiriRoute } from './siri-requests';
 import { showSiriSaved } from './siri-saved';
 
-/** Moves the screen for a Siri request (Expo Router). */
-export const routeSiri = (r: SiriRoute): void => {
+/** The sheet a route opens: when it is already the screen showing, it is replaced rather than stacked. */
+const isOn = (pathname: string, sheet: string) => pathname === sheet || pathname.startsWith(`${sheet}?`);
+
+/** Moves the screen for a Siri request (Expo Router), seen from the screen showing (`pathname`). */
+export const routeSiri = (r: SiriRoute, pathname: string): void => {
   switch (r.to) {
     case 'home':
       router.navigate('/');
       showSiriSaved(r.saved);
       return;
-    case 'newReminder':
-      router.push(r.text === '' ? '/reminder/new' : { pathname: '/reminder/new', params: { text: r.text } });
+    case 'newReminder': {
+      const go = isOn(pathname, '/reminder/new') ? router.replace : router.push;
+      go(r.text === '' ? '/reminder/new' : { pathname: '/reminder/new', params: { text: r.text } });
       return;
+    }
     case 'newNote':
-      router.push('/note/new');
+      (isOn(pathname, '/note/new') ? router.replace : router.push)('/note/new');
       return;
     case 'notes':
       router.navigate('/notes');
@@ -32,13 +37,14 @@ export const routeSiri = (r: SiriRoute): void => {
 };
 
 /** Handles pending Siri requests with the app's service, language, clock and settings. Never throws. */
-export const handleSiriRequests = (service: Pick<ReminderService, 'create'>): Promise<void> =>
+export const handleSiriRequests = (service: Pick<ReminderService, 'create'>, pathname: () => string): Promise<void> =>
   applySiriRequests({
-    route: routeSiri,
-    addReminder: async (text) => {
+    route: (r) => routeSiri(r, pathname()),
+    addReminder: async (text, at) => {
       const settings = getSettings();
       return await addReminderFromText(text, {
-        now: Date.now,
+        now: () => at,
+        clock: Date.now,
         lang: i18next.language === 'el' ? 'el' : 'en',
         uses24h: getCalendars()[0]?.uses24hourClock ?? true,
         notificationPermission: getNotificationPermission,

@@ -5,6 +5,7 @@ const NOW = new Date(2026, 11, 14, 10, 0).getTime();
 
 const deps = (over: Partial<SiriAddDeps> = {}): SiriAddDeps => ({
   now: () => NOW,
+  clock: () => NOW,
   lang: 'en',
   uses24h: false,
   notificationPermission: async () => 'granted',
@@ -62,6 +63,12 @@ describe('addReminderFromText', () => {
     const d = deps({ preferredAlertMode: () => 'alarm', alarmAuthorization: () => 'unsupported' });
     await addReminderFromText('Call mom tomorrow at 6', d);
     expect(jest.mocked(d.create).mock.calls[0]![0].alertMode).toBe('notification');
+  });
+
+  it('opens the sheet when the time said has passed by the time the app handles it', async () => {
+    // Said at 10:00 ("in 5 minutes" = 10:05), handled at 10:07.
+    const d = deps({ clock: () => NOW + 7 * 60_000 });
+    await expect(addReminderFromText('Stretch in 5 minutes', d)).resolves.toEqual({ outcome: 'needsSheet' });
   });
 
   it('opens the sheet when saving fails', async () => {

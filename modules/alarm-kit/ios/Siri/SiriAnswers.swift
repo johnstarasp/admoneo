@@ -12,7 +12,12 @@ public enum SiriAnswers {
     let title: String
     let time: String
     let doneable: Bool
+    /// When it fires (epoch ms); 0 in a timeline written before rows carried it.
+    let at: Double
   }
+
+  /// A timeline whose last entry began longer ago than this is too old to answer from: the app has not run since.
+  static let staleAfterMs: Double = 24 * 60 * 60 * 1000
 
   struct Snapshot {
     let next: Row?
@@ -27,7 +32,7 @@ public enum SiriAnswers {
     "allClear": "All clear. Nothing left today.",
     "doneOk": "Done: {{title}}.",
     "doneNeedsApp": "Open Admoneo to mark “{{title}}” done.",
-    "empty": "Open Admoneo once to see your reminders here.",
+    "empty": "Open Admoneo to see your reminders.",
   ]
 
   static func fill(_ template: String, _ values: [String: String]) -> String {
@@ -39,7 +44,13 @@ public enum SiriAnswers {
   static func row(_ raw: Any?) -> Row? {
     guard let dict = raw as? [String: Any], let id = dict["id"] as? String, let title = dict["title"] as? String
     else { return nil }
-    return Row(id: id, title: title, time: dict["time"] as? String ?? "", doneable: dict["doneable"] as? Bool ?? false)
+    return Row(
+      id: id,
+      title: title,
+      time: dict["time"] as? String ?? "",
+      doneable: dict["doneable"] as? Bool ?? false,
+      at: dict["at"] as? Double ?? 0
+    )
   }
 
   /// The timeline entry in effect at `now` (the latest one that has started), with done reminders left out.
@@ -51,15 +62,18 @@ public enum SiriAnswers {
     let nowMs = now.timeIntervalSince1970 * 1000
     let sorted = entries.sorted { ($0["timestamp"] as? Double ?? 0) < ($1["timestamp"] as? Double ?? 0) }
     let entry = sorted.last { ($0["timestamp"] as? Double ?? 0) <= nowMs } ?? sorted[0]
+    // Every entry long past: the app has not run for a day or more, so its reminders may have moved on.
+    if nowMs - (sorted.last?["timestamp"] as? Double ?? 0) > staleAfterMs { return nil }
     guard let props = entry["props"] as? [String: Any] else { return nil }
+    let ahead = { (row: Row) in row.at == 0 || row.at > nowMs }
     let done = Set((props["done"] as? [String] ?? []) + WidgetDoneQueue.pending().map(\.occurrenceId))
-    let today = (props["today"] as? [Any] ?? []).compactMap(row).filter { !done.contains($0.id) }
+    let today = (props["today"] as? [Any] ?? []).compactMap(row).filter { !done.contains($0.id) && ahead($0) }
     let open = (props["open"] as? [String] ?? []).filter { !done.contains($0) }
     let labels = props["countLabels"] as? [String] ?? []
     let words = (props["siri"] as? [String: String]) ?? [:]
     return Snapshot(
       next: today.first,
-      later: row(props["later"]),
+      later: row(props["later"]).flatMap { ahead($0) ? $0 : nil },
       leftLabel: open.count < labels.count ? labels[open.count] : nil,
       words: fallback.merging(words) { _, translated in translated }
     )

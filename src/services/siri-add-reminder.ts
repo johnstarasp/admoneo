@@ -9,7 +9,10 @@ import type { NotificationPermission } from './notification-permissions';
 import type { ReminderService } from './reminder-service';
 
 export type SiriAddDeps = {
+  /** The moment the text was said: what "tomorrow" and "in 5 minutes" are read against. */
   now: () => number;
+  /** The real time now: a one-off already past it is never saved. */
+  clock: () => number;
   lang: Language;
   uses24h: boolean;
   notificationPermission: () => Promise<NotificationPermission>;
@@ -33,7 +36,7 @@ export const addReminderFromText = async (text: string, deps: SiriAddDeps): Prom
   const now = deps.now();
   const parsed = parseQuickAdd(text.trim(), { now, lang: deps.lang, uses24h: deps.uses24h });
   if (parsed === null || parsed.title.trim() === '') return NEEDS_SHEET;
-  if (!parsed.repeat && parsed.at <= now) return NEEDS_SHEET;
+  if (!parsed.repeat && parsed.at <= Math.max(now, deps.clock())) return NEEDS_SHEET;
   if ((await deps.notificationPermission()) === 'undetermined') return NEEDS_SHEET;
 
   let alertMode = deps.preferredAlertMode();

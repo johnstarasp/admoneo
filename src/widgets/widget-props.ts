@@ -59,6 +59,7 @@ const row = (r: WidgetReminder, at: number, locale: WidgetLocale, extras: Widget
   id: r.occurrenceId,
   ...plainRow(r, at, locale),
   doneable: doneable(r, extras),
+  at: r.fireAt,
 });
 
 /** The widget's props for one timeline entry: the state at `at`, in the app's language and clock. */

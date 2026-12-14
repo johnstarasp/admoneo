@@ -498,6 +498,6 @@
     "allClear": "All clear. Nothing left today.",
     "doneOk": "Done: {{title}}.",
     "doneNeedsApp": "Open Admoneo to mark “{{title}}” done.",
-    "empty": "Open Admoneo once to see your reminders here."
+    "empty": "Open Admoneo to see your reminders."
   }
 }
