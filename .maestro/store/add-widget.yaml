@@ -1,0 +1,32 @@
+appId: com.apple.springboard
+name: "Store screenshots - add one Admoneo widget (SIZE=small|medium) to the Home Screen page that is showing"
+---
+- longPressOn:
+    point: "50%,75%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "19%,4%"
+- waitForAnimationToEnd
+- tapOn: "Add Widget|Προσθήκη widget|Προσθήκη γραφικού στοιχείου"
+- waitForAnimationToEnd
+- tapOn: "Search Widgets|Αναζήτηση.*"
+- inputText: "Admoneo"
+- waitForAnimationToEnd
+- tapOn:
+    point: "45%,29%"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${SIZE == 'medium'}
+    commands:
+      - swipe:
+          direction: LEFT
+      - waitForAnimationToEnd
+- tapOn:
+    point: "50%,93%"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Done|Τέλος"
+    commands:
+      - tapOn: "Done|Τέλος"
