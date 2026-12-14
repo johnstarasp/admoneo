@@ -520,6 +520,13 @@ describe('useEditReminderViewModel', () => {
       ],
     });
 
+    it('starts with what was said to Siri as the title, one line', async () => {
+      const hook = await renderHook(() => useEditReminderViewModel(undefined, undefined, 'Buy milk\nand eggs'));
+      await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+      expect(hook.result.current.title).toBe('Buy milk and eggs');
+      expect(hook.result.current.isEdit).toBe(false);
+    });
+
     it('waits for the note, then prefills the title and note from it', async () => {
       let resolve: (n: Note) => void = () => undefined;
       mockNotes.getNote.mockReturnValue(new Promise<Note>((r) => (resolve = r)));

@@ -17,6 +17,7 @@ import { PinnedNotesCardContainer } from './components/PinnedNotesCardContainer'
 import { ReminderRowContainer } from './components/ReminderRowContainer';
 import { SectionHeader } from './components/SectionHeader';
 import { SignInCard } from './components/SignInCard';
+import { SavedBannerContainer } from './components/SavedBannerContainer';
 import { homeKeyOf, homeTypeOf, type HomeListItem } from './home-list';
 import { addReminder, editReminder, openReminder, openSettings } from './home-navigation';
 import { styles } from './HomeScreen.styles';
@@ -141,6 +142,7 @@ export const HomeScreen = ({
       )}
       {/* Above everything, never taking a touch. */}
       <AllClearCelebrationContainer runKey={celebrationKey} />
+      <SavedBannerContainer />
     </View>
   );
 };

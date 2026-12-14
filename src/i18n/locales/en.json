@@ -490,5 +490,8 @@
     "offTitle": "Couldn’t start the countdown",
     "offMessage": "Live Activities may be turned off for Admoneo. You can turn them on in the iPhone’s Settings › Admoneo.",
     "ok": "OK"
+  },
+  "siri": {
+    "saved": "Saved: {{title}} · {{when}}"
   }
 }

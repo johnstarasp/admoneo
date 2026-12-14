@@ -62,3 +62,6 @@ export const ALL_CLEAR_CHECK_DELAY_MS = 120;
 /** The whole celebration lasts this long, then the badge fades out over ALL_CLEAR_FADE_MS. */
 export const ALL_CLEAR_MS = 1200;
 export const ALL_CLEAR_FADE_MS = 200;
+
+/** How long Home's "Saved" banner stays after Siri adds a reminder (ms). */
+export const SAVED_BANNER_MS = 3000;

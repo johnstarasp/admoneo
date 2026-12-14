@@ -25,7 +25,7 @@ export type WidgetLocale = { t: TFunction; lang: Language; uses24h: boolean };
 export const reminderUrl = (reminderId: string): string => `${REMINDER_URL_PREFIX}${encodeURIComponent(reminderId)}`;
 
 /** "09:00" today; "Tomorrow 09:00" or "Sat, Dec 12 09:00" on another day (seen from `at`). */
-const whenLabel = (fireAt: number, at: number, { t, lang, uses24h }: WidgetLocale): string => {
+export const whenLabel = (fireAt: number, at: number, { t, lang, uses24h }: WidgetLocale): string => {
   const time = formatTime(fireAt, lang, uses24h);
   if (fireAt < addDays(at, 1) && fireAt >= startOfDay(at)) return time;
   return t('widget.dayTime', { day: formatRelativeDay(fireAt, at, lang, t), time });

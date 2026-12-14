@@ -5,6 +5,7 @@ import { reminderPrefillFrom } from '@/domain/checklist';
 import type { Note } from '@/domain/notes';
 import { quickTimes, type QuickTimeKey } from '@/domain/quick-times';
 import { nextTimes, startOfMinute } from '@/domain/recurrence';
+import { buildRule, type RepeatSetting } from '@/domain/repeat-rule';
 import type { AlertMode, Recurrence, Reminder, Schedule, SnoozeMinutes, Weekday } from '@/domain/types';
 import { repeatMeta } from '@/features/home/format';
 import { useNow } from '@/hooks/use-now';
@@ -12,19 +13,15 @@ import { useT } from '@/i18n';
 import { formatDayHeader, formatTime } from '@/i18n/format';
 import { useLocale } from '@/i18n/use-locale';
 import { ensureAlarmPermission, getAlarmAvailability, isAlarmKitSupported } from '@/services/alarm-permissions';
-import { analytics, type EventParams, type QuickChip, type RepeatKindParam } from '@/services/analytics';
+import { analytics, type EventParams, type QuickChip } from '@/services/analytics';
+import { REPEAT_KIND_PARAM } from '@/services/analytics-constants';
 import { useServices } from '@/services/app-services';
 import { ensureNotificationPermission, getNotificationPermission } from '@/services/notification-permissions';
 import type { ReminderDraft } from '@/services/reminder-service';
 import { telemetry } from '@/services/telemetry';
 
 /** How a reminder repeats, as the user picks it. Time and day-of-month always come from `when`. */
-export type RepeatSetting =
-  | { kind: 'daily' }
-  | { kind: 'weekdays' }
-  | { kind: 'weekly'; days: Weekday[] }
-  | { kind: 'monthly' }
-  | { kind: 'everyNDays'; interval: number };
+export type { RepeatSetting } from '@/domain/repeat-rule';
 
 export type EditStatus = 'loading' | 'ready' | 'notFound';
 /** Why the primary button is disabled; the screen shows a hint for the ones the user may not see. */
@@ -116,21 +113,6 @@ function settingFromRule(rule: Recurrence): RepeatSetting {
   }
 }
 
-function buildRule(repeat: RepeatSetting, when: number, dayOfMonth: number): Recurrence {
-  const d = new Date(when);
-  const time = { hour: d.getHours(), minute: d.getMinutes() };
-  switch (repeat.kind) {
-    case 'weekly':
-      return { kind: 'weekly', days: [...repeat.days].sort((a, b) => a - b), time };
-    case 'monthly':
-      return { kind: 'monthly', dayOfMonth, time };
-    case 'everyNDays':
-      return { kind: 'everyNDays', interval: repeat.interval, time };
-    default:
-      return { kind: repeat.kind, time };
-  }
-}
-
 /** The last / default mode, as 'notification' when this device can't ring alarms (unsupported or denied). */
 function initialAlertMode(options: AlertMode[], alarmsDenied: boolean): AlertMode {
   if (alarmsDenied) return 'notification';
@@ -145,14 +127,6 @@ const CHIP: Record<QuickTimeKey, QuickChip> = {
   tonight: 'tonight',
   tomorrowEvening: 'tomorrow_evening',
   tomorrowMorning: 'tomorrow_morning',
-};
-
-const REPEAT_KIND: Record<Recurrence['kind'], RepeatKindParam> = {
-  daily: 'daily',
-  weekdays: 'weekdays',
-  weekly: 'weekly',
-  monthly: 'monthly',
-  everyNDays: 'every_n_days',
 };
 
 /**
@@ -183,7 +157,7 @@ function trackSave(draft: ReminderDraft, quickKey: QuickTimeKey | null, original
   if (original === null) {
     const params: EventParams['reminder_created'] = {
       alert_mode: draft.alertMode,
-      repeat_kind: draft.schedule.type === 'repeat' ? REPEAT_KIND[draft.schedule.rule.kind] : 'none',
+      repeat_kind: draft.schedule.type === 'repeat' ? REPEAT_KIND_PARAM[draft.schedule.rule.kind] : 'none',
       time_source: quickKey === null ? 'custom' : CHIP[quickKey],
       has_note: flag(hasNote),
     };
@@ -222,8 +196,14 @@ function formKey(f: FormFields): string {
  * @param reminderId edit this reminder; omitted for a new one.
  * @param noteId a new reminder made from this note: the form opens with the note's title and text (as
  *   untouched) and the saved reminder links to it. A missing or deleted note gives a plain Add sheet.
+ * @param initialText a new reminder's title to start with: what was said to Siri when the app could not save it
+ *   at once (its quick-add suggestion then offers any time it understood).
  */
-export function useEditReminderViewModel(reminderId?: string, noteId?: string): EditReminderViewModel {
+export function useEditReminderViewModel(
+  reminderId?: string,
+  noteId?: string,
+  initialText?: string,
+): EditReminderViewModel {
   const { service, notes } = useServices();
   const t = useT();
   const { lang, uses24h } = useLocale();
@@ -240,7 +220,9 @@ export function useEditReminderViewModel(reminderId?: string, noteId?: string): 
   );
 
   const [status, setStatus] = useState<EditStatus>(isEdit || fromNote ? 'loading' : 'ready');
-  const [title, setTitleRaw] = useState('');
+  const [title, setTitleRaw] = useState(() =>
+    reminderId === undefined && initialText !== undefined ? initialText.replace(/\r?\n/g, ' ') : '',
+  );
   // The title field wraps at large text sizes (multiline), so a paste could bring line breaks; titles stay one line.
   const setTitle = useCallback((v: string) => setTitleRaw(v.replace(/\r?\n/g, ' ')), []);
   const [note, setNote] = useState('');
