@@ -15,11 +15,16 @@ name: Add a far-future reminder (Later section) and dismiss the sign-in card
 - runFlow: sub/dismiss-keyboard.yaml
 - tapOn: "Pick a date and time"
 - waitForAnimationToEnd
-# The 15th of the shown month is "Later" when run before the 13th; otherwise go to next month first.
+# Next month's 15th is always "Later", whatever today's date (this month's 15th is past from the 15th on).
 - runFlow:
     when:
       platform: iOS
     commands:
+      - scrollUntilVisible:
+          element: "Next Month"
+          direction: UP
+      - tapOn: "Next Month"
+      - waitForAnimationToEnd
       - scrollUntilVisible:
           element: "\\w+, (15 \\w+|\\w+ 15)"
           direction: DOWN
