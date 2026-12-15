@@ -137,7 +137,13 @@ name: Settings tab - account (signed out), theme, language + tab labels, default
       - extendedWaitUntil:
           visible: "Reminders"
           timeout: 20000
-      - tapOn: "Settings|Ρυθμίσεις"
+      # The launch animation takes taps until the cat has flown.
+      - waitForAnimationToEnd:
+          timeout: 5000
+      # Not the status bar's "◀ Settings" link back to the iOS Settings app: the tab, right of History.
+      - tapOn:
+          text: "Settings|Ρυθμίσεις"
+          rightOf: "History|Ιστορικό"
       - scrollUntilVisible:
           element: "Privacy policy"
           direction: DOWN
