@@ -1,7 +1,7 @@
 import AppIntents
 
 /// The app's Siri phrases (English: Siri has no Greek). Each phrase names the app, as Apple requires.
-struct AdmoneoShortcuts: AppShortcutsProvider {
+struct PawkeShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: AddReminderIntent(),

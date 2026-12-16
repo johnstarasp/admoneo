@@ -1,7 +1,7 @@
 import AppIntents
 internal import ExpoAlarmKit
 
-/// "New note in Admoneo": opens the app on a new note.
+/// "New note in Pawke": opens the app on a new note.
 struct NewNoteIntent: AppIntent {
   static var title: LocalizedStringResource = LocalizedStringResource("New note", table: "Siri")
   static var openAppWhenRun = true

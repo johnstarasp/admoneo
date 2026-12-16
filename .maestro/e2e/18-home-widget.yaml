@@ -11,7 +11,7 @@ name: Next reminders widget - add the Small and Medium widgets from the gallery 
 - tapOn: "Add Widget|Προσθήκη γραφικού στοιχείου"
 - waitForAnimationToEnd
 - tapOn: "Search Widgets|Αναζήτηση.*"
-- inputText: "Admoneo"
+- inputText: "Pawke"
 - waitForAnimationToEnd
 - tapOn:
     point: "45%, 29%"
@@ -26,7 +26,7 @@ name: Next reminders widget - add the Small and Medium widgets from the gallery 
 - tapOn: "Add Widget|Προσθήκη γραφικού στοιχείου"
 - waitForAnimationToEnd
 - tapOn: "Search Widgets|Αναζήτηση.*"
-- inputText: "Admoneo"
+- inputText: "Pawke"
 - waitForAnimationToEnd
 - tapOn:
     point: "45%, 29%"

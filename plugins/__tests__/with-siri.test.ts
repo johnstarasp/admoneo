@@ -37,7 +37,7 @@ describe('with-siri', () => {
   });
 
   it('names the app in every Siri phrase (Apple rejects a phrase without it)', () => {
-    const source = fs.readFileSync(path.join(siriDir, 'AdmoneoShortcuts.swift'), 'utf8');
+    const source = fs.readFileSync(path.join(siriDir, 'PawkeShortcuts.swift'), 'utf8');
     const phrases = [...source.matchAll(/phrases: \[([^\]]*)\]/g)].flatMap((m) => m[1].split('", "'));
     expect(phrases.length).toBeGreaterThanOrEqual(5);
     for (const phrase of phrases) expect(phrase).toContain('\\(.applicationName)');

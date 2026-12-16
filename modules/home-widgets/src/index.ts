@@ -2,7 +2,7 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 declare class HomeWidgetsModule extends NativeModule {
   /**
-   * Stores the widgets' snapshot (JSON of `AndroidWidgetSnapshot`), redraws every Admoneo widget on the home screen
+   * Stores the widgets' snapshot (JSON of `AndroidWidgetSnapshot`), redraws every Pawke widget on the home screen
    * and plans the next redraw at the snapshot's next change. Does nothing more when the snapshot is unchanged.
    */
   setSnapshot(json: string): Promise<void>;

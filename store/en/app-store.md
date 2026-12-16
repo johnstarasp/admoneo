@@ -5,14 +5,14 @@ promotional text 170, keywords 100 (comma-separated, no spaces), description 400
 Contact: see the support URL.
 
 ---
-name: Admoneo
+name: Pawke
 subtitle: Reminders, alarms and notes
 promotional_text: New: widgets for your Home Screen and Lock Screen, and a live countdown to your next reminder. Plus alarms that really ring, notes and checklists.
 keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo,widget
 support_url: https://johnstarasp.github.io/admoneo/
 privacy_url: https://johnstarasp.github.io/admoneo/privacy/
 description: |
-  Something comes up that you must do later? Admoneo reminds you at the right moment, with a name, a note and a clear way to mark it done.
+  Something comes up that you must do later? Pawke reminds you at the right moment, with a name, a note and a clear way to mark it done.
 
   ADD A REMINDER IN SECONDS
   Type what to remember, pick a quick time like "In 30 min" or "Tonight", and save. Three taps is usually enough. Add a note if you like.
@@ -24,7 +24,7 @@ description: |
   Remind me once, every day, on weekdays, every week, every month, or every few days. Done on a repeating reminder ticks off only that time; the next one is already set.
 
   SEE WHAT'S NEXT
-  Home shows what's next, then Today, Tomorrow and Later, with your pinned notes on top. Mark a reminder done with one tap or a swipe. Admoneo also counts how often you snoozed it.
+  Home shows what's next, then Today, Tomorrow and Later, with your pinned notes on top. Mark a reminder done with one tap or a swipe. Pawke also counts how often you snoozed it.
 
   WIDGETS AND LOCK SCREEN
   See your next reminders on the Home Screen and the Lock Screen, and tick one off right from the widget. Follow a live countdown to your next reminder on the Lock Screen and in the Dynamic Island.

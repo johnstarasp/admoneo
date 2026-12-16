@@ -78,8 +78,8 @@ describe.each([
     }
   });
 
-  it.each(LANGUAGES)('%s: the app is called Admoneo', (lang) => {
-    expect(byLang[lang].name ?? byLang[lang].title).toBe('Admoneo');
+  it.each(LANGUAGES)('%s: the app is called Pawke', (lang) => {
+    expect(byLang[lang].name ?? byLang[lang].title).toBe('Pawke');
   });
 
   it.each(LANGUAGES)('%s: holds no email address', (lang) => {

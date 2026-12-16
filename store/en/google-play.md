@@ -5,10 +5,10 @@ short description 80, full description 4000 characters. Contact: see the support
 (https://johnstarasp.github.io/admoneo/).
 
 ---
-title: Admoneo
+title: Pawke
 short_description: Reminders that ring like real alarms. Add one fast, tick it off in one tap.
 full_description: |
-  Something comes up that you must do later? Admoneo reminds you at the right moment, with a name, a note and a clear way to mark it done.
+  Something comes up that you must do later? Pawke reminds you at the right moment, with a name, a note and a clear way to mark it done.
 
   ADD A REMINDER IN SECONDS
   Type what to remember, pick a quick time like "In 30 min" or "Tonight", and save. Three taps is usually enough. Add a note if you like.
@@ -20,7 +20,7 @@ full_description: |
   Remind me once, every day, on weekdays, every week, every month, or every few days. Done on a repeating reminder ticks off only that time; the next one is already set.
 
   SEE WHAT'S NEXT
-  Home shows what's next, then Today, Tomorrow and Later. Mark a reminder done with one tap or a swipe. Admoneo also counts how often you snoozed it.
+  Home shows what's next, then Today, Tomorrow and Later. Mark a reminder done with one tap or a swipe. Pawke also counts how often you snoozed it.
 
   HISTORY
   Look back over the last 90 days: what you did, what you missed, and what you skipped. Search and filter to find a reminder fast.
@@ -34,5 +34,5 @@ full_description: |
   PRIVATE BY DESIGN
   No ads. No tracking. Your data is not sold. Anonymous usage and crash reports are off until you turn them on, and your reminder titles and notes are never sent.
 
-  Admoneo asks for permission to show notifications, to schedule exact alarms and to show them full screen, only so your reminders arrive on time.
+  Pawke asks for permission to show notifications, to schedule exact alarms and to show them full screen, only so your reminders arrive on time.
 ---

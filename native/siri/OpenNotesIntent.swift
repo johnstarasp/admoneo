@@ -1,7 +1,7 @@
 import AppIntents
 internal import ExpoAlarmKit
 
-/// "Show my notes in Admoneo": opens the app on Notes.
+/// "Show my notes in Pawke": opens the app on Notes.
 struct OpenNotesIntent: AppIntent {
   static var title: LocalizedStringResource = LocalizedStringResource("Open notes", table: "Siri")
   static var openAppWhenRun = true

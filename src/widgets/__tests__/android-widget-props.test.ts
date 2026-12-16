@@ -55,7 +55,7 @@ describe('androidWidgetSnapshot', () => {
       validUntil: t(2026, 12, 12),
       nextUpLabel: 'Next up',
       todayTitle: 'Today',
-      staleTitle: 'Admoneo',
+      staleTitle: 'Pawke',
       staleBody: 'Open the app to see what’s next',
     });
     expect(snapshot.entries[0]).toEqual({
