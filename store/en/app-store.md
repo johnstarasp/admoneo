@@ -7,7 +7,7 @@ Contact: see the support URL.
 ---
 name: Pawke: Reminders & Notes
 subtitle: Reminders, alarms and notes
-promotional_text: New: widgets for your Home Screen and Lock Screen, and a live countdown to your next reminder. Plus alarms that really ring, notes and checklists.
+promotional_text: New: Siri and Shortcuts. Say “Add a reminder in Pawke”, ask what’s next, or mark it done without opening the app. Plus alarms that ring, widgets and notes.
 keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo,widget
 support_url: https://johnstarasp.github.io/admoneo/
 privacy_url: https://johnstarasp.github.io/admoneo/privacy/
@@ -28,6 +28,9 @@ description: |
 
   WIDGETS AND LOCK SCREEN
   See your next reminders on the Home Screen and the Lock Screen, and tick one off right from the widget. Follow a live countdown to your next reminder on the Lock Screen and in the Dynamic Island.
+
+  SIRI AND SHORTCUTS
+  Say “Add a reminder in Pawke” and tell Siri what and when, like “Water the plants tomorrow at 8”. Ask “What’s next in Pawke?”, or mark your next reminder done without opening the app. The same actions are in the Shortcuts app, Spotlight and the Action button. Voice phrases are in English.
 
   HISTORY
   Look back over the last 90 days: what you did, what you missed, and what you skipped. Search and filter to find a reminder fast.
