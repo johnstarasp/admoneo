@@ -5,7 +5,7 @@ short description 80, full description 4000 characters. Contact: see the support
 (https://johnstarasp.github.io/admoneo/).
 
 ---
-title: Pawke
+title: Pawke: Reminders & Notes
 short_description: Reminders that ring like real alarms. Add one fast, tick it off in one tap.
 full_description: |
   Something comes up that you must do later? Pawke reminds you at the right moment, with a name, a note and a clear way to mark it done.

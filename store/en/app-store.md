@@ -5,7 +5,7 @@ promotional text 170, keywords 100 (comma-separated, no spaces), description 400
 Contact: see the support URL.
 
 ---
-name: Pawke
+name: Pawke: Reminders & Notes
 subtitle: Reminders, alarms and notes
 promotional_text: New: widgets for your Home Screen and Lock Screen, and a live countdown to your next reminder. Plus alarms that really ring, notes and checklists.
 keywords: reminder,alarm,notes,checklist,to do,todo,list,task,snooze,repeat,daily,grocery,routine,memo,widget

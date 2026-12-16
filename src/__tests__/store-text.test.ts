@@ -78,8 +78,9 @@ describe.each([
     }
   });
 
-  it.each(LANGUAGES)('%s: the app is called Pawke', (lang) => {
-    expect(byLang[lang].name ?? byLang[lang].title).toBe('Pawke');
+  // The store name is "Pawke: <what it does>": Apple has "Pawke" alone reserved by another developer.
+  it.each(LANGUAGES)('%s: the store name starts with the app name, Pawke', (lang) => {
+    expect(byLang[lang].name ?? byLang[lang].title).toMatch(/^Pawke: \S/);
   });
 
   it.each(LANGUAGES)('%s: holds no email address', (lang) => {

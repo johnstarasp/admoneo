@@ -5,7 +5,7 @@ promotional text 170, keywords 100 (comma-separated, no spaces), description 400
 Contact: see the support URL.
 
 ---
-name: Pawke
+name: Pawke: Υπενθυμίσεις
 subtitle: Υπενθυμίσεις και σημειώσεις
 promotional_text: Νέο: widget για την οθόνη Αφετηρίας και την οθόνη κλειδώματος, και ζωντανή αντίστροφη μέτρηση για την επόμενη υπενθύμιση. Μαζί ξυπνητήρια, σημειώσεις και λίστες.
 keywords: υπενθύμιση,ξυπνητήρι,σημειώσεις,λίστα,ψώνια,εργασίες,ειδοποίηση,αναβολή,επανάληψη,καθημερινά,widget
