@@ -1,7 +1,7 @@
 import AppIntents
 internal import ExpoAlarmKit
 
-/// "What's next in Admoneo": answers from the widget's data without opening the app.
+/// "What's next in Pawke": answers from the widget's data without opening the app.
 struct NextReminderIntent: AppIntent {
   static var title: LocalizedStringResource = LocalizedStringResource("Next reminder", table: "Siri")
 

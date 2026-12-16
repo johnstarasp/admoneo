@@ -1,6 +1,6 @@
-# Admoneo
+# Pawke
 
-*Latin* admoneō, "I remind".
+*Pawke* (say "poke"): a nudge with a paw. A cat that reminds you.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platforms: iOS | Android](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-lightgrey.svg)
@@ -8,7 +8,7 @@
 
 Many people use phone alarms as a memory aid: something comes up, so they set an alarm for later. The Clock app is a poor
 tool for that: alarms have no useful name or note, there's no list of what's left to do, and nothing can be marked done.
-Admoneo turns that habit into a small, fast reminder app. You type what to remember, pick a time, and it **rings like a
+Pawke turns that habit into a small, fast reminder app. You type what to remember, pick a time, and it **rings like a
 real alarm** (or sends a notification) with that name on screen. Every reminder sits in one list where you mark it done.
 It works fully offline and without an account. Signing in is optional and only backs up and syncs your reminders.
 

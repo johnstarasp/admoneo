@@ -22,7 +22,7 @@ describe('NameCard', () => {
 
   it('shows the dictionary entry and the first line', async () => {
     await renderCard();
-    expect(screen.getByText('admoneō')).toBeTruthy();
+    expect(screen.getByText('pawke')).toBeTruthy();
     expect(screen.getByText(en.settings.name.senses)).toBeTruthy();
     expect(screen.getByText(`“${en.settings.name.line1}”`)).toBeTruthy();
   });

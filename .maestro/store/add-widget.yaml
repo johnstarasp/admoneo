@@ -1,5 +1,5 @@
 appId: com.apple.springboard
-name: "Store screenshots - add one Admoneo widget (SIZE=small|medium) to the Home Screen page that is showing"
+name: "Store screenshots - add one Pawke widget (SIZE=small|medium) to the Home Screen page that is showing"
 ---
 - longPressOn:
     point: "50%,75%"
@@ -10,7 +10,7 @@ name: "Store screenshots - add one Admoneo widget (SIZE=small|medium) to the Hom
 - tapOn: "Add Widget|Προσθήκη widget|Προσθήκη γραφικού στοιχείου"
 - waitForAnimationToEnd
 - tapOn: "Search Widgets|Αναζήτηση.*"
-- inputText: "Admoneo"
+- inputText: "Pawke"
 - waitForAnimationToEnd
 - tapOn:
     point: "45%,29%"

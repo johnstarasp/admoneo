@@ -9,7 +9,7 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * Draws every Admoneo widget and plans the next draw.
+ * Draws every Pawke widget and plans the next draw.
  *
  * Android has no widget timeline: something must redraw the widget when the shown reminder's time passes, even with
  * the app closed. The snapshot already holds every moment the widget changes, so one alarm is set for the next of

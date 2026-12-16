@@ -172,15 +172,15 @@
     "account": "Account",
     "name": {
       "section": "The name",
-      "word": "admoneō",
-      "pron": "/adˈmo.ne.oː/",
-      "kind": "Latin · verb",
-      "senses": "1. I remind.  2. I warn.  3. I nudge, gently but firmly.",
-      "line1": "What Romans said before they had apps.",
-      "line2": "admonēre aliquem: to remind someone of something. Latin had the word; now it has the app.",
-      "line3": "Admoneo: Latin for “don’t forget the milk”.",
-      "line4": "Same root as “admonish”. We promise to be nicer about it.",
-      "line5": "Two thousand years later, still the right word for it.",
+      "word": "pawke",
+      "pron": "/pɔːk/",
+      "kind": "noun · verb · cat",
+      "senses": "1. A poke with a paw.  2. A small nudge at the right moment.  3. To remind, the way a cat does.",
+      "line1": "What a cat does at 7:00 sharp, every morning, without fail.",
+      "line2": "Half paw, half poke. All reminder.",
+      "line3": "One pawke now saves a “wait, that was today?” later.",
+      "line4": "Our cat never forgets. Now neither do you.",
+      "line5": "Sounds like “poke”. Feels like a soft paw on your arm.",
       "next": "Tap for another",
       "a11yHint": "Shows another line about the name"
     }
@@ -475,7 +475,7 @@
     "more": "+{{count}} more",
     "inline": "{{time}} · {{title}}",
     "dayTime": "{{day}} {{time}}",
-    "staleTitle": "Admoneo",
+    "staleTitle": "Pawke",
     "staleBody": "Open the app to see what’s next"
   },
   "lockCountdown": {
@@ -488,7 +488,7 @@
     "setting": "Lock Screen countdown",
     "settingHint": "When your next reminder is due within an hour, a live countdown shows on the Lock Screen as you leave the app.",
     "offTitle": "Couldn’t start the countdown",
-    "offMessage": "Live Activities may be turned off for Admoneo. You can turn them on in the iPhone’s Settings › Admoneo.",
+    "offMessage": "Live Activities may be turned off for Pawke. You can turn them on in the iPhone’s Settings › Pawke.",
     "ok": "OK"
   },
   "siri": {
@@ -497,7 +497,7 @@
     "nextLater": "Nothing left today. Next: {{title}}, {{time}}.",
     "allClear": "All clear. Nothing left today.",
     "doneOk": "Done: {{title}}.",
-    "doneNeedsApp": "Open Admoneo to mark “{{title}}” done.",
-    "empty": "Open Admoneo to see your reminders."
+    "doneNeedsApp": "Open Pawke to mark “{{title}}” done.",
+    "empty": "Open Pawke to see your reminders."
   }
 }

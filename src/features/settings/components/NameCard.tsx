@@ -9,7 +9,7 @@ import { useTheme } from '@/theme';
 import { styles } from './NameCard.styles';
 
 /**
- * "What does Admoneo mean?" — a dictionary-style entry for the Latin word, with a playful line that
+ * "What does Pawke mean?" — a dictionary-style entry for the made-up word, with a playful line that
  * changes on each tap. VoiceOver / TalkBack read it as one button.
  */
 type NameCardProps = { quote: string; onNext: () => void };

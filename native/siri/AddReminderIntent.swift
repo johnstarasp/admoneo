@@ -1,7 +1,7 @@
 import AppIntents
 internal import ExpoAlarmKit
 
-/// "Add a reminder in Admoneo": Siri asks what, then opens the app, which reads the text with its quick-add parser and
+/// "Add a reminder in Pawke": Siri asks what, then opens the app, which reads the text with its quick-add parser and
 /// saves it (or opens New reminder filled in when no time was understood).
 struct AddReminderIntent: AppIntent {
   static var title: LocalizedStringResource = LocalizedStringResource("Add reminder", table: "Siri")

@@ -22,7 +22,7 @@ describe('README', () => {
   const relativeTargets = all.filter((t) => !isExternal(t) && !t.startsWith('#'));
 
   it('replaces the Expo template', () => {
-    expect(readme).toMatch(/^# Admoneo/m);
+    expect(readme).toMatch(/^# Pawke/m);
     expect(readme).not.toMatch(/create-expo-app|Welcome to your Expo app/);
   });
 

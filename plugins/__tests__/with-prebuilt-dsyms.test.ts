@@ -29,7 +29,7 @@ const sampleProject = (withApp = true): XcodeProject => {
     project: {
       objects: {
         PBXNativeTarget: {
-          ...(withApp ? { APP: target('Admoneo', 'com.apple.product-type.application'), APP_comment: 'Admoneo' } : {}),
+          ...(withApp ? { APP: target('Pawke', 'com.apple.product-type.application'), APP_comment: 'Pawke' } : {}),
           WIDGET: target('ExpoWidgetsTarget', 'com.apple.product-type.app-extension'),
           WIDGET_comment: 'ExpoWidgetsTarget',
         },

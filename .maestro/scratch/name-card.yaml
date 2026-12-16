@@ -14,6 +14,6 @@ name: "Header mark and name card"
     element: "Version.*"
     direction: DOWN
 - takeScreenshot: nc-1-card
-- tapOn: "admoneō.*"
+- tapOn: "pawke.*"
 - waitForAnimationToEnd
 - takeScreenshot: nc-2-tapped

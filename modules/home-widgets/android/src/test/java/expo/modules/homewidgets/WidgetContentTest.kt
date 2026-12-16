@@ -12,7 +12,7 @@ class WidgetContentTest {
   private val json = """
     {"v":1,"validUntil":${t0 + 60 * hour},
      "nextUpLabel":"Next up","todayTitle":"Today",
-     "staleTitle":"Admoneo","staleBody":"Open the app to see what’s next",
+     "staleTitle":"Pawke","staleBody":"Open the app to see what’s next",
      "entries":[
        {"at":${t0 + hour},"url":"reminderapp://","nextToday":false,"rows":[],
         "countLabel":"0 left today","emptyTitle":"All clear","emptyBody":"Nothing left today","emptyTone":"tint"},
@@ -48,7 +48,7 @@ class WidgetContentTest {
   @Test fun `asks to open the app once the snapshot has run out`() {
     val stale = at(t0 + 60 * hour)
     assertNull(stale.next)
-    assertEquals(EmptyContent(Mark.APP, "Admoneo", "Open the app to see what’s next"), stale.empty)
+    assertEquals(EmptyContent(Mark.APP, "Pawke", "Open the app to see what’s next"), stale.empty)
     assertNull(snapshot.nextChangeAfter(t0 + 60 * hour))
   }
 

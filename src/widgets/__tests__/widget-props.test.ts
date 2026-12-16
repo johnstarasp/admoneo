@@ -91,8 +91,8 @@ describe('nextRemindersProps', () => {
         nextLater: 'Nothing left today. Next: {{title}}, {{time}}.',
         allClear: 'All clear. Nothing left today.',
         doneOk: 'Done: {{title}}.',
-        doneNeedsApp: 'Open Admoneo to mark “{{title}}” done.',
-        empty: 'Open Admoneo to see your reminders.',
+        doneNeedsApp: 'Open Pawke to mark “{{title}}” done.',
+        empty: 'Open Pawke to see your reminders.',
       },
     });
   });

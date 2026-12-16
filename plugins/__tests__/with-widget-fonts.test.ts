@@ -26,8 +26,8 @@ const sampleProject = (withWidgetTarget = true): XcodeProject => {
     project: {
       objects: {
         PBXNativeTarget: {
-          APP: { isa: 'PBXNativeTarget', name: 'Admoneo', buildPhases: [] },
-          APP_comment: 'Admoneo',
+          APP: { isa: 'PBXNativeTarget', name: 'Pawke', buildPhases: [] },
+          APP_comment: 'Pawke',
           ...(withWidgetTarget
             ? { WIDGET: { isa: 'PBXNativeTarget', name: 'ExpoWidgetsTarget', buildPhases: [] }, WIDGET_comment: 'ExpoWidgetsTarget' }
             : {}),

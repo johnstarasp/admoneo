@@ -1,6 +1,6 @@
 #!/bin/bash
 # add_widget.sh serial "Next reminder"|"Today" dropX dropY
-# Places an Admoneo home screen widget with the Pixel launcher: long-press the home screen, Widgets, expand Admoneo,
+# Places an Pawke home screen widget with the Pixel launcher: long-press the home screen, Widgets, expand Pawke,
 # then drag the widget's preview (found above its label) to (dropX, dropY). Maestro cannot hold a drag, so adb
 # motion events do it. Start on an empty spot of the home screen.
 S=$1; NAME=$2; X=$3; Y=$4
@@ -16,7 +16,7 @@ adb shell input keyevent HOME; sleep 1
 adb shell input swipe 360 760 360 760 1200; sleep 1
 read -r wx wy <<< "$(centre Widgets)"; [ -z "$wx" ] && { echo "no Widgets menu"; exit 1; }
 adb shell input tap "$wx" "$wy"; sleep 2
-read -r ax ay <<< "$(centre Admoneo)"; [ -z "$ax" ] && { echo "Admoneo not in the picker"; exit 1; }
+read -r ax ay <<< "$(centre Pawke)"; [ -z "$ax" ] && { echo "Pawke not in the picker"; exit 1; }
 adb shell input tap "$ax" "$ay"; sleep 1.5
 # Scroll until the label is on screen, then grab the preview 120 px above it.
 for _ in 1 2 3 4; do

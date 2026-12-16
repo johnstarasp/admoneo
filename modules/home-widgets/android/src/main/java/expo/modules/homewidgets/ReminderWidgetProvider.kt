@@ -6,7 +6,7 @@ import android.content.Context
 import android.os.Bundle
 
 /**
- * Both Admoneo widgets draw the same content; they differ only in their default size in the widget picker (see
+ * Both Pawke widgets draw the same content; they differ only in their default size in the widget picker (see
  * res/xml). Android sends an update when a widget is added, after a reboot and after an app update: each draws from
  * the stored snapshot and re-plans the next redraw (alarms do not survive a reboot or an update).
  */
