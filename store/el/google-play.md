@@ -5,7 +5,7 @@ Limits: title 30, short description 80, full description 4000 characters. Contac
 (https://johnstarasp.github.io/admoneo/).
 
 ---
-title: Pawke
+title: Pawke: Υπενθυμίσεις
 short_description: Υπενθυμίσεις που χτυπούν σαν ξυπνητήρι. Τσέκαρέ τες με ένα πάτημα.
 full_description: |
   Σου ήρθε κάτι που πρέπει να κάνεις αργότερα; Το Pawke σου το θυμίζει την κατάλληλη στιγμή, με όνομα, σημείωση και έναν απλό τρόπο να το σημειώσεις ως έγινε.
