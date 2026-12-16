@@ -21,8 +21,14 @@ name: Next reminders widget - add the Small and Medium widgets from the gallery 
 - tapOn:
     point: "50%, 93%"
 - waitForAnimationToEnd
-# Still in edit mode: its Edit button opens the same menu
-- tapOn: "Edit|Επεξεργασία"
+# Adding a widget leaves edit mode: long-press again. The springboard's Edit button is not always in the
+# accessibility tree (iOS 26), so it is tapped by point, as in .maestro/store/add-widget.yaml.
+- longPressOn:
+    point: "50%, 75%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "19%,4%"
+- waitForAnimationToEnd
 - tapOn: "Add Widget|Προσθήκη γραφικού στοιχείου"
 - waitForAnimationToEnd
 - tapOn: "Search Widgets|Αναζήτηση.*"
@@ -38,6 +44,9 @@ name: Next reminders widget - add the Small and Medium widgets from the gallery 
 - tapOn:
     point: "50%, 93%"
 - waitForAnimationToEnd
-- tapOn: "Done|Τέλος"
+# Usually out of edit mode already after adding a widget.
+- tapOn:
+    text: "Done|Τέλος"
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 18c-home-widgets
