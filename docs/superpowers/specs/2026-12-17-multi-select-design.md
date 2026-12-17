@@ -35,14 +35,13 @@ Clearing out many items one at a time is tedious. History grows every day and ha
 | Screen | Actions | Notes |
 |---|---|---|
 | History | **Mark done**, **Delete from History** | Mark done shows only if a selected entry is missed. Delete removes only those past entries; the reminder and its future repeats stay. |
-| Reminders (Home) | **Done**, **Snooze**, **Delete** | Snooze uses the default snooze from Settings. Delete removes the whole reminder (same as today's swipe delete), including repeats. |
+| Reminders (Home) | **Done**, **Snooze**, **Delete** | Snooze uses each reminder's own snooze length. Delete removes the whole reminder (same as today's swipe delete), including repeats. |
 | Notes | **Delete**, **Pin** / **Unpin** | Pin shows when any selected note is unpinned; otherwise Unpin. |
 
 **Safety**
 - Every delete asks first, in the app's own bottom sheet (owner rule: no native alerts): "Delete 5 entries from History?" with the count, a short line saying what stays ("The reminders themselves stay."), and **Delete** / **Cancel**.
 - After any bulk action, a small bar at the bottom says what happened ("5 deleted") with **Undo**, for 5 seconds.
-  - Undo restores exactly what changed: tombstones are cleared, statuses go back, and alerts are re-planned.
-  - Undo is for this session only. If the app closes, the change stays.
+  - Undo puts back exactly what changed (see Data and sync for how).
 - Done and Mark done don't ask first; Undo covers them.
 
 **Accessibility**
@@ -52,12 +51,19 @@ Clearing out many items one at a time is tedious. History grows every day and ha
 
 ## Data and sync
 
-- **Delete from History** soft-deletes the selected occurrences (`deleted_at`), the same tombstone mechanism `deleteReminder` uses. Sync carries it like other tombstones.
-  - The reconciler must never re-create a tombstoned past occurrence; its id is deterministic (`occurrenceId(reminderId, scheduledAt)`), so this needs a test.
-  - A one-time reminder whose only occurrence is deleted from History also has nothing left to show. The reminder row is kept, so Undo and sync stay simple.
-- **Mark done** in History reuses `markDone` for each missed entry, so alerts and widgets update the same way as a single Done.
-- Bulk actions run as **one** service call each (e.g. `markDoneMany(ids)`, `deleteHistoryEntries(ids)`, `deleteReminders(ids)`, `snoozeMany(ids)`, notes `deleteMany` / `setPinnedMany`). Each does one write transaction, one alert re-plan and one widget refresh, not N of each.
-- Undo is a service call too (`restore…`) that receives what the action changed.
+- **Delete from History** settles and tombstones the selected occurrences: an open (pending, past due) entry becomes `skipped`, and every selected row gets `deleted_at`. Sync carries it like other tombstones.
+  - **Finding (2026-12-17):** today the reconciler ignores tombstones. A deleted past slot of a repeat would be re-created and shown again as missed, and a one-time reminder whose only row is deleted would get a fresh pending row. Rule added: **a tombstoned row that is not pending is a settled slot**. It counts as taken and advances the repeat cursor. A one-time reminder whose row is a settled tombstone becomes `completed` (if it was done) or `stopped`, and gets no new row. Only History delete makes such rows: edits, Stop repeating and Delete reminder tombstone pending rows only.
+  - `resolve()` must not materialize a fresh row for a settled tombstone, so a stale notification's Done can't bring a deleted entry back.
+  - Devices still on 0.4.0 don't know the rule and could re-create a deleted slot. That only affects people using two devices on different versions.
+- **Mark done** in History reuses the `markDone` rules for each missed entry, so alerts and widgets update the same way as a single Done.
+- **Snooze** uses each reminder's own snooze length, the same as swiping it. (The draft said "the default snooze from Settings". The reminder's own length is what a single Snooze already does.)
+- Bulk actions run as **one** service call each: `markDoneMany`, `snoozeMany`, `deleteHistoryEntries`, `deleteReminders`, notes `removeMany` / `setPinnedMany`. Each does one write transaction, one alert re-plan and one widget refresh, not N of each.
+- **How Undo works:**
+  - **Deletes are delayed, not reverted.** The rows are hidden at once and actually deleted when the Undo bar goes: after 5 s, when another bulk action starts, or when the app goes to the background. Undo just shows them again. This avoids reverting tombstones, synced deletes and the note-reminder links that a note delete removes. Cost: if the app is killed within those 5 s, the delete doesn't happen and the items come back.
+  - **Done and Snooze are reverted.** The service returns the rows as they were (`ReminderSnapshot`), and `restore(snapshot)` writes them back, tombstones any pending row the action created (the next repeat), and re-plans alerts.
+  - **Pin and Unpin are reverted** by calling `setPinnedMany` again on the notes that changed.
+
+**Home's Next up card:** while selecting, the Next up card shows as a normal row under a "Next up" header, so it can be selected like the others.
 
 ## Analytics
 
