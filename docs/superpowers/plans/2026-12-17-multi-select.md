@@ -165,7 +165,7 @@
     exit: () => void;
   };
   ```
-  It drops selected ids that are no longer in `visibleIds`. It exits on screen blur (`useFocusEffect` cleanup), on the Android back button while active (`BackHandler`, returning `true`), and when the app goes to the background (`AppState`). `start` plays `haptics.light()`.
+  It drops selected ids that are no longer in `visibleIds`. It exits on screen blur (`useFocusEffect` cleanup), on the Android back button while active (`BackHandler`, returning `true`), and when the app goes to the background (`AppState`). `start` plays `haptics.light()`. When the count changes while active, it calls `AccessibilityInfo.announceForAccessibility(t('selection.count', { count }))`.
 - Produces from `undo-store.ts`:
   ```ts
   type UndoEntry = { message: string; hiddenIds: ReadonlySet<string>; undo: () => void; commit: () => void };
@@ -296,6 +296,7 @@
   - **Mark done** shows only when at least one selected item `isMissed(occ, now)`. It runs `markDoneMany(missed ids)`, then `showUndo` with an empty hidden set, `commit` a no-op, and `undo` → `restore(snapshot)`.
   - **Delete from History**: `showAlert(deleteHistoryTitle, deleteHistoryBody, [Cancel, Delete destructive])`. On Delete, `showUndo({ hiddenIds: selected, commit: () => deleteHistoryEntries(ids), undo: noop })`.
   - Both exit selection, play haptics (`success` for done, `light` for delete), and log `bulk_action`. Undo logs `bulk_undo`.
+- With nothing selected, every bar action is `disabled`. The same rule applies on Home and Notes.
 - The bottom bar and the Undo bar sit at `listBottomPadding`'s base (`insets.bottom + space.md`). The list's bottom padding grows by the bar height while selecting.
 
 - [ ] **Step 1: Write the failing tests**
