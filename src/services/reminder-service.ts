@@ -454,7 +454,7 @@ export class ReminderService {
 
   /**
    * Finds the occurrence for `reminderId@scheduledAt`, materializing a fresh pending one when it
-   * does not exist yet (or only as a tombstone) and the time is on the reminder's schedule. An id
+   * does not exist yet (or only as a pending tombstone) and the time is on the reminder's schedule. An id
    * planned in another time zone (a lookahead alarm, or a row reconcile has since moved) resolves to
    * its local slot: the live row standing for that slot, or a fresh one at the slot.
    */
@@ -467,6 +467,8 @@ export class ReminderService {
     if (!reminder) return null;
     const stored = await this.deps.occurrences.get(occId);
     if (stored && stored.deletedAt === null) return { reminder, occurrence: stored };
+    // An entry deleted from History stays deleted: a stale notification's action can't revive it.
+    if (stored && stored.status !== 'pending') return null;
     if (reminder.status !== 'active') return null;
 
     const { schedule } = reminder;

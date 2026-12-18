@@ -1040,3 +1040,14 @@ describe('note links', () => {
     });
   });
 });
+
+describe('settled tombstones', () => {
+  it('markDone on a settled tombstone is ignored and does not bring the entry back', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const [first] = await pendingFor(r.id);
+    now = at(0, 10);
+    await occurrences.upsertMany([{ ...first, status: 'skipped', deletedAt: now, updatedAt: now }]);
+    expect(await service.markDone(first.id)).toBe('ignored');
+    expect((await settledHistory()).map((h) => h.occurrence.id)).not.toContain(first.id);
+  });
+});
