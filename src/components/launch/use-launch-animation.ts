@@ -16,7 +16,7 @@ import { chooseLaunchExit } from './choose-launch-exit';
 import { FEATHER_STEPS, LAUNCH_TIMING, PAW_BASE, POKE, STANDARD } from './constants';
 import { LAUNCH_TILE_SIZE } from './geometry';
 import { getHeaderMarkRect, remeasureHeaderMark, revealHeaderMark, subscribeHeaderMarkRect } from './launch-store';
-import { pokeFrame, revealRadius, STILL_FRAME } from './poke-timeline';
+import { type PokeFrame, pokeFrame, revealRadius, STILL_FRAME } from './poke-timeline';
 import { waitForClock } from './wait-for-clock';
 import { ringPath, screenPath } from './reveal-paths';
 
@@ -35,11 +35,11 @@ export type LaunchAnimationOptions = {
  *
  * One clock runs on the UI thread and every layer is a pure function of it (poke-timeline.ts): the cat wakes,
  * grows, winds up and pokes the screen with a big paw; a soft ring spreads and the name rises out of the press;
- * the name fades, the cat blinks, and from 2.2 s the tile glides onto the brand mark in the Home header while Home
- * opens from the poke point; at 2.85 s the header mark takes over. About 3 s in all.
+ * the cat blinks, the name holds still for a second and fades, and from 3.16 s the tile glides onto the brand mark
+ * in the Home header while Home opens from the poke point; at 3.81 s the header mark takes over. About 4 s in all.
  * When the app does not open on Home (a notification or alarm opens the reminder), everything instead fades out,
  * the logo lifting 12 pt (300 ms), since there is no header mark to land on.
- * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 5 s safety timeout releases the screen.
+ * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 6 s safety timeout releases the screen.
  */
 export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnimationOptions) => {
   const reduceMotion = useReducedMotion();
@@ -201,32 +201,34 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     opacity: frame.value.nameOpacity,
     transform: [{ translateY: frame.value.nameLift }],
   }));
-  const letter = (i: number) => {
+  // Each updater reads the shared value itself: Reanimated subscribes only to shared values it sees in the updater's
+  // closure, not inside a helper worklet, and a style it can't see moves only when React re-renders.
+  const letter = (f: PokeFrame, i: number) => {
     'worklet';
-    const l = frame.value.letters[i];
+    const l = f.letters[i];
     return { opacity: l.o, transform: [{ translateY: l.dy }, { scale: l.s }] };
   };
   const letterStyles = [
-    useAnimatedStyle(() => letter(0)),
-    useAnimatedStyle(() => letter(1)),
-    useAnimatedStyle(() => letter(2)),
-    useAnimatedStyle(() => letter(3)),
-    useAnimatedStyle(() => letter(4)),
+    useAnimatedStyle(() => letter(frame.value, 0)),
+    useAnimatedStyle(() => letter(frame.value, 1)),
+    useAnimatedStyle(() => letter(frame.value, 2)),
+    useAnimatedStyle(() => letter(frame.value, 3)),
+    useAnimatedStyle(() => letter(frame.value, 4)),
   ];
 
   // Home opens from the poke point: clear inside, feathered out to the radius, the splash beyond it.
   const rr = useDerivedValue(() => revealRadius(clock.value));
   const outsideProps = useAnimatedProps(() => ({ d: screenPath(width, height, px, py, rr.value) }));
-  const featherAt = (i: number) => {
+  const featherAt = (r: number, i: number) => {
     'worklet';
     const step = (1 - POKE.revealFeather) / FEATHER_STEPS;
-    return { d: ringPath(px, py, rr.value * (POKE.revealFeather + step * i), rr.value * (POKE.revealFeather + step * (i + 1))) };
+    return { d: ringPath(px, py, r * (POKE.revealFeather + step * i), r * (POKE.revealFeather + step * (i + 1))) };
   };
   const featherProps = [
-    useAnimatedProps(() => featherAt(0)),
-    useAnimatedProps(() => featherAt(1)),
-    useAnimatedProps(() => featherAt(2)),
-    useAnimatedProps(() => featherAt(3)),
+    useAnimatedProps(() => featherAt(rr.value, 0)),
+    useAnimatedProps(() => featherAt(rr.value, 1)),
+    useAnimatedProps(() => featherAt(rr.value, 2)),
+    useAnimatedProps(() => featherAt(rr.value, 3)),
   ];
 
   return {

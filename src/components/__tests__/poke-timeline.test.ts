@@ -42,6 +42,17 @@ describe('pokeFrame (the launch: the cat wakes, grows and pokes the screen, the 
     expect(pokeFrame(POKE.press[0] - 1).letters.every((l) => l.o === 0)).toBe(true);
   });
 
+  it('holds the whole name still for at least a second so it can be read', () => {
+    const allIn = POKE.lettersAt + 4 * POKE.letterStagger + POKE.letterIn;
+    expect(POKE.nameOut[0] - allIn).toBeGreaterThanOrEqual(1000);
+    for (let t = allIn; t < POKE.nameOut[0]; t += 50) {
+      const f = pokeFrame(t);
+      expect(f.nameOpacity).toBe(1);
+      expect(f.glide).toBe(0);
+      f.letters.forEach((l) => expect(l.o).toBe(1));
+    }
+  });
+
   it('glides to the header between exit and landing', () => {
     expect(pokeFrame(POKE.exit[0]).glide).toBe(0);
     expect(pokeFrame(POKE.exit[1]).glide).toBe(1);
