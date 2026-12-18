@@ -246,6 +246,17 @@ describe('HistoryScreen', () => {
       await waitFor(() => expect(mockBulk.restore).toHaveBeenCalledWith(mockSnapshot));
     });
 
+    it('a failed Mark done is reported, not thrown, and shows no Undo bar', async () => {
+      const { telemetry } = jest.requireActual<typeof import('@/services/telemetry')>('@/services/telemetry');
+      const report = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockBulk.markDoneMany.mockRejectedValueOnce(new Error('db busy'));
+      await load();
+      await fireEvent(screen.getByText('Pills'), 'longPress');
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark done' }));
+      await waitFor(() => expect(report).toHaveBeenCalled());
+      expect(getUndo()).toBeNull();
+    });
+
     it('Delete confirms, hides the rows, and Undo brings them back without deleting', async () => {
       await load();
       await fireEvent(screen.getByText('Pills'), 'longPress');

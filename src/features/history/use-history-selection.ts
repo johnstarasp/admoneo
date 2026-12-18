@@ -14,6 +14,7 @@ import { useSelection } from '@/features/shared/selection/use-selection';
 import { useT } from '@/i18n';
 import { analytics } from '@/services/analytics';
 import { useServices } from '@/services/app-services';
+import { telemetry } from '@/services/telemetry';
 
 import type { HistoryDay } from './use-history-view-model';
 
@@ -55,16 +56,20 @@ export const useHistorySelection = (days: HistoryDay[], now: number): HistorySel
     exit();
     haptics.success();
     analytics.event('bulk_action', { screen: 'history', action: 'done', count: countBucket(ids.length) });
-    const snapshot = await service.markDoneMany(ids);
-    showUndo({
-      message: t('selection.doneToast', { count: ids.length }),
-      hiddenIds: new Set(),
-      undo: () => {
-        analytics.event('bulk_undo', { screen: 'history', action: 'done' });
-        return service.restore(snapshot);
-      },
-      commit: noop,
-    });
+    try {
+      const snapshot = await service.markDoneMany(ids);
+      showUndo({
+        message: t('selection.doneToast', { count: ids.length }),
+        hiddenIds: new Set(),
+        undo: () => {
+          analytics.event('bulk_undo', { screen: 'history', action: 'done' });
+          return service.restore(snapshot);
+        },
+        commit: noop,
+      });
+    } catch (e: unknown) {
+      telemetry.captureException(e, { op: 'history.bulk.done' });
+    }
   }, [missedIds, exit, service, t]);
 
   const remove = useCallback(() => {

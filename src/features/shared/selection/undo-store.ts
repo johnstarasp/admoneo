@@ -23,11 +23,28 @@ const listeners = new Set<() => void>();
 
 const emit = () => listeners.forEach((l) => l());
 
-const run = (op: () => void | Promise<void>, name: string) => {
-  try {
-    Promise.resolve(op()).catch((e: unknown) => telemetry.captureException(e, { op: name }));
-  } catch (e: unknown) {
+/**
+ * Ids of deletes already committed (or committing). They stay hidden for the rest of the session: the loaded data
+ * still holds them until the write and its reload finish, and a deleted row never comes back. A failed commit
+ * shows them again.
+ */
+const gone = new Set<string>();
+let hidden: ReadonlySet<string> = EMPTY;
+const refreshHidden = () => {
+  const next = new Set(gone);
+  current?.hiddenIds.forEach((id) => next.add(id));
+  hidden = next.size === 0 ? EMPTY : next;
+};
+
+const run = (op: () => void | Promise<void>, name: string, onError?: () => void) => {
+  const fail = (e: unknown) => {
     telemetry.captureException(e, { op: name });
+    onError?.();
+  };
+  try {
+    Promise.resolve(op()).catch(fail);
+  } catch (e: unknown) {
+    fail(e);
   }
 };
 
@@ -37,20 +54,30 @@ const take = (): UndoEntry | null => {
   if (timer) clearTimeout(timer);
   timer = null;
   current = null;
-  if (entry) emit();
   return entry;
 };
 
 /** Runs the current entry's commit now (the bar goes). */
 export const commitCurrent = (): void => {
   const entry = take();
-  if (entry) run(entry.commit, 'selection.commit');
+  if (!entry) return;
+  entry.hiddenIds.forEach((id) => gone.add(id));
+  refreshHidden();
+  emit();
+  run(entry.commit, 'selection.commit', () => {
+    entry.hiddenIds.forEach((id) => gone.delete(id));
+    refreshHidden();
+    emit();
+  });
 };
 
 /** Runs the current entry's undo; its commit never runs. */
 export const undoCurrent = (): void => {
   const entry = take();
-  if (entry) run(entry.undo, 'selection.undo');
+  if (!entry) return;
+  refreshHidden();
+  emit();
+  run(entry.undo, 'selection.undo');
 };
 
 /** Shows a new entry, committing the one on the bar first. It commits itself after UNDO_MS. */
@@ -58,6 +85,7 @@ export const showUndo = (entry: UndoEntry): void => {
   commitCurrent();
   current = entry;
   timer = setTimeout(commitCurrent, UNDO_MS);
+  refreshHidden();
   emit();
 };
 
@@ -68,9 +96,9 @@ export const subscribeUndo = (l: () => void): (() => void) => {
   return () => listeners.delete(l);
 };
 
-const hiddenIds = (): ReadonlySet<string> => current?.hiddenIds ?? EMPTY;
+const hiddenIds = (): ReadonlySet<string> => hidden;
 
-/** Ids a pending delete hides (empty when the bar shows nothing). */
+/** Ids a pending or committed delete hides. */
 export const useHiddenIds = (): ReadonlySet<string> => useSyncExternalStore(subscribeUndo, hiddenIds, hiddenIds);
 
 /** The entry on the bar, or null. */

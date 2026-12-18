@@ -7,3 +7,6 @@ export const CHECKBOX_SIZE = 24;
 export const SELECTION_BAR_HEIGHT = 64;
 /** Opacity of a disabled bar action. */
 export const DISABLED_OPACITY = 0.4;
+
+/** Size of a selection bar action's icon. */
+export const BAR_ICON_SIZE = 22;

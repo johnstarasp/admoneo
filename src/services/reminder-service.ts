@@ -639,9 +639,10 @@ export class ReminderService {
       }
       if (slot === undefined) return null;
     }
-    const standing = rows.find(
-      (o) => o.deletedAt === null && (localSlotOf(schedule, o.scheduledAt, o.plannedTz, zone) ?? o.scheduledAt) === slot,
-    );
+    const slotOf = (o: Occurrence) => localSlotOf(schedule, o.scheduledAt, o.plannedTz, zone) ?? o.scheduledAt;
+    // A slot deleted from History stays deleted, whichever zone the id was planned in.
+    if (rows.some((o) => o.deletedAt !== null && o.status !== 'pending' && slotOf(o) === slot)) return null;
+    const standing = rows.find((o) => o.deletedAt === null && slotOf(o) === slot);
     if (standing) return { reminder, occurrence: standing };
     return {
       reminder,

@@ -1,10 +1,11 @@
 import { Pressable, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
 import { useT } from '@/i18n';
-import { motion, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
+import { UNDO_ENTER, UNDO_EXIT } from './transitions';
 import { styles } from './UndoBar.styles';
 
 type UndoBarProps = {
@@ -15,16 +16,13 @@ type UndoBarProps = {
   bottom: number;
 };
 
-const ENTER = FadeInDown.duration(motion.normal).reduceMotion(ReduceMotion.System);
-const EXIT = FadeOut.duration(motion.fast).reduceMotion(ReduceMotion.System);
-
 /** What a bulk action did, with Undo, for a few seconds after it. */
 export const UndoBar = ({ message, onUndo, bottom }: UndoBarProps) => {
   const t = useT();
   const { colors } = useTheme();
   if (message === null) return null;
   return (
-    <Animated.View entering={ENTER} exiting={EXIT} style={[styles.bar, { bottom, backgroundColor: colors.text }]}>
+    <Animated.View entering={UNDO_ENTER} exiting={UNDO_EXIT} style={[styles.bar, { bottom, backgroundColor: colors.text }]}>
       <View style={styles.message} accessible accessibilityLiveRegion="polite" accessibilityRole="alert">
         <Text variant="body" style={{ color: colors.background }} numberOfLines={2}>
           {message}

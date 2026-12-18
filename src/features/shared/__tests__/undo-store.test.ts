@@ -65,13 +65,13 @@ describe('undo store', () => {
     expect(getUndo()).toBeNull();
   });
 
-  it('useHiddenIds returns the entry ids, then empty after commit', async () => {
+  it('useHiddenIds returns the entry ids, then none after Undo', async () => {
     const { result } = await renderHook(() => useHiddenIds());
-    expect(result.current.size).toBe(0);
-    await act(async () => showUndo(entry(['x', 'y'])));
-    expect([...result.current]).toEqual(['x', 'y']);
-    await act(async () => commitCurrent());
-    expect(result.current.size).toBe(0);
+    expect(result.current.has('u1')).toBe(false);
+    await act(async () => showUndo(entry(['u1', 'u2'])));
+    expect(result.current.has('u1') && result.current.has('u2')).toBe(true);
+    await act(async () => undoCurrent());
+    expect(result.current.has('u1') || result.current.has('u2')).toBe(false);
   });
 
   it('a commit that throws is reported, not thrown', () => {
@@ -83,5 +83,29 @@ describe('undo store', () => {
     showUndo(e);
     expect(() => commitCurrent()).not.toThrow();
     expect(report).toHaveBeenCalled();
+  });
+});
+
+describe('undo store: committing', () => {
+  afterEach(() => undoCurrent());
+
+  it('keeps deleted ids hidden while the commit runs and after it, so rows never flash back', async () => {
+    let finishCommit: () => void = () => undefined;
+    const e = { message: 'm', hiddenIds: new Set(['x']), undo: jest.fn(), commit: jest.fn(() => new Promise<void>((r) => (finishCommit = r))) };
+    const { result } = await renderHook(() => useHiddenIds());
+    await act(async () => showUndo(e));
+    await act(async () => commitCurrent());
+    expect(result.current.has('x')).toBe(true);
+    await act(async () => finishCommit());
+    expect(result.current.has('x')).toBe(true);
+  });
+
+  it('shows the rows again when the commit fails', async () => {
+    jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+    const e = { message: 'm', hiddenIds: new Set(['y']), undo: jest.fn(), commit: jest.fn(() => Promise.reject(new Error('boom'))) };
+    const { result } = await renderHook(() => useHiddenIds());
+    await act(async () => showUndo(e));
+    await act(async () => commitCurrent());
+    expect(result.current.has('y')).toBe(false);
   });
 });

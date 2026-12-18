@@ -648,6 +648,21 @@ describe('time-zone change (Athens → London)', () => {
     ]);
   });
 
+  it('a Done drained for a slot whose London slot was deleted from History is ignored (no revival)', async () => {
+    const r = await createOk(draft({ schedule: daily10 }));
+    const planned = occurrenceId(r.id, Z(4, 8)); // tomorrow's lookahead alarm, planned in Athens
+
+    setTimeZone('Europe/London');
+    now = Z(4, 8, 5);
+    const gone = makeOccurrence({
+      id: occurrenceId(r.id, Z(4, 10)), reminderId: r.id, scheduledAt: Z(4, 10), fireAt: Z(4, 10),
+      status: 'done', completedAt: now - 1000, deletedAt: now - 500, updatedAt: now - 500, plannedTz: 'Europe/London',
+    });
+    await occurrences.upsertMany([gone]);
+    expect(await service.markDone(planned)).toBe('ignored');
+    expect((await occurrences.get(gone.id))?.deletedAt).not.toBeNull();
+  });
+
   it('a Done for a row that moved to its London slot completes the moved row', async () => {
     const r = await createOk(draft({ schedule: daily10 }));
     const old = occurrenceId(r.id, Z(3, 8));

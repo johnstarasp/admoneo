@@ -17,6 +17,7 @@ import { FEATHER_STEPS, LAUNCH_TIMING, PAW_BASE, POKE, STANDARD } from './consta
 import { LAUNCH_TILE_SIZE } from './geometry';
 import { getHeaderMarkRect, remeasureHeaderMark, revealHeaderMark, subscribeHeaderMarkRect } from './launch-store';
 import { pokeFrame, revealRadius, STILL_FRAME } from './poke-timeline';
+import { waitForClock } from './wait-for-clock';
 import { ringPath, screenPath } from './reveal-paths';
 
 export type LaunchAnimationOptions = {
@@ -99,8 +100,10 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     at(exitAt, () => {
       setLeaving(true);
       if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
-        at(LAUNCH_TIMING.landAt - exitAt, revealHeaderMark);
-        at(LAUNCH_TIMING.total - exitAt, finish);
+        // Timed by the UI-thread clock too: if frames dropped, the tile lands later and the hand-off waits.
+        const read = () => clock.value;
+        waitForClock(read, LAUNCH_TIMING.landAt, LAUNCH_TIMING.landAt - exitAt, revealHeaderMark, at);
+        waitForClock(read, LAUNCH_TIMING.total, LAUNCH_TIMING.total - exitAt, finish, at);
       } else {
         fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
         at(LAUNCH_TIMING.fade, finish);
