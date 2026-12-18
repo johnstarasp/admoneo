@@ -14,11 +14,14 @@ type HistoryRowContainerProps = {
   item: HomeItem;
   isFirst: boolean;
   isLast: boolean;
+  selecting: boolean;
+  selected: boolean;
   onPress: (item: HomeItem) => void;
+  onLongPress: (item: HomeItem) => void;
 };
 
 /** Prepares one history row's time and outcome texts. */
-export const HistoryRowContainer = memo(({ item, isFirst, isLast, onPress }: HistoryRowContainerProps) => {
+export const HistoryRowContainer = memo(({ item, isFirst, isLast, selecting, selected, onPress, onLongPress }: HistoryRowContainerProps) => {
   const t = useT();
   const { lang, uses24h } = useLocale();
   const { reminder, occurrence: occ } = item;
@@ -38,7 +41,10 @@ export const HistoryRowContainer = memo(({ item, isFirst, isLast, onPress }: His
       isDone={occ.status === 'done'}
       isFirst={isFirst}
       isLast={isLast}
+      selecting={selecting}
+      selected={selected}
       onPress={() => onPress(item)}
+      onLongPress={() => onLongPress(item)}
     />
   );
 });

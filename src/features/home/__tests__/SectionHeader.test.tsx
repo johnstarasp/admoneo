@@ -13,7 +13,7 @@ describe('SectionHeader', () => {
       </ThemeProvider>,
     );
     expect(screen.getByRole('header')).toHaveTextContent('Today');
-    fireEvent.press(screen.getByRole('button', { name: 'Select all' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Select all, Today' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 

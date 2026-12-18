@@ -18,7 +18,7 @@ export const SectionHeader = memo(({ title, action }: SectionHeaderProps) => {
         {title}
       </Text>
       {action ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress} hitSlop={8} style={styles.action}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${action.label}, ${title}`} onPress={action.onPress} hitSlop={8} style={styles.action}>
           <Text variant="callout" color="tint">
             {action.label}
           </Text>

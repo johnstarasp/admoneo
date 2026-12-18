@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLiveQuery } from '@/data/use-live-query';
+import { useHiddenIds } from '@/features/shared/selection/undo-store';
 import { buildHistory, type HistoryFilter } from '@/domain/history';
 import type { HomeItem } from '@/domain/home';
 import { useNow } from '@/hooks/use-now';
@@ -24,6 +25,8 @@ export type HistoryViewModel = {
   isLoaded: boolean;
   /** Loaded and nothing to show for the current filter / query. */
   isEmpty: boolean;
+  /** The minute the list was built for (what counts as missed). */
+  now: number;
 };
 
 /** A search counts once the query has been left unchanged this long (or is submitted). */
@@ -51,15 +54,21 @@ export function useHistoryViewModel(): HistoryViewModel {
 
   const load = useCallback(() => service.loadHistoryItems(), [service]);
   const { data, error } = useLiveQuery(load);
+  // Rows a pending delete hides stay out until it commits (or comes back on Undo).
+  const hidden = useHiddenIds();
+  const shown = useMemo(
+    () => (hidden.size === 0 ? (data ?? []) : (data ?? []).filter((i) => !hidden.has(i.occurrence.id))),
+    [data, hidden],
+  );
 
   const days = useMemo(
     () =>
-      buildHistory(data ?? [], filter, query, now).map((g) => ({
+      buildHistory(shown, filter, query, now).map((g) => ({
         dayStart: g.dayStart,
         label: formatRelativeDay(g.dayStart, now, lang, t),
         items: g.items,
       })),
-    [data, filter, query, now, lang, t],
+    [shown, filter, query, now, lang, t],
   );
 
   const setFilter = useCallback(
@@ -108,5 +117,6 @@ export function useHistoryViewModel(): HistoryViewModel {
     days,
     isLoaded,
     isEmpty: isLoaded && days.length === 0,
+    now,
   };
 }

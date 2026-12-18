@@ -503,6 +503,19 @@
   "selection": {
     "count_one": "{{count}} επιλεγμένο",
     "count_other": "{{count}} επιλεγμένα",
-    "undo": "Αναίρεση"
+    "undo": "Αναίρεση",
+    "select": "Επιλογή",
+    "selectAll": "Επιλογή όλων",
+    "deselectAll": "Αποεπιλογή όλων",
+    "markDone": "Σήμανση ως έγινε",
+    "delete": "Διαγραφή",
+    "deleteFromHistory": "Διαγραφή από το Ιστορικό",
+    "deleteHistoryTitle_one": "Διαγραφή 1 καταχώρισης από το Ιστορικό;",
+    "deleteHistoryTitle_other": "Διαγραφή {{count}} καταχωρίσεων από το Ιστορικό;",
+    "deleteHistoryBody": "Οι ίδιες οι υπενθυμίσεις μένουν.",
+    "deleted_one": "Διαγράφηκε {{count}}",
+    "deleted_other": "Διαγράφηκαν {{count}}",
+    "doneToast_one": "{{count}} σημειώθηκε ως έγινε",
+    "doneToast_other": "{{count}} σημειώθηκαν ως έγιναν"
   }
 }

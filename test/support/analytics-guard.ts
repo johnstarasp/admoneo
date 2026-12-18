@@ -46,6 +46,12 @@ const EVENTS: Record<string, Record<string, Allowed>> = {
   category_created: {},
   note_to_reminder: {},
   live_activity_started: { origin: ['manual', 'auto'] },
+  bulk_action: {
+    screen: ['history', 'home', 'notes'],
+    action: ['done', 'snooze', 'delete', 'pin', 'unpin'],
+    count: ['1', '2-5', '6-20', '21+'],
+  },
+  bulk_undo: { screen: ['history', 'home', 'notes'], action: ['done', 'snooze', 'delete', 'pin', 'unpin'] },
 };
 
 export const SCREEN_NAMES: readonly string[] = [

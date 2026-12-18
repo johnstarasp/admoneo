@@ -503,6 +503,19 @@
   "selection": {
     "count_one": "{{count}} selected",
     "count_other": "{{count}} selected",
-    "undo": "Undo"
+    "undo": "Undo",
+    "select": "Select",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "markDone": "Mark done",
+    "delete": "Delete",
+    "deleteFromHistory": "Delete from History",
+    "deleteHistoryTitle_one": "Delete 1 entry from History?",
+    "deleteHistoryTitle_other": "Delete {{count}} entries from History?",
+    "deleteHistoryBody": "The reminders themselves stay.",
+    "deleted_one": "{{count}} deleted",
+    "deleted_other": "{{count}} deleted",
+    "doneToast_one": "{{count}} marked done",
+    "doneToast_other": "{{count}} marked done"
   }
 }
