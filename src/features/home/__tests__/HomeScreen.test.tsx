@@ -8,7 +8,9 @@ import { getHeaderMarkRect, NO_RECT, setHeaderMarkRect } from '@/components/laun
 import { getSettings, updateSettings } from '@/data/settings';
 import type { HomeItem } from '@/domain/home';
 import type { Note } from '@/domain/notes';
+import { getUndo, undoCurrent } from '@/features/shared/selection/undo-store';
 import { initI18n } from '@/i18n';
+import { pressPromptButton, shownPrompt } from '@test/support/prompts';
 import en from '@/i18n/locales/en.json';
 import { space, ThemeProvider } from '@/theme';
 import { loggedEvents } from '@test/support/analytics-guard';
@@ -18,6 +20,13 @@ import { HomeScreenContainer as HomeScreen } from '../HomeScreenContainer';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
 const mockMarkDone = jest.fn((_id: string) => Promise.resolve());
+const mockSnapshot = { reminders: [], occurrences: [] };
+const mockBulk = {
+  markDoneMany: jest.fn(async (_ids: readonly string[]) => mockSnapshot),
+  snoozeMany: jest.fn(async (_ids: readonly string[]) => mockSnapshot),
+  restore: jest.fn(async () => undefined),
+  deleteReminders: jest.fn(async (_ids: readonly string[]) => undefined),
+};
 const mockCountCreated = jest.fn(() => Promise.resolve(0));
 const mockListNotes = jest.fn<Promise<Note[]>, []>(() => Promise.resolve([]));
 const mockServices = {
@@ -25,6 +34,7 @@ const mockServices = {
     loadHomeItems: () => mockLoad(),
     markDone: (id: string) => mockMarkDone(id),
     countCreated: () => mockCountCreated(),
+    ...mockBulk,
   },
   scheduler: {},
   notes: { listNotes: () => mockListNotes(), listCategories: () => Promise.resolve([]) },
@@ -35,6 +45,7 @@ const mockPush = jest.fn();
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
+  useFocusEffect: jest.fn(),
   router: { push: (href: unknown) => mockPush(href), navigate: (href: unknown) => mockNavigate(href) },
 }));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
@@ -322,6 +333,55 @@ describe('HomeScreen', () => {
       await renderHome();
       expect(await screen.findByText(en.consent.title)).toBeTruthy();
       expect(screen.queryByText(en.signInCard.title)).toBeNull();
+    });
+  });
+
+  describe('selection', () => {
+    const load = async () => {
+      const now = Date.now();
+      mockLoad.mockResolvedValue([
+        item('a', 'Pick up package', now + HOUR),
+        item('b', 'Gym bag', now + 2 * HOUR),
+        item('c', 'Call mom', now + 3 * HOUR),
+      ]);
+      await renderHome();
+      await screen.findByText('Gym bag');
+      return now;
+    };
+    afterEach(() => {
+      undoCurrent();
+      jest.useRealTimers();
+    });
+
+    it('long press selects; Next up becomes a row; the add button and Next up card go', async () => {
+      await load();
+      await fireEvent(screen.getByLabelText(/Gym bag/), 'longPress');
+      expect(screen.getByRole('header', { name: '1 selected' })).toBeOnTheScreen();
+      expect(screen.getByRole('checkbox', { name: /Pick up package/ })).not.toBeChecked();
+      expect(screen.queryByRole('button', { name: 'Add reminder' })).toBeNull();
+    });
+
+    it('Done on two calls markDoneMany once with both', async () => {
+      const now = await load();
+      await fireEvent(screen.getByLabelText(/Gym bag/), 'longPress');
+      await fireEvent.press(screen.getByRole('checkbox', { name: /Call mom/ }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(mockBulk.markDoneMany).toHaveBeenCalledTimes(1));
+      expect([...mockBulk.markDoneMany.mock.calls[0][0]].sort()).toEqual([`b@${now + 2 * HOUR}`, `c@${now + 3 * HOUR}`]);
+      await waitFor(() => expect(getUndo()?.message).toBe('2 marked done'));
+    });
+
+    it('Delete confirms, hides the rows, then deletes the reminders when the Undo bar goes', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      await load();
+      await fireEvent(screen.getByLabelText(/Gym bag/), 'longPress');
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+      expect(shownPrompt()?.title).toBe('Delete 1 reminder?');
+      await pressPromptButton('Delete');
+      expect(screen.queryByText('Gym bag')).toBeNull();
+      expect(mockBulk.deleteReminders).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(5000));
+      expect(mockBulk.deleteReminders).toHaveBeenCalledWith(['b']);
     });
   });
 });

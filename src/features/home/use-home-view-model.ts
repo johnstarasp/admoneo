@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import { getSettings, updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
+import { useHiddenIds } from '@/features/shared/selection/undo-store';
 import { addDays, buildHome, openTodayCount, type HomeItem } from '@/domain/home';
 import { shouldShowSignInNudge } from '@/domain/sign-in-nudge';
 import { useNow } from '@/hooks/use-now';
@@ -56,7 +57,12 @@ export function useHomeViewModel(): HomeViewModel {
   const load = useCallback(() => service.loadHomeItems(), [service]);
   const { data, error } = useLiveQuery(load);
 
-  const home = useMemo(() => buildHome(data ?? [], now), [data, now]);
+  // Reminders a pending delete hides stay out until it commits (or come back on Undo).
+  const hidden = useHiddenIds();
+  const home = useMemo(
+    () => buildHome(hidden.size === 0 ? (data ?? []) : (data ?? []).filter((i) => !hidden.has(i.occurrence.id)), now),
+    [data, hidden, now],
+  );
 
   const sections = useMemo(
     () => SECTION_KEYS.map((key) => ({ key, items: home[key] })).filter((s) => s.items.length > 0),

@@ -516,6 +516,13 @@
     "deleted_one": "{{count}} deleted",
     "deleted_other": "{{count}} deleted",
     "doneToast_one": "{{count}} marked done",
-    "doneToast_other": "{{count}} marked done"
+    "doneToast_other": "{{count}} marked done",
+    "done": "Done",
+    "snooze": "Snooze",
+    "deleteRemindersTitle_one": "Delete 1 reminder?",
+    "deleteRemindersTitle_other": "Delete {{count}} reminders?",
+    "deleteRemindersBody": "Repeating ones stop for good.",
+    "snoozed_one": "{{count}} snoozed",
+    "snoozed_other": "{{count}} snoozed"
   }
 }

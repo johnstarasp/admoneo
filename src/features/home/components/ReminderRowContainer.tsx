@@ -28,6 +28,10 @@ export type ReminderRowContainerProps = {
   onDone: (occId: string, source: RowSource) => void;
   onSnooze: (occId: string, source: RowSource) => void;
   onDelete: (item: HomeItem) => void;
+  /** Selection mode: a tap (onPress) toggles; the container decides what onPress does. */
+  selecting?: boolean;
+  selected?: boolean;
+  onLongPress?: (item: HomeItem) => void;
 };
 
 /**
@@ -35,7 +39,19 @@ export type ReminderRowContainerProps = {
  * animation, and the accessibility actions. Draws ReminderRow.
  */
 export const ReminderRowContainer = memo(
-  ({ item, isOverdue, showDay, isLast, onPress, onDone, onSnooze, onDelete }: ReminderRowContainerProps) => {
+  ({
+    item,
+    isOverdue,
+    showDay,
+    isLast,
+    onPress,
+    onDone,
+    onSnooze,
+    onDelete,
+    selecting = false,
+    selected = false,
+    onLongPress,
+  }: ReminderRowContainerProps) => {
     const t = useT();
     const { lang, uses24h } = useLocale();
     const swipeRef = useRef<SwipeableMethods>(null);
@@ -102,6 +118,7 @@ export const ReminderRowContainer = memo(
     }, [onDelete, item]);
 
     const open = () => onPress(item);
+    const longPress = () => onLongPress?.(item);
 
     const onAccessibilityAction = (e: AccessibilityActionEvent) => {
       switch (e.nativeEvent.actionName) {
@@ -130,7 +147,7 @@ export const ReminderRowContainer = memo(
     const onSwipeOpen = (direction: SwipeDirection) => setOpenFor(direction === SwipeDirection.LEFT ? occId : null);
     const onSwipeClose = () => setOpenFor(null);
     const onSwipeWillOpen = (direction: SwipeDirection) => {
-      if (direction !== SwipeDirection.RIGHT) return;
+      if (direction !== SwipeDirection.RIGHT || selecting) return;
       swipeRef.current?.close();
       done('swipe');
     };
@@ -163,6 +180,9 @@ export const ReminderRowContainer = memo(
         onSwipeOpen={onSwipeOpen}
         onSwipeClose={onSwipeClose}
         onSwipeWillOpen={onSwipeWillOpen}
+        selecting={selecting}
+        selected={selected}
+        onLongPress={longPress}
       />
     );
   },

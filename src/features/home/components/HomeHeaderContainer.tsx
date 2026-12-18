@@ -2,13 +2,14 @@ import { memo, useCallback, useState } from 'react';
 import type { LayoutChangeEvent, TextLayoutEvent } from 'react-native';
 
 import { HEADER_MARK_SIZE } from '@/components/launch/geometry';
+import type { SelectionHeader } from '@/features/shared/selection/selection-header';
 import { scaledSize, useTextScale } from '@/theme/useTextScale';
 
 import { MARK_CAP_LIFT, TITLE_MAX_SCALE } from './constants';
 import { HomeHeader } from './HomeHeader';
 import { markLift, type LineMetrics } from './mark-lift';
 
-type HomeHeaderContainerProps = { subtitle: string };
+type HomeHeaderContainerProps = { subtitle: string; selection: SelectionHeader };
 
 /** Measures the title's first line so the brand mark sits on the centre of its capitals in every language. */
 export const HomeHeaderContainer = memo((props: HomeHeaderContainerProps) => {

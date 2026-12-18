@@ -516,6 +516,13 @@
     "deleted_one": "Διαγράφηκε {{count}}",
     "deleted_other": "Διαγράφηκαν {{count}}",
     "doneToast_one": "{{count}} σημειώθηκε ως έγινε",
-    "doneToast_other": "{{count}} σημειώθηκαν ως έγιναν"
+    "doneToast_other": "{{count}} σημειώθηκαν ως έγιναν",
+    "done": "Έγινε",
+    "snooze": "Αναβολή",
+    "deleteRemindersTitle_one": "Διαγραφή 1 υπενθύμισης;",
+    "deleteRemindersTitle_other": "Διαγραφή {{count}} υπενθυμίσεων;",
+    "deleteRemindersBody": "Όσες επαναλαμβάνονται σταματούν οριστικά.",
+    "snoozed_one": "Αναβλήθηκε {{count}}",
+    "snoozed_other": "Αναβλήθηκαν {{count}}"
   }
 }
