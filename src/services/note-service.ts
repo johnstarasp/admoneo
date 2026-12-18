@@ -166,6 +166,45 @@ export class NoteService {
     }
   }
 
+  /** `remove` for many notes: one write tombstones them all, then each note's reminders are unlinked. */
+  async removeMany(ids: readonly string[]): Promise<void> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    await this.write(async () => {
+      const now = this.deps.clock();
+      for (const id of unique) await this.deps.notes.tombstone(id, now);
+    });
+    for (const id of unique) {
+      try {
+        await this.deps.unlinkNote(id);
+      } catch (e: unknown) {
+        telemetry.captureException(e, { op: 'notes.unlink' });
+      }
+    }
+  }
+
+  /**
+   * Pins or unpins many notes in one write and returns the ids whose pin changed. Pinned notes go
+   * after the current pinned ones, in the order of `ids`. Archived notes are left alone, like `pin`.
+   */
+  setPinnedMany(ids: readonly string[], pinned: boolean): Promise<string[]> {
+    return this.write(async () => {
+      const all = await this.deps.notes.listAll();
+      const byId = new Map(all.map((n) => [n.id, n]));
+      const now = this.deps.clock();
+      let top = Math.max(0, ...all.filter((n) => n.pinned).map((n) => n.pinnedPosition ?? 0));
+      const changed: string[] = [];
+      for (const id of new Set(ids)) {
+        const note = byId.get(id);
+        if (!note || note.pinned === pinned || (pinned && note.archived)) continue;
+        const pinnedPosition = pinned ? ++top : null;
+        await this.deps.notes.upsert({ ...note, pinned, pinnedPosition, pinUpdatedAt: now });
+        changed.push(id);
+      }
+      return changed;
+    });
+  }
+
   /** `beforeId` ends up directly above the note (null = top), `afterId` directly below (null = bottom). */
   move(id: string, section: NoteSection, beforeId: string | null, afterId: string | null): Promise<void> {
     return this.write(async () => {
