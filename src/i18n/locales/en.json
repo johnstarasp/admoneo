@@ -499,5 +499,9 @@
     "doneOk": "Done: {{title}}.",
     "doneNeedsApp": "Open Pawke to mark “{{title}}” done.",
     "empty": "Open Pawke to see your reminders."
+  },
+  "selection": {
+    "count_one": "{{count}} selected",
+    "count_other": "{{count}} selected"
   }
 }

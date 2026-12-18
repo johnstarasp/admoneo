@@ -19,6 +19,8 @@ export type ScreenName =
 export type ActionSource = 'hero' | 'swipe' | 'row' | 'detail' | 'notification' | 'alarm' | 'widget';
 export type Flag = 0 | 1;
 export type SheetKind = 'new' | 'edit';
+export type BulkScreen = 'history' | 'home' | 'notes';
+export type BulkAction = 'done' | 'snooze' | 'delete' | 'pin' | 'unpin';
 export type QuickChip = 'in30' | 'in1h' | 'tonight' | 'tomorrow_evening' | 'tomorrow_morning';
 export type RepeatKindParam = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'every_n_days';
 export type SettingChange =
@@ -70,6 +72,10 @@ export type EventParams = {
   sync_failed: undefined;
   /** A Lock Screen countdown started: from the reminder's action, or by itself as the app was left. */
   live_activity_started: { origin: 'manual' | 'auto' };
+  /** A multi-select action; the count is bucketed. */
+  bulk_action: { screen: BulkScreen; action: BulkAction; count: '1' | '2-5' | '6-20' | '21+' };
+  /** Undo of a multi-select action. */
+  bulk_undo: { screen: BulkScreen; action: BulkAction };
 };
 
 export type EventName = keyof EventParams;

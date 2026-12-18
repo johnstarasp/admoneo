@@ -499,5 +499,9 @@
     "doneOk": "Έγινε: {{title}}.",
     "doneNeedsApp": "Άνοιξε το Pawke για να ολοκληρώσεις το «{{title}}».",
     "empty": "Άνοιξε το Pawke για να δεις τις υπενθυμίσεις σου."
+  },
+  "selection": {
+    "count_one": "{{count}} επιλεγμένο",
+    "count_other": "{{count}} επιλεγμένα"
   }
 }
