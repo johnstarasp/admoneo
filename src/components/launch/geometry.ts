@@ -55,6 +55,7 @@ export const EYES_CLOSED = 0.1;
 const markPct = (x: number, y: number) =>
   `${((512 + (x - 512) * MARK_SCALE) / TILE) * 100}% ${(((y - MARK_ORIGIN_Y) * MARK_SCALE) / TILE) * 100}%`;
 export const EYES_PIVOT = markPct(512, EYE_LINE_Y);
+export const RIGHT_PAW_PIVOT = markPct(PAWS[1].cx, PAWS[1].cy);
 export const TICK_PIVOT = markPct(MARK_BOX.x + MARK_BOX.size / 2, MARK_BOX.y + MARK_BOX.size / 2);
 /** RISE_DROP as a share of the tile: a lowered head sits `(1 - rise) * RISE_SHARE * size` points down. */
 export const RISE_SHARE = (RISE_DROP * MARK_SCALE) / TILE;

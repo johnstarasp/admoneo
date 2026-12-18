@@ -1,39 +1,85 @@
 import { Easing } from 'react-native-reanimated';
 
 export const LAUNCH_TIMING = {
-  /** The splash holds still (the cat asleep over its note) before it wakes. */
-  hold: 200,
-  /** The cat wakes: its eyes open while its head rises. */
-  wake: 320,
-  /**
-   * The rest counts from the moment the cat is awake (the rise has finished on the UI thread), so a busy first
-   * frame can't squeeze the cat's moment.
-   */
-  /** The tick pops into the box, and the tile gives a little bounce. */
-  checkAt: 120,
-  popUp: 110,
-  /** The cat blinks once (close, then open). */
-  blinkAt: 600,
-  blinkClose: 90,
-  blinkOpen: 150,
-  /** The flight starts here; touches pass through from then on. */
-  exitAt: 900,
-  flight: 600,
+  /** The flight to the Home header starts here (POKE.exit); touches pass through from then on. */
+  exitAt: 2200,
+  flight: 650,
   /** The quiet fade used when not opening on Home. */
   fade: 300,
   /** The header mark fades in under the landed tile (HEADER_MARK_FADE, 150 ms) before the overlay goes. */
-  landAt: 1500,
-  total: 1670,
+  landAt: 2850,
+  total: 3020,
   skipFade: 200,
   reducedFade: 200,
-  /** If the splash never reports hidden, or the cat never wakes, stop covering the app after this long. */
+  /** If the splash never reports hidden, stop covering the app after this long. */
   safety: 5000,
 } as const;
 
 export const STANDARD = Easing.bezier(0.4, 0, 0.2, 1);
-export const DECEL = Easing.bezier(0.2, 0, 0, 1);
-export const GENTLE_SPRING = { damping: 14, stiffness: 200 };
-/** The tile's bounce when the tick pops in. */
-export const POP_SCALE = 1.07;
-/** Flight progress over which the background fades (Home stays hidden while the tile is still big). */
-export const BG_FADE_RANGE = [0.55, 0.95];
+/** The name the poke writes. The app's name: never translated. */
+export const LAUNCH_NAME = 'Pawke';
+/** The big paw is drawn at this radius and scaled. */
+export const PAW_BASE = 100;
+
+/**
+ * The poke (0.5.0): after waking, the cat grows, reaches out with her right paw, presses it on the screen, and the
+ * name rises out of the press; then the tile glides to the Home header while Home opens from the poke point.
+ * Times are ms from the start of the launch (the splash frame); positions are points from the screen centre.
+ */
+export const POKE = {
+  wake: [180, 560],
+  eyesOpen: [180, 520],
+  grow: [480, 1000],
+  lift: [480, 960],
+  /** Tile scale once grown, and how far its centre moves up. */
+  grownScale: 1.55,
+  grownLift: -65,
+  check: [640, 1000],
+  windUp: [900, 1040],
+  reach: [1040, 1300],
+  press: [1300, 1480],
+  back: [1480, 1760],
+  tuck: [1760, 2000],
+  ring: [1300, 2000],
+  /** The name's letters start one after another from here. */
+  lettersAt: 1380,
+  letterStagger: 45,
+  letterIn: 420,
+  nameOut: [2020, 2260],
+  blinkAt: 1950,
+  exit: [2200, 2850],
+  reveal: [2250, 2850],
+  /** The press point, below the centre, and the paw's radius there. */
+  pointY: 199,
+  pawRadius: 112,
+  /** The paw's radius on the card, and as it winds up. */
+  pawRest: 16,
+  pawWound: 22,
+  /** The wind-up's draw-back from the shoulder. */
+  windUpDx: 26,
+  windUpDy: -14,
+  /** Home's opening circle reaches this radius (past every phone's corners). */
+  revealMax: 1000,
+  /** Inside this share of the radius Home is fully clear; out to the radius the splash fades back in. */
+  revealFeather: 0.78,
+  ringMax: 250,
+  glowMax: 220,
+  nameSize: 72,
+  /** The whole timeline; the overlay goes a moment after the tile lands. */
+  total: 3020,
+} as const;
+
+/** Steps of the feathered edge around the opening Home (each ring a little more opaque than the last). */
+export const FEATHER_STEPS = 4;
+
+/** The big paw's drawing box (it is drawn at PAW_BASE and scaled). */
+export const PAW_BOX = PAW_BASE * 2.4;
+/** Toe pads, left to right: x as a share of the radius; outer toes sit lower. */
+export const PAW_TOES = [
+  { f: -0.56, outer: true },
+  { f: -0.2, outer: false },
+  { f: 0.2, outer: false },
+  { f: 0.56, outer: true },
+] as const;
+/** Line height of the name, as a share of its size. */
+export const NAME_LINE = 1.25;

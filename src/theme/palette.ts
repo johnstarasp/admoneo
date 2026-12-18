@@ -111,6 +111,8 @@ export const brand = {
   peri: '#9AA8FC',
   /** The right eye, the nose and the checked box. */
   amber: '#F2B33D',
+  /** The launch paw's bean pads (lilac). */
+  bean: '#C9B8F5',
   /** Dark variant: tile background, cat (darker than the tile so it still reads) and card. */
   darkTile: '#2B2647',
   darkInk: '#0F0C19',
