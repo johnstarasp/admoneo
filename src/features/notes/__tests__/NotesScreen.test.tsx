@@ -106,7 +106,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   selection: {
     selecting: false,
     selected: new Set<string>(),
-    header: { selecting: false, title: '', allSelected: false, onSelect: jest.fn(), onCancel: jest.fn(), onToggleAll: jest.fn() },
+    header: { selecting: false, canSelect: true, title: '', allSelected: false, onSelect: jest.fn(), onCancel: jest.fn(), onToggleAll: jest.fn() },
     actions: [],
     startWith: jest.fn(),
     toggle: jest.fn(),

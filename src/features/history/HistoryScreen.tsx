@@ -12,6 +12,7 @@ import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
 import { selectionBarBottom, selectionListPadding } from '@/features/shared/selection/bar-bottom';
 import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import { SelectButton } from '@/features/shared/selection/SelectButton';
 import { SelectionBar } from '@/features/shared/selection/SelectionBar';
 import { UndoBarContainer } from '@/features/shared/selection/UndoBarContainer';
 import { useT } from '@/i18n';
@@ -93,7 +94,7 @@ export const HistoryScreen = ({
         // Set back explicitly: the screen keeps the last title it was given.
         title: t('screens.history'),
         headerLeft: () => null,
-        headerRight: () => <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} />,
+        headerRight: () => (sel.canSelect ? <SelectButton onPress={sel.onSelect} /> : null),
       };
   const barBottom = selectionBarBottom(insets.bottom);
 

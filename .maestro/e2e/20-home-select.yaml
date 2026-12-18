@@ -9,6 +9,12 @@ name: Home multi-select - Select, pick two, Done then Undo, Delete with confirm
 - extendedWaitUntil:
     visible: "Reminders"
     timeout: 60000
+# The launch (about 4 s) takes taps until it ends: a tap only skips it. Its overlay is hidden from accessibility,
+# so Maestro can't wait for it to go; wait out its length instead (nothing named this ever appears).
+- extendedWaitUntil:
+    visible: "launch-wait-never-visible"
+    timeout: 6000
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:

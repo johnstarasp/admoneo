@@ -353,6 +353,13 @@ describe('HomeScreen', () => {
       jest.useRealTimers();
     });
 
+    it('offers Select only when there are reminders', async () => {
+      mockLoad.mockResolvedValue([]);
+      await renderHome();
+      await screen.findByText(en.home.emptyTitle);
+      expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    });
+
     it('long press selects; Next up becomes a row; the add button and Next up card go', async () => {
       await load();
       await fireEvent(screen.getByLabelText(/Gym bag/), 'longPress');

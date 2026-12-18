@@ -218,6 +218,13 @@ describe('HistoryScreen', () => {
       expect(mockScreenOptions?.title).toBe('1 selected');
     });
 
+    it('offers Select only when there are entries', async () => {
+      mockLoad.mockResolvedValue([]);
+      await renderScreen();
+      await screen.findByText('Nothing here yet');
+      expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+    });
+
     it('Select starts it, Cancel ends it', async () => {
       await load();
       await fireEvent.press(screen.getByRole('button', { name: 'Select' }));

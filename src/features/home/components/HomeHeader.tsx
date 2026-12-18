@@ -2,6 +2,7 @@ import { View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native
 
 import { Text } from '@/components/Text';
 import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import { SelectButton } from '@/features/shared/selection/SelectButton';
 import type { SelectionHeader } from '@/features/shared/selection/selection-header';
 import { useT } from '@/i18n';
 
@@ -48,7 +49,7 @@ export const HomeHeader = ({
             style={styles.title}>
             {selection.selecting ? selection.title : t('home.title')}
           </Text>
-          {selection.selecting ? null : <HeaderTextButton label={t('selection.select')} onPress={selection.onSelect} />}
+          {!selection.selecting && selection.canSelect ? <SelectButton onPress={selection.onSelect} /> : null}
         </View>
         {selection.selecting ? (
           // The brand mark stays where it is (the launch animation lands on it); the controls take the subtitle's line.
