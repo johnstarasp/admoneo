@@ -2,13 +2,13 @@ import { Easing } from 'react-native-reanimated';
 
 export const LAUNCH_TIMING = {
   /** The flight to the Home header starts here (POKE.exit); touches pass through from then on. */
-  exitAt: 3160,
+  exitAt: 2560,
   flight: 650,
   /** The quiet fade used when not opening on Home. */
   fade: 300,
   /** The header mark fades in under the landed tile (HEADER_MARK_FADE, 150 ms) before the overlay goes. */
-  landAt: 3810,
-  total: 3980,
+  landAt: 3210,
+  total: 3380,
   skipFade: 200,
   reducedFade: 200,
   /** If the splash never reports hidden, stop covering the app after this long. */
@@ -45,11 +45,11 @@ export const POKE = {
   lettersAt: 1380,
   letterStagger: 45,
   letterIn: 420,
-  /** The whole name holds still for a second (from 1980, when the last letter is in) so it can be read. */
-  nameOut: [2980, 3220],
+  /** The whole name holds still for 0.4 s (from 1980, when the last letter is in): long enough to read, not to wait. */
+  nameOut: [2380, 2620],
   blinkAt: 1950,
-  exit: [3160, 3810],
-  reveal: [3210, 3810],
+  exit: [2560, 3210],
+  reveal: [2610, 3210],
   /** The press point, below the centre, and the paw's radius there. */
   pointY: 199,
   pawRadius: 112,
@@ -67,7 +67,7 @@ export const POKE = {
   glowMax: 220,
   nameSize: 72,
   /** The whole timeline; the overlay goes a moment after the tile lands. */
-  total: 3980,
+  total: 3380,
 } as const;
 
 /** Steps of the feathered edge around the opening Home (each ring a little more opaque than the last). Each ring is

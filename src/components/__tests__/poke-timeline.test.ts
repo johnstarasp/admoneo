@@ -42,9 +42,10 @@ describe('pokeFrame (the launch: the cat wakes, grows and pokes the screen, the 
     expect(pokeFrame(POKE.press[0] - 1).letters.every((l) => l.o === 0)).toBe(true);
   });
 
-  it('holds the whole name still for at least a second so it can be read', () => {
+  it('holds the whole name still just long enough to read it (0.3–0.5 s), then moves on', () => {
     const allIn = POKE.lettersAt + 4 * POKE.letterStagger + POKE.letterIn;
-    expect(POKE.nameOut[0] - allIn).toBeGreaterThanOrEqual(1000);
+    expect(POKE.nameOut[0] - allIn).toBeGreaterThanOrEqual(300);
+    expect(POKE.nameOut[0] - allIn).toBeLessThanOrEqual(500);
     for (let t = allIn; t < POKE.nameOut[0]; t += 50) {
       const f = pokeFrame(t);
       expect(f.nameOpacity).toBe(1);

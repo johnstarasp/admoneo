@@ -35,8 +35,8 @@ export type LaunchAnimationOptions = {
  *
  * One clock runs on the UI thread and every layer is a pure function of it (poke-timeline.ts): the cat wakes,
  * grows, winds up and pokes the screen with a big paw; a soft ring spreads and the name rises out of the press;
- * the cat blinks, the name holds still for a second and fades, and from 3.16 s the tile glides onto the brand mark
- * in the Home header while Home opens from the poke point; at 3.81 s the header mark takes over. About 4 s in all.
+ * the cat blinks, the name holds still for 0.4 s and fades, and from 2.56 s the tile glides onto the brand mark
+ * in the Home header while Home opens from the poke point; at 3.21 s the header mark takes over. About 3.4 s in all.
  * When the app does not open on Home (a notification or alarm opens the reminder), everything instead fades out,
  * the logo lifting 12 pt (300 ms), since there is no header mark to land on.
  * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 6 s safety timeout releases the screen.
