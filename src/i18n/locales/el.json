@@ -502,6 +502,7 @@
   },
   "selection": {
     "count_one": "{{count}} επιλεγμένο",
-    "count_other": "{{count}} επιλεγμένα"
+    "count_other": "{{count}} επιλεγμένα",
+    "undo": "Αναίρεση"
   }
 }

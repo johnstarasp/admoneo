@@ -502,6 +502,7 @@
   },
   "selection": {
     "count_one": "{{count}} selected",
-    "count_other": "{{count}} selected"
+    "count_other": "{{count}} selected",
+    "undo": "Undo"
   }
 }
