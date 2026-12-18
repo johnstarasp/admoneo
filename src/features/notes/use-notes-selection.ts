@@ -113,6 +113,7 @@ export const useNotesSelection = (shown: Note[]): NotesSelection => {
   const startWith = useCallback((note: Note) => start(note.id), [start]);
 
   const header: SelectionHeader = {
+    canSelect: visibleIds.length > 0,
     selecting: active,
     title: t('selection.count', { count }),
     allSelected,

@@ -137,6 +137,7 @@ export const useHomeSelection = (items: HomeItem[], onDone: () => void): HomeSel
   );
 
   const header: SelectionHeader = {
+    canSelect: visibleIds.length > 0,
     selecting: active,
     title: t('selection.count', { count }),
     allSelected,

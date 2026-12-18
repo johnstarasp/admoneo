@@ -8,6 +8,7 @@ import { HomeHeader } from '../components/HomeHeader';
 
 const header = (over: Partial<SelectionHeader> = {}): SelectionHeader => ({
   selecting: false,
+  canSelect: true,
   title: '2 selected',
   allSelected: false,
   onSelect: jest.fn(),
@@ -40,6 +41,17 @@ describe('HomeHeader', () => {
     expect(screen.getByText('Thu, Dec 3 · 2 today')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     expect(s.onSelect).toHaveBeenCalled();
+  });
+
+  it('Select is an icon button (checkmark in a circle), named Select for screen readers', async () => {
+    await draw(header());
+    expect(screen.getByRole('button', { name: 'Select' })).toBeOnTheScreen();
+    expect(screen.queryByText('Select')).toBeNull();
+  });
+
+  it('hides Select when there is nothing to select', async () => {
+    await draw(header({ canSelect: false }));
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 
   it('selecting: the count as title, with Cancel and Select all', async () => {

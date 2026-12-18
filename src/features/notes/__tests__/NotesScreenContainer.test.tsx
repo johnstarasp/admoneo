@@ -150,6 +150,14 @@ describe('NotesScreenContainer', () => {
       expect(mockScreenOptions?.title).toBe('1 selected');
     });
 
+    it('offers Select only when there are notes', async () => {
+      mockNotes.listNotes.mockResolvedValue([]);
+      await renderNotes();
+      await waitFor(() => expect(mockNotes.listNotes).toHaveBeenCalled());
+      expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+      expect(screen.getByRole('button', { name: en.notes.sort })).toBeOnTheScreen();
+    });
+
     it('Pin on a mix pins only the unpinned ones, and Undo unpins them', async () => {
       mockNotes.listNotes.mockResolvedValue([
         makeNote({ id: 'a', title: 'Alpha', position: 1, pinned: true, pinnedPosition: 1 }),

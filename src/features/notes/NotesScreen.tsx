@@ -13,6 +13,7 @@ import { AddButtonContainer } from '@/features/home/components/AddButtonContaine
 import { ADD_BUTTON_SIZE } from '@/features/home/components/constants';
 import { selectionBarBottom, selectionListPadding } from '@/features/shared/selection/bar-bottom';
 import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import { SelectButton } from '@/features/shared/selection/SelectButton';
 import { SelectionBar } from '@/features/shared/selection/SelectionBar';
 import { UndoBarContainer } from '@/features/shared/selection/UndoBarContainer';
 import { useT } from '@/i18n';
@@ -198,7 +199,7 @@ export const NotesScreen = ({
         headerLeft: () => null,
         headerRight: () => (
           <View style={styles.headerButtons}>
-            <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} />
+            {sel.canSelect ? <SelectButton onPress={sel.onSelect} /> : null}
             <SortMenuButton onPress={onSortPress} />
           </View>
         ),
