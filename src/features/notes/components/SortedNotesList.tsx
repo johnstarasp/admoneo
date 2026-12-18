@@ -1,5 +1,5 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import type { ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { Note, NoteCategory } from '@/domain/notes';
@@ -26,6 +26,10 @@ type SortedNotesListProps = {
   onShowNoteActions: (note: Note) => void;
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
+  /** Selection mode, and the selected note ids. */
+  selecting: boolean;
+  selected: ReadonlySet<string>;
+  onToggleSelect: (id: string) => void;
 };
 
 /** Newest / Oldest first: a virtualized list, no dragging. */
@@ -41,9 +45,14 @@ export const SortedNotesList = ({
   onShowNoteActions,
   noteActions,
   swipeGroup,
+  selecting,
+  selected,
+  onToggleSelect,
 }: SortedNotesListProps) => {
   const t = useT();
   const byId = new Map(categories.map((c) => [c.id, c]));
+  // Rows re-render when the reminder marks or the selection change.
+  const extraData = useMemo(() => [upcomingNoteIds, selected], [upcomingNoteIds, selected]);
   const renderItem: ListRenderItem<NotesListItem> = ({ item }) =>
     item.type === 'header' ? (
       <SectionHeader title={t(SECTION_TITLE_KEYS[item.key])} />
@@ -56,13 +65,16 @@ export const SortedNotesList = ({
         onShowActions={onShowNoteActions}
         noteActions={noteActions}
         swipeGroup={swipeGroup}
+        selecting={selecting}
+        selected={selected.has(item.note.id)}
+        onToggleSelect={onToggleSelect}
       />
     );
   return (
     <FlashList {...NO_SCROLL_BARS}
       data={flattenNotes(pinned, rest)}
       renderItem={renderItem}
-      extraData={upcomingNoteIds}
+      extraData={extraData}
       keyExtractor={notesKeyOf}
       getItemType={notesTypeOf}
       ListHeaderComponent={header}

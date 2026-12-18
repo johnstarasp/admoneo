@@ -39,11 +39,11 @@ export const useSelection = (visibleIds: readonly string[]): Selection => {
   const start = useCallback((id?: string) => {
     haptics.light();
     setActive(true);
-    setPicked(id === undefined ? EMPTY : new Set([id]));
+    setPicked(new Set(id === undefined ? [] : [id]));
   }, []);
   const exit = useCallback(() => {
     setActive(false);
-    setPicked(EMPTY);
+    setPicked(new Set());
   }, []);
   const toggle = useCallback((id: string) => {
     setPicked((prev) => {

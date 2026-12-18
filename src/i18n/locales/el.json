@@ -523,6 +523,15 @@
     "deleteRemindersTitle_other": "Διαγραφή {{count}} υπενθυμίσεων;",
     "deleteRemindersBody": "Όσες επαναλαμβάνονται σταματούν οριστικά.",
     "snoozed_one": "Αναβλήθηκε {{count}}",
-    "snoozed_other": "Αναβλήθηκαν {{count}}"
+    "snoozed_other": "Αναβλήθηκαν {{count}}",
+    "pin": "Καρφίτσωμα",
+    "unpin": "Ξεκαρφίτσωμα",
+    "deleteNotesTitle_one": "Διαγραφή 1 σημείωσης;",
+    "deleteNotesTitle_other": "Διαγραφή {{count}} σημειώσεων;",
+    "deleteNotesBody": "Οι υπενθυμίσεις τους μένουν.",
+    "pinned_one": "Καρφιτσώθηκε {{count}}",
+    "pinned_other": "Καρφιτσώθηκαν {{count}}",
+    "unpinned_one": "Ξεκαρφιτσώθηκε {{count}}",
+    "unpinned_other": "Ξεκαρφιτσώθηκαν {{count}}"
   }
 }

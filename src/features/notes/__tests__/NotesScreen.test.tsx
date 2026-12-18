@@ -94,7 +94,7 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
     onClose: jest.fn(),
     onDismiss: jest.fn(),
   },
-  noteActions: { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() },
+  noteActions: { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn(), onSelect: jest.fn() },
   swipeGroup: { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() },
   onMove: jest.fn(),
   onMoveStep: jest.fn(),
@@ -103,6 +103,14 @@ const baseProps = (over: Partial<Props> = {}): Props => ({
   sortSheetOpen: false,
   onChooseSort: jest.fn(),
   onCloseSort: jest.fn(),
+  selection: {
+    selecting: false,
+    selected: new Set<string>(),
+    header: { selecting: false, title: '', allSelected: false, onSelect: jest.fn(), onCancel: jest.fn(), onToggleAll: jest.fn() },
+    actions: [],
+    startWith: jest.fn(),
+    toggle: jest.fn(),
+  },
   ...over,
 });
 
@@ -417,7 +425,7 @@ describe('NotesScreen', () => {
     it('offers the note actions, and Move up / down within the section while dragging is on', async () => {
       const props = baseProps({ sort: 'manual', canDrag: true });
       await renderScreen(props);
-      const live = [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
+      const live = [en.selection.select, en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
       expect(actionsOf('Quarterly report, Work')).toEqual([...live, en.notes.moveDown]);
       expect(actionsOf('Milk, Shop')).toEqual([...live, en.notes.moveUp]);
       await act11y('Milk, Shop', 'moveUp');
@@ -435,7 +443,7 @@ describe('NotesScreen', () => {
     });
 
     it('offers no moves when dragging is off', async () => {
-      const live = [en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
+      const live = [en.selection.select, en.notes.pin, en.notes.makeReminder, en.notes.archive, en.actions.delete];
       await renderScreen(baseProps({ sort: 'manual', canDrag: false }));
       expect(actionsOf('Milk, Shop')).toEqual(live);
       await renderScreen(baseProps({ sort: 'newest' }));
@@ -446,12 +454,13 @@ describe('NotesScreen', () => {
       const old = makeNote({ id: 'a1', title: 'Old', archived: true });
       await renderScreen(baseProps({ sort: 'manual', canDrag: true, pinned: [pinnedNote], rest: [old] }));
       expect(actionsOf(`Wifi password, ${en.notes.pinnedNote}`)).toEqual([
+        en.selection.select,
         en.notes.unpin,
         en.notes.makeReminder,
         en.notes.archive,
         en.actions.delete,
       ]);
-      expect(actionsOf('Old')).toEqual([en.notes.unarchive, en.actions.delete]);
+      expect(actionsOf('Old')).toEqual([en.selection.select, en.notes.unarchive, en.actions.delete]);
     });
   });
 });

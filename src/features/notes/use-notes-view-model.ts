@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { updateSettings, useSettings } from '@/data/settings';
 import { useLiveQuery } from '@/data/use-live-query';
+import { useHiddenIds } from '@/features/shared/selection/undo-store';
 import {
   ALL_NOTES,
   arrangeNotes,
@@ -71,7 +72,8 @@ export type NotesViewModel = {
   /** Opens a new text note, stored only when Save is pressed, in `newNoteCategoryId`. */
   addNote: () => void;
   /** Pin / Unpin, Make reminder, Archive / Unarchive, Delete (asks first): a row's swipe, menu and accessibility actions. Stable identity. */
-  noteActions: NoteActionHandlers;
+  /** Everything but Select, which the screen adds. */
+  noteActions: Omit<NoteActionHandlers, 'onSelect'>;
 };
 
 type Loaded = { notes: Note[]; categories: NoteCategory[] };
@@ -130,7 +132,10 @@ export const useNotesViewModel = (): NotesViewModel => {
   const loadUpcoming = useCallback(() => reminders.loadNoteIdsWithUpcoming(), [reminders]);
   const { data: upcomingNoteIds = NO_IDS } = useLiveQuery(loadUpcoming);
   const isLoaded = data !== undefined || error !== null;
-  const { notes, categories: allCategories } = data ?? EMPTY;
+  const { notes: stored, categories: allCategories } = data ?? EMPTY;
+  // Notes a pending delete hides stay out until it commits (or come back on Undo).
+  const hidden = useHiddenIds();
+  const notes = useMemo(() => (hidden.size === 0 ? stored : stored.filter((n) => !hidden.has(n.id))), [stored, hidden]);
 
   const categories = useMemo(
     () => allCategories.filter((c) => c.deletedAt === null).sort((a, b) => a.position - b.position),
@@ -219,7 +224,7 @@ export const useNotesViewModel = (): NotesViewModel => {
   const newNoteCategoryId = categoryForNewNote(filter);
   const addNote = useCallback(() => openNewNote(newNoteCategoryId), [newNoteCategoryId]);
 
-  const noteActions = useMemo<NoteActionHandlers>(
+  const noteActions = useMemo<Omit<NoteActionHandlers, 'onSelect'>>(
     () => ({
       onTogglePin: (note) => {
         service.pin(note.id, !note.pinned).catch(report('notes.pin'));

@@ -16,6 +16,7 @@ import type { NoteActionHandlers } from './note-menu';
 import { NotesScreen } from './NotesScreen';
 import { useHandleDragPan } from './use-handle-drag-pan';
 import { useNoteActionsSheet } from './use-note-actions-sheet';
+import { useNotesSelection } from './use-notes-selection';
 import { useNotesViewModel } from './use-notes-view-model';
 import { useSwipeGroup } from './use-swipe-group';
 
@@ -46,6 +47,9 @@ export const NotesScreenContainer = () => {
   // Same feedback as Home's rows: a success tap for a pin (like Done), a light one for the rest (a delete's only once
   // it is confirmed, never on Cancel).
   const { noteActions: actions } = vm;
+  const shown = useMemo(() => [...vm.pinned, ...vm.rest], [vm.pinned, vm.rest]);
+  const selection = useNotesSelection(shown);
+  const { startWith } = selection;
   const noteActions = useMemo<NoteActionHandlers>(
     () => ({
       onTogglePin: (note) => {
@@ -62,8 +66,9 @@ export const NotesScreenContainer = () => {
           haptics.light();
           actions.onDelete(note);
         }),
+      onSelect: startWith,
     }),
-    [actions, t],
+    [actions, t, startWith],
   );
   // One actions sheet for the whole list: a long press on a row opens it for that note.
   const noteSheet = useNoteActionsSheet(vm.categories, noteActions);
@@ -114,6 +119,7 @@ export const NotesScreenContainer = () => {
       sortSheetOpen={vm.sortSheetOpen}
       onChooseSort={vm.chooseSort}
       onCloseSort={vm.closeSortSheet}
+      selection={selection}
     />
   );
 };
