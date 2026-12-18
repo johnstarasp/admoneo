@@ -1,0 +1,58 @@
+appId: com.johnstarasp.reminderapp
+name: History multi-select - Delete from History with Undo, then a delete that commits
+# Runs after 20-home-select (uses its "Sel one").
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Hist two", CHIP: "In 1 h", MODE: "Notification", REPEAT: "Never" }
+- waitForAnimationToEnd
+# Mark both done from Home's selection, so History has two entries.
+- tapOn: "Select"
+- tapOn: "Sel one.*"
+- tapOn: "Hist two.*"
+- tapOn:
+    id: "selection-bar-done"
+- extendedWaitUntil:
+    visible: "2 marked done"
+    timeout: 5000
+- tapOn: "History|Ιστορικό"
+- extendedWaitUntil:
+    visible: "Hist two.*"
+    timeout: 5000
+- tapOn: "Select"
+- tapOn: "Sel one.*"
+- tapOn: "Hist two.*"
+- assertVisible: "2 selected"
+- takeScreenshot: 21a-history-two-selected
+# Delete only one: an empty History's floating picture keeps Maestro waiting for the screen to settle.
+- tapOn: "Sel one.*"
+- assertVisible: "1 selected"
+- tapOn:
+    id: "selection-bar-delete"
+# Tap Undo at once, inside the 5 s window (Maestro waits for the screen to settle after each step).
+- runFlow: sub/confirm-alert-delete.yaml
+- tapOn:
+    id: "undo-bar-undo"
+- extendedWaitUntil:
+    visible: "Hist two.*"
+    timeout: 5000
+- assertVisible: "Sel one.*"
+- takeScreenshot: 21b-history-after-undo
+# A delete that is left to commit stays gone.
+- tapOn: "Select"
+- tapOn: "Hist two.*"
+- tapOn:
+    id: "selection-bar-delete"
+- runFlow: sub/confirm-alert-delete.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "undo-bar-undo"
+    timeout: 8000
+- assertNotVisible: "Hist two.*"
+- assertVisible: "Sel one.*"
+- takeScreenshot: 21c-history-after-commit

@@ -19,7 +19,7 @@ import { NextUpCardContainer } from './components/NextUpCardContainer';
 import { PinnedNotesCardContainer } from './components/PinnedNotesCardContainer';
 import { ReminderRowContainer } from './components/ReminderRowContainer';
 import { SectionHeader } from './components/SectionHeader';
-import { ADD_BUTTON_SIZE } from './components/constants';
+import { ADD_BUTTON_SIZE, HOME_SCROLL_POSITION } from './components/constants';
 import { SignInCard } from './components/SignInCard';
 import { SavedBannerContainer } from './components/SavedBannerContainer';
 import { homeKeyOf, homeTypeOf, type HomeListItem } from './home-list';
@@ -124,6 +124,9 @@ export const HomeScreen = ({
         keyExtractor={homeKeyOf}
         getItemType={homeTypeOf}
         extraData={now}
+        // Home lists a few cards: keep it pinned to its top when rows come and go above (selection adds Next up
+        // as a row and hides the cards), instead of following the first visible row off the header.
+        maintainVisibleContentPosition={HOME_SCROLL_POSITION}
         ListHeaderComponent={header}
         ListEmptyComponent={
           isEmpty ? (

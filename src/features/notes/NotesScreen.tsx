@@ -193,6 +193,8 @@ export const NotesScreen = ({
         ),
       }
     : {
+        // Set back explicitly: the screen keeps the last title it was given.
+        title: t('screens.notes'),
         headerLeft: () => null,
         headerRight: () => (
           <View style={styles.headerButtons}>

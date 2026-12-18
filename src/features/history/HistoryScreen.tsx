@@ -89,7 +89,12 @@ export const HistoryScreen = ({
           />
         ),
       }
-    : { headerLeft: () => null, headerRight: () => <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} /> };
+    : {
+        // Set back explicitly: the screen keeps the last title it was given.
+        title: t('screens.history'),
+        headerLeft: () => null,
+        headerRight: () => <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} />,
+      };
   const barBottom = selectionBarBottom(insets.bottom);
 
   const header = (

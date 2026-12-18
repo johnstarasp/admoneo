@@ -6,6 +6,7 @@ import { telemetry } from '@/services/telemetry';
 import { loggedEvents } from '@test/support/analytics-guard';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
+import { notifyChanged } from '@/data/changes';
 import { showUndo, undoCurrent } from '@/features/shared/selection/undo-store';
 
 import { useHistoryViewModel } from '../use-history-view-model';
@@ -64,6 +65,17 @@ describe('useHistoryViewModel', () => {
     expect(result.current.days.map((d) => d.label)).toEqual(['Today', 'Tue, Dec 1']);
     await act(async () => undoCurrent());
     expect(result.current.days).toHaveLength(3);
+  });
+
+  it('lists an entry finished moments ago, between two ticks of the minute clock', async () => {
+    const { result } = await renderHook(() => useHistoryViewModel());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    await act(async () => jest.advanceTimersByTime(20_000));
+    const justDone = item('j', 'Just done', at(3, 18), 'done');
+    justDone.occurrence.completedAt = NOW + 15_000;
+    mockService.loadHistoryItems.mockResolvedValue([justDone]);
+    await act(async () => notifyChanged());
+    await waitFor(() => expect(result.current.days.flatMap((d) => d.items.map((i) => i.reminder.id))).toEqual(['j']));
   });
 
   it('wires the filter', async () => {

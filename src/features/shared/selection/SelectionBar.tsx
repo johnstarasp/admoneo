@@ -30,6 +30,7 @@ export const SelectionBar = ({ actions, bottom }: SelectionBarProps) => {
         return (
           <Pressable
             key={a.key}
+            testID={`selection-bar-${a.key}`}
             accessibilityRole="button"
             accessibilityLabel={a.label}
             accessibilityState={{ disabled: !!a.disabled }}

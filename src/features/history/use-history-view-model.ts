@@ -52,8 +52,12 @@ export function useHistoryViewModel(): HistoryViewModel {
   const [filter, setFilterState] = useState<HistoryFilter>('all');
   const [query, setQuery] = useState('');
 
-  const load = useCallback(() => service.loadHistoryItems(), [service]);
-  const { data, error } = useLiveQuery(load);
+  // Each load records when it ran: an entry finished since the minute clock's last tick (History is mounted at
+  // launch) counts from then. Read here, not while rendering, where the React Compiler would cache it.
+  const load = useCallback(async () => ({ items: await service.loadHistoryItems(), at: Date.now() }), [service]);
+  const { data: loaded, error } = useLiveQuery(load);
+  const data = loaded?.items;
+  const loadedAt = loaded?.at ?? 0;
   // Rows a pending delete hides stay out until it commits (or comes back on Undo).
   const hidden = useHiddenIds();
   const shown = useMemo(
@@ -63,12 +67,12 @@ export function useHistoryViewModel(): HistoryViewModel {
 
   const days = useMemo(
     () =>
-      buildHistory(shown, filter, query, now).map((g) => ({
+      buildHistory(shown, filter, query, Math.max(now, loadedAt)).map((g) => ({
         dayStart: g.dayStart,
         label: formatRelativeDay(g.dayStart, now, lang, t),
         items: g.items,
       })),
-    [shown, filter, query, now, lang, t],
+    [shown, filter, query, now, loadedAt, lang, t],
   );
 
   const setFilter = useCallback(
@@ -117,6 +121,6 @@ export function useHistoryViewModel(): HistoryViewModel {
     days,
     isLoaded,
     isEmpty: isLoaded && days.length === 0,
-    now,
+    now: Math.max(now, loadedAt),
   };
 }

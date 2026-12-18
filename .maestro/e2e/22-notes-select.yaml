@@ -1,0 +1,54 @@
+appId: com.johnstarasp.reminderapp
+name: Notes multi-select - Select from the actions sheet, Pin then Undo, Select all and Delete
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: "Notes|Σημειώσεις"
+- waitForAnimationToEnd
+- runFlow:
+    file: sub/new-note.yaml
+    env: { TITLE: "Sel note A" }
+- runFlow:
+    file: sub/new-note.yaml
+    env: { TITLE: "Sel note B" }
+- runFlow:
+    file: sub/new-note.yaml
+    env: { TITLE: "Sel note C" }
+- longPressOn: "Sel note A.*"
+- extendedWaitUntil:
+    visible:
+      id: "note-actions-sheet-select"
+    timeout: 5000
+- tapOn:
+    id: "note-actions-sheet-select"
+- extendedWaitUntil:
+    visible: "1 selected"
+    timeout: 5000
+- tapOn: "Sel note B.*"
+- assertVisible: "2 selected"
+- takeScreenshot: 22a-notes-two-selected
+- tapOn:
+    id: "selection-bar-pin"
+- extendedWaitUntil:
+    visible: "2 pinned"
+    timeout: 5000
+- assertVisible: "Pinned"
+- takeScreenshot: 22b-notes-pinned
+- tapOn:
+    id: "undo-bar-undo"
+- extendedWaitUntil:
+    notVisible: "Pinned"
+    timeout: 5000
+- tapOn: "Select"
+- tapOn: "Select all"
+- tapOn:
+    id: "selection-bar-delete"
+- runFlow: sub/confirm-alert-delete.yaml
+- extendedWaitUntil:
+    notVisible: "Sel note A.*"
+    timeout: 5000
+- assertNotVisible: "Sel note C.*"
+- takeScreenshot: 22c-notes-after-delete

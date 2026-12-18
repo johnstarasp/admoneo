@@ -223,7 +223,7 @@ describe('HistoryScreen', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
       expect(mockScreenOptions?.title).toBe('0 selected');
       await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-      expect(mockScreenOptions?.title).toBeUndefined();
+      expect(mockScreenOptions?.title).toBe('History');
       expect(screen.queryByRole('checkbox')).toBeNull();
     });
 

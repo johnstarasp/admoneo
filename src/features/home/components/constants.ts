@@ -68,3 +68,6 @@ export const SAVED_BANNER_MS = 3000;
 
 /** The banner's clock ticks per minute ("Tomorrow" vs "Today" only changes at midnight). */
 export const MINUTE_MS = 60_000;
+
+/** FlashList's keep-the-visible-row-in-place is off on Home (see HomeScreen). */
+export const HOME_SCROLL_POSITION = { disabled: true } as const;

@@ -30,7 +30,7 @@ export const UndoBar = ({ message, onUndo, bottom }: UndoBarProps) => {
           {message}
         </Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('selection.undo')} onPress={onUndo} style={styles.undo}>
+      <Pressable testID="undo-bar-undo" accessibilityRole="button" accessibilityLabel={t('selection.undo')} onPress={onUndo} style={styles.undo}>
         <Text variant="headline" style={{ color: colors.background }}>
           {t('selection.undo')}
         </Text>
