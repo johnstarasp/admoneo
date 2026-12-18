@@ -37,6 +37,9 @@ export type SnoozeOutcome = 'snoozed' | 'ignored' | 'duplicate';
 /** `duplicate`: an action key already applied; `ignored`: nothing to complete (settled, unknown). */
 export type DoneOutcome = 'done' | 'ignored' | 'duplicate';
 
+/** The rows of every reminder a bulk action touched, as they were before it. Empty when nothing changed. */
+export type ReminderSnapshot = { reminders: Reminder[]; occurrences: Occurrence[] };
+
 export type ReminderServiceDeps = {
   db: Db;
   reminders: ReminderRepository;
@@ -263,6 +266,111 @@ export class ReminderService {
     });
   }
 
+  /** Done for many occurrences at once (pending or missed ones; the rest are skipped). One write, one re-plan. */
+  markDoneMany(occIds: readonly string[]): Promise<ReminderSnapshot> {
+    return this.bulk(occIds, (t) => t.occurrence.status === 'pending' || t.occurrence.status === 'missed', (t, now) =>
+      complete(t.occurrence, now),
+    );
+  }
+
+  /** Snooze for many pending occurrences of active reminders, each by its reminder's own length. */
+  snoozeMany(occIds: readonly string[]): Promise<ReminderSnapshot> {
+    return this.bulk(
+      occIds,
+      (t) => t.reminder.status === 'active' && t.occurrence.status === 'pending',
+      (t, now) => snooze(t.occurrence, t.reminder.snoozeMinutes, now),
+    );
+  }
+
+  /**
+   * Undo of a bulk Done or Snooze: writes back the snapshot rows, tombstones any pending row the
+   * action created (the next repeat), then reconciles and re-plans.
+   */
+  restore(snapshot: ReminderSnapshot): Promise<void> {
+    return this.serial(async () => {
+      if (snapshot.reminders.length === 0) return;
+      const now = this.deps.clock();
+      const touched = snapshot.occurrences.map((o) => o.id);
+      await this.mutate(
+        now,
+        async () => {
+          for (const reminder of snapshot.reminders) {
+            const before = snapshot.occurrences.filter((o) => o.reminderId === reminder.id);
+            const keep = new Set(before.map((o) => o.id));
+            const current = await this.deps.occurrences.listForReminder(reminder.id);
+            const created = current
+              .filter((o) => o.deletedAt === null && o.status === 'pending' && !keep.has(o.id))
+              .map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
+            const back = before.map((o) => ({ ...o, updatedAt: now }));
+            const restored = { ...reminder, updatedAt: now };
+            await this.deps.reminders.upsert(restored);
+            await this.persistReconciled(restored, [...created, ...back], now, false);
+          }
+        },
+        touched,
+      );
+    });
+  }
+
+  /**
+   * Deletes past entries from History: an open one is skipped first, then every row is tombstoned.
+   * The reminders stay; a tombstone that is not pending is a settled slot, so it is never re-created.
+   */
+  deleteHistoryEntries(occIds: readonly string[]): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const byReminder = new Map<string, Occurrence[]>();
+      for (const id of new Set(occIds)) {
+        const o = await this.deps.occurrences.get(id);
+        if (!o || o.deletedAt !== null) continue;
+        const gone: Occurrence = {
+          ...o,
+          status: o.status === 'pending' ? 'skipped' : o.status,
+          deletedAt: now,
+          updatedAt: now,
+        };
+        byReminder.set(o.reminderId, [...(byReminder.get(o.reminderId) ?? []), gone]);
+      }
+      if (byReminder.size === 0) return;
+      await this.mutate(
+        now,
+        async () => {
+          for (const [reminderId, rows] of byReminder) {
+            const reminder = await this.deps.reminders.get(reminderId);
+            if (reminder) await this.persistReconciled(reminder, rows, now, false);
+            else await this.deps.occurrences.upsertMany(rows, { inTransaction: true });
+          }
+        },
+        [...occIds],
+      );
+    });
+  }
+
+  /** `deleteReminder` for many reminders, in one transaction with one re-plan. */
+  deleteReminders(ids: readonly string[]): Promise<void> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const existing: string[] = [];
+      const affected: string[] = [];
+      for (const id of new Set(ids)) {
+        if (!(await this.deps.reminders.get(id))) continue;
+        existing.push(id);
+        affected.push(...(await this.alertedIdsOf(id, now)));
+      }
+      if (existing.length === 0) return;
+      await this.mutate(
+        now,
+        async () => {
+          for (const id of existing) {
+            await this.deps.occurrences.softDeleteFuturePending(id, 0, now);
+            await this.deps.reminders.softDelete(id, now);
+          }
+        },
+        affected,
+      );
+    });
+  }
+
   /**
    * Ends a repeating series but keeps its next pending occurrence (snooze included): the reminder
    * becomes one-time at that occurrence's slot, so its alert stays and every later one is dropped.
@@ -448,6 +556,42 @@ export class ReminderService {
    * Runs `op` after every previously queued op settles (NoteService's writes included: they share the connection's
    * queue); a failure never blocks the queue.
    */
+  /**
+   * One bulk Done/Snooze: resolves each id in turn (so two ids of one reminder see each other's
+   * writes), snapshots each touched reminder before its first write, and runs one transaction.
+   */
+  private bulk(
+    occIds: readonly string[],
+    applies: (t: { reminder: Reminder; occurrence: Occurrence }) => boolean,
+    change: (t: { reminder: Reminder; occurrence: Occurrence }, now: number) => Occurrence,
+  ): Promise<ReminderSnapshot> {
+    return this.serial(async () => {
+      const now = this.deps.clock();
+      const snapshot: ReminderSnapshot = { reminders: [], occurrences: [] };
+      const seen = new Set<string>();
+      const touched: string[] = [];
+      await this.mutate(
+        now,
+        async () => {
+          for (const id of new Set(occIds)) {
+            const target = await this.resolve(id);
+            if (!target || !applies(target)) continue;
+            if (!seen.has(target.reminder.id)) {
+              seen.add(target.reminder.id);
+              snapshot.reminders.push(target.reminder);
+              snapshot.occurrences.push(...(await this.deps.occurrences.listForReminder(target.reminder.id)));
+            }
+            touched.push(id, target.occurrence.id);
+            await this.persistReconciled(target.reminder, [change(target, now)], now, false);
+          }
+        },
+        touched,
+        () => seen.size > 0,
+      );
+      return snapshot;
+    });
+  }
+
   private serial<T>(op: () => Promise<T>): Promise<T> {
     return this.queue.run(op);
   }
