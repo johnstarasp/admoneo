@@ -227,8 +227,6 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
   const featherProps = [
     useAnimatedProps(() => featherAt(rr.value, 0)),
     useAnimatedProps(() => featherAt(rr.value, 1)),
-    useAnimatedProps(() => featherAt(rr.value, 2)),
-    useAnimatedProps(() => featherAt(rr.value, 3)),
   ];
 
   return {

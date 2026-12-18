@@ -70,8 +70,9 @@ export const POKE = {
   total: 3980,
 } as const;
 
-/** Steps of the feathered edge around the opening Home (each ring a little more opaque than the last). */
-export const FEATHER_STEPS = 4;
+/** Steps of the feathered edge around the opening Home (each ring a little more opaque than the last). Each ring is
+ * redrawn over the whole screen every frame, so keep it at two: four made the glide stutter. */
+export const FEATHER_STEPS = 2;
 
 /** The big paw's drawing box (it is drawn at PAW_BASE and scaled). */
 export const PAW_BOX = PAW_BASE * 2.4;
