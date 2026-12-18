@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { ThemeProvider } from '@/theme';
 
+import { FEATHER_STEPS } from '../launch/constants';
 import { useLaunchAnimation } from '../launch/use-launch-animation';
 
 type Updater = (() => unknown) & { __closure?: Record<string, unknown> };
@@ -49,5 +50,13 @@ describe('useLaunchAnimation animated styles', () => {
     mockUpdaters.forEach((u) => expect(u.__closure).toBeDefined());
     const blind = mockUpdaters.filter((u) => inputsOf(Object.values(u.__closure ?? {})).length === 0);
     expect(blind.map((u) => Object.keys(u.__closure ?? {}).join(','))).toEqual([]);
+  });
+
+  // Each ring of Home's soft edge is a see-through shape redrawn over the whole screen on every frame of the reveal;
+  // four of them dropped the glide's last 0.3 s to about 30 fps (10 slow frames), two cost about 3.
+  it('draws the soft edge with at most two rings, one animated path each', async () => {
+    const { result } = await renderHook(() => useLaunchAnimation({ play: true, onFinish: jest.fn() }), { wrapper });
+    expect(FEATHER_STEPS).toBeLessThanOrEqual(2);
+    expect(result.current.featherProps).toHaveLength(FEATHER_STEPS);
   });
 });
