@@ -1,6 +1,8 @@
 import { View, type LayoutChangeEvent, type TextLayoutEvent } from 'react-native';
 
 import { Text } from '@/components/Text';
+import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import type { SelectionHeader } from '@/features/shared/selection/selection-header';
 import { useT } from '@/i18n';
 
 import { TITLE_MAX_SCALE } from './constants';
@@ -14,6 +16,8 @@ type HomeHeaderProps = {
   markLift: number;
   onTitleTextLayout: (e: TextLayoutEvent) => void;
   onTitleLayout: (e: LayoutChangeEvent) => void;
+  /** Select, or while selecting the count with Cancel and Select all. */
+  selection: SelectionHeader;
 };
 
 /** Brand mark + large title + "Thu, Dec 3 · 4 today". History and Settings are bottom tabs. */
@@ -23,6 +27,7 @@ export const HomeHeader = ({
   markLift,
   onTitleTextLayout,
   onTitleLayout,
+  selection,
 }: HomeHeaderProps) => {
   const t = useT();
   return (
@@ -41,12 +46,24 @@ export const HomeHeader = ({
             onTextLayout={onTitleTextLayout}
             onLayout={onTitleLayout}
             style={styles.title}>
-            {t('home.title')}
+            {selection.selecting ? selection.title : t('home.title')}
           </Text>
+          {selection.selecting ? null : <HeaderTextButton label={t('selection.select')} onPress={selection.onSelect} />}
         </View>
-        <Text variant="body" color="textMuted">
-          {subtitle}
-        </Text>
+        {selection.selecting ? (
+          // The brand mark stays where it is (the launch animation lands on it); the controls take the subtitle's line.
+          <View style={styles.selectRow}>
+            <HeaderTextButton label={t('actions.cancel')} onPress={selection.onCancel} />
+            <HeaderTextButton
+              label={t(selection.allSelected ? 'selection.deselectAll' : 'selection.selectAll')}
+              onPress={selection.onToggleAll}
+            />
+          </View>
+        ) : (
+          <Text variant="body" color="textMuted">
+            {subtitle}
+          </Text>
+        )}
       </View>
     </View>
   );

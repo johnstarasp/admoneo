@@ -10,7 +10,7 @@ import { NoteRowContainer, type NoteRowContainerProps } from '../components/Note
 
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock'));
 
-const noteActions = { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() };
+const noteActions = { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn(), onSelect: jest.fn() };
 const swipeGroup = { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() };
 
 /** Notes, before the frame is drawn, how many times a row's swipe has been reset. */

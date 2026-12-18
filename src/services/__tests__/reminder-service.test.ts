@@ -648,6 +648,21 @@ describe('time-zone change (Athens → London)', () => {
     ]);
   });
 
+  it('a Done drained for a slot whose London slot was deleted from History is ignored (no revival)', async () => {
+    const r = await createOk(draft({ schedule: daily10 }));
+    const planned = occurrenceId(r.id, Z(4, 8)); // tomorrow's lookahead alarm, planned in Athens
+
+    setTimeZone('Europe/London');
+    now = Z(4, 8, 5);
+    const gone = makeOccurrence({
+      id: occurrenceId(r.id, Z(4, 10)), reminderId: r.id, scheduledAt: Z(4, 10), fireAt: Z(4, 10),
+      status: 'done', completedAt: now - 1000, deletedAt: now - 500, updatedAt: now - 500, plannedTz: 'Europe/London',
+    });
+    await occurrences.upsertMany([gone]);
+    expect(await service.markDone(planned)).toBe('ignored');
+    expect((await occurrences.get(gone.id))?.deletedAt).not.toBeNull();
+  });
+
   it('a Done for a row that moved to its London slot completes the moved row', async () => {
     const r = await createOk(draft({ schedule: daily10 }));
     const old = occurrenceId(r.id, Z(3, 8));
@@ -1038,5 +1053,106 @@ describe('note links', () => {
       expect((await reminders.getIncludingDeleted(b.id))?.noteId).toBeNull();
       expect(await flag()).toBe(0);
     });
+  });
+});
+
+describe('settled tombstones', () => {
+  it('markDone on a settled tombstone is ignored and does not bring the entry back', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const [first] = await pendingFor(r.id);
+    now = at(0, 10);
+    await occurrences.upsertMany([{ ...first, status: 'skipped', deletedAt: now, updatedAt: now }]);
+    expect(await service.markDone(first.id)).toBe('ignored');
+    expect((await settledHistory()).map((h) => h.occurrence.id)).not.toContain(first.id);
+  });
+});
+
+describe('bulk', () => {
+  const once = (h: number) => draft({ schedule: { type: 'once', dueAt: at(0, h) } });
+
+  it('markDoneMany completes missed and pending rows, ignores done ones, returns only what changed', async () => {
+    const a = await createOk(draft({ schedule: daily9 }));
+    const b = await createOk(once(9));
+    now = at(1, 10); // a: Dec 3 09:00 is missed by now; b: open (pending, overdue)
+    await service.refresh();
+    const [bOcc] = await pendingFor(b.id);
+    await service.markDone(bOcc.id);
+    const aMissed = (await occurrences.listForReminder(a.id)).find((o) => o.status === 'missed')!;
+    const snap = await service.markDoneMany([aMissed.id, bOcc.id]);
+    expect(snap.reminders.map((r) => r.id)).toEqual([a.id]);
+    expect((await occurrences.get(aMissed.id))?.status).toBe('done');
+  });
+
+  it('markDoneMany re-plans once', async () => {
+    const ids: string[] = [];
+    for (const h of [9, 10, 11]) {
+      const r = await createOk(once(h));
+      ids.push((await pendingFor(r.id))[0].id);
+    }
+    const before = scheduler.plans.length;
+    await service.markDoneMany(ids);
+    expect(scheduler.plans.length).toBe(before + 1);
+  });
+
+  it('restore after markDoneMany brings back pending and drops the created next row', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const [first] = await pendingFor(r.id);
+    const snap = await service.markDoneMany([first.id]);
+    const [next] = await pendingFor(r.id);
+    expect(next.scheduledAt).toBe(at(1, 9));
+    now += MIN;
+    await service.restore(snap);
+    expect((await occurrences.get(first.id))?.status).toBe('pending');
+    expect((await occurrences.get(next.id))?.deletedAt).not.toBeNull();
+    expect((await pendingFor(r.id)).map((o) => o.id)).toEqual([first.id]);
+  });
+
+  it("snoozeMany uses each reminder's own snoozeMinutes", async () => {
+    const a = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 8) }, snoozeMinutes: 10 }));
+    const b = await createOk(draft({ schedule: { type: 'once', dueAt: at(0, 8) }, snoozeMinutes: 30 }));
+    const ids = [(await pendingFor(a.id))[0].id, (await pendingFor(b.id))[0].id];
+    now = at(0, 8, 5);
+    const snap = await service.snoozeMany(ids);
+    expect(snap.reminders).toHaveLength(2);
+    expect((await pendingFor(a.id))[0].fireAt).toBe(now + 10 * MIN);
+    expect((await pendingFor(b.id))[0].fireAt).toBe(now + 30 * MIN);
+  });
+
+  it('deleteHistoryEntries hides done and missed entries and they stay gone after refresh', async () => {
+    const r = await createOk(draft({ schedule: daily9 }));
+    const [first] = await pendingFor(r.id);
+    await service.markDone(first.id);
+    now = at(2, 10); // Dec 4 09:00 missed, Dec 5 09:00 open
+    await service.refresh();
+    const missed = (await occurrences.listForReminder(r.id)).find((o) => o.status === 'missed')!;
+    await service.deleteHistoryEntries([first.id, missed.id]);
+    const ids = async () => (await service.loadHistoryItems()).map((h) => h.occurrence.id);
+    expect(await ids()).not.toContain(first.id);
+    expect(await ids()).not.toContain(missed.id);
+    now += HOUR;
+    await service.refresh();
+    expect(await ids()).not.toContain(first.id);
+    expect(await ids()).not.toContain(missed.id);
+  });
+
+  it('deleteHistoryEntries on an open missed one-time reminder stops it and leaves no pending row', async () => {
+    const r = await createOk(once(9));
+    now = at(0, 12);
+    const [open] = await pendingFor(r.id);
+    await service.deleteHistoryEntries([open.id]);
+    expect(await pendingFor(r.id)).toEqual([]);
+    expect((await reminders.get(r.id))?.status).toBe('stopped');
+    expect((await service.loadHistoryItems()).map((h) => h.occurrence.id)).not.toContain(open.id);
+  });
+
+  it('deleteReminders tombstones all, with one re-plan', async () => {
+    const a = await createOk(once(9));
+    const b = await createOk(draft({ schedule: daily9 }));
+    const before = scheduler.plans.length;
+    await service.deleteReminders([a.id, b.id]);
+    expect(await reminders.get(a.id)).toBeNull();
+    expect(await reminders.get(b.id)).toBeNull();
+    expect(await occurrences.listPending()).toEqual([]);
+    expect(scheduler.plans.length).toBe(before + 1);
   });
 });

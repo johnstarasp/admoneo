@@ -17,6 +17,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const props = (over: Partial<ComponentProps<typeof NoteRow>> = {}): ComponentProps<typeof NoteRow> => ({
   testID: 'note-row-n1',
+  selecting: false,
+  selected: false,
   title: 'Milk',
   preview: '',
   color: null,

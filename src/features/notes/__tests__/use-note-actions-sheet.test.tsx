@@ -17,6 +17,7 @@ const handlers = (): jest.Mocked<NoteActionHandlers> => ({
   onMakeReminder: jest.fn(),
   onToggleArchive: jest.fn(),
   onDelete: jest.fn(),
+  onSelect: jest.fn(),
 });
 const checklist = makeNote({
   id: 'n1',
@@ -58,6 +59,7 @@ describe('useNoteActionsSheet', () => {
       progress: { done: 1, total: 2 },
     });
     expect(result.current.sheet.actions).toEqual([
+      { key: 'select', label: en.selection.select, icon: 'select', destructive: false },
       { key: 'pin', label: en.notes.pin, icon: 'pin', destructive: false },
       { key: 'makeReminder', label: en.notes.makeReminder, icon: 'alarm', destructive: false },
       { key: 'archive', label: en.notes.archive, icon: 'archive', destructive: false },
@@ -75,7 +77,7 @@ describe('useNoteActionsSheet', () => {
       categoryColor: null,
       progress: null,
     });
-    expect(result.current.sheet.actions[0]).toMatchObject({ key: 'unpin', label: en.notes.unpin, icon: 'pin-slash' });
+    expect(result.current.sheet.actions[1]).toMatchObject({ key: 'unpin', label: en.notes.unpin, icon: 'pin-slash' });
   });
 
   it('a pick closes the sheet, and the action runs once it has gone', async () => {

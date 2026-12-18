@@ -441,3 +441,44 @@ describe('NoteService', () => {
     });
   });
 });
+
+describe('NoteService bulk (Many)', () => {
+  it('removeMany tombstones all and unlinks each', async () => {
+    const { service, unlinkNote, changed } = await setup();
+    const a = await createEmpty(service, 'text');
+    const b = await createEmpty(service, 'text');
+    const c = await createEmpty(service, 'text');
+    changed.mockClear();
+    await service.removeMany([a.id, b.id]);
+    expect(await order(service)).toEqual([c.id]);
+    expect(unlinkNote).toHaveBeenCalledWith(a.id);
+    expect(unlinkNote).toHaveBeenCalledWith(b.id);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('setPinnedMany pins unpinned ones in order and returns only changed ids', async () => {
+    const { service } = await setup();
+    const already = await createEmpty(service, 'text');
+    await service.pin(already.id, true);
+    const archived = await createEmpty(service, 'text');
+    await service.archive(archived.id, true);
+    const x = await createEmpty(service, 'text');
+    const y = await createEmpty(service, 'text');
+    const changed = await service.setPinnedMany([already.id, archived.id, y.id, x.id], true);
+    expect(changed).toEqual([y.id, x.id]);
+    const notes = await service.listNotes();
+    const get = (id: string) => notes.find((n) => n.id === id)!;
+    expect(get(archived.id).pinned).toBe(false);
+    expect(get(y.id).pinnedPosition!).toBeGreaterThan(get(already.id).pinnedPosition!);
+    expect(get(x.id).pinnedPosition!).toBeGreaterThan(get(y.id).pinnedPosition!);
+  });
+
+  it('setPinnedMany(changed, false) undoes it', async () => {
+    const { service } = await setup();
+    const a = await createEmpty(service, 'text');
+    const b = await createEmpty(service, 'text');
+    const changed = await service.setPinnedMany([a.id, b.id], true);
+    expect(await service.setPinnedMany(changed, false)).toEqual(changed);
+    expect((await service.listNotes()).every((n) => !n.pinned && n.pinnedPosition === null)).toBe(true);
+  });
+});

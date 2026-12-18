@@ -10,6 +10,11 @@ import type { IllustrationKind } from '@/components/illustrations/types';
 import { listBottomPadding } from '@/components/list-bottom-padding';
 import type { Note, NoteCategory, NotesFilter, NotesSort } from '@/domain/notes';
 import { AddButtonContainer } from '@/features/home/components/AddButtonContainer';
+import { ADD_BUTTON_SIZE } from '@/features/home/components/constants';
+import { selectionBarBottom, selectionListPadding } from '@/features/shared/selection/bar-bottom';
+import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import { SelectionBar } from '@/features/shared/selection/SelectionBar';
+import { UndoBarContainer } from '@/features/shared/selection/UndoBarContainer';
 import { useT } from '@/i18n';
 import type { NoteSection } from '@/services/note-service';
 import { searchBarColors, space, useTheme } from '@/theme';
@@ -25,6 +30,7 @@ import { SortSheet } from './components/SortSheet';
 import { FAB_CLEARANCE } from './constants';
 import type { NoteActionHandlers } from './note-menu';
 import type { NoteActionsSheetState } from './use-note-actions-sheet';
+import type { NotesSelection } from './use-notes-selection';
 import type { SwipeGroup } from './use-swipe-group';
 import type { FilterLabel } from './filter-label';
 import { styles } from './NotesScreen.styles';
@@ -79,6 +85,7 @@ type NotesScreenProps = {
   sortSheetOpen: boolean;
   onChooseSort: (sort: NotesSort) => void;
   onCloseSort: () => void;
+  selection: NotesSelection;
 };
 
 /**
@@ -126,6 +133,7 @@ export const NotesScreen = ({
   sortSheetOpen,
   onChooseSort,
   onCloseSort,
+  selection,
 }: NotesScreenProps) => {
   const t = useT();
   const { colors } = useTheme();
@@ -134,7 +142,7 @@ export const NotesScreen = ({
 
   const header = (
     <NotesListHeader
-      showTip={showTip}
+      showTip={showTip && !selection.selecting}
       onDismissTip={onDismissTip}
       query={query}
       searchPlaceholder={searchPlaceholder}
@@ -153,16 +161,55 @@ export const NotesScreen = ({
   ) : null;
   const contentContainerStyle = {
     paddingTop: space.md,
-    paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE,
+    paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + FAB_CLEARANCE + selectionListPadding(selection.selecting),
     paddingHorizontal: space.lg,
   };
-  const rows = { pinned, rest, categories, upcomingNoteIds, header, empty: emptyState, contentContainerStyle, onOpenNote, onShowNoteActions, noteActions, swipeGroup };
+  const rows = {
+    pinned,
+    rest,
+    categories,
+    upcomingNoteIds,
+    header,
+    empty: emptyState,
+    contentContainerStyle,
+    onOpenNote,
+    onShowNoteActions,
+    noteActions,
+    swipeGroup,
+    selecting: selection.selecting,
+    selected: selection.selected,
+    onToggleSelect: selection.toggle,
+  };
+  const sel = selection.header;
+  const headerOptions = sel.selecting
+    ? {
+        title: sel.title,
+        headerLeft: () => <HeaderTextButton label={t('actions.cancel')} onPress={sel.onCancel} />,
+        headerRight: () => (
+          <HeaderTextButton
+            label={t(sel.allSelected ? 'selection.deselectAll' : 'selection.selectAll')}
+            onPress={sel.onToggleAll}
+          />
+        ),
+      }
+    : {
+        // Set back explicitly: the screen keeps the last title it was given.
+        title: t('screens.notes'),
+        headerLeft: () => null,
+        headerRight: () => (
+          <View style={styles.headerButtons}>
+            <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} />
+            <SortMenuButton onPress={onSortPress} />
+          </View>
+        ),
+      };
+  const barBottom = selectionBarBottom(insets.bottom);
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
-          headerRight: () => <SortMenuButton onPress={onSortPress} />,
+          ...headerOptions,
           // iOS searches in the native header bar; Android has a field above the filter button.
           headerSearchBarOptions: isIos
             ? {
@@ -177,7 +224,7 @@ export const NotesScreen = ({
             : undefined,
         }}
       />
-      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag} dragPan={dragPan} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
+      {sort === 'manual' ? <ManualNotesList {...rows} canDrag={canDrag && !selection.selecting} dragPan={dragPan} onMove={onMove} onMoveStep={onMoveStep} /> : <SortedNotesList {...rows} />}
       <FilterSheet
         visible={filterSheetOpen}
         categories={categories}
@@ -192,11 +239,19 @@ export const NotesScreen = ({
       />
       <SortSheet visible={sortSheetOpen} sort={sort} onSelect={onChooseSort} onClose={onCloseSort} />
       <NoteActionsSheet {...noteActionsSheet} />
-      <AddButtonContainer
-        onPress={onAdd}
-        accessibilityLabel={t('notes.addNote')}
-        style={[styles.fab, { bottom: insets.bottom + space.lg }]}
-      />
+      {selection.selecting ? (
+        <SelectionBar actions={selection.actions} bottom={barBottom} />
+      ) : (
+        <>
+          <AddButtonContainer
+            onPress={onAdd}
+            accessibilityLabel={t('notes.addNote')}
+            style={[styles.fab, { bottom: insets.bottom + space.lg }]}
+          />
+          {/* Above the Add button. */}
+          <UndoBarContainer bottom={insets.bottom + space.lg + ADD_BUTTON_SIZE + space.md} />
+        </>
+      )}
     </View>
   );
 };

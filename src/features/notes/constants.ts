@@ -110,6 +110,7 @@ export const ROW_ACTIONS = { up: 'moveUp', down: 'moveDown' } as const;
 
 /** The note actions sheet's icons: the same as the row's swipe actions. */
 export const NOTE_MENU_ICONS = {
+  select: 'select',
   pin: 'pin',
   unpin: 'pin-slash',
   makeReminder: 'alarm',

@@ -533,3 +533,48 @@ describe('reconcileReminder — time-zone change (repeats follow local wall-cloc
     });
   });
 });
+
+describe('reconcileReminder — settled tombstones (History delete)', () => {
+  it('a tombstoned missed slot of a repeat is not re-created', () => {
+    const r = reminder(daily9(t(2026, 12, 15)));
+    const now = t(2026, 12, 17, 8);
+    const gone = occ('r1', t(2026, 12, 16, 9), { status: 'missed', deletedAt: 5 });
+    const existing = [
+      occ('r1', t(2026, 12, 15, 9), { status: 'done' }),
+      gone,
+      occ('r1', t(2026, 12, 17, 9)),
+    ];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts.map((o) => o.id)).not.toContain(gone.id);
+  });
+  it('a tombstoned latest past slot still advances the cursor', () => {
+    const r = reminder(daily9(t(2026, 12, 15)));
+    const now = t(2026, 12, 16, 10);
+    const existing = [
+      occ('r1', t(2026, 12, 15, 9), { status: 'done' }),
+      occ('r1', t(2026, 12, 16, 9), { status: 'skipped', deletedAt: 5 }),
+    ];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts).toHaveLength(1);
+    expect(res.upserts[0]).toMatchObject({ scheduledAt: t(2026, 12, 17, 9), status: 'pending', deletedAt: null });
+  });
+  it('a once reminder whose only row is a settled tombstone gets no new row and stops', () => {
+    const due = t(2026, 12, 3, 9);
+    const r = reminder({ type: 'once', dueAt: due });
+    const now = t(2026, 12, 3, 12);
+    const skipped = reconcileReminder(r, [occ('r1', due, { status: 'skipped', deletedAt: 5 })], now);
+    expect(skipped.upserts).toEqual([]);
+    expect(skipped.reminder.status).toBe('stopped');
+    const done = reconcileReminder(r, [occ('r1', due, { status: 'done', deletedAt: 5 })], now);
+    expect(done.upserts).toEqual([]);
+    expect(done.reminder.status).toBe('completed');
+  });
+  it('pending tombstones are still ignored (schedule edits re-plan)', () => {
+    const r = reminder(daily9(t(2026, 12, 15)));
+    const now = t(2026, 12, 16, 10);
+    const tomb = occ('r1', t(2026, 12, 17, 9), { deletedAt: 5 });
+    const existing = [occ('r1', t(2026, 12, 16, 9), { status: 'done' }), tomb];
+    const res = reconcileReminder(r, existing, now);
+    expect(res.upserts).toEqual([expect.objectContaining({ id: tomb.id, status: 'pending', deletedAt: null })]);
+  });
+});

@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { updateSettings } from '@/data/settings';
 import { haptics } from '@/features/shared/haptics';
 import type { Note } from '@/domain/notes';
+import { getUndo, undoCurrent } from '@/features/shared/selection/undo-store';
 import { initI18n } from '@/i18n';
 import en from '@/i18n/locales/en.json';
 import { ThemeProvider } from '@/theme';
@@ -22,9 +23,27 @@ const mockNotes = {
   // Never settles: whatever the screen shows after a drop comes from the optimistic order.
   move: jest.fn(() => new Promise<void>(() => undefined)),
   remove: jest.fn(() => Promise.resolve()),
+  removeMany: jest.fn((_ids: readonly string[]) => Promise.resolve()),
+  setPinnedMany: jest.fn((ids: readonly string[], _pinned: boolean) => Promise.resolve([...ids])),
 };
 jest.mock('@/services/app-services', () => ({ useServices: () => ({ notes: mockNotes }) }));
-jest.mock('expo-router', () => ({ useIsFocused: () => true, router: { push: jest.fn() }, Stack: { Screen: () => null } }));
+type ScreenOptions = { title?: string; headerLeft?: () => React.ReactNode; headerRight?: () => React.ReactNode };
+let mockScreenOptions: ScreenOptions | undefined;
+jest.mock('expo-router', () => {
+  const { Fragment, createElement } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useIsFocused: () => true,
+    useFocusEffect: jest.fn(),
+    router: { push: jest.fn() },
+    Stack: {
+      // Draws the header buttons in place, so tests can press them.
+      Screen: ({ options }: { options: ScreenOptions }) => {
+        mockScreenOptions = options;
+        return createElement(Fragment, null, options.headerLeft?.(), options.headerRight?.());
+      },
+    },
+  };
+});
 jest.mock('react-native-reorderable-list', () => jest.requireActual('@test/support/reorderable-list-mock'));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => jest.requireActual('@test/support/swipeable-mock'));
 
@@ -110,5 +129,56 @@ describe('NotesScreenContainer', () => {
     await fireEvent.press(screen.getByTestId('note-actions-sheet-delete'));
     expect(screen.queryByTestId('note-actions-sheet')).toBeNull();
     expect(shownPrompt()?.message).toContain('Bravo');
+  });
+
+  describe('selection', () => {
+    afterEach(() => undoCurrent());
+
+    it("the sheet's Select starts selection with that note; drag is off; taps toggle", async () => {
+      // Android runs a sheet pick as soon as its panel is down (iOS waits for the modal to report it).
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await renderNotes();
+      await waitFor(() => expect(rowOrder()).toHaveLength(3));
+      await fireEvent(screen.getByLabelText(/^Bravo/), 'longPress');
+      await fireEvent.press(screen.getByTestId('note-actions-sheet-select'));
+      await waitFor(() => expect(mockScreenOptions?.title).toBe('1 selected'));
+      expect(screen.getByRole('checkbox', { name: /^Bravo/ })).toBeChecked();
+      expect(listHolding('c').dragEnabled).toBe(false);
+      await fireEvent.press(screen.getByRole('checkbox', { name: /^Charlie/ }));
+      expect(mockScreenOptions?.title).toBe('2 selected');
+      await fireEvent(screen.getByRole('checkbox', { name: /^Charlie/ }), 'longPress');
+      expect(mockScreenOptions?.title).toBe('1 selected');
+    });
+
+    it('Pin on a mix pins only the unpinned ones, and Undo unpins them', async () => {
+      mockNotes.listNotes.mockResolvedValue([
+        makeNote({ id: 'a', title: 'Alpha', position: 1, pinned: true, pinnedPosition: 1 }),
+        makeNote({ id: 'b', title: 'Bravo', position: 2 }),
+      ]);
+      await renderNotes();
+      await waitFor(() => expect(rowOrder()).toHaveLength(2));
+      await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Select all' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Pin' }));
+      await waitFor(() => expect(mockNotes.setPinnedMany).toHaveBeenCalledWith(['b'], true));
+      await waitFor(() => expect(getUndo()?.message).toBe('1 pinned'));
+      await act(async () => undoCurrent());
+      expect(mockNotes.setPinnedMany).toHaveBeenLastCalledWith(['b'], false);
+    });
+
+    it('Delete confirms, hides the notes, then removes them when the Undo bar goes', async () => {
+      await renderNotes();
+      await waitFor(() => expect(rowOrder()).toHaveLength(3));
+      await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+      await fireEvent.press(screen.getByRole('checkbox', { name: /^Alpha/ }));
+      await fireEvent.press(screen.getByRole('checkbox', { name: /^Bravo/ }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+      expect(shownPrompt()?.title).toBe('Delete 2 notes?');
+      await pressPromptButton(en.actions.delete);
+      expect(rowOrder()).toEqual(['note-row-c']);
+      expect(mockNotes.removeMany).not.toHaveBeenCalled();
+      await act(async () => getUndo()?.commit());
+      expect(mockNotes.removeMany).toHaveBeenCalledWith(['a', 'b']);
+    });
   });
 });

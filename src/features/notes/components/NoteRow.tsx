@@ -12,6 +12,7 @@ import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import type { CategoryColor } from '@/domain/notes';
 import { SwipeAction } from '@/features/home/components/SwipeAction';
+import { SelectionCheckbox } from '@/features/shared/selection/SelectionCheckbox';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 import { categoryColor } from '@/theme/category-colors';
@@ -72,6 +73,9 @@ type NoteRowProps = {
   onSwipeOpen: (direction: SwipeDirection) => void;
   onSwipeClose: () => void;
   onSwipeWillOpen: (direction: SwipeDirection) => void;
+  /** Selection mode: no swipes, a checkbox before the title; tap and long press toggle (onPress / onLongPress). */
+  selecting: boolean;
+  selected: boolean;
 };
 
 /**
@@ -107,6 +111,8 @@ export const NoteRow = ({
   onSwipeOpen,
   onSwipeClose,
   onSwipeWillOpen,
+  selecting,
+  selected,
 }: NoteRowProps) => {
   const t = useT();
   const { colors, scheme, shadows } = useTheme();
@@ -118,6 +124,7 @@ export const NoteRow = ({
     <View testID={testID} style={[styles.card, { backgroundColor: colors.card }, shadows.card]}>
       <ReanimatedSwipeable
         ref={swipeRef}
+        enabled={!selecting}
         friction={NOTE_SWIPE_FRICTION}
         leftThreshold={NOTE_PIN_SWIPE_THRESHOLD}
         rightThreshold={NOTE_ACTIONS_SWIPE_THRESHOLD}
@@ -127,7 +134,7 @@ export const NoteRow = ({
         hitSlop={dragHold ? { right: -DRAG_HANDLE_STRIP_WIDTH } : undefined}
         containerStyle={[styles.swipe, { backgroundColor: colors.card }]}
         renderLeftActions={
-          archived
+          archived || selecting
             ? undefined
             : () =>
                 swipeActionsShown ? (
@@ -147,7 +154,7 @@ export const NoteRow = ({
                   <View testID="note-swipe-pin-room" style={styles.pinRoom} />
                 )
         }
-        renderRightActions={() =>
+        renderRightActions={selecting ? undefined : () =>
           swipeActionsShown ? (
           <View
             style={styles.actions}
@@ -177,10 +184,13 @@ export const NoteRow = ({
             onPressIn={onPressIn}
             onLongPress={onLongPress}
             accessibilityLabel={a11yLabel}
-            accessibilityActions={accessibilityActions}
-            onAccessibilityAction={onAccessibilityAction}
+            accessibilityRole={selecting ? 'checkbox' : 'button'}
+            accessibilityState={selecting ? { checked: selected } : undefined}
+            accessibilityActions={selecting ? undefined : accessibilityActions}
+            onAccessibilityAction={selecting ? undefined : onAccessibilityAction}
             style={styles.main}>
             <View style={styles.titleRow}>
+              {selecting ? <SelectionCheckbox checked={selected} /> : null}
               {icon ? (
                 <View style={styles.icon}>
                   <Icon name={icon} size={ROW_ICON_SIZE} tint={tint} />

@@ -10,7 +10,10 @@ import type { IllustrationKind } from '@/components/illustrations/types';
 import { listBottomPadding } from '@/components/list-bottom-padding';
 import type { HistoryFilter as Filter } from '@/domain/history';
 import { SectionHeader } from '@/features/home/components/SectionHeader';
-import { openReminder } from '@/features/home/home-navigation';
+import { selectionBarBottom, selectionListPadding } from '@/features/shared/selection/bar-bottom';
+import { HeaderTextButton } from '@/features/shared/selection/HeaderTextButton';
+import { SelectionBar } from '@/features/shared/selection/SelectionBar';
+import { UndoBarContainer } from '@/features/shared/selection/UndoBarContainer';
 import { useT } from '@/i18n';
 import { searchBarColors, space, useTheme, NO_SCROLL_BARS } from '@/theme';
 
@@ -19,6 +22,7 @@ import { HistoryFilter } from './components/HistoryFilter';
 import { HistoryRowContainer } from './components/HistoryRowContainer';
 import { historyKeyOf, historyTypeOf, type HistoryListItem } from './history-list';
 import { styles } from './HistoryScreen.styles';
+import type { HistorySelection } from './use-history-selection';
 
 type HistoryScreenProps = {
   data: HistoryListItem[];
@@ -35,6 +39,7 @@ type HistoryScreenProps = {
   onSearchButtonPress: () => void;
   onClearSearch: () => void;
   onChangeFilter: (f: Filter) => void;
+  selection: HistorySelection;
 };
 
 /** Past occurrences by day, with an All / Done / Missed filter and title search. */
@@ -51,6 +56,7 @@ export const HistoryScreen = ({
   onSearchButtonPress,
   onClearSearch,
   onChangeFilter,
+  selection,
 }: HistoryScreenProps) => {
   const t = useT();
   const { colors, typography } = useTheme();
@@ -59,10 +65,37 @@ export const HistoryScreen = ({
 
   const renderItem: ListRenderItem<HistoryListItem> = ({ item }) =>
     item.type === 'header' ? (
-      <SectionHeader title={item.label} />
+      <SectionHeader title={item.label} action={selection.dayAction(item.ids)} />
     ) : (
-      <HistoryRowContainer item={item.item} isFirst={item.isFirst} isLast={item.isLast} onPress={openReminder} />
+      <HistoryRowContainer
+        item={item.item}
+        isFirst={item.isFirst}
+        isLast={item.isLast}
+        selecting={selection.selecting}
+        selected={selection.selected.has(item.item.occurrence.id)}
+        onPress={selection.onRowPress}
+        onLongPress={selection.onRowLongPress}
+      />
     );
+  const { header: sel } = selection;
+  const headerOptions = sel.selecting
+    ? {
+        title: sel.title,
+        headerLeft: () => <HeaderTextButton label={t('actions.cancel')} onPress={sel.onCancel} />,
+        headerRight: () => (
+          <HeaderTextButton
+            label={t(sel.allSelected ? 'selection.deselectAll' : 'selection.selectAll')}
+            onPress={sel.onToggleAll}
+          />
+        ),
+      }
+    : {
+        // Set back explicitly: the screen keeps the last title it was given.
+        title: t('screens.history'),
+        headerLeft: () => null,
+        headerRight: () => <HeaderTextButton label={t('selection.select')} onPress={sel.onSelect} />,
+      };
+  const barBottom = selectionBarBottom(insets.bottom);
 
   const header = (
     <View style={styles.header}>
@@ -86,10 +119,11 @@ export const HistoryScreen = ({
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      {isIos ? (
-        <Stack.Screen
-          options={{
-            headerSearchBarOptions: {
+      <Stack.Screen
+        options={{
+          ...headerOptions,
+          headerSearchBarOptions: isIos
+            ? {
               ref: searchBarRef,
               placeholder: searchPlaceholder,
               ...searchBarColors(colors),
@@ -97,10 +131,10 @@ export const HistoryScreen = ({
               onChangeText: (e) => onChangeQuery(e.nativeEvent.text),
               onSearchButtonPress,
               onCancelButtonPress: onClearSearch,
-            },
-          }}
-        />
-      ) : null}
+              }
+            : undefined,
+        }}
+      />
       <FlashList {...NO_SCROLL_BARS}
         data={data}
         renderItem={renderItem}
@@ -120,8 +154,9 @@ export const HistoryScreen = ({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingTop: space.md, paddingBottom: listBottomPadding(Platform.OS, insets.bottom), paddingHorizontal: space.lg }}
+        contentContainerStyle={{ paddingTop: space.md, paddingBottom: listBottomPadding(Platform.OS, insets.bottom) + selectionListPadding(selection.selecting), paddingHorizontal: space.lg }}
       />
+      {selection.selecting ? <SelectionBar actions={selection.actions} bottom={barBottom} /> : <UndoBarContainer bottom={barBottom} />}
     </View>
   );
 };

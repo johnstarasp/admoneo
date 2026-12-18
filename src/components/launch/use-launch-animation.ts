@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useColorScheme, useWindowDimensions } from 'react-native';
 import {
-  interpolate,
+  Easing,
+  useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withDelay,
-  withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { brand } from '@/theme';
 
 import { chooseLaunchExit } from './choose-launch-exit';
-import { BG_FADE_RANGE, DECEL, GENTLE_SPRING, LAUNCH_TIMING, POP_SCALE, STANDARD } from './constants';
-import { EYES_CLOSED, LAUNCH_TILE_SIZE } from './geometry';
+import { FEATHER_STEPS, LAUNCH_TIMING, PAW_BASE, POKE, STANDARD } from './constants';
+import { LAUNCH_TILE_SIZE } from './geometry';
 import { getHeaderMarkRect, remeasureHeaderMark, revealHeaderMark, subscribeHeaderMarkRect } from './launch-store';
+import { pokeFrame, revealRadius, STILL_FRAME } from './poke-timeline';
+import { waitForClock } from './wait-for-clock';
+import { ringPath, screenPath } from './reveal-paths';
 
 export type LaunchAnimationOptions = {
   /** Start once the native splash has hidden; until then the overlay just covers the screen. */
@@ -28,17 +29,17 @@ export type LaunchAnimationOptions = {
 };
 
 /**
- * Timeline and animated styles of the brand launch animation. The first frame equals the native splash: the same 160 pt tile centred in the
- * window (SplashScreen.storyboard centres it on the container) on the splash background, so the hand-off is
- * invisible. Home is already mounted beneath it, so it never delays loading.
+ * Timeline and animated styles of the brand launch animation (the poke). The first frame equals the native
+ * splash: the same 160 pt tile centred in the window on the splash background, so the hand-off is invisible.
+ * Home is already mounted beneath it, so it never delays loading.
  *
- * Timeline (ms): the splash shows the cat asleep over its note; it holds 200, then the cat wakes (eyes open, head
- * rises, 320). From the moment it is awake: the tick pops in with a small bounce of the tile (120), the cat blinks
- * (600-840), and at 900 the tile shrinks and glides onto the brand mark in the Home header (600), the background
- * fading over the second half of the flight; at 1500 the header mark takes over. About 2.2 s in all.
- * When the app does not open on Home (a notification or alarm opens the reminder), the logo instead fades
- * out lifting 12 pt with the background (300), since there is no header mark to land on.
- * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 4 s safety timeout releases the screen.
+ * One clock runs on the UI thread and every layer is a pure function of it (poke-timeline.ts): the cat wakes,
+ * grows, winds up and pokes the screen with a big paw; a soft ring spreads and the name rises out of the press;
+ * the name fades, the cat blinks, and from 2.2 s the tile glides onto the brand mark in the Home header while Home
+ * opens from the poke point; at 2.85 s the header mark takes over. About 3 s in all.
+ * When the app does not open on Home (a notification or alarm opens the reminder), everything instead fades out,
+ * the logo lifting 12 pt (300 ms), since there is no header mark to land on.
+ * Tap skips (200 ms fade); Reduce Motion is a 200 ms crossfade; a 5 s safety timeout releases the screen.
  */
 export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnimationOptions) => {
   const reduceMotion = useReducedMotion();
@@ -49,12 +50,7 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
   const [leaving, setLeaving] = useState(false);
 
   const overlay = useSharedValue(1);
-  // The splash: the cat asleep over its note (head low, eyes closed), the box empty.
-  const rise = useSharedValue(0);
-  const blink = useSharedValue(EYES_CLOSED);
-  const check = useSharedValue(0);
-  const pop = useSharedValue(1);
-  const flight = useSharedValue(0);
+  const clock = useSharedValue(0);
   const fade = useSharedValue(0); // 0 -> 1 progress of the quiet fade (not on Home)
   const onHomeRef = useRef(onHome);
   useEffect(() => {
@@ -89,61 +85,30 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
     if (reduceMotion) {
-      rise.set(1);
-      blink.set(1);
-      check.set(1);
       revealHeaderMark();
       overlay.set(withTiming(0, { duration: LAUNCH_TIMING.reducedFade, easing: STANDARD }));
       at(LAUNCH_TIMING.reducedFade, finish);
       return cleanup;
     }
 
-    const { hold, wake, checkAt, popUp, blinkAt, blinkClose, blinkOpen, exitAt } = LAUNCH_TIMING;
+    const { exitAt } = LAUNCH_TIMING;
     remeasureHeaderMark();
-
-    // Everything after the wake-up counts from the moment the rise has really finished on the UI thread.
-    const awake = () => {
-      if (!started.current || finished.current) return;
-      check.set(withDelay(checkAt, withSpring(1, GENTLE_SPRING)));
-      pop.set(
-        withDelay(
-          checkAt,
-          withSequence(withTiming(POP_SCALE, { duration: popUp, easing: STANDARD }), withSpring(1, GENTLE_SPRING)),
-        ),
-      );
-      blink.set(
-        withDelay(
-          blinkAt,
-          withSequence(
-            withTiming(EYES_CLOSED, { duration: blinkClose, easing: STANDARD }),
-            withTiming(1, { duration: blinkOpen, easing: DECEL }),
-          ),
-        ),
-      );
-      // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
-      at(exitAt - 120, remeasureHeaderMark);
-      at(exitAt, () => {
-        setLeaving(true);
-        if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
-          flight.set(withTiming(1, { duration: LAUNCH_TIMING.flight, easing: STANDARD }));
-          at(LAUNCH_TIMING.landAt - exitAt, revealHeaderMark);
-          at(LAUNCH_TIMING.total - exitAt, finish);
-        } else {
-          fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
-          at(LAUNCH_TIMING.fade, finish);
-        }
-      });
-    };
-
-    blink.set(withDelay(hold, withTiming(1, { duration: wake, easing: DECEL })));
-    rise.set(
-      withDelay(
-        hold,
-        withTiming(1, { duration: wake, easing: DECEL }, (done) => {
-          if (done) scheduleOnRN(awake);
-        }),
-      ),
-    );
+    clock.set(0);
+    clock.set(withTiming(POKE.total, { duration: POKE.total, easing: Easing.linear }));
+    // Re-read the target just before take-off, in case Home's layout settled late (safe-area insets).
+    at(exitAt - 120, remeasureHeaderMark);
+    at(exitAt, () => {
+      setLeaving(true);
+      if (chooseLaunchExit(onHomeRef.current, getHeaderMarkRect()) === 'glide') {
+        // Timed by the UI-thread clock too: if frames dropped, the tile lands later and the hand-off waits.
+        const read = () => clock.value;
+        waitForClock(read, LAUNCH_TIMING.landAt, LAUNCH_TIMING.landAt - exitAt, revealHeaderMark, at);
+        waitForClock(read, LAUNCH_TIMING.total, LAUNCH_TIMING.total - exitAt, finish, at);
+      } else {
+        fade.set(withTiming(1, { duration: LAUNCH_TIMING.fade, easing: STANDARD }));
+        at(LAUNCH_TIMING.fade, finish);
+      }
+    });
     return cleanup;
     // Shared values are stable for the component's life; listing them would restart the timeline under
     // test mocks that recreate them on every render.
@@ -170,36 +135,123 @@ export const useLaunchAnimation = ({ play, onFinish, onHome = true }: LaunchAnim
     timers.current.push(setTimeout(finish, LAUNCH_TIMING.skipFade));
   };
 
-  const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
-  const bgStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(flight.value, BG_FADE_RANGE, [1, 0], 'clamp') * (1 - fade.value),
-  }));
+  // Reduce Motion: the cat awake and still, no poke.
+  const still = play && reduceMotion;
+  const frame = useDerivedValue(() => (still ? STILL_FRAME : pokeFrame(clock.value)));
+  const rise = useDerivedValue(() => frame.value.rise);
+  const blink = useDerivedValue(() => frame.value.eyes);
+  const check = useDerivedValue(() => frame.value.check);
+  const pawLifted = useDerivedValue((): number => (frame.value.pawLifted ? 1 : 0));
+  const pawTuck = useDerivedValue(() => frame.value.tuck);
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const px = cx;
+  const py = cy + POKE.pointY;
+
+  const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value * (1 - fade.value) }));
   const tileStyle = useAnimatedStyle(() => {
+    const f = frame.value;
     const q = fade.value;
-    if (q > 0) {
-      return { opacity: 1 - Math.min(1, q * 1.4), transform: [{ translateY: -12 * q }, { scale: 1 - 0.04 * q }] };
-    }
-    const p = flight.value;
+    if (q > 0) return { transform: [{ translateY: f.ty - 12 * q }, { scale: f.k * (1 - 0.04 * q) }] };
+    const p = f.glide;
     const t = target.value;
-    if (t.width <= 0) return { opacity: 1 - p, transform: [{ scale: pop.value }] }; // not measured: fade in place
-    const dx = t.x + t.width / 2 - width / 2;
-    const dy = t.y + t.height / 2 - height / 2;
-    const s = 1 + (t.width / LAUNCH_TILE_SIZE - 1) * p;
-    return { transform: [{ translateX: dx * p }, { translateY: dy * p }, { scale: s * pop.value }] };
+    if (t.width <= 0) return { opacity: 1 - p, transform: [{ translateY: f.ty }, { scale: f.k }] }; // not measured
+    const dx = t.x + t.width / 2 - cx;
+    const dy = t.y + t.height / 2 - cy;
+    const s = f.k + (t.width / LAUNCH_TILE_SIZE - f.k) * p;
+    return { transform: [{ translateX: dx * p }, { translateY: f.ty + (dy - f.ty) * p }, { scale: s }] };
   });
+  const pawStyle = useAnimatedStyle(() => {
+    const { paw } = frame.value;
+    const r = paw.r / PAW_BASE;
+    return {
+      opacity: paw.r > 0 ? 1 : 0,
+      transform: [
+        { translateX: paw.x },
+        { translateY: paw.y },
+        { rotate: `${paw.rot + 90}deg` },
+        { scaleX: r * paw.sx },
+        { scaleY: r * paw.sy },
+      ],
+    };
+  });
+  const shadowStyle = useAnimatedStyle(() => {
+    const { paw } = frame.value;
+    const r = paw.r / PAW_BASE;
+    return {
+      opacity: 0.18 * paw.near,
+      transform: [
+        { translateX: paw.x + paw.r * 0.08 },
+        { translateY: paw.y + paw.r * 0.14 + (1 - paw.contact) * 6 * paw.near },
+        { scaleX: r * (1.02 + 0.06 * (1 - paw.contact)) },
+        { scaleY: r * 0.94 },
+      ],
+    };
+  });
+  const ringProps = useAnimatedProps(() => {
+    const { ring } = frame.value;
+    return { r: ring.r, strokeWidth: ring.width, opacity: ring.o };
+  });
+  const glowProps = useAnimatedProps(() => {
+    const { glow } = frame.value;
+    return { r: glow.r, opacity: glow.o };
+  });
+  const nameStyle = useAnimatedStyle(() => ({
+    opacity: frame.value.nameOpacity,
+    transform: [{ translateY: frame.value.nameLift }],
+  }));
+  const letter = (i: number) => {
+    'worklet';
+    const l = frame.value.letters[i];
+    return { opacity: l.o, transform: [{ translateY: l.dy }, { scale: l.s }] };
+  };
+  const letterStyles = [
+    useAnimatedStyle(() => letter(0)),
+    useAnimatedStyle(() => letter(1)),
+    useAnimatedStyle(() => letter(2)),
+    useAnimatedStyle(() => letter(3)),
+    useAnimatedStyle(() => letter(4)),
+  ];
+
+  // Home opens from the poke point: clear inside, feathered out to the radius, the splash beyond it.
+  const rr = useDerivedValue(() => revealRadius(clock.value));
+  const outsideProps = useAnimatedProps(() => ({ d: screenPath(width, height, px, py, rr.value) }));
+  const featherAt = (i: number) => {
+    'worklet';
+    const step = (1 - POKE.revealFeather) / FEATHER_STEPS;
+    return { d: ringPath(px, py, rr.value * (POKE.revealFeather + step * i), rr.value * (POKE.revealFeather + step * (i + 1))) };
+  };
+  const featherProps = [
+    useAnimatedProps(() => featherAt(0)),
+    useAnimatedProps(() => featherAt(1)),
+    useAnimatedProps(() => featherAt(2)),
+    useAnimatedProps(() => featherAt(3)),
+  ];
 
   return {
     splashBg,
     dark,
     width,
     height,
+    pointX: px,
+    pointY: py,
     passThrough: leaving || (play && reduceMotion),
     skip,
     rise,
     blink,
     check,
+    pawLifted,
+    pawTuck,
     overlayStyle,
-    bgStyle,
     tileStyle,
+    pawStyle,
+    shadowStyle,
+    ringProps,
+    glowProps,
+    nameStyle,
+    letterStyles,
+    outsideProps,
+    featherProps,
   };
 };

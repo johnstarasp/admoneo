@@ -36,6 +36,10 @@ type ManualNotesListProps = {
   onShowNoteActions: (note: Note) => void;
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
+  /** Selection mode, and the selected note ids. */
+  selecting: boolean;
+  selected: ReadonlySet<string>;
+  onToggleSelect: (id: string) => void;
 };
 
 /**
@@ -60,6 +64,9 @@ export const ManualNotesList = ({
   onShowNoteActions,
   noteActions,
   swipeGroup,
+  selecting,
+  selected,
+  onToggleSelect,
 }: ManualNotesListProps) => {
   const t = useT();
   const byId = new Map(categories.map((c) => [c.id, c]));
@@ -81,6 +88,9 @@ export const ManualNotesList = ({
         onShowActions={onShowNoteActions}
         noteActions={noteActions}
         swipeGroup={swipeGroup}
+        selecting={selecting}
+        selected={selected.has(item.note.id)}
+        onToggleSelect={onToggleSelect}
         onMoveStep={onMoveStep}
       />
     );
@@ -98,6 +108,7 @@ export const ManualNotesList = ({
       keyExtractor={notesKeyOf}
       onReorder={onReorder}
       dragEnabled={canDrag}
+      extraData={selected}
       panGesture={dragPan}
       ListHeaderComponent={header}
       ListEmptyComponent={empty ?? undefined}

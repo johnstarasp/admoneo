@@ -1,0 +1,59 @@
+appId: com.johnstarasp.reminderapp
+name: Home multi-select - Select, pick two, Done then Undo, Delete with confirm
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow: sub/allow-prompts.yaml
+- extendedWaitUntil:
+    visible: "Reminders"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "No thanks"
+    optional: true
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Sel one", CHIP: "In 30 min", MODE: "Notification", REPEAT: "Never" }
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Sel two", CHIP: "In 1 h", MODE: "Notification", REPEAT: "Never" }
+- runFlow:
+    file: sub/add-reminder.yaml
+    env: { TITLE: "Sel three", CHIP: "In 1 h", MODE: "Notification", REPEAT: "Never" }
+- waitForAnimationToEnd
+- tapOn: "Select"
+- extendedWaitUntil:
+    visible: "0 selected"
+    timeout: 5000
+- tapOn: "Sel two.*"
+- tapOn: "Sel three.*"
+- assertVisible: "2 selected"
+- takeScreenshot: 20a-home-two-selected
+- tapOn:
+    id: "selection-bar-done"
+- extendedWaitUntil:
+    visible: "2 marked done"
+    timeout: 5000
+- takeScreenshot: 20b-home-done-undo-bar
+- tapOn:
+    id: "undo-bar-undo"
+- extendedWaitUntil:
+    notVisible: "2 marked done"
+    timeout: 5000
+- assertNotVisible: "Sel two.*Completed.*"
+# Delete two with the confirm
+- tapOn: "Select"
+- tapOn: "Sel two.*"
+- tapOn: "Sel three.*"
+- tapOn:
+    id: "selection-bar-delete"
+- runFlow: sub/confirm-alert-delete.yaml
+- extendedWaitUntil:
+    notVisible: "Sel two.*"
+    timeout: 5000
+- assertNotVisible: "Sel three.*"
+- assertVisible: ".*Sel one.*"
+- takeScreenshot: 20c-home-after-delete

@@ -17,6 +17,7 @@ import type { useCheckDraw } from '@/components/delight/use-check-draw';
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
+import { SelectionCheckbox } from '@/features/shared/selection/SelectionCheckbox';
 import { useT } from '@/i18n';
 import { space, useTheme } from '@/theme';
 import { scaledSize, useTextScale } from '@/theme/useTextScale';
@@ -61,6 +62,10 @@ type ReminderRowProps = {
   onSwipeOpen: (direction: SwipeDirection) => void;
   onSwipeClose: () => void;
   onSwipeWillOpen: (direction: SwipeDirection) => void;
+  /** Selection mode: no swipes, a checkbox instead of the Done circle, and a tap (onOpen) toggles. */
+  selecting: boolean;
+  selected: boolean;
+  onLongPress: () => void;
 };
 
 /** One reminder card: checkbox, title, meta and alert badges, inside a swipeable. */
@@ -91,6 +96,9 @@ export const ReminderRow = ({
   onSwipeOpen,
   onSwipeClose,
   onSwipeWillOpen,
+  selecting,
+  selected,
+  onLongPress,
 }: ReminderRowProps) => {
   const t = useT();
   const { colors, shadows } = useTheme();
@@ -138,14 +146,17 @@ export const ReminderRow = ({
     <Animated.View style={[styles.card, { backgroundColor: colors.card }, shadows.card, !isLast && styles.gap, rowStyle]}>
       <ReanimatedSwipeable
         ref={swipeRef}
+        enabled={!selecting}
         friction={1.6}
         leftThreshold={ACTION_WIDTH * 0.8}
         rightThreshold={ACTION_WIDTH * 0.6}
         overshootLeft={false}
         overshootRight={false}
         containerStyle={[styles.container, { backgroundColor: colors.card }]}
-        renderLeftActions={isDone ? undefined : () => <SwipeAction icon="check" label={t('actions.done')} bg="done" />}
-        renderRightActions={() => (
+        renderLeftActions={
+          isDone || selecting ? undefined : () => <SwipeAction icon="check" label={t('actions.done')} bg="done" />
+        }
+        renderRightActions={selecting ? undefined : () => (
           <View
             style={styles.actions}
             testID="reminder-row-actions"
@@ -174,6 +185,15 @@ export const ReminderRow = ({
         onSwipeableClose={onSwipeClose}
         onSwipeableWillOpen={onSwipeWillOpen}>
         <View style={[styles.row, { backgroundColor: colors.card }]}>
+          {selecting ? (
+            <Pressable
+              onPress={onOpen}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.checkHit, isLarge && { width: checkSize + space.lg }]}>
+              <SelectionCheckbox checked={selected} />
+            </Pressable>
+          ) : (
           <Pressable
             onPress={onCheck}
             disabled={isDone}
@@ -207,12 +227,16 @@ export const ReminderRow = ({
               ) : null}
             </Animated.View>
           </Pressable>
+          )}
           <Pressable
             onPress={onOpen}
+            onLongPress={onLongPress}
             accessibilityLabel={a11yLabel}
-            accessibilityHint={t('a11y.openReminder')}
-            accessibilityActions={accessibilityActions}
-            onAccessibilityAction={onAccessibilityAction}
+            accessibilityRole={selecting ? 'checkbox' : 'button'}
+            accessibilityState={selecting ? { checked: selected } : undefined}
+            accessibilityHint={selecting ? undefined : t('a11y.openReminder')}
+            accessibilityActions={selecting ? undefined : accessibilityActions}
+            onAccessibilityAction={selecting ? undefined : onAccessibilityAction}
             style={styles.main}>
             <View testID="reminder-row-text" style={styles.text}>
               {/* Done: muted + struck through. A muted colour, not opacity, so the text keeps its contrast. */}

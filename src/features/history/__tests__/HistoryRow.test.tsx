@@ -22,7 +22,7 @@ const item: HomeItem = {
   occurrence: makeOccurrence({ scheduledAt: AT, fireAt: AT, status: 'missed' }),
 };
 const wrap = (node: ReactNode) => <ThemeProvider preference="light">{node}</ThemeProvider>;
-const renderRow = () => render(wrap(<HistoryRow item={item} isFirst isLast onPress={jest.fn()} />));
+const renderRow = () => render(wrap(<HistoryRow item={item} isFirst isLast selecting={false} selected={false} onPress={jest.fn()} onLongPress={jest.fn()} />));
 
 describe('HistoryRow', () => {
   beforeAll(() => initI18n('en'));
@@ -58,7 +58,7 @@ describe('HistoryRow', () => {
       reminder: makeReminder({ title: 'Water the plants' }),
       occurrence: makeOccurrence({ scheduledAt: SLOT, fireAt: SLOT, status: 'skipped', completedAt: SKIPPED_ON }),
     };
-    const renderEarly = () => render(wrap(<HistoryRow item={early} isFirst isLast onPress={jest.fn()} />));
+    const renderEarly = () => render(wrap(<HistoryRow item={early} isFirst isLast selecting={false} selected={false} onPress={jest.fn()} onLongPress={jest.fn()} />));
 
     it('EN: shows the slot day beside the time', async () => {
       await renderEarly();
@@ -86,5 +86,14 @@ describe('HistoryRow', () => {
       await renderRow();
       expect(screen.queryByText(/Dec/)).toBeNull();
     });
+  });
+});
+
+describe('HistoryRow while selecting', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('is a checkbox with its checked state', async () => {
+    await render(wrap(<HistoryRow item={item} isFirst isLast selecting selected onPress={jest.fn()} onLongPress={jest.fn()} />));
+    expect(screen.getByRole('checkbox')).toBeChecked();
   });
 });

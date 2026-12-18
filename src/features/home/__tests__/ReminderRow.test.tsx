@@ -240,3 +240,27 @@ describe('ReminderRow', () => {
     });
   });
 });
+
+describe('ReminderRow while selecting', () => {
+  beforeAll(() => initI18n('en'));
+
+  it('is a checkbox, a tap selects instead of opening, and the swipe actions are gone', async () => {
+    jest.useFakeTimers();
+    const h = handlers();
+    const onLongPress = jest.fn();
+    await render(
+      wrap(
+        <ReminderRow item={makeItem()} isOverdue={false} showDay={false} isLast selecting selected onLongPress={onLongPress} {...h} />,
+      ),
+    );
+    const row = screen.getByRole('checkbox', { name: /Pick up package/ });
+    expect(row).toBeChecked();
+    await fireEvent.press(row);
+    expect(h.onPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('reminder-row-actions', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(screen.getByTestId('swipe-right'));
+    await act(async () => jest.advanceTimersByTime(COMPLETE_COMMIT_MS));
+    expect(h.onDone).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+});

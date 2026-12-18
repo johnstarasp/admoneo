@@ -77,9 +77,14 @@ function firstUnsettledAfter(r: Reminder, after: number, taken: Set<number>): nu
  * The single rule that keeps exactly one pending row per active reminder.
  * Idempotent: reconciling the result again yields no upserts.
  *
- * Only live rows (deletedAt === null) count: tombstones never advance the repeat cursor, so a
- * schedule edit that soft-deletes future rows re-plans from the last live row. When a time to
- * create matches a tombstone's id, that row is resurrected (same id, reset to pending).
+ * Pending tombstones (left by edits, Stop repeating and Delete reminder) don't count: they never
+ * advance the repeat cursor, so a schedule edit that soft-deletes future rows re-plans from the last
+ * live row. When a time to create matches such a tombstone's id, that row is resurrected (same id,
+ * reset to pending).
+ *
+ * A tombstone that is not pending (an entry deleted from History) is a settled slot: it is taken
+ * and advances the cursor like a live row, so it is never re-created. A one-time reminder whose own
+ * row is such a tombstone gets no new row and becomes completed (row done) or stopped.
  *
  * A never-snoozed pending repeat row that is off the schedule is tombstoned and replaced by the
  * on-schedule slot when its own time is still ahead (an edit that left it behind), or — for a row
@@ -99,6 +104,9 @@ export function reconcileReminder(
   if (r.deletedAt !== null || r.status !== 'active') return { upserts: [], reminder: r };
 
   const own = existing.filter((o) => o.reminderId === r.id && o.deletedAt === null);
+  const settledTombstones = existing.filter(
+    (o) => o.reminderId === r.id && o.deletedAt !== null && o.status !== 'pending',
+  );
   const zone = currentTimeZone();
 
   if (r.schedule.type === 'once') {
@@ -109,6 +117,11 @@ export function reconcileReminder(
       .filter((o) => o.id !== id && o.status === 'pending')
       .map((o) => ({ ...o, deletedAt: now, updatedAt: now }));
     const found = own.find((o) => o.id === id);
+    const settled = settledTombstones.find((o) => o.id === id);
+    if (!found && settled) {
+      const status = settled.status === 'done' ? 'completed' : 'stopped';
+      return { upserts: leftovers, reminder: { ...r, status, updatedAt: now } };
+    }
     if (!found) return { upserts: [...leftovers, newOccurrence(r.id, r.schedule.dueAt, now, zone)], reminder: r };
     if (found.status === 'done') {
       return { upserts: leftovers, reminder: { ...r, status: 'completed', updatedAt: now } };
@@ -136,11 +149,13 @@ export function reconcileReminder(
   // Rows settled ahead of time (done/skipped for a future slot) must not advance the cursor,
   // or the slots between now and them would never be created.
   // A row from another zone counts by its slot or its own time, whichever is later and due.
+  const settledSlots = settledTombstones.map((o) => localSlotOf(schedule, o.scheduledAt, o.plannedTz, zone) ?? o.scheduledAt);
   const cursor = live
     .flatMap((o) => [o.scheduledAt, slot(o)])
+    .concat(settledSlots)
     .filter((t) => t <= now)
     .reduce((max, t) => Math.max(max, t), startsAt - 1);
-  const taken = new Set(live.map(slot));
+  const taken = new Set([...live.map(slot), ...settledSlots]);
 
   const created = dueTimes(r, cursor, now, MAX_BACKFILL_PERIODS)
     .filter((t) => !taken.has(t))

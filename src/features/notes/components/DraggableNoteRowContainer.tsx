@@ -27,6 +27,9 @@ type DraggableNoteRowContainerProps = {
   noteActions: NoteActionHandlers;
   swipeGroup: SwipeGroup;
   onMoveStep: (section: NoteSection, id: string, step: -1 | 1) => void;
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
 };
 
 /** A note row inside a reorderable list: its handle starts the drag (only when dragging is on). */
@@ -59,7 +62,10 @@ const sameRow = (a: DraggableNoteRowContainerProps, b: DraggableNoteRowContainer
   a.onShowActions === b.onShowActions &&
   a.noteActions === b.noteActions &&
   a.swipeGroup === b.swipeGroup &&
-  a.onMoveStep === b.onMoveStep;
+  a.onMoveStep === b.onMoveStep &&
+  a.selecting === b.selecting &&
+  a.selected === b.selected &&
+  a.onToggleSelect === b.onToggleSelect;
 
 export const DraggableNoteRowContainer = memo(DraggableNoteRow, sameRow);
 DraggableNoteRowContainer.displayName = 'DraggableNoteRowContainer';

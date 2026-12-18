@@ -10,6 +10,7 @@ import { useTextScale } from '@/theme/useTextScale';
 import { emptyTexts } from './empty-texts';
 import { flattenHistory } from './history-list';
 import { HistoryScreen } from './HistoryScreen';
+import { useHistorySelection } from './use-history-selection';
 import { useHistoryViewModel } from './use-history-view-model';
 
 /** History's behaviour: the view model, search submit / blur, the empty-state texts and its illustration's float. */
@@ -32,6 +33,7 @@ export const HistoryScreenContainer = () => {
   const { isEnlarged } = useTextScale();
   const searchPlaceholder = t(isEnlarged ? 'history.searchPlaceholderShort' : 'history.searchPlaceholder');
   const data = useMemo(() => flattenHistory(vm.days), [vm.days]);
+  const selection = useHistorySelection(vm.days, vm.now);
   const empty = vm.isEmpty ? emptyTexts(vm.filter, vm.query.trim().length > 0, t) : null;
   // The empty state's illustration floats only while History is the screen in front.
   const isFocused = useIsFocused();
@@ -51,6 +53,7 @@ export const HistoryScreenContainer = () => {
       onSearchButtonPress={onSearchButtonPress}
       onClearSearch={onClearSearch}
       onChangeFilter={vm.setFilter}
+      selection={selection}
     />
   );
 };

@@ -10,6 +10,7 @@ import { useT } from '@/i18n';
 import { flattenHome } from './home-list';
 import { HomeScreen } from './HomeScreen';
 import { useAllClearCelebration } from './use-all-clear-celebration';
+import { useHomeSelection } from './use-home-selection';
 import { useHomeViewModel, type HomeActionSource } from './use-home-view-model';
 
 /**
@@ -55,7 +56,15 @@ export const HomeScreenContainer = () => {
     [onDelete, onSkip, onDeleteReminder, t],
   );
 
-  const data = useMemo(() => flattenHome(vm.sections, vm.now), [vm.sections, vm.now]);
+  const listed = useMemo(
+    () => [...(vm.nextUp ? [vm.nextUp] : []), ...vm.sections.flatMap((s) => s.items)],
+    [vm.nextUp, vm.sections],
+  );
+  const selection = useHomeSelection(listed, noteDone);
+  const data = useMemo(
+    () => flattenHome(vm.sections, vm.now, selection.selecting ? vm.nextUp : null),
+    [vm.sections, vm.now, vm.nextUp, selection.selecting],
+  );
 
   return (
     <HomeScreen
@@ -75,6 +84,7 @@ export const HomeScreenContainer = () => {
       onDelete={remove}
       celebrationKey={celebrationKey}
       emptyIllustrationStyle={emptyIllustrationStyle}
+      selection={selection}
     />
   );
 };

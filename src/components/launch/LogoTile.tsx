@@ -24,6 +24,7 @@ import {
   PAW,
   PAWS,
   PUPIL,
+  RIGHT_PAW_PIVOT,
   RISE_SHARE,
   TICK_PIVOT,
   TILE,
@@ -40,6 +41,10 @@ type Props = {
   blink?: SharedValue<number>;
   /** Tick scale in the checked box (0 = empty, as in the splash). Omit for a ticked box. */
   check?: SharedValue<number>;
+  /** The right card paw is off the card (1) while the big paw is out. Omit for a paw on the card. */
+  pawLifted?: SharedValue<number>;
+  /** The right card paw's settle after it comes back: x scale (y by its inverse). */
+  pawTuck?: SharedValue<number>;
   /** Unique per mounted instance: SVG ids can collide across instances. */
   idPrefix: string;
   style?: StyleProp<ViewStyle>;
@@ -52,7 +57,7 @@ const VIEW_BOX = `0 0 ${TILE} ${TILE}`;
  * assets/brand/logo-mark.svg and the splash image. The head, the eyes and the tick are separate layers so the launch
  * animation can raise the head, blink and pop the tick.
  */
-export const LogoTile = memo(({ size, dark = false, rise, blink, check, idPrefix, style }: Props) => {
+export const LogoTile = memo(({ size, dark = false, rise, blink, check, pawLifted, pawTuck, idPrefix, style }: Props) => {
   const ink = dark ? brand.darkInk : brand.ink;
   const headStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (1 - (rise ? rise.value : 1)) * RISE_SHARE * size }],
@@ -61,6 +66,13 @@ export const LogoTile = memo(({ size, dark = false, rise, blink, check, idPrefix
     transform: [{ translateY: (1 - (rise ? rise.value : 1)) * RISE_SHARE * size }, { scaleY: blink ? blink.value : 1 }],
   }));
   const tickStyle = useAnimatedStyle(() => ({ transform: [{ scale: check ? check.value : 1 }] }));
+  const pawStyle = useAnimatedStyle(() => {
+    const tuck = pawTuck ? pawTuck.value : 1;
+    return { opacity: pawLifted && pawLifted.value > 0 ? 0 : 1, transform: [{ scaleX: tuck }, { scaleY: 1 / tuck }] };
+  });
+  // The right card paw gets its own layer only when the launch moves it.
+  const movingPaw = pawLifted !== undefined || pawTuck !== undefined;
+  const cardPaws = movingPaw ? PAWS.slice(0, 1) : PAWS;
   const clip = `${idPrefix}Tile`;
   return (
     <View style={[{ width: size, height: size }, style]}>
@@ -108,7 +120,7 @@ export const LogoTile = memo(({ size, dark = false, rise, blink, check, idPrefix
               rx={MARK_CARD.r}
               fill={dark ? brand.darkCard : brand.peri}
             />
-            {PAWS.map((p) => (
+            {cardPaws.map((p) => (
               <Ellipse key={p.cx} cx={p.cx} cy={p.cy} rx={PAW.rx} ry={PAW.ry} fill={ink} />
             ))}
             <Rect
@@ -130,6 +142,15 @@ export const LogoTile = memo(({ size, dark = false, rise, blink, check, idPrefix
           </G>
         </G>
       </Svg>
+      {movingPaw ? (
+        <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: RIGHT_PAW_PIVOT }, pawStyle]}>
+          <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
+            <G transform={MARK_PLACE}>
+              <Ellipse cx={PAWS[1].cx} cy={PAWS[1].cy} rx={PAW.rx} ry={PAW.ry} fill={ink} />
+            </G>
+          </Svg>
+        </Animated.View>
+      ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: TICK_PIVOT }, tickStyle]}>
         <Svg width="100%" height="100%" viewBox={VIEW_BOX}>
           <G transform={MARK_PLACE}>

@@ -26,7 +26,7 @@ jest.mock('../components/NoteRow', () => ({
 
 const wrap = (node: ReactNode) => <ThemeProvider preference="light">{node}</ThemeProvider>;
 const onOpen = jest.fn();
-const noteActions = { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn() };
+const noteActions = { onTogglePin: jest.fn(), onMakeReminder: jest.fn(), onToggleArchive: jest.fn(), onDelete: jest.fn(), onSelect: jest.fn() };
 const swipeGroup = { willOpen: jest.fn(), closed: jest.fn(), closeOpen: jest.fn() };
 const onMoveStep = jest.fn();
 const onShowActions = jest.fn();

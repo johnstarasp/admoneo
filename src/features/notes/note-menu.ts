@@ -11,9 +11,11 @@ export type NoteActionHandlers = {
   onMakeReminder: (note: Note) => void;
   onToggleArchive: (note: Note) => void;
   onDelete: (note: Note) => void;
+  /** Starts multi-select with this note selected. */
+  onSelect: (note: Note) => void;
 };
 
-export type NoteMenuActionKey = 'pin' | 'unpin' | 'makeReminder' | 'archive' | 'unarchive' | 'delete';
+export type NoteMenuActionKey = 'select' | 'pin' | 'unpin' | 'makeReminder' | 'archive' | 'unarchive' | 'delete';
 export type NoteMenuAction = {
   key: NoteMenuActionKey;
   label: string;
@@ -23,6 +25,7 @@ export type NoteMenuAction = {
 };
 
 const LABEL_KEYS: Record<NoteMenuActionKey, string> = {
+  select: 'selection.select',
   pin: 'notes.pin',
   unpin: 'notes.unpin',
   makeReminder: 'notes.makeReminder',
@@ -32,11 +35,12 @@ const LABEL_KEYS: Record<NoteMenuActionKey, string> = {
 };
 
 /**
- * A note's actions, in the actions sheet's order: Pin / Unpin, Make reminder, Archive, Delete. An archived note can be
+ * A note's actions, in the actions sheet's order: Select, Pin / Unpin, Make reminder, Archive, Delete. An archived note can be
  * neither pinned nor given a reminder: Unarchive, Delete.
  */
 export const noteMenuActions = (note: Note, t: TFunction, handlers: NoteActionHandlers): NoteMenuAction[] => {
   const run: Record<NoteMenuActionKey, () => void> = {
+    select: () => handlers.onSelect(note),
     pin: () => handlers.onTogglePin(note),
     unpin: () => handlers.onTogglePin(note),
     makeReminder: () => handlers.onMakeReminder(note),
@@ -45,8 +49,8 @@ export const noteMenuActions = (note: Note, t: TFunction, handlers: NoteActionHa
     delete: () => handlers.onDelete(note),
   };
   const keys: NoteMenuActionKey[] = note.archived
-    ? ['unarchive', 'delete']
-    : [note.pinned ? 'unpin' : 'pin', 'makeReminder', 'archive', 'delete'];
+    ? ['select', 'unarchive', 'delete']
+    : ['select', note.pinned ? 'unpin' : 'pin', 'makeReminder', 'archive', 'delete'];
   return keys.map((key) => ({
     key,
     label: t(LABEL_KEYS[key]),

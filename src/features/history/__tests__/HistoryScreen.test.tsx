@@ -1,19 +1,30 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Keyboard, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { HomeItem } from '@/domain/home';
+import { getUndo, undoCurrent } from '@/features/shared/selection/undo-store';
 import { initI18n } from '@/i18n';
+import { pressPromptButton, shownPrompt } from '@test/support/prompts';
 import { getColors, ThemeProvider, type ThemePreference } from '@/theme';
 import { makeOccurrence, makeReminder } from '@test/support/fixtures';
 
 import { HistoryScreenContainer as HistoryScreen } from '../HistoryScreenContainer';
 
 const mockLoad = jest.fn<Promise<HomeItem[]>, []>();
-const mockServices = { service: { loadHistoryItems: () => mockLoad() }, scheduler: {} };
+const mockSnapshot = { reminders: [], occurrences: [] };
+const mockBulk = {
+  markDoneMany: jest.fn(async (_ids: readonly string[]) => mockSnapshot),
+  restore: jest.fn(async () => undefined),
+  deleteHistoryEntries: jest.fn(async (_ids: readonly string[]) => undefined),
+};
+const mockServices = { service: { loadHistoryItems: () => mockLoad(), ...mockBulk }, scheduler: {} };
 jest.mock('@/services/app-services', () => ({ useServices: () => mockServices }));
 type ScreenOptions = {
+  title?: string;
+  headerLeft?: () => React.ReactNode;
+  headerRight?: () => React.ReactNode;
   headerSearchBarOptions?: {
     placeholder?: string;
     barTintColor?: string;
@@ -24,16 +35,21 @@ type ScreenOptions = {
   };
 };
 let mockScreenOptions: ScreenOptions | undefined;
-jest.mock('expo-router', () => ({
-  useIsFocused: () => true,
-  router: { push: jest.fn() },
-  Stack: {
-    Screen: ({ options }: { options: ScreenOptions }) => {
-      mockScreenOptions = options;
-      return null;
+jest.mock('expo-router', () => {
+  const { Fragment, createElement } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useIsFocused: () => true,
+    useFocusEffect: jest.fn(),
+    router: { push: jest.fn() },
+    Stack: {
+      // Draws the header buttons in place, so tests can press them.
+      Screen: ({ options }: { options: ScreenOptions }) => {
+        mockScreenOptions = options;
+        return createElement(Fragment, null, options.headerLeft?.(), options.headerRight?.());
+      },
     },
-  },
-}));
+  };
+});
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -176,5 +192,93 @@ describe('HistoryScreen', () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  describe('selection', () => {
+    const done: HomeItem = {
+      reminder: makeReminder({ id: 'w', title: 'Water' }),
+      occurrence: makeOccurrence({ id: 'w@1', reminderId: 'w', scheduledAt: NOW - 1000, fireAt: NOW - 1000, status: 'done', completedAt: NOW - 1000 }),
+    };
+    const load = async () => {
+      mockLoad.mockResolvedValue([missed, done]);
+      await renderScreen();
+      await screen.findByText('Pills');
+    };
+    afterEach(() => undoCurrent());
+
+    it('long press enters selection with that row selected; taps toggle and never open', async () => {
+      await load();
+      await fireEvent(screen.getByText('Pills'), 'longPress');
+      expect(mockScreenOptions?.title).toBe('1 selected');
+      expect(screen.getByRole('checkbox', { name: /Pills/ })).toBeChecked();
+      await fireEvent.press(screen.getByText('Water'));
+      expect(mockScreenOptions?.title).toBe('2 selected');
+      expect(router.push).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByText('Pills'));
+      expect(mockScreenOptions?.title).toBe('1 selected');
+    });
+
+    it('Select starts it, Cancel ends it', async () => {
+      await load();
+      await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+      expect(mockScreenOptions?.title).toBe('0 selected');
+      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      expect(mockScreenOptions?.title).toBe('History');
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it("a day's Select all selects that day's rows", async () => {
+      await load();
+      await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Select all, Today' }));
+      expect(mockScreenOptions?.title).toBe('2 selected');
+    });
+
+    it('Mark done shows only when a missed entry is selected', async () => {
+      await load();
+      await fireEvent(screen.getByText('Water'), 'longPress');
+      expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+      await fireEvent.press(screen.getByText('Pills'));
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark done' }));
+      await waitFor(() => expect(mockBulk.markDoneMany).toHaveBeenCalledWith(['p@1']));
+      expect(await screen.findByText('1 marked done')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(mockBulk.restore).toHaveBeenCalledWith(mockSnapshot));
+    });
+
+    it('a failed Mark done is reported, not thrown, and shows no Undo bar', async () => {
+      const { telemetry } = jest.requireActual<typeof import('@/services/telemetry')>('@/services/telemetry');
+      const report = jest.spyOn(telemetry, 'captureException').mockImplementation(() => undefined);
+      mockBulk.markDoneMany.mockRejectedValueOnce(new Error('db busy'));
+      await load();
+      await fireEvent(screen.getByText('Pills'), 'longPress');
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark done' }));
+      await waitFor(() => expect(report).toHaveBeenCalled());
+      expect(getUndo()).toBeNull();
+    });
+
+    it('Delete confirms, hides the rows, and Undo brings them back without deleting', async () => {
+      await load();
+      await fireEvent(screen.getByText('Pills'), 'longPress');
+      await fireEvent.press(screen.getByText('Water'));
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete from History' }));
+      expect(shownPrompt()?.title).toBe('Delete 2 entries from History?');
+      await pressPromptButton('Delete');
+      expect(screen.queryByText('Pills')).toBeNull();
+      expect(screen.queryByText('Water')).toBeNull();
+      expect(getUndo()?.message).toBe('2 deleted');
+      await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Pills')).toBeOnTheScreen();
+      expect(mockBulk.deleteHistoryEntries).not.toHaveBeenCalled();
+    });
+
+    it('a confirmed delete commits when the Undo bar goes', async () => {
+      await load();
+      await fireEvent(screen.getByText('Pills'), 'longPress');
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete from History' }));
+      await pressPromptButton('Delete');
+      await act(async () => getUndo()?.commit());
+      expect(mockBulk.deleteHistoryEntries).toHaveBeenCalledWith(['p@1']);
+    });
   });
 });

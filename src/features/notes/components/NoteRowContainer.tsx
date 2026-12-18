@@ -32,6 +32,10 @@ export type NoteRowContainerProps = {
   isFirst?: boolean;
   isLast?: boolean;
   onMoveStep?: (section: NoteSection, id: string, step: -1 | 1) => void;
+  /** Selection mode: tap and long press call onToggleSelect instead of opening the note or its sheet. */
+  selecting?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
 };
 
 /** Turns a note into its row's texts, category look, swipe, long press and accessibility actions. Draws NoteRow. */
@@ -48,6 +52,9 @@ const NoteRowContainerView = ({
   isFirst,
   isLast,
   onMoveStep,
+  selecting = false,
+  selected = false,
+  onToggleSelect,
 }: NoteRowContainerProps) => {
   const t = useT();
   const swipeRef = useRef<SwipeableMethods>(null);
@@ -89,6 +96,7 @@ const NoteRowContainerView = ({
 
   const menuActions = useMemo(() => noteMenuActions(note, t, noteActions), [note, t, noteActions]);
   const showActions = useCallback(() => onShowActions(note), [onShowActions, note]);
+  const toggle = useCallback(() => onToggleSelect?.(note.id), [onToggleSelect, note.id]);
 
   const canMove = section !== undefined && onMoveStep !== undefined;
   const accessibilityActions = useMemo(() => {
@@ -147,9 +155,9 @@ const NoteRowContainerView = ({
       a11yLabel={a11yLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
-      onPress={open}
+      onPress={selecting ? toggle : open}
       onPressIn={swipeGroup.closeOpen}
-      onLongPress={showActions}
+      onLongPress={selecting ? toggle : showActions}
       dragHold={dragHold}
       actionsOpen={openSide?.id === note.id && openSide.side === SwipeDirection.LEFT}
       pinOpen={openSide?.id === note.id && openSide.side === SwipeDirection.RIGHT}
@@ -162,6 +170,8 @@ const NoteRowContainerView = ({
       onSwipeOpen={onSwipeOpen}
       onSwipeClose={onSwipeClose}
       onSwipeWillOpen={onSwipeWillOpen}
+      selecting={selecting}
+      selected={selected}
     />
   );
 };
@@ -185,7 +195,10 @@ const sameRow = (a: NoteRowContainerProps, b: NoteRowContainerProps): boolean =>
   a.section === b.section &&
   a.isFirst === b.isFirst &&
   a.isLast === b.isLast &&
-  a.onMoveStep === b.onMoveStep;
+  a.onMoveStep === b.onMoveStep &&
+  a.selecting === b.selecting &&
+  a.selected === b.selected &&
+  a.onToggleSelect === b.onToggleSelect;
 
 export const NoteRowContainer = memo(NoteRowContainerView, sameRow);
 NoteRowContainer.displayName = 'NoteRowContainer';

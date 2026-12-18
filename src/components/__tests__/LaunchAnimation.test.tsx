@@ -160,3 +160,20 @@ describe('LaunchAnimation when not opening on Home', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('LaunchAnimation: the poke', () => {
+  beforeEach(() => {
+    mockReduceMotion = false;
+    resetLaunchStore();
+  });
+
+  it('draws the big paw, the ring, the name and the opening Home over the splash', async () => {
+    const q = await render(wrap(<LaunchAnimation play onFinish={jest.fn()} />));
+    const hidden = { includeHiddenElements: true };
+    expect(q.getByTestId('launch-paw', hidden)).toBeTruthy();
+    expect(q.getByTestId('launch-ring', hidden)).toBeTruthy();
+    expect(q.getByTestId('launch-reveal', hidden)).toBeTruthy();
+    expect(q.getByTestId('launch-name', hidden)).toBeTruthy();
+    expect(q.getAllByText(/^[Pawke]$/, hidden).map((n) => n.props.children).join('')).toBe('Pawke');
+  });
+});
