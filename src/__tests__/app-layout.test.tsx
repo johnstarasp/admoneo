@@ -1,5 +1,6 @@
 import { act, fireEvent, renderRouter, waitFor } from 'expo-router/testing-library';
 
+import { LAUNCH_TIMING } from '@/components/launch/constants';
 import { updateSettings } from '@/data/settings';
 
 import { initI18n } from '@/i18n';
@@ -60,10 +61,10 @@ describe('RootLayout', () => {
     await findAllByText(en.home.title);
     expect(queryByTestId('launch-animation', { includeHiddenElements: true })).not.toBeNull();
     await waitFor(() => expect(queryByTestId('launch-animation', { includeHiddenElements: true })).toBeNull(), {
-      timeout: 3000,
+      timeout: LAUNCH_TIMING.total + 1000,
     });
     expect((await findAllByText(en.home.title)).length).toBeGreaterThan(0);
-  });
+  }, 15000);
 
   it('renders the Home title from i18n', async () => {
     const { findAllByText } = await renderRouter(routes, { initialUrl: '/' });
