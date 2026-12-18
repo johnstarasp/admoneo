@@ -3,7 +3,7 @@
     "name": "Pawke",
     "slug": "admoneo",
     "owner": "johnstarasp",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "reminderapp",
@@ -34,7 +34,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "appleTeamId": "D22778AS8L",
-      "buildNumber": "2"
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.johnstarasp.reminderapp",
